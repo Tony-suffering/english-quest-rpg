@@ -295,13 +295,41 @@ function Sigil({ el, size, color = '#fff' }: { el: string; size: number; color?:
     return <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block' }}>{p[el] || p.flame}</svg>;
 }
 
+/** 読み終えた大きい絵(1度届いたら、次からは最初から大きい版を出す) */
+const BIG_READY = new Set<string>();
+/** いま出している画面が、札を大量に並べる一覧か(一覧では、見える所まで来てから絵を読む) */
+let LAZY_ART = false;
+/** 札の絵を、出る前に読んでおく(小さい版) */
+function preArt(cards: CardSpec[]) {
+    if (typeof window === 'undefined') return;
+    for (const c of cards) { const u = artFor(c, false); if (u && !PRE_DONE.has(u)) { PRE_DONE.add(u); const im = new Image(); im.decoding = 'async'; im.src = u; } }
+}
+const PRE_DONE = new Set<string>();
 /** カードの絵。id から毎回同じ模様になる */
 function CardArt({ spec, w = 0 }: { spec: CardSpec; w?: number }) {
     const [c0, c1, c2] = PAL[spec.element] || PAL.flame;
-    const url = artFor(spec, wantBig(w));
-    // 画面の外のカード(一覧の下の方など)は、見えるところまで来てから読む
-    // eslint-disable-next-line @next/next/no-img-element
-    if (url) return <img src={url} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%' }} />;
+    const small = artFor(spec, false);
+    const big = wantBig(w) ? artFor(spec, true) : undefined;
+    const [bigOk, setBigOk] = useState(() => !!big && BIG_READY.has(big));
+    useEffect(() => {
+        if (!big || big === small || BIG_READY.has(big)) { setBigOk(!!big && BIG_READY.has(big)); return; }
+        let live = true;
+        const im = new Image();
+        im.onload = () => { BIG_READY.add(big); if (live) setBigOk(true); };
+        im.src = big;
+        return () => { live = false; };
+    }, [big, small]);
+    // 小さい版をすぐ出す。大きい版は、届いてから上に重ねる。どちらも届くまでは、黒ではなく札の色を敷く。一覧(大量に並ぶ画面)だけ、見える所まで来てから読む
+    const imgStyle: React.CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%' };
+    if (small) return (
+        <>
+            <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(160deg, ${c1}, ${c2})` }} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={small} alt="" draggable={false} loading={LAZY_ART ? 'lazy' : 'eager'} decoding="async" style={imgStyle} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {big && big !== small && bigOk && <img src={big} alt="" draggable={false} decoding="async" style={imgStyle} />}
+        </>
+    );
     const n = (i: number) => spec.id.charCodeAt(i % spec.id.length);
     const sides = 3 + (n(0) % 6), rays = 8 + (n(1) % 9), rot = n(2) % 360, r2 = 30 + (n(3) % 30);
     const poly = (r: number, k: number, off: number) => Array.from({ length: k }).map((_, i) => {
@@ -411,7 +439,7 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                 {back ? (
                     ART['card-back']
                         // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={pic('card-back', wantBig(w))} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ? <img src={pic('card-back')} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                         : (
                             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 50%, #FFF8DC 0%, #F6C85F 45%, #B8941E 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <div style={{ position: 'absolute', inset: 8, border: '3px double #fff', borderRadius: 6, opacity: 0.8 }} />
@@ -1292,6 +1320,7 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const pick = () => pool.filter(c => !prog.words[c.id] && !owned(prog, c.id) && !prog.deck.includes(c.id)).map(c => ({ c, k: BANDS.indexOf(c.band || 500) * 10 + Math.random() * 6 })).sort((a, b) => a.k - b.k).slice(0, 10).map(x => x.c);
     const [cards, setCards] = useState<CardSpec[]>(pick);
+    useEffect(() => { preArt(cards); }, [cards]);   // 10枚の絵を、先に読んでおく
     const [i, setI] = useState(0);
     const [combo, setCombo] = useState(0);
     const [best, setBest] = useState(0);
@@ -1372,6 +1401,7 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
         return out;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pool]);
+    useEffect(() => { preArt(cards); }, [cards]);   // 空の鞄の10枚の絵を、先に読んでおく
     const [i, setI] = useState(0);
     const [ans, setAns] = useState<boolean[]>([]);
     const [shown, setShown] = useState<null | boolean>(null);   // 答えたあと、意味を見せているあいだ
@@ -1537,6 +1567,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     poolRef.current = pool;   // 行動の入口(perform)から、いまの山を読むため
     const [deckIds, setDeckIds] = useState<string[]>([]);
     const [game, setGame] = useState<Game | null>(null);
+    // 対戦が始まったら、両方の山と手札の絵を先に読んでおく(札が出た瞬間に絵がある)
+    const artGameOn = !!game;
+    useEffect(() => { if (game) for (const sd of game.sides) preArt([...sd.hand, ...sd.deck]); }, [artGameOn]);   // eslint-disable-line react-hooks/exhaustive-deps
     const [sel, setSel] = useState<number | null>(null);
     const [record, setRecord] = useState({ win: 0, lose: 0 });
     const [vw, setVw] = useState(1000);
@@ -2417,6 +2450,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const t = TEXT[lang];
         const ready = !!pool && pool.length >= minPool && (!reading || !!bank);
         const narrow = scr.w < 760;
+        LAZY_ART = view === 'cards' || view === 'story' || (view as string) === 'hall';
         const gold = 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)';
         const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,242,168,0.25)', borderRadius: 12 };
         const menu: { key: string; icon: string; title: string; sub: string; on: () => void; main?: boolean; off?: boolean }[] = [
