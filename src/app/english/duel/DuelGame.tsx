@@ -932,6 +932,12 @@ function goalOf(pool: CardSpec[], prog: Progress): { g: number; G: number; ch: n
 const storyThreads = (g: number, G: number) => G <= 1 ? 990 : g >= G - 1 ? 989 + (g - (G - 1)) : Math.floor((g * 989) / (G - 1));
 /** 物語の中の「990」のうち、自分のゴールの数として言っている行。地区の数に置きかえて見せる */
 const GOAL_LINES: Record<string, number[]> = { ep5: [12], ep8: [10], 'ep14-after': [2] };
+/** 続きの場面(まだ見ていなければ)。k = 縫い終えた地区の数 */
+function extScene(k: number, ph: 'start' | 'mid' | 'end'): StoryData | null {
+    const id = `ext${k}-${ph}`;
+    if (load<string[]>(STORY_SEEN_KEY, []).includes(id)) return null;
+    return STORY_SCENES.find(sc => sc.id === id) || null;
+}
 function storyState(threads: number): { pre: StoryData | null; ep: number | null } {
     const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
     const epOf = (sc: StoryData) => (sc as unknown as { ep: number }).ep;
@@ -1731,7 +1737,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const seenM = load<string[]>(STORY_SEEN_KEY, []);
         const crossed = DEEP ? [] : STORY_SCENES.filter(sc => sc.when === 'milestone' && sc.floor <= threads && !seenM.includes(sc.id));
         if (crossed.length > 1) save(STORY_SEEN_KEY, [...seenM, ...crossed.slice(0, -1).map(sc => sc.id)]);
-        const q = [...crossed.slice(-1), ...(st.pre ? [st.pre] : [])];
+        const doneK = load<number[]>(`duel:cleared:v1:${pack.id}`, []).length;
+        const midSc = !DEEP && doneK >= 1 && doneK <= 4 && goal.g * 2 >= goal.G ? extScene(doneK, 'mid') : null;
+        const q = [...crossed.slice(-1), ...(st.pre ? [st.pre] : []), ...(midSc ? [midSc] : [])];
         if (q.length) { storyAfter.current = go; setStoryQ(q); } else go();   // 見せる場面があれば、先に見せてから対戦
     };
     useEffect(() => {
@@ -1741,7 +1749,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const st = storyState(storyThreads(gl.g, gl.G));
         if (st.pre || st.ep) return;   // 物語の続きが残っているうちは、先にそれ
         countStep('district_clear');
-        setClearCh(gl.ch);
+        const k = load<number[]>(`duel:cleared:v1:${pack.id}`, []).length;
+        const endSc = k >= 1 && k <= 4 ? extScene(k, 'end') : null;
+        if (endSc) { storyAfter.current = () => setClearCh(gl.ch); setStoryQ([endSc]); } else setClearCh(gl.ch);
     }, [pack, pool, prog, game, storyQ.length, view, clearCh, frayQ]);   // eslint-disable-line react-hooks/exhaustive-deps
     // 開いた日を数える(続けた日数ではない)。2日目に来た人を数える
     useEffect(() => { if (!pack || DEEP) return; countStep('open'); if (visitDays(pack.id) >= 2) countStep('day2'); }, [pack]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -2429,7 +2439,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     return <DistrictClear lang={lang} name={CHAPTERS[clearCh].name[0]} band={BANDS[clearCh]} count={pool.filter(c => chapterOf(c) === clearCh).length} total={pool.length} all={all} grand={nextCh === undefined}
                         sample={pool.filter(c => chapterOf(c) === clearCh).slice(0, 22)} art={c => artFor(c as CardSpec)}
                         next={nextCh === undefined ? null : { name: CHAPTERS[nextCh].name[0], band: BANDS[nextCh], left: leftOf(nextCh) }}
-                        onNext={() => { mark(); if (nextCh !== undefined) updateProg(pr => ({ ...pr, start: nextCh, floor: Math.max(pr.floor || 1, nextCh * 20 + 1) })); setClearCh(null); }}
+                        onNext={() => { mark(); if (nextCh !== undefined) updateProg(pr => ({ ...pr, start: nextCh, floor: Math.max(pr.floor || 1, nextCh * 20 + 1) })); setClearCh(null); const sc = extScene(load<number[]>(key, []).length, 'start'); if (sc) { storyAfter.current = null; setStoryQ([sc]); } }}
                         onClose={() => { if (nextCh === undefined) mark(); clearShown.current = true; setClearCh(null); }} />;
                 })()}
             </div>,

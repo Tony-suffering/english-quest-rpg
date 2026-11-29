@@ -14,6 +14,10 @@ const VOICED = false;
 
 const CSS = `
 @keyframes duelstory-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes duelstory-splash { 0% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duelstory-splash-bar { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes duelstory-splash-big { 0% { opacity: 0; transform: scale(1.5); letter-spacing: .5em; filter: blur(10px); } 28% { opacity: 1; transform: scale(1); letter-spacing: .08em; filter: blur(0); } 100% { opacity: 1; transform: scale(1.04); letter-spacing: .1em; } }
+@keyframes duelstory-splash-flash { 0% { opacity: 0; } 20% { opacity: .9; } 100% { opacity: 0; } }
 @keyframes duelstory-drift { 0% { transform: scale(1.06) translate3d(-1%, 0, 0); } 100% { transform: scale(1.16) translate3d(1.5%, -1%, 0); } }
 @keyframes duelstory-rise { 0% { opacity: 0; transform: translateY(26px); } 100% { opacity: 1; transform: none; } }
 @keyframes duelstory-title { 0% { opacity: 0; letter-spacing: .6em; filter: blur(8px); } 100% { opacity: 1; letter-spacing: .22em; filter: blur(0); } }
@@ -24,6 +28,8 @@ const CSS = `
 export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }: { scene: StoryData; cast: StoryCast; lang: 'ja' | 'en'; onDone: () => void; tick?: () => void; sound?: boolean; n?: number }) {
     const [i, setI] = useState(0);
     const [shown, setShown] = useState(0);          // いま出ている文字数
+    const [splash, setSplash] = useState(() => scene.when === 'before' || scene.when === 'ext');   // 話の頭に、題を大きく出す
+    useEffect(() => { if (!splash) return; const id = window.setTimeout(() => setSplash(false), 2300); return () => window.clearTimeout(id); }, [splash]);
     const [left, setLeft] = useState<string | null>(null);     // 左に立っている人物(主人公)
     const [right, setRight] = useState<string | null>(null);   // 右に立っている人物(相棒かボス)
     const timer = useRef<number | null>(null);
@@ -67,6 +73,7 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }
     }, [i, scene.id]);
 
     const next = () => {
+        if (splash) { setSplash(false); return; }
         if (!done) { if (timer.current) window.clearInterval(timer.current); setShown(text.length); return; }
         if (i + 1 < scene.lines.length) setI(i + 1); else onDone();
     };
@@ -97,6 +104,15 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }
     return createPortal(
         <div data-story={scene.id} data-line={i} onClick={next} style={{ position: 'fixed', inset: 0, zIndex: 100001, overflow: 'hidden', background: '#05040A', color: '#fff', cursor: 'pointer', userSelect: 'none' }}>
             <style>{CSS}</style>
+            {splash && (() => { const t = scene.title[lang === 'ja' ? 0 : 1] || scene.title[0]; const [head, ...rest] = t.split('　'); const big = rest.join('　') || head; const small = rest.length ? head : ''; return (
+                <div data-story-splash style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'radial-gradient(ellipse at 50% 50%, rgba(20,14,4,0.92), rgba(5,4,10,0.98) 70%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6%', textAlign: 'center', animation: 'duelstory-splash 2.3s ease forwards', pointerEvents: 'none' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 50%, rgba(255,246,200,0.75), transparent 60%)', animation: 'duelstory-splash-flash .9s ease-out both' }} />
+                    {small && <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontWeight: 900, fontSize: 'clamp(15px, 2.6vw, 26px)', letterSpacing: 10, color: '#F6C85F', marginBottom: 10, animation: 'duelstory-rise .6s ease .15s both' }}>{small}</div>}
+                    <div style={{ width: 'min(70vw, 520px)', height: 2, background: 'linear-gradient(90deg, transparent, #F6C85F, transparent)', animation: 'duelstory-splash-bar .7s cubic-bezier(.2,.8,.2,1) both' }} />
+                    <div style={{ fontFamily: 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif', fontWeight: 900, fontSize: 'clamp(28px, 6.4vw, 70px)', lineHeight: 1.3, margin: '14px 0', color: '#FFF6C8', textShadow: '0 5px 0 #3A2A08, 0 0 44px rgba(246,200,95,0.8)', animation: 'duelstory-splash-big 2.3s cubic-bezier(.2,.8,.2,1) both' }}>{big}</div>
+                    <div style={{ width: 'min(70vw, 520px)', height: 2, background: 'linear-gradient(90deg, transparent, #F6C85F, transparent)', animation: 'duelstory-splash-bar .7s cubic-bezier(.2,.8,.2,1) .1s both' }} />
+                </div>
+            ); })()}
             <div style={{ position: 'absolute', inset: '-3%', backgroundImage: `url(${bgSrc})`, backgroundSize: 'cover', backgroundPosition: 'center', animation: 'duelstory-drift 40s ease-in-out infinite alternate', filter: narr && !title ? 'brightness(0.8)' : 'brightness(0.62)', transition: 'filter .6s ease' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(5,4,10,0.5) 0%, rgba(5,4,10,0) 26%, rgba(5,4,10,0.2) 55%, rgba(5,4,10,0.94) 100%)', pointerEvents: 'none' }} />
             {Array.from({ length: 16 }).map((_, k) => (

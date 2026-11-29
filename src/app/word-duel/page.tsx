@@ -306,8 +306,43 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">5</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>覚えたら試験。受かれば、糸が1本ふえる。</h3>
-                            <p style={lead}>覚えたと思った札を押すと、その場で4択の最終試験です。受かれば糸になり、鞄には次の知らない言葉が入ります。落ちたら、鞄に残ります。<br />糸が990本になったら、終わりです。終わりがあります。</p>
+                            <p style={lead}>覚えたと思った札を押すと、その場で4択の最終試験です。受かれば糸になり、鞄には次の知らない言葉が入ります。落ちたら、鞄に残ります。<br />ゴールは、あなたの地区の198語。全部が糸になると、物語は結末まで行きます。その先に、次の地区があります。</p>
                         </Rise>
+                    </div>
+
+                    <div className="wdl-why rev">
+                        <Rise><div style={{ maxWidth: 250, margin: '0 auto' }}><img className="wdl-phone" src="/duel/lp/sp-fray.webp" alt="ほつれ直しの画面" loading="lazy" /></div></Rise>
+                        <Rise delay={0.1}>
+                            <div className="wdl-num">6</div>
+                            <h3 className="wdl-h" style={{ fontSize: 28 }}>忘れたころに、戻ってくる。</h3>
+                            <p style={lead}>糸にした言葉は、1日後、4日後、2週間後に「ゆるみ」ます。意味を当てれば締め直せて、次にゆるむまでの日がのびます。外すと糸はほどけて、鞄に戻ります。<br />覚えたつもりで終わらせない仕組みです。</p>
+                        </Rise>
+                    </div>
+                </div>
+            </section>
+
+            {/* ── 集める ── */}
+            <section style={{ padding: '96px 0 90px', background: 'linear-gradient(180deg, #0B0907, #17110A 50%, #0B0907)' }}>
+                <div style={wrap}>
+                    <Rise style={{ textAlign: 'center' }}>
+                        <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>集める</div>
+                        <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 46px)', marginTop: 8 }}>覚えた言葉が、絵になって残る。</h2>
+                        <p style={{ ...lead, color: '#D8CBA0' }}>札の絵が見られるのは、糸にした言葉だけです。</p>
+                    </Rise>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 26, marginTop: 44 }}>
+                        {[
+                            ['sp-zukan', '図鑑', '990枚の枠が、あなたの覚えた言葉で埋まっていきます。「あと3枚で、1段そろう」。'],
+                            ['sp-home', 'きょうの1枚', '毎日、1枚。きょうの札は、全員同じです。知っていれば、その場で糸になります。'],
+                            ['sp-clear', '地区クリア', '自分の地区を縫い終えたら、次の地区へ。5つの地区で、990本。'],
+                        ].map(([img, h, p], k) => (
+                            <Rise key={img} delay={k * 0.12}>
+                                <div style={{ textAlign: 'center' }}>
+                                    <div style={{ maxWidth: 230, margin: '0 auto' }}><img className="wdl-phone" src={`/duel/lp/${img}.webp`} alt={h} loading="lazy" /></div>
+                                    <h3 className="wdl-h" style={{ fontSize: 22, marginTop: 16, color: '#FFF6C8' }}>{h}</h3>
+                                    <p style={{ fontSize: 15, lineHeight: 1.9, margin: '8px 0 0', color: '#E8D9A8' }}>{p}</p>
+                                </div>
+                            </Rise>
+                        ))}
                     </div>
                 </div>
             </section>
@@ -318,9 +353,9 @@ export default function WordDuelLanding() {
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #0B0907 0%, rgba(11,9,7,.72) 30%, rgba(11,9,7,.86) 70%, #0B0907 100%)' }} />
                 <div style={{ ...wrap, position: 'relative' }}>
                     <Rise style={{ textAlign: 'center' }}>
-                        <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>物語 ・ 全14話</div>
+                        <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>物語 ・ 全14話と、その後</div>
                         <p className="wdl-h" style={{ fontSize: 'clamp(22px, 3.8vw, 38px)', marginTop: 18, lineHeight: 1.9 }}>話がまとまらない、と上の人は言った。<br />赤い線が1本引かれて、<br />世界がひとつ白紙になった。</p>
-                        <p style={{ ...lead, color: '#E8D9A8', maxWidth: 640, margin: '24px auto 0' }}>画風のちがう世界が、ホチキスで留められた街。あなたはそこの新人の運び屋です。<br />言葉を1つ覚えるたびに、糸が1本ふえる。990本そろえば、街は消されずにすみます。</p>
+                        <p style={{ ...lead, color: '#E8D9A8', maxWidth: 640, margin: '24px auto 0' }}>画風のちがう世界が、ホチキスで留められた街。あなたはそこの新人の運び屋です。<br />言葉を1つ覚えるたびに、糸が1本ふえる。糸で縫った所は、もう消されません。</p>
                     </Rise>
                     <Rise style={{ marginTop: 48 }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
@@ -363,10 +398,11 @@ export default function WordDuelLanding() {
                     <Rise style={{ maxWidth: 720, margin: '80px auto 0' }}>
                         <h2 className="wdl-h" style={{ fontSize: 26, textAlign: 'center', marginBottom: 14 }}>よくある質問</h2>
                         <details><summary>お金はかかりますか。</summary><p>いまは全部、無料です。登録もいりません。</p></details>
-                        <details><summary>TOEIC何点くらいの人向けですか。</summary><p>何点でも遊べます。最初の10枚で出発点が変わるだけで、物語は全員同じです。990語は、400点台の言葉から900点台の言葉まで、5段階に分かれています。</p></details>
+                        <details><summary>TOEIC何点くらいの人向けですか。</summary><p>何点でも遊べます。990語は、やさしい言葉から900点台の言葉まで、5つの地区(198語ずつ)に分かれています。最初の10枚であなたの地区が決まり、まずはその198語がゴールです。物語は全員同じで、自分の地区を縫い終えると結末まで行きます。その先は、次の地区へ。5つ全部で990語です。</p></details>
                         <details><summary>スマホで遊べますか。</summary><p>遊べます。アプリを入れる必要はありません。ブラウザで開くだけです。</p></details>
                         <details><summary>記録はどこに残りますか。</summary><p>あなたの端末の中にだけ残ります。メールアドレスも名前も聞きません。そのかわり、端末を変えると記録は引き継げません。</p></details>
                         <details><summary>音は出ますか。</summary><p>出ます。札は出るたびに英語でしゃべります。右上のボタンで消せます。</p></details>
+                        <details><summary>覚えた言葉を、忘れませんか。</summary><p>忘れます。なので、糸にした言葉は日をおいて戻ってきます(1日後、4日後、2週間後、1か月半後)。意味を当てれば残り、外せばもう一度、鞄に戻ります。</p></details>
                         <details><summary>これだけでTOEICの点は上がりますか。</summary><p>このゲームで身につくのは単語です。リスニングや長文を解く練習は入っていません。単語で止まっている人には効きます。</p></details>
                     </Rise>
                 </div>
