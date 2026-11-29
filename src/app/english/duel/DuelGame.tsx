@@ -51,8 +51,14 @@ const CSS = `
 @keyframes duel-spark { 0% { transform: translate(0,0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
 @keyframes duel-flash { 0% { transform: translate(-50%,-50%) scale(0.2); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1.9); opacity: 0; } }
 @keyframes duel-shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px) rotate(-2deg); } 40% { transform: translateX(8px) rotate(2deg); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
-@keyframes duel-ready { 0%,100% { box-shadow: 0 0 0 3px rgba(74,222,128,0.95), 0 0 16px 5px rgba(34,197,94,0.8); } 50% { box-shadow: 0 0 0 3px rgba(240,253,244,1), 0 0 30px 11px rgba(74,222,128,1); } }
-@keyframes duel-target { 0%,100% { box-shadow: 0 0 0 3px rgba(239,68,68,0.95), 0 0 14px 4px rgba(239,68,68,0.6); } 50% { box-shadow: 0 0 0 4px rgba(254,202,202,1), 0 0 26px 9px rgba(239,68,68,0.9); } }
+@keyframes duel-ready { 0%,100% { opacity: 1; } 50% { opacity: 0.8; } }
+[style*="duel-ready"] { box-shadow: 0 0 0 3px rgba(134,239,172,1), 0 0 22px 8px rgba(34,197,94,0.9) !important; }
+[style*="duel-target"] { box-shadow: 0 0 0 3px rgba(252,165,165,1), 0 0 20px 7px rgba(239,68,68,0.85) !important; }
+/* しばらく触っていないあいだは、回りっぱなしの演出を止める(端末を休ませる)。触るか、盤面が動けば戻る */
+.duel-rest [style*="infinite"] { animation-play-state: paused !important; }
+/* ゲームの裏に隠れているサイトの背景の粒。見えないのに動きつづけるので、ゲームのあいだは消す */
+body:has(#duel-root) .particles-container { display: none !important; }
+@keyframes duel-target { 0%,100% { opacity: 1; } 50% { opacity: 0.78; } }
 @keyframes duel-banner { 0% { transform: translateX(-110%) skewX(-14deg); opacity: 0; } 18%,72% { transform: translateX(0) skewX(-14deg); opacity: 1; } 100% { transform: translateX(110%) skewX(-14deg); opacity: 0; } }
 @keyframes duel-spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
 @keyframes duel-orb { 0% { transform: scale(0.3); filter: brightness(3); } 100% { transform: none; filter: none; } }
@@ -80,7 +86,7 @@ const CSS = `
 @keyframes duel-kenburns { 0% { transform: translate(-50%,-50%) scale(1.02); } 100% { transform: translate(-50%,-50%) scale(1.1); } }
 @keyframes duel-cloud { 0% { transform: translateX(-70%); } 100% { transform: translateX(200%); } }
 @keyframes duel-breathe { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
-@keyframes duel-shine { 0% { left: -18%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 102%; opacity: 0; } }
+@keyframes duel-shine { 0% { transform: translateX(-112%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(638%); opacity: 0; } }
 @keyframes duel-wave { 0% { opacity: 0.9; transform: translate(-50%,-50%) scaleY(var(--sq, 1)) scale(0.12); } 100% { opacity: 0; transform: translate(-50%,-50%) scaleY(var(--sq, 1)) scale(1.45); } }
 @keyframes duel-spin2 { from { transform: translate(-50%,-50%) scaleY(var(--sq, 1)) rotate(0deg); } to { transform: translate(-50%,-50%) scaleY(var(--sq, 1)) rotate(360deg); } }
 @keyframes duel-drift { 0% { opacity: 0; transform: translate(0,0) rotate(0deg); } 8% { opacity: 0.95; } 88% { opacity: 0.85; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
@@ -772,12 +778,14 @@ const ARENAS: Arena[] = [
     { name: 'DESERT TEMPLE', img: 'board-desert', cy: 0.49, ring: 0.5, tcy: 0.5, tring: 0.7, corners: false, base: '#3a2208', filter: 'none', tint: null, blend: 'normal', ray: 'rgba(255,200,120,0.6)', rayOpacity: 0.42, shade: 0.28, glow: '#5EEAD4', line: '#FFE8B8', motes: { kind: 'fall', colors: ['#FDE68A', '#F5D08A', '#ffffff'], n: 36, size: [2, 4] } },
 ];
 
+/** 指で触る端末か(スマホ・タブレット)。演出を軽くする目安 */
+const COARSE = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 /** 舞う粒。位置や速さは番号から決める(描き直しても飛ばない) */
 const ArenaMotes = memo(function ArenaMotes({ arena, w, h }: { arena: Arena; w: number; h: number }) {
     const m = arena.motes;
     return (
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-            {Array.from({ length: m.n }).map((_, i) => {
+            {Array.from({ length: COARSE ? Math.ceil(m.n * 0.4) : m.n }).map((_, i) => {
                 const x = (i * 61 + 7) % 100, y = (i * 37 + 11) % 100;
                 const size = m.size[0] + ((i * 7) % (m.size[1] - m.size[0] + 1));
                 const dur = (m.kind === 'float' ? 7 : m.kind === 'rise' ? 6 : 9) + (i % 6) * 1.3;
@@ -1753,6 +1761,18 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const endSc = k >= 1 && k <= 4 ? extScene(k, 'end') : null;
         if (endSc) { storyAfter.current = () => setClearCh(gl.ch); setStoryQ([endSc]); } else setClearCh(gl.ch);
     }, [pack, pool, prog, game, storyQ.length, view, clearCh, frayQ]);   // eslint-disable-line react-hooks/exhaustive-deps
+    // 端末を休ませる: しばらく触っていないあいだ、回りっぱなしの演出を止める。スマホは6秒、PC は25秒。触る・押す・盤面が動く・場面が替わる、のどれかで戻る
+    const wakeRef = useRef<() => void>(() => { /* まだ */ });
+    useEffect(() => {
+        let t = 0;
+        const wake = () => { document.body.classList.remove('duel-rest'); window.clearTimeout(t); t = window.setTimeout(() => document.body.classList.add('duel-rest'), COARSE ? 6000 : 25000); };
+        wakeRef.current = wake;
+        wake();
+        const ev = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const;
+        ev.forEach(e => window.addEventListener(e, wake, { passive: true, capture: true }));
+        return () => { window.clearTimeout(t); document.body.classList.remove('duel-rest'); ev.forEach(e => window.removeEventListener(e, wake, { capture: true } as EventListenerOptions)); };
+    }, []);
+    useEffect(() => { wakeRef.current(); }, [game, view, storyQ.length, frayQ, clearCh]);
     // 開いた日を数える(続けた日数ではない)。2日目に来た人を数える
     useEffect(() => { if (!pack || DEEP) return; countStep('open'); if (visitDays(pack.id) >= 2) countStep('day2'); }, [pack]);   // eslint-disable-line react-hooks/exhaustive-deps
     /** いま出ている会話の場面を閉じる。次があれば次へ、無ければ続き(対戦など)へ */
@@ -3099,7 +3119,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             </svg>
             {/* 中央の線。光が端から端へ走る */}
             <div style={{ position: 'absolute', left: '14%', right: '14%', top: midY - 1, height: 3, background: `linear-gradient(90deg, transparent, ${AR.line} 18%, #fff 50%, ${AR.line} 82%, transparent)`, boxShadow: `0 0 14px 2px ${AR.line}`, pointerEvents: 'none', overflow: 'visible' }}>
-                <div style={{ position: 'absolute', top: -5, width: '16%', height: 13, borderRadius: 8, background: 'radial-gradient(ellipse, #fff 0%, rgba(255,255,255,0) 70%)', mixBlendMode: 'screen', animation: 'duel-shine 4.2s ease-in-out infinite' }} />
+                <div style={{ position: 'absolute', top: -5, left: 0, width: '16%', height: 13, borderRadius: 8, background: 'radial-gradient(ellipse, #fff 0%, rgba(255,255,255,0) 70%)', animation: 'duel-shine 4.2s ease-in-out infinite' }} />
             </div>
             {/* 盤面で何かが起きるたびに、中心から波が広がる(出す・倒す・番が替わる・リーダーに当たる) */}
             <div key={`w${g.turn}-${g.active}-${me.field.length}-${foe.field.length}-${me.hp}-${foe.hp}`} style={{ position: 'absolute', left: '50%', top: midY, width: circ, height: circ, borderRadius: '50%', border: `3px solid ${AR.glow}`, boxShadow: `0 0 24px 4px ${AR.glow}, inset 0 0 24px 4px ${AR.glow}`, pointerEvents: 'none', opacity: 0, ['--sq' as string]: sq, animation: 'duel-wave 1.1s ease-out both' } as React.CSSProperties} />
