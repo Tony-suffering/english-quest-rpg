@@ -752,7 +752,7 @@ const TUTOR: TStep[] = [
     { lesson: 6, kind: 'say', spot: '[data-hand]', ja: '手札が1枚増えました。能力は、あと2つあります。「回復」は、出したときに自分のリーダーの体力が 2 戻ります。「一撃」は、出したときに相手のいちばん強いユニットに 2 ダメージを与えます。', en: 'You drew a card. Two more abilities: Heal restores 2 health to your leader, and Strike deals 2 damage to the strongest rival unit.' },
 
     { lesson: 7, kind: 'say', ja: '対戦は、このくり返しです。カードを出す、攻撃する、ターンを終える。相手のリーダーの体力を先に 0 にしたほうが勝ちです。山札が無くなって、カードを引けなくなったときも負けになります。', en: 'A duel is this, repeated: play cards, attack, end your turn. First to bring the other leader to 0 wins. You also lose if you cannot draw.' },
-    { lesson: 7, kind: 'say', packOnly: true, ja: '対戦が終わると、使った札を見直す時間です。札を押すと意味が出ます。もう覚えた言葉を選んで《最終試験》を受け、通った言葉は「殿堂」に入って糸になります。糸が増えると、物語が進みます。', en: 'After a duel you go over the cards you used. Tap one to see its meaning. Pick the words you have learned and take the final exam. The ones you pass enter the Hall and become threads. More threads move the story on.' },
+    { lesson: 7, kind: 'say', packOnly: true, ja: '対戦が終わると《最終試験》です。覚えた札を押して、その場で意味を答えます。当たった言葉は「殿堂」に入って糸になります。糸が増えると、物語が進みます。', en: 'After a duel comes the final exam. Tap a card you have learned and answer its meaning on the spot. Words you get right enter the Hall and become threads. More threads move the story on.' },
     { lesson: 7, kind: 'finish', ja: 'これで、遊び方はすべてです。', en: 'That is everything.' },
 ];
 const sameAct = (x: Action, y: Action) => x.type === y.type && (x.type === 'play' ? x.idx === (y as { idx: number }).idx : x.type === 'attack' ? x.a === (y as { a: number }).a && x.t === (y as { t: number | null }).t : true);
@@ -1406,7 +1406,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const rivalWords = useRef<Set<string>>(new Set());    // この対戦で相手が使った言葉(戦利品になる)
     const [vs, setVs] = useState<number | null>(null);          // ボス戦の始まりに出す「対決」の画面(その章の番号)
     const [banter, setBanter] = useState<number | null>(null);  // 対戦の始まりに、相棒クレイムが言うひとこと(何番目か)
-    const [flips, setFlips] = useState<string[]>([]);           // 振り返りで、めくって答えを見た札
+    const [flips, setFlips] = useState<string[]>([]);
+    const [exam, setExam] = useState<{ c: CardSpec; choices: string[]; picked?: string } | null>(null);   // いま受けている最終試験(1語)
+    const [examRes, setExamRes] = useState<Record<string, boolean>>({});                                 // この対戦のあとで受けた最終試験の結果           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
     const [sortDone, setSortDone] = useState<{ hall: number; deck: number; lv: number; bulk?: number } | null>(null);
     const rivalRef = useRef<string | null>(null);               // いまの対戦の相手(住人の名前。絵と名札に使う)
@@ -2252,7 +2254,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,242,168,0.25)', borderRadius: 12 };
         const menu: { key: string; icon: string; title: string; sub: string; on: () => void; main?: boolean; off?: boolean }[] = [
             ...(resume ? [{ key: 'resume', icon: 'M8 5v14l11-7z', title: lang === 'ja' ? '対戦の続きに戻る' : 'Resume match', sub: lang === 'ja' ? `友だちとの対戦が途中のまま(部屋 ${resume.code})` : `Your match with a friend is unfinished (room ${resume.code})`, on: resume.go }] : []),
-            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら、覚えた言葉を最終試験にかける。通れば糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: start, main: true, off: !ready },
+            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら、覚えた札を押して最終試験。当たれば糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: start, main: true, off: !ready },
             ...(pack ? [] : [{ key: 'world', icon: 'M12 2l2.4 5.6L20 9l-4.2 3.9L17 19l-5-3-5 3 1.2-6.1L4 9l5.6-1.4z', title: t.walk, sub: t.walkSub, on: () => { window.location.href = '/english/duel/world'; } }]),
             { key: 'online', icon: 'M9 12a4 4 0 0 1 4-4h3a4 4 0 0 1 0 8h-1v-2h1a2 2 0 0 0 0-4h-3a2 2 0 0 0-2 2zm6 0a4 4 0 0 1-4 4H8a4 4 0 0 1 0-8h1v2H8a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2z', title: t.online, sub: t.onlineSub, on: createRoom, off: !ready || !!pack },
             { key: 'demo', icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zm16 0h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z', title: t.how, sub: t.howSub, on: startTutor, off: !pool || pool.length < 12 },
@@ -2437,8 +2439,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 19, color: '#FFF6C8', marginBottom: 6 }}>{J('進め方', 'How it works')}</div>
                             {[
                                 J('デッキは、いま「修練」している言葉でできている。まだ手にしていない言葉ほど軽く、最初に出しやすい。', 'Your deck is made of the words you are forging now. The newer the word, the cheaper it is to play.'),
-                                J('対戦が終わったら、使った札を見直す。札を押すと意味が出る。もう覚えた言葉を選ぶ。', 'After a duel, go over the cards you used. Tap one to see its meaning, and pick the words you have learned.'),
-                                J('選んだ言葉で《最終試験》を受ける。通った言葉は「殿堂」に入って糸になる。鞄からは抜けて、次の言葉が自動で入る。', 'Take the final exam on the words you picked. The ones you pass enter the Hall and become threads. They leave your bag and new words come in automatically.'),
+                                J('対戦が終わったら《最終試験》。覚えた札を押して、その場で意味を答える。', 'After a duel comes the final exam. Tap a card you have learned and answer its meaning on the spot.'),
+                                J('当たった言葉は「殿堂」に入って糸になる。鞄からは抜けて、次の言葉が自動で入る。', 'Words you get right enter the Hall and become threads. They leave your bag and new words come in automatically.'),
                                 J('外した言葉は鞄に残る。相手が出した言葉は、知っていれば「知ってる」で一撃。知らなければ、次の鞄に入ってくる。', 'Words you miss stay in your bag. When the rival plays a word you know, one tap knocks it out. If you do not know it, it joins your next bag.'),
                                 J(`糸が増えると、物語の次の話が始まる。継ぎ目は ${pool.length} か所。全部に糸が通ったら、このパックはクリア。知っている言葉は、相手が出したときに「知ってる」を押せば、一撃で糸になる。`, `More threads open the next episode. There are ${pool.length} seams. Thread them all to clear the pack. Words you already know can be threaded in bulk by Sorting.`),
                             ].map((x, i) => <div key={i} style={{ fontSize: narrow ? 13.5 : 15, lineHeight: 1.8, color: '#FFFDF2' }}>{i + 1}. {x}</div>)}
@@ -2729,7 +2731,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         const allDone = chs.every(ch => prog.bosses.includes(ch));
                         const todo = !prog.placed ? { text: lang === 'ja' ? '空の鞄に、言葉を詰めてもらう。10枚見るだけで、あなたに合う20枚が決まる。' : 'Take the placement test (about 2 minutes).', on: () => openSort() }
                             : allDone ? { text: lang === 'ja' ? '全部の章をクリアした。残りの語を殿堂に入れよう。' : 'All chapters cleared. Fill the Hall.', on: start }
-                                : { text: lang === 'ja' ? '依頼を受ける。終わったら、覚えた言葉を《最終試験》にかける。' : 'Take a job, then look back and evolve the words you learned.', on: start };
+                                : { text: lang === 'ja' ? '依頼を受ける。終わったら、覚えた札を押して《最終試験》。' : 'Take a job, then look back and evolve the words you learned.', on: start };
                         return (
                             <div data-hero style={{ ...plate, marginTop: 16, padding: '12px 16px' }}>
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
@@ -3253,7 +3255,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}</span> : (
                                 <>
                                     <button style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => { leaveNet(); gameRef.current = null; setGame(null); }}>{b.home}</button>
-                                    {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks([]); setFlips([]); setPromo(true); }}>{lang === 'ja' ? '覚えた言葉を選ぶ' : 'ASCENSION'}</button>}
+                                    {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks([]); setFlips([]); setPromo(true); }}>{lang === 'ja' ? '最終試験へ' : 'ASCENSION'}</button>}
                                     {pack && seen.current.size > 0 && <button data-act="review" style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => setReview(true)}>{b.words} · {seen.current.size}</button>}
                                     {g.reading && bank && readLog.current.length > 0 && <button data-act="report" style={{ ...btn(true), fontSize: 16, padding: '13px 26px', background: 'linear-gradient(135deg, #34D399, #047857)', boxShadow: '0 6px 16px rgba(4,120,87,0.5)' }} onClick={() => setReport(true)}>{b.report}</button>}
                                     {!net && <button data-act="rematch" style={{ ...btn(true), fontSize: 16, padding: '13px 34px' }} onClick={start}>{b.rematch}</button>}
@@ -3345,50 +3347,65 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             {/* 振り返り: 対戦のあと、使った言葉を自分で見直して、入ったと思う言葉を進化させる(本人 2026-11-29「テストもいいけど、対戦終わったあと、自分で振り返る時間とか作って進化させればよくね?」) */}
             {promo && pool && (() => {
                 const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
-                const ids = fillDeck(prog, pool);
-                const day = `m${prog.matches || 0}`;
+                const ids = [...new Set([...fillDeck(prog, pool), ...Object.keys(examRes)])];   // 通った言葉も、この画面には残して見せる
                 const cands = (ids.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[]).sort((a, b) => Number(seen.current.has(b.id)) - Number(seen.current.has(a.id)));
                 const cw = portrait ? Math.floor((SW - 28 - 2 * 10) / 3) : 132;
-                const done = (id: string) => !!prog.words[id]?.ok.includes(day);   // この対戦で、もう1段上げた言葉
-                const go = () => {
-                    const sel = picks.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
-                    const last = sel.filter(c => okCount(prog, c.id) >= HALL_NEED - 1);   // これで3段目になる言葉は、最後に1問だけ確かめる
-                    const res: Record<string, boolean> = {};
-                    for (const c of sel) if (!last.includes(c)) res[c.id] = true;
-                    const before = prog;
-                    const mid = applyAnswers(before, res, pool, false);
-                    updateProg(pr => applyAnswers(pr, res, pool, false));
-                    if (Object.keys(res).length) playSfx('heal');
-                    setPromo(false); setFlips([]);
-                    if (last.length) setQuiz(last);
-                    else { setInvite([]); setVerdict({ score: sel.length, n: sel.length, fresh: [], boss: bossRef.current, rb: rankOf(pool.filter(c => owned(before, c.id)).length), ra: rankOf(pool.filter(c => owned(mid, c.id)).length) }); }
+                const passed = Object.values(examRes).filter(Boolean).length;
+                const answer = (x: string) => {
+                    if (!exam || exam.picked) return;
+                    const ok = x === exam.c.ja;
+                    setExam({ ...exam, picked: x });
+                    setExamRes(r => ({ ...r, [exam.c.id]: ok }));
+                    updateProg(pr => applyAnswers(pr, { [exam.c.id]: ok }, pool, false));
+                    playSfx(ok ? 'win' : 'end');
+                    window.setTimeout(() => setExam(null), ok ? (exam.c.after ? 2600 : 1400) : 1900);
                 };
+                const close = () => { setPromo(false); setFlips([]); setExam(null); setExamRes({}); settleDeck(); };   // 空いた所には、次の言葉が自動で入る
                 return (
                     <div data-promo style={{ position: 'absolute', inset: 0, zIndex: 87, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.55), rgba(8,6,2,0.97) 60%)', overflowY: 'auto', color: '#fff' }}>
                         <div style={{ maxWidth: 900, margin: '0 auto', padding: '20px 14px 120px', textAlign: 'center' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('対戦を終えて', 'AFTER THE DUEL')}</div>
-                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(30px, 6vw, 48px)', lineHeight: 1.15, background: 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('覚えた言葉', 'Words You Learned')}</div>
-                            <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.8, color: '#FFFDF2' }}>{J('札を押すと意味が出る。もう覚えた言葉を選んで、最終試験へ。通れば糸になって、鞄には次の言葉が入る。', 'Tap a card to see its meaning. Pick the words you have learned and take the final exam. Pass, and the word becomes a thread and a new one enters your bag.')}</div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '30px 12px', justifyContent: 'center', marginTop: 26 }}>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(30px, 6vw, 48px)', lineHeight: 1.15, background: 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('最終試験', 'Final Exam')}</div>
+                            <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.8, color: '#FFFDF2' }}>{J('覚えた札を押す。その場で意味を答える。当たれば糸になって、鞄には次の言葉が入る。', 'Tap a card you have learned and answer its meaning on the spot. Get it right and it becomes a thread, and a new word enters your bag.')}</div>
+                            {passed > 0 && <div style={{ display: 'inline-block', marginTop: 10, fontSize: 15, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', borderRadius: 999, padding: '3px 18px' }}>{J(`糸 +${passed}`, `+${passed} threads`)}</div>}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '26px 12px', justifyContent: 'center', marginTop: 24 }}>
                                 {cands.map(c => {
-                                    const open = flips.includes(c.id), on = picks.includes(c.id), mk = okCount(prog, c.id), locked = done(c.id);
+                                    const res = examRes[c.id];
                                     return (
                                         <div key={c.id} data-promo-card={c.id} style={{ position: 'relative', width: cw }}>
-                                            <div onClick={() => { if (!open) { setFlips(x => [...x, c.id]); speakWord(c); playSfx('select'); } }} style={{ cursor: open ? 'default' : 'pointer', transform: on ? 'translateY(-6px)' : undefined, transition: 'transform .18s ease', filter: on ? 'drop-shadow(0 0 16px rgba(246,200,95,0.95))' : undefined }}>
-                                                <Card spec={{ ...c, ja: open ? c.ja : '？？？' }} w={cw} noCost fx={on ? 'chosen' : undefined} />
+                                            <div onClick={() => { if (res === undefined && !exam) { setExam({ c, choices: choicesFor(c, pool) }); speakWord(c); playSfx('select'); } }} style={{ cursor: res === undefined ? 'pointer' : 'default', filter: res === true ? 'drop-shadow(0 0 16px rgba(246,200,95,0.95))' : res === false ? 'saturate(0.5) brightness(0.75)' : undefined }}>
+                                                <Card spec={{ ...c, ja: res === undefined ? '？？？' : c.ja }} w={cw} noCost fx={res === true ? 'chosen' : undefined} />
                                             </div>
-                                            {open && (locked
-                                                ? <div style={{ marginTop: 8, fontSize: 12, fontWeight: 800, color: '#6EE7B7' }}>{J('この対戦で進化ずみ', 'Evolved this duel')}</div>
-                                                : <button data-act="promo-got" onClick={() => setPicks(x => x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id])} style={{ marginTop: 8, width: '100%', border: on ? '2px solid #FFF6C8' : '1.5px solid #D4AF37', background: on ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(255,255,255,0.08)', color: on ? '#2A1F08' : '#FFF6C8', fontWeight: 900, fontSize: 14, borderRadius: 10, padding: '7px 0', cursor: 'pointer' }}>{on ? J('選んだ', 'Picked') : J('覚えた', 'Learned it')}</button>)}
+                                            {res !== undefined && <span style={{ position: 'absolute', left: '50%', top: -10, transform: 'translateX(-50%) rotate(-3deg)', fontSize: 11, fontWeight: 900, letterSpacing: 1, color: res ? '#2A1F08' : '#fff', background: res ? 'linear-gradient(180deg, #FFF6C8, #F6C85F)' : '#57534E', border: '1.5px solid #fff', borderRadius: 6, padding: '1px 9px', whiteSpace: 'nowrap' }}>{res ? J('糸になった', 'THREAD') : J('鞄に残る', 'STAYS')}</span>}
                                         </div>
                                     );
                                 })}
                             </div>
                         </div>
                         <div style={{ position: 'sticky', bottom: 0, display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center', padding: '12px 14px', background: 'linear-gradient(180deg, rgba(8,6,2,0), rgba(8,6,2,0.96) 35%)' }}>
-                            <button onClick={() => { setPromo(false); setFlips([]); }} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37' }}>{J('今回はやめておく', 'Not this time')}</button>
-                            <button data-act="promo-go" disabled={!picks.length} onClick={go} style={{ ...btn(true, !picks.length), fontSize: 17, padding: '13px 30px' }}>{J(`最終試験へ(${picks.length})`, `Final exam (${picks.length})`)}</button>
+                            <button data-act="promo-go" onClick={close} style={{ ...btn(true), fontSize: 17, padding: '13px 34px' }}>{J('終わる', 'Done')}</button>
                         </div>
+                        {exam && (
+                            <div data-exam style={{ position: 'fixed', inset: 0, zIndex: 3, background: 'rgba(8,6,2,0.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                                <div style={{ width: 'min(520px, 100%)', textAlign: 'center' }}>
+                                    <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('最終試験', 'FINAL EXAM')}</div>
+                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 8vw, 54px)', color: '#FFF6C8', textShadow: '0 0 22px rgba(246,200,95,0.6)' }}>{exam.c.word}</div>
+                                    <div style={{ marginTop: 2, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 15, lineHeight: 1.5, color: 'rgba(255,255,255,0.85)' }}>{exam.c.text}</div>
+                                    <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
+                                        {exam.choices.map(x => {
+                                            const right = x === exam.c.ja, mine = exam.picked === x;
+                                            return <button key={x} data-exam-choice={right ? 'right' : 'wrong'} onClick={() => answer(x)} style={{ border: exam.picked ? (right ? '2px solid #F6C85F' : mine ? '2px solid #EF4444' : '2px solid rgba(255,255,255,0.2)') : '2px solid #D4AF37', background: exam.picked && right ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: exam.picked && right ? '#2A1F08' : '#fff', fontWeight: 800, fontSize: 17, lineHeight: 1.4, borderRadius: 12, padding: '13px 16px', cursor: exam.picked ? 'default' : 'pointer', textAlign: 'left', opacity: exam.picked && !right && !mine ? 0.5 : 1 }}>{x}</button>;
+                                        })}
+                                    </div>
+                                    {exam.picked && (
+                                        <div style={{ marginTop: 14, animation: 'duel-cine-line .5s ease both' }}>
+                                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 24, color: exam.picked === exam.c.ja ? '#FFF6C8' : '#FCA5A5' }}>{exam.picked === exam.c.ja ? J('糸 +1', '+1 thread') : J('鞄に残る', 'It stays in your bag')}</div>
+                                            {exam.picked === exam.c.ja && exam.c.after && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 700, lineHeight: 1.7, color: '#FFFDF2' }}>{exam.c.after}</div>}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 );
             })()}
