@@ -90,6 +90,8 @@ const CSS = `
 @keyframes duel-vs-r { 0% { opacity: 0; transform: translateX(70%) skewX(-8deg); } 100% { opacity: 1; transform: skewX(-8deg); } }
 @keyframes duel-vs-mid { 0% { opacity: 0; transform: scale(3.4) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes duel-vs-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duel-slash-line { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0.85; } }
+@keyframes duel-slash-text { 0% { opacity: 0; transform: scale(1.7); } 18% { opacity: 1; transform: scale(1); } 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(-18px) scale(1); } }
 @keyframes duel-combo-out { 0% { transform: none; opacity: 1; } 30% { transform: scale(1.12) rotate(-3deg); opacity: 1; } 100% { transform: translate(60%, -40%) scale(0.2) rotate(40deg); opacity: 0; } }
 @keyframes duel-cine-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
 @keyframes duel-drain { from { width: 100%; } to { width: 0%; } }
@@ -1086,13 +1088,13 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
             {/* 最初の1語に触れる */}
             {(phase === 'grab' || phase === 'got') && first && (
                 <div style={{ position: 'absolute', left: '50%', top: '44%', transform: 'translate(-50%,-50%)', textAlign: 'center' }}>
-                    <div data-act="opening-grab" onClick={grab} style={{ position: 'relative', cursor: phase === 'grab' ? 'pointer' : 'default', animation: phase === 'grab' ? 'duel-bob 1.6s ease-in-out infinite' : 'duel-crest .7s cubic-bezier(.2,1.5,.4,1) both', filter: `drop-shadow(0 0 ${phase === 'grab' ? 26 : 44}px rgba(246,200,95,${phase === 'grab' ? 0.75 : 1}))`, display: 'inline-block' }}>
-                        <div style={{ transform: phase === 'grab' ? 'translateX(50%)' : 'none' }}><Card spec={phase === 'grab' ? { ...first, ja: '', ability: 'NONE' } : { ...first, ability: 'NONE' }} w={Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH))} back={phase === 'grab'} noCost /></div>
+                    <div data-act="opening-grab" onClick={grab} style={{ position: 'relative', cursor: phase === 'grab' ? 'pointer' : 'default', animation: phase === 'grab' ? 'duel-bob 1.6s ease-in-out infinite' : 'duel-crest .7s cubic-bezier(.2,1.5,.4,1) both', filter: `drop-shadow(0 0 ${phase === 'grab' ? 26 : 44}px rgba(246,200,95,${phase === 'grab' ? 0.75 : 1}))`, display: 'block', margin: '0 auto', lineHeight: 0, width: Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH)), height: Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH) * CH / CW) }}>
+                        <div style={{ width: Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH)), height: Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH) * CH / CW), transform: phase === 'grab' ? 'translateX(50%)' : 'none' }}><Card spec={phase === 'grab' ? { ...first, ja: '', ability: 'NONE' } : { ...first, ability: 'NONE' }} w={Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH))} back={phase === 'grab'} noCost /></div>
                     </div>
                     {phase === 'grab' && <div style={{ marginTop: 26, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 5, color: '#FFF6C8', textShadow: '0 2px 8px #000', animation: 'duel-breathe 1.8s ease-in-out infinite' }}>{OP ? OP.touch[LANG === 'ja' ? 0 : 1] || OP.touch[0] : J('この言葉に触れろ。', 'Touch this word')}</div>}
                     {phase === 'got' && (
                         <div style={{ marginTop: 22, animation: 'duel-cine-line 1.2s ease .5s both' }}>
-                            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('取り戻した', 'WON BACK')}</div>
+                            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('最初の札', 'YOUR FIRST CARD')}</div>
                             <div style={{ fontFamily: serif, fontSize: 'clamp(17px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 3, color: '#FFFDF2', textShadow: '0 2px 8px #000', marginTop: 4 }}>{OP ? OP.got[LANG === 'ja' ? 0 : 1] || OP.got[0] : J('これが最初の1枚。', 'This is your first card.')}</div>
                         </div>
                     )}
@@ -1476,6 +1478,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [examRes, setExamRes] = useState<Record<string, boolean>>({});                                 // この対戦のあとで受けた最終試験の結果           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
     const [sortDone, setSortDone] = useState<{ hall: number; deck: number; lv: number; bulk?: number } | null>(null);
+    const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
+    const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
@@ -1716,11 +1720,15 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         seen.current = new Map(); setReview(false); setShownJa({});
         bossRef.current = boss; setQuiz(null); setVerdict(null); rivalWords.current = new Set();
         // 演出: ボスの階は「対決」の画面から。それ以外の塔の階は、クレイムがひとこと言う
-        if (pack && epRef.current === 14 && !DEEP) { setVs(4); playSfx('strike'); window.setTimeout(() => setVs(null), 3400); }
-        else if (pack && floor && STORY_BANTER.length && !DEEP && !epRef.current) {
-            const n = (floor * 7) % STORY_BANTER.length;
-            window.setTimeout(() => setBanter(n), 1400);
-            window.setTimeout(() => setBanter(null), 7400);
+        chainRef.current = 0;
+        const last = epRef.current === 14;
+        // 対戦の頭に、相手が登場する(毎回)。最後の話(編集長)だけ長い
+        if (pack && !DEEP && rivalRef.current && !tutorRef.current) { setVs(last ? 4 : 0); playSfx('strike'); window.setTimeout(() => setVs(null), last ? 3400 : 2300); }
+        if (pack && floor && STORY_BANTER.length && !DEEP && !epRef.current) {
+            const own = STORY_BANTER.findIndex(x => x.w === rivalRef.current);   // 相手本人のひとことがあれば、それ
+            const n = own >= 0 ? own : (floor * 7) % STORY_BANTER.length;
+            window.setTimeout(() => setBanter(n), 2700);
+            window.setTimeout(() => setBanter(null), 8200);
         }
         forcedArena.current = boss !== null ? CHAPTERS[boss].arena : null;
         const seed = Math.floor(Math.random() * 1e9);
@@ -1820,8 +1828,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
                     updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
                     sfx('strike'); sfx('win');
+                    chainRef.current += 1;
+                    setSlash({ word: spec.word || '', chain: chainRef.current, k: Date.now() });
+                    window.setTimeout(() => setSlash(null), 1300);
                     await sleep(spec.after ? 2400 : 1300);
-                } else { sfx('end'); await sleep(1900); }
+                } else { chainRef.current = 0; sfx('end'); await sleep(1900); }
                 setParry(null);
             } else if (canParry) {
                 const all = choicesFor(spec, poolRef.current!);
@@ -3099,6 +3110,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit', visibility: portrait ? 'hidden' : undefined }}>
                     <div>{b.turn} <b style={{ color: '#fff' }}>{g.turn}</b></div>
                     <div><b style={{ color: '#fff' }}>{record.win}</b> {b.win} · <b style={{ color: '#fff' }}>{record.lose}</b> {b.lose}</div>
+                    {pack && pool && (() => { const n = pool.filter(c => inHall(prog, c.id)).length; return <div data-threads style={{ color: '#F6C85F' }}>{lang === 'ja' ? '糸' : 'Threads'} <b key={n} style={{ color: '#fff', display: 'inline-block', animation: 'duel-crest .5s cubic-bezier(.2,1.6,.4,1) both' }}>{n}</b> / {pool.length}</div>; })()}
                 </Plaque>
             </div>
 
@@ -3470,6 +3482,20 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 );
             })()}
 
+            {/* 一撃: 知っている言葉を、金の線で斬る。続けて当てると数が上がる */}
+            {slash && (
+                <div key={slash.k} data-act="slash" style={{ position: 'absolute', inset: 0, zIndex: 80, pointerEvents: 'none', overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 42%, rgba(255,246,200,0.55), rgba(255,246,200,0) 60%)', animation: 'duel-cine-flash .7s ease-out forwards' }} />
+                    <div style={{ position: 'absolute', left: '-20%', top: '42%', width: '140%', height: 6, transform: 'rotate(-14deg)', transformOrigin: '50% 50%' }}>
+                        <div style={{ width: '100%', height: '100%', background: 'linear-gradient(90deg, transparent, #FFF6C8 20%, #F6C85F 50%, #FFF6C8 80%, transparent)', boxShadow: '0 0 26px 8px rgba(246,200,95,0.9)', transformOrigin: '0 50%', animation: 'duel-slash-line .32s cubic-bezier(.3,0,.1,1) both' }} />
+                    </div>
+                    <div style={{ position: 'absolute', left: 0, right: 0, top: '30%', textAlign: 'center', animation: 'duel-slash-text 1.3s ease-out both' }}>
+                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.13, 86)), lineHeight: 1, color: '#FFF6C8', textShadow: '0 5px 0 #5B0F1F, 0 0 34px rgba(246,200,95,0.95)' }}>{lang === 'ja' ? '一撃' : 'ONE HIT'}</div>
+                        <div style={{ marginTop: 6, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.06, 34)), color: '#fff', textDecoration: 'line-through', textDecorationColor: '#F6C85F', textShadow: '0 2px 8px #000' }}>{slash.word}</div>
+                        {slash.chain >= 2 && <div style={{ marginTop: 6, fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.08, 46)), color: '#F6C85F', textShadow: '0 3px 0 #2A1F08, 0 0 20px rgba(246,200,95,0.8)' }}>{slash.chain}{lang === 'ja' ? ' 連' : ' IN A ROW'}</div>}
+                    </div>
+                </div>
+            )}
             {comboOn && pool && (
                 <Combo pool={pool} prog={prog} onClose={() => { setComboOn(false); settleDeck(); }}
                     onKnow={c => updateProg(pr => ({ ...pr, words: { ...pr.words, [c.id]: { seen: 1, ok: ['c1'], miss: 0 } } }))}
@@ -3652,21 +3678,21 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             )}
             {/* ボス戦の始まり: 対決の画面 */}
             {vs !== null && (
-                <div data-act="vs" style={{ position: 'absolute', inset: 0, zIndex: 95, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 50%, rgba(40,8,20,0.94), rgba(5,4,10,0.98))', pointerEvents: 'none', animation: 'duel-vs-out 3.4s ease forwards' }}>
+                <div data-act="vs" style={{ position: 'absolute', inset: 0, zIndex: 95, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 50%, rgba(40,8,20,0.94), rgba(5,4,10,0.98))', pointerEvents: 'none', animation: `duel-vs-out ${vs === 4 ? 3.4 : 2.3}s ease forwards` }}>
                     <div style={{ position: 'absolute', left: '-6%', top: 0, bottom: 0, width: '54%', overflow: 'hidden', borderRight: '4px solid #F6C85F', animation: 'duel-vs-l .55s cubic-bezier(.2,.8,.2,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src="/duel/story/you.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
                     </div>
                     <div style={{ position: 'absolute', right: '-6%', top: 0, bottom: 0, width: '54%', overflow: 'hidden', borderLeft: '4px solid #E11D48', animation: 'duel-vs-r .55s cubic-bezier(.2,.8,.2,1) .12s both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/duel/story/boss.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
+                        <img src={`/duel/story/${rivalRef.current || 'boss'}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
                     </div>
                     <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
                         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.2, SH * 0.3)), lineHeight: 1, color: '#FFF6C8', textShadow: '0 6px 0 #5B0F1F, 0 0 40px rgba(246,200,95,0.9)', animation: 'duel-vs-mid .6s cubic-bezier(.2,1.4,.4,1) .45s both' }}>VS</div>
                     </div>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: '9%', textAlign: 'center', animation: 'duel-cine-line .8s ease .9s both' }}>
-                        <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF' }}>{lang === 'ja' ? '最後の依頼' : 'THE LAST JOB'}</div>
-                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.07, 54)), letterSpacing: 6, color: '#fff', textShadow: '0 4px 0 rgba(0,0,0,0.7), 0 0 26px rgba(225,29,72,0.8)' }}>{lang === 'ja' ? '編集長' : 'THE EDITOR'}</div>
+                        <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF' }}>{vs === 4 ? (lang === 'ja' ? '最後の依頼' : 'THE LAST JOB') : epRef.current ? (lang === 'ja' ? `第${epRef.current}話` : `EPISODE ${epRef.current}`) : (lang === 'ja' ? `依頼 ${ladderRef.current || 1}件目` : `JOB ${ladderRef.current || 1}`)}</div>
+                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.07, 54)), letterSpacing: 6, color: '#fff', textShadow: '0 4px 0 rgba(0,0,0,0.7), 0 0 26px rgba(225,29,72,0.8)' }}>{(rivalRef.current && STORY_CAST[rivalRef.current]?.ja) || (lang === 'ja' ? '編集長' : 'THE EDITOR')}</div>
                     </div>
                 </div>
             )}
