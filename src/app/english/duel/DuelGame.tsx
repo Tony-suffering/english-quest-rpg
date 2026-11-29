@@ -20,9 +20,10 @@ import StoryScene, { type StoryData, type StoryCast } from './StoryScene';   // 
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec,
-    canEvolve, canRead5, withReading,
+    canEvolve, canRead5, withReading, FX_NAME, FX_TEXT,
     type Action, type CardSpec, type Game, type PoolCard, type Side, type WordPack,
 } from '@/lib/duel';
+import { CLASSES, classById, seatDeck, type ClassId } from '@/lib/duel-classes';
 import { DocToken, Part5Rite, Part6Rite, Part7Reader, ReadingReport, makePicker, saveReadLog, useBank, type P5, type P6, type P7, type ReadLog } from './ReadingPanels';
 
 const GOLD = '#D4AF37';
@@ -218,6 +219,7 @@ let THUMB: Record<string, string> = {};
 /** データ節約(モバイル回線では最初から入。曲を流さず、絵はいつも小さい版) */
 let LITE = false;
 const LITE_KEY = 'duel:lite:v1';
+const CLASS_KEY = 'duel:class:v1';   // 型の対戦で最後に選んだ型
 /** 大きく見せる絵か。カードの見た目の幅 × 画面の密度が、小さい版(幅 360px)を超えるときだけ元の絵を使う */
 const wantBig = (cssW: number) => !LITE && typeof window !== 'undefined' && cssW * (window.devicePixelRatio || 1) > 420;
 /** 絵の URL。小さい版があればそれ(big のときは元の絵) */
@@ -435,6 +437,11 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                                     <b style={{ letterSpacing: 1, color: c1 }}>{abilityName(spec.ability)}</b> {LANG === 'ja' ? ABILITY_JA[spec.ability] : ABILITY_TEXT[spec.ability]}
                                 </div>
                             )}
+                            {spec.fx && (
+                                <div style={{ marginTop: 3, fontSize: 9, lineHeight: 1.3, color: 'rgba(255,242,168,0.92)', textShadow: '0 1px 2px #000' }}>
+                                    <b style={{ letterSpacing: 1, color: c1 }}>{FX_NAME[spec.fx.kind][LANG === 'ja' ? 0 : 1]}</b> {FX_TEXT[spec.fx.kind](spec.fx.n ?? 1)[LANG === 'ja' ? 0 : 1]}
+                                </div>
+                            )}
                         </div>
                         {/* 上: コスト … 属性と枠 */}
                         <div style={{ position: 'absolute', right: 6, top: 7, display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -488,8 +495,8 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%)' }} />
                 {spec.ability === 'WARD' && <div style={{ position: 'absolute', inset: 0, borderRadius: shape, boxShadow: 'inset 0 0 0 3px rgba(255,255,255,0.9), inset 0 0 18px 6px rgba(96,165,250,0.95)' }} />}
             </div>
-            {spec.ability !== 'NONE' && (
-                <div style={{ position: 'absolute', left: '50%', top: -Math.round(w * 0.07), transform: 'translateX(-50%)', fontSize: Math.max(8, w * 0.1), fontWeight: 900, letterSpacing: 1, color: '#fff', background: `linear-gradient(180deg, ${c1}, ${c2})`, border: '1.5px solid #fff', borderRadius: 999, padding: '0 7px', lineHeight: 1.5, whiteSpace: 'nowrap', boxShadow: '0 2px 5px rgba(0,0,0,0.45)' }}>{abilityName(spec.ability)}</div>
+            {(spec.ability !== 'NONE' || spec.fx) && (
+                <div style={{ position: 'absolute', left: '50%', top: -Math.round(w * 0.07), transform: 'translateX(-50%)', fontSize: Math.max(8, w * 0.1), fontWeight: 900, letterSpacing: 1, color: '#fff', background: `linear-gradient(180deg, ${c1}, ${c2})`, border: '1.5px solid #fff', borderRadius: 999, padding: '0 7px', lineHeight: 1.5, whiteSpace: 'nowrap', boxShadow: '0 2px 5px rgba(0,0,0,0.45)' }}>{[spec.ability !== 'NONE' ? abilityName(spec.ability) : '', spec.fx ? FX_NAME[spec.fx.kind][LANG === 'ja' ? 0 : 1] : ''].filter(Boolean).join(' · ')}</div>
             )}
             <div style={{ position: 'absolute', left: -gem * 0.28, bottom: -gem * 0.22 }}><Gem value={atk} color={['#93C5FD', '#1D4ED8']} size={gem} tint={atk > spec.atk ? '#BBF7D0' : undefined} /></div>
             <div style={{ position: 'absolute', right: -gem * 0.28, bottom: -gem * 0.22 }}><Gem value={hp} color={['#FCA5A5', '#B91C1C']} size={gem} tint={hp < spec.hp ? '#FECACA' : undefined} /></div>
@@ -1061,7 +1068,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 10, color: '#F6C85F', order: -3 }}>TONIO LAB</div>
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontSize: 'clamp(40px, 9vw, 104px)', lineHeight: 1, letterSpacing: 4, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', order: -2 }}>WORD DUEL</div>
-                    <div style={{ fontFamily: serif, fontSize: 'clamp(15px, 2.4vw, 24px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', order: -1, marginBottom: 10 }}>{J('ボツの街', 'THE TOWN OF CUT PAGES')}</div>
+                    <div style={{ fontFamily: serif, fontSize: 'clamp(15px, 2.4vw, 24px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', order: -1, marginBottom: 10 }}>{J('', '')}</div>
                     <div data-act="opening-begin" style={{ fontFamily: serif, fontSize: 'clamp(18px, 3vw, 26px)', fontWeight: 700, letterSpacing: 4, color: '#FFFDF2', textShadow: '0 2px 8px #000' }}>{J('画面を押して、はじめる', 'Press to begin')}</div>
                     <div style={{ fontSize: 13, letterSpacing: 2, color: 'rgba(255,255,255,0.6)' }}>{J('音が出ます。イヤホンがおすすめです。', 'Sound on. Headphones recommended.')}</div>
                 </div>
@@ -1103,7 +1110,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                         {'WORD DUEL'.split('').map((ch, i) => <span key={i} style={{ display: 'inline-block', minWidth: ch === ' ' ? '0.3em' : undefined, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', animation: `duel-letter .8s cubic-bezier(.2,1.3,.3,1) ${0.5 + i * 0.09}s both` }}>{ch}</span>)}
                     </div>
                     <div style={{ width: 'min(520px, 70vw)', height: 2, marginTop: 14, background: 'linear-gradient(90deg, transparent, #FFF6C8, transparent)', boxShadow: '0 0 14px rgba(246,200,95,0.9)', animation: 'duel-line .9s ease-out 1.5s both' }} />
-                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('ボツの街', 'THE TOWN OF CUT PAGES')}</div>
+                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('', '')}</div>
                     <button data-act="opening-enter" onClick={leave} style={{ marginTop: 34, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, letterSpacing: 4, borderRadius: 12, padding: '14px 46px', cursor: 'pointer', boxShadow: '0 10px 26px rgba(0,0,0,0.6), 0 0 26px rgba(246,200,95,0.6)', animation: 'duel-cine-line 1s ease 2.8s both' }}>{J('塔に入る', 'Enter the tower')}</button>
                 </div>
             )}
@@ -1250,6 +1257,65 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
 }
 
 /** 意味の4択。対戦のあとの確認テストと、最初のテストで使う */
+/** 仕分け。札を1枚ずつ見せて「知ってる / 知らない」を自分で決める。知ってる言葉はその場で糸に、知らない言葉は鞄(デッキ)に入る。鞄が20枚になったら終わり。
+ *  やさしい帯から始めて、6枚のうち5枚を知っていたら、ひとつ上の帯に上がる(知っている言葉ばかりを延々と見せない) */
+function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progress; onDone: (known: string[], unknown: string[]) => void; onClose: () => void }) {
+    const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
+    const need = Math.max(0, DECK_SIZE - pool.filter(c => prog.words[c.id] && !owned(prog, c.id)).length) || DECK_SIZE;
+    const [known, setKnown] = useState<string[]>([]);
+    const [unknown, setUnknown] = useState<string[]>([]);
+    const [band, setBand] = useState(0);
+    const [recent, setRecent] = useState<boolean[]>([]);
+    const [shown, setShown] = useState<null | boolean>(null);   // 答えたあと、意味を見せているあいだ
+    const used = useMemo(() => new Set([...known, ...unknown]), [known, unknown]);
+    const cur = useMemo(() => {
+        const fresh = pool.filter(c => !prog.words[c.id] && !used.has(c.id));
+        for (let b = band; b < BANDS.length; b++) { const hit = fresh.filter(c => BANDS.indexOf(c.band || 500) === b); if (hit.length) return hit[Math.floor(Math.random() * hit.length)]; }
+        return fresh[0] || null;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [known.length, unknown.length, band]);
+    useEffect(() => { if (cur) speakWord(cur, 200); }, [cur]);
+    useEffect(() => { if (!cur || unknown.length >= need) onDone(known, unknown); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cur, unknown.length]);
+    if (!cur || unknown.length >= need) return null;
+    const answer = (ok: boolean) => {
+        if (shown !== null) return;
+        setShown(ok); playSfx(ok ? 'heal' : 'select');
+        window.setTimeout(() => {
+            const r = [...recent, ok].slice(-6);
+            if (ok) setKnown(x => [...x, cur.id]); else setUnknown(x => [...x, cur.id]);
+            if (r.length >= 6 && r.filter(Boolean).length >= 5 && band < BANDS.length - 1) { setBand(band + 1); setRecent([]); } else setRecent(r);
+            setShown(null);
+        }, ok ? 650 : 1500);
+    };
+    const cw = Math.round(Math.min(230, window.innerHeight * 0.36 * CW / CH));
+    return (
+        <div data-sorter style={{ position: 'absolute', inset: 0, zIndex: 90, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.5), rgba(8,6,2,0.97) 62%)', overflowY: 'auto', color: '#fff' }}>
+            <div style={{ maxWidth: 560, margin: '0 auto', padding: '16px 16px 40px', textAlign: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('仕分け', 'Sorting')}</div>
+                    <button onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid #D4AF37', background: 'transparent', color: '#FFF2A8', fontWeight: 800, fontSize: 12, borderRadius: 8, padding: '5px 12px', cursor: 'pointer' }}>{J('やめる', 'Quit')}</button>
+                </div>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 10, fontSize: 14, fontWeight: 900 }}>
+                    <span style={{ color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '2px 14px' }}>{J(`糸 +${known.length}`, `+${known.length} threads`)}</span>
+                    <span style={{ color: '#fff', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, padding: '2px 14px' }}>{J(`鞄 ${unknown.length} / ${need}`, `Bag ${unknown.length} / ${need}`)}</span>
+                </div>
+                <div key={cur.id} style={{ display: 'inline-block', marginTop: 18, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
+                    <Card spec={{ ...cur, ja: shown === null ? '？？？' : cur.ja }} w={cw} noCost />
+                </div>
+                <div style={{ marginTop: 12, minHeight: 66, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
+                    {cur.text}
+                    {shown === false && <div style={{ marginTop: 4, fontFamily: 'inherit', fontStyle: 'normal', fontSize: 14, color: '#FDE68A' }}>{cur.ja} — {cur.lineJa}</div>}
+                </div>
+                <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 12 }}>
+                    <button data-act="sort-know" onClick={() => answer(true)} style={{ flex: 1, maxWidth: 250, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知ってる', 'I know it')}<div style={{ fontSize: 11, fontWeight: 800, marginTop: 2 }}>{J('糸にする', 'Make it a thread')}</div></button>
+                    <button data-act="sort-dont" onClick={() => answer(false)} style={{ flex: 1, maxWidth: 250, border: '2px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知らない', 'I do not')}<div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: 'rgba(255,255,255,0.75)' }}>{J('鞄に入れる', 'Into the bag')}</div></button>
+                </div>
+                <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.7, color: 'rgba(255,255,255,0.7)' }}>{J('知っている言葉は、その場で糸になる。知らない言葉が20枚たまったら、それがあなたのデッキになる。', 'Words you know become threads at once. When 20 words you do not know are in the bag, they become your deck.')}</div>
+            </div>
+        </div>
+    );
+}
+
 function Quiz({ title, sub, cards, pool, onDone, onClose, skip }: { title: string; sub: string; cards: CardSpec[]; pool: CardSpec[]; onDone: (res: Record<string, boolean>) => void; onClose: () => void; skip?: boolean }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const qs = useMemo(() => cards.map(c => {
@@ -1374,7 +1440,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [lang, setLang] = useState<'ja' | 'en'>('ja');
     const [mounted, setMounted] = useState(false);   // 画面全体を覆う部品は body に出すので、ブラウザで開いてから描く
     useEffect(() => setMounted(true), []);
-    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening'>('home');
+    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'classes'>('home');
+    // 型の対戦(src/lib/duel-classes.ts)。いまの対戦の自分と相手の型。null なら今までどおりの対戦
+    const classRef = useRef<{ mine: ClassId; rival: ClassId } | null>(null);
+    const [match, setMatch] = useState<{ mine: ClassId; rival: ClassId } | null>(null);
     LANG = lang;
     DEEP = pack?.id === 'c2';
     HALL_NEED = 3;   // 進化は3段。3段目で殿堂に入って、糸になる
@@ -1536,8 +1605,17 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     };
 
     /** 対戦する。単語パックでは、塔のいまの階に挑む(20階ごとはその章のボス) */
+    /** 型を選んで対戦する。相手の型は、自分とちがう型からくじで */
+    const startClass = (id: ClassId) => {
+        const others = CLASSES.filter(c => c.id !== id);
+        classRef.current = { mine: id, rival: others[Math.floor(Math.random() * others.length)].id };
+        save(CLASS_KEY, id);
+        setView('home');
+        begin(null);
+    };
     const start = () => {
         if (!pack) { begin(null); return; }
+        if (!DEEP && !prog.placed) { openSort(); return; }   // 最初の仕分けがまだなら、先にそれ
         const f = floorOf(prog);
         const threads = (poolRef.current || []).filter(c => inHall(prog, c.id)).length;
         const st = DEEP ? { pre: null, ep: null } : storyState(threads);   // 裏版に物語は無い
@@ -1556,8 +1634,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const storyEl = storyQ[0] ? <StoryScene key={storyQ[0].id} scene={storyQ[0]} cast={STORY_CAST} lang={lang} onDone={closeStory} sound={sound} n={(poolRef.current || []).filter(c => inHall(prog, c.id)).length} /> : null;
     /** 仕分け: まだ触っていない札を20枚、次々に見せる。知っていて意味を当てた言葉は、その場で糸になる。知らない言葉はデッキの候補に回る */
     const openSort = () => {
-        const fresh = (poolRef.current || []).filter(c => !prog.words[c.id]).map(c => ({ c, k: BANDS.indexOf(c.band || 500) * 10 + Math.random() * 14 })).sort((a, b) => a.k - b.k).slice(0, 20).map(x => x.c);
-        setSortDone(null); setSortCards(fresh); setView('test');
+        setSortDone(null); setSortCards([]);
+        const ep0 = STORY_SCENES.find(sc => sc.id === 'ep0');
+        if (ep0 && !DEEP && !load<string[]>(STORY_SEEN_KEY, []).includes('ep0')) { storyAfter.current = () => setView('test'); setStoryQ([ep0]); } else setView('test');
     };
     /** 試練のあと: 迎えると決めた言葉をデッキに入れ、残りの空きを埋める */
     const settleDeck = () => {
@@ -1590,6 +1669,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const ids = new Set(deck.map(c => c.id));
             rival = autoDeck(shuffle(pool.filter(c => !ids.has(c.id)), makeRng(seed)).slice(0, 70));
         }
+        // 型の対戦: カードの数値は捨てて、選んだ型の20の枠に座らせる(相手も別の型で同じように)
+        const cm = !pack && !reading ? classRef.current : null;
+        if (cm) {
+            const rng = makeRng(seed + 11);
+            deck = seatDeck(deck, classById(cm.mine), rng);
+            rival = seatDeck(rival, classById(cm.rival), rng);
+        }
+        setMatch(cm);
         let g = newGame(deck, rival, seed);
         if (reading && bank) {
             // 読解モード: この対戦で相手が置く文書を、先に8枚決めておく(足りなくなることはまず無い)
@@ -1658,16 +1745,37 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             }
             if (soundRef.current) speakLine(spec.text, spec.id);
             const hold = Math.min(2600, 1100 + spec.text.split(' ').length * 95);
-            const canParry = p === 1 && !!spec.word && !tutorRef.current && !netRef.current && !!poolRef.current && (poolRef.current.length >= 12) && parryTurn.current !== g.turn;   // 相手の番につき1回だけ(毎回だと間延びする)
+            // 本人(2026-11-29)「相手がカードを出すたびに、知ってるか知らないかを選択すれば、自動的に殿堂入りできる。そしたら敵は二度と出さない。雑魚(簡単な英語)はクリックで一撃で倒す」。
+            // 表(単語パック): 毎回たずねる。知ってる → その札は一撃で倒れて、その場で殿堂に入る(糸が1本)。知らない → 意味を見せて、札は場に残る。
+            // 裏版: 前のまま、定義の4択(相手の番に1回)。
+            const know = p === 1 && !!spec.word && !DEEP && !tutorRef.current && !netRef.current && !!poolRef.current;
+            const canParry = !know && p === 1 && !!spec.word && !tutorRef.current && !netRef.current && !!poolRef.current && (poolRef.current.length >= 12) && parryTurn.current !== g.turn;
             if (canParry) parryTurn.current = g.turn;
-            setReveal({ id, spec, side: p, ms: (canParry ? (DEEP ? 8400 : 4600) : hold) + 300 });
-            if (canParry) {
-                const all = choicesFor(spec, poolRef.current!);
-                const choices = DEEP ? all : [...all.filter(x => x !== spec.ja).slice(0, 2), spec.ja as string].map(x => ({ x, r: Math.random() })).sort((u, v) => u.r - v.r).map(u => u.x);   // 裏版は4つ全部
+            setReveal({ id, spec: know ? { ...spec, ja: '？？？', lineJa: '' } : spec, side: p, ms: (know ? 60000 : canParry ? 8400 : hold) + 300 });
+            if (know) {
                 const got = await new Promise<boolean>(res => {
-                    const tm = window.setTimeout(() => res(false), DEEP ? 8000 : 4200);
+                    const tm = window.setTimeout(() => res(false), 45000);
                     parryRes.current = ok => { window.clearTimeout(tm); res(ok); };
-                    setParry({ id, spec, choices });
+                    setParry({ id, spec, choices: [] });
+                });
+                parryRes.current = null;
+                setReveal({ id, spec, side: p, ms: 4000 });
+                setParry(x => x && { ...x, done: got });
+                if (got) {
+                    const f = next.sides[1].field;
+                    const k = f.findIndex(u => u.card.id === spec.id);
+                    if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
+                    updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
+                    sfx('strike'); sfx('win');
+                    await sleep(spec.after ? 2400 : 1300);
+                } else { sfx('end'); await sleep(1900); }
+                setParry(null);
+            } else if (canParry) {
+                const all = choicesFor(spec, poolRef.current!);
+                const got = await new Promise<boolean>(res => {
+                    const tm = window.setTimeout(() => res(false), 8000);
+                    parryRes.current = ok => { window.clearTimeout(tm); res(ok); };
+                    setParry({ id, spec, choices: all });
                 });
                 parryRes.current = null;
                 setParry(x => x && { ...x, done: got });
@@ -1751,6 +1859,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 const at = center(`[data-u="${u.uid}"]`);
                 if (!at) continue;
                 if (after && after.hp < u.hp) { newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: `-${u.hp - after.hp}`, color: '#EF4444' }); newHits.push(`u${u.uid}`); }
+                // 号令・成長・背水で強くなった
+                else if (after && (after.atk > u.atk || after.hp > u.hp) && a.type !== 'evolve') newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: `+${after.atk - u.atk}/+${after.hp - u.hp}`, color: '#D4AF37' });
                 if (!after) {
                     newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: lost > 0 ? `-${lost}` : 'KO', color: '#EF4444' });
                     newGhosts.push({ id: fxId.current++, x: at.x, y: at.y, w: at.w, spec: u.card });
@@ -1806,6 +1916,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     /** チュートリアルを始める(決まった山で、案内のとおりに自分で押していく) */
     const startTutor = () => {
         if (!pool || pool.length < 12) return;
+        classRef.current = null; setMatch(null);   // チュートリアルのあとの「さっそく対戦」は、いつもの対戦
         demoToken.current++;
         demoOn.current = true;                       // 相手の手は台本が動かす
         const g0 = tutorGame(pool);
@@ -2158,7 +2269,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,242,168,0.25)', borderRadius: 12 };
         const menu: { key: string; icon: string; title: string; sub: string; on: () => void; main?: boolean; off?: boolean }[] = [
             ...(resume ? [{ key: 'resume', icon: 'M8 5v14l11-7z', title: lang === 'ja' ? '対戦の続きに戻る' : 'Resume match', sub: lang === 'ja' ? `友だちとの対戦が途中のまま(部屋 ${resume.code})` : `Your match with a friend is unfinished (room ${resume.code})`, on: resume.go }] : []),
-            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら振り返りで、覚えた言葉を進化させる。3段目で糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: start, main: true, off: !ready },
+            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら振り返りで、覚えた言葉を進化させる。3段目で糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: () => { classRef.current = null; start(); }, main: true, off: !ready },
+            ...(pack || reading ? [] : [{ key: 'classes', icon: 'M12 2l8 4v6c0 5-3.5 8.700-8 10-4.500-1.300-8-5-8-10V6zm0 4l-4 2v4c0 2.800 1.700 5 4 6 2.300-1 4-3.200 4-6V8z', title: lang === 'ja' ? '五つの型で戦う' : 'Five Paths', sub: lang === 'ja' ? '疾風・竜脈・城壁・軍勢・背水。型を選ぶと、あなたのカードがその型の20の枠に座る' : 'Storm, Dragon, Bastion, Legion, Last Stand. Your cards take the 20 places of the path you choose', on: () => setView('classes'), off: !ready }]),
             ...(pack ? [] : [{ key: 'world', icon: 'M12 2l2.4 5.6L20 9l-4.2 3.9L17 19l-5-3-5 3 1.2-6.1L4 9l5.6-1.4z', title: t.walk, sub: t.walkSub, on: () => { window.location.href = '/english/duel/world'; } }]),
             { key: 'online', icon: 'M9 12a4 4 0 0 1 4-4h3a4 4 0 0 1 0 8h-1v-2h1a2 2 0 0 0 0-4h-3a2 2 0 0 0-2 2zm6 0a4 4 0 0 1-4 4H8a4 4 0 0 1 0-8h1v2H8a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2z', title: t.online, sub: t.onlineSub, on: createRoom, off: !ready || !!pack },
             { key: 'demo', icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zm16 0h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z', title: t.how, sub: t.howSub, on: startTutor, off: !pool || pool.length < 12 },
@@ -2184,6 +2296,71 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             </div>,
             document.body,
         );
+
+        // ── 五つの型を選ぶ(src/lib/duel-classes.ts)。カードに数値は無く、選んだ型の20の枠に座る ──
+        if (view === 'classes') {
+            const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
+            const last = load<string | null>(CLASS_KEY, null);
+            return shell(
+                <>
+                    <div style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: 'linear-gradient(180deg, rgba(14,10,4,0.96), rgba(14,10,4,0.75))', borderBottom: '1px solid rgba(212,175,55,0.5)' }}>
+                        <button data-act="back" onClick={() => setView('home')} style={{ ...plate, color: '#FFF2A8', fontWeight: 900, fontSize: 13, padding: '7px 16px', cursor: 'pointer' }}>‹ {t.back}</button>
+                        <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 20, letterSpacing: 2, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('五つの型', 'FIVE PATHS')}</div>
+                        <div style={{ marginLeft: 'auto' }}>{langBtn}</div>
+                    </div>
+                    <div style={{ maxWidth: 1240, margin: '0 auto', padding: narrow ? '16px 14px 50px' : '26px 22px 60px' }}>
+                        <div style={{ textAlign: 'center', marginBottom: 22 }}>
+                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', marginBottom: 8 }}>{J('型を選ぶ', 'CHOOSE YOUR PATH')}</div>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 30 : 44, lineHeight: 1.15, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.55)) drop-shadow(0 0 18px rgba(246,200,95,0.5))' }}>{J('同じカードでも、型が変われば役が変わる', 'Same cards, different roles')}</div>
+                            <div style={{ maxWidth: 640, margin: '10px auto 0', fontSize: 14, lineHeight: 1.75, color: 'rgba(255,253,242,0.85)' }}>{J('カードに数値は無い。強さ・能力・効果は、型が持つ20の枠が決める。あなたのカードは、対戦のたびに選んだ型の枠へくじで座る。相手はほかの4つの型のどれか。', 'Cards carry no numbers. Each path has twenty places that decide cost, power and effects. Every duel, your cards are dealt into the places of the path you choose. The rival walks one of the other four.')}</div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: narrow ? '1fr' : scr.w < 1100 ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)', gap: 14 }}>
+                            {CLASSES.map((c, i) => {
+                                const curve = Array.from({ length: 10 }, (_, k) => c.slots.filter(s => s[0] === k + 1).length);
+                                const top = Math.max(...curve);
+                                const marks = new Map<string, number>();
+                                c.slots.forEach(s => { if (s[4]) { const k = FX_NAME[s[4].kind][lang === 'ja' ? 0 : 1]; marks.set(k, (marks.get(k) || 0) + 1); } if (s[3] !== 'NONE') { const k = abilityName(s[3]); marks.set(k, (marks.get(k) || 0) + 1); } });
+                                const chips = [...marks.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+                                const chosen = last === c.id;
+                                return (
+                                    <div key={c.id} data-class={c.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10, padding: '18px 16px 16px', borderRadius: 12, overflow: 'hidden',
+                                        background: `linear-gradient(180deg, ${c.color[1]}55 0%, rgba(20,14,4,0.94) 38%, rgba(12,8,2,0.97) 100%)`, border: `1.5px solid ${chosen ? '#FFF2A8' : c.color[0]}`,
+                                        boxShadow: `0 14px 34px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,242,168,0.15), 0 0 ${chosen ? 30 : 16}px ${c.color[0]}${chosen ? '99' : '44'}`, animation: `duel-fadeup .5s ease-out ${0.05 + i * 0.07}s both` }}>
+                                        {/* 型の紋章 */}
+                                        <div style={{ position: 'relative', height: 92, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <div style={{ position: 'absolute', width: 120, height: 120, borderRadius: '50%', background: `radial-gradient(circle, ${c.color[0]}66 0%, transparent 65%)`, animation: 'duel-breathe 3.2s ease-in-out infinite' }} />
+                                            <div style={{ position: 'relative', width: 74, height: 74, transform: 'rotate(45deg)', borderRadius: 10, border: '2px solid #FFF2A8', background: `radial-gradient(circle at 35% 30%, #fff 0%, ${c.color[0]} 35%, ${c.color[1]} 100%)`, boxShadow: `0 0 22px ${c.color[0]}, 0 8px 16px rgba(0,0,0,0.6)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <div style={{ transform: 'rotate(-45deg)' }}><Sigil el={c.element} size={38} color="#fff" /></div>
+                                            </div>
+                                        </div>
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 4, color: c.color[0] }}>{c.name[1]}</div>
+                                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 34, lineHeight: 1.1, color: '#FFF6C8', textShadow: `0 2px 0 rgba(0,0,0,0.6), 0 0 16px ${c.color[0]}` }}>{c.name[lang === 'ja' ? 0 : 1]}</div>
+                                            <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: c.color[0] }}>{c.tag[lang === 'ja' ? 0 : 1]}</div>
+                                        </div>
+                                        {/* コストの山(20の枠の内訳) */}
+                                        <div>
+                                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 46, padding: '0 2px', borderBottom: '1px solid rgba(212,175,55,0.5)' }}>
+                                                {curve.map((v, k) => <div key={k} title={`${J('コスト', 'Cost')} ${k + 1}: ${v}`} style={{ flex: 1, height: v ? `${Math.max(10, (v / top) * 100)}%` : 2, borderRadius: '3px 3px 0 0', background: v ? `linear-gradient(180deg, ${c.color[0]}, ${c.color[1]})` : 'rgba(255,255,255,0.12)' }} />)}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: 3, padding: '0 2px', marginTop: 2 }}>{curve.map((_, k) => <div key={k} style={{ flex: 1, textAlign: 'center', fontSize: 9, fontWeight: 800, color: 'rgba(255,242,168,0.6)' }}>{k + 1}</div>)}</div>
+                                        </div>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
+                                            {chips.map(([k, v]) => <span key={k} style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: c.color[0], borderRadius: 4, padding: '1px 7px' }}>{k} ×{v}</span>)}
+                                        </div>
+                                        <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.7, color: 'rgba(255,253,242,0.82)' }}>{c.plan[lang === 'ja' ? 0 : 1]}</div>
+                                        <button data-act={`class-${c.id}`} disabled={!ready} onClick={() => startClass(c.id)} className="duel-menu" style={{ border: '2px solid #FFF6C8', borderRadius: 8, padding: '11px 0', cursor: ready ? 'pointer' : 'default', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 16, letterSpacing: 1,
+                                            background: `linear-gradient(180deg, #FFF2A8 0%, ${c.color[0]} 45%, ${c.color[1]} 100%)`, color: '#1C1407', boxShadow: `0 8px 18px rgba(0,0,0,0.5), 0 0 16px ${c.color[0]}88` }}>{J('この型で戦う', 'Walk this path')}</button>
+                                        {chosen && <div style={{ position: 'absolute', top: 10, right: 10, fontSize: 10, fontWeight: 900, letterSpacing: 1, color: '#2A1F08', background: gold, borderRadius: 3, padding: '1px 6px' }}>{J('前回', 'LAST')}</div>}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12, color: 'rgba(255,253,242,0.6)' }}>{J('試作。CPU 同士で全部の組み合わせを1組400戦ずつ戦わせて、どの型も勝率 48〜56% に収めてある。', 'Prototype. Balanced by 400 CPU duels per pairing: every path wins 48-56% overall.')}</div>
+                    </div>
+                </>,
+            );
+        }
 
         // ── カード一覧: 押すと、そのカードが大きく出る ──
         if (view === 'cards') {
@@ -2254,31 +2431,31 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const left = pool.filter(c => !prog.words[c.id]).length;
             return shell(
                 <div style={{ position: 'relative', minHeight: '100%' }}>
-                    {sortCards && sortCards.length > 0 && !sortDone && (
-                        <Quiz skip title={J('仕分け', 'Sorting')} sub={J(`まだ触っていない言葉があと ${left} 枚。知っていて意味を当てた言葉は、その場で糸になる。知らない言葉はデッキに回る。`, `${left} untouched words left. Words you know and get right become threads at once. Words you do not know go to your deck.`)} cards={sortCards} pool={pool} onClose={() => setView('home')}
-                            onDone={res => {
-                                const hall = Object.values(res).filter(Boolean).length;
+                    {!sortDone && left > 0 && (
+                        <Sorter pool={pool} prog={prog} onClose={() => setView('home')}
+                            onDone={(known, unknown) => {
                                 updateProg(pr => {
                                     const words = { ...pr.words };
-                                    for (const [id, ok] of Object.entries(res)) words[id] = ok ? { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 } : { seen: 1, ok: [], miss: 0 };
-                                    const n = { ...pr, words, placed: true };
+                                    for (const id of known) words[id] = { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 };
+                                    for (const id of unknown) words[id] = { seen: 1, ok: [], miss: 0 };
+                                    const n = { ...pr, words, placed: true, deck: [...unknown, ...pr.deck.filter(id => !unknown.includes(id) && !known.includes(id))].slice(0, DECK_SIZE) };
                                     return { ...n, deck: fillDeck(n, pool) };
                                 });
-                                if (hall) playSfx('win');
-                                setSortDone({ hall, deck: Object.keys(res).length - hall });
+                                if (known.length) playSfx('win');
+                                setSortDone({ hall: known.length, deck: unknown.length });
                             }} />
                     )}
-                    {(sortDone || !sortCards || sortCards.length === 0) && (
+                    {(sortDone || left === 0) && (
                         <div data-act="sort-done" style={{ maxWidth: 560, margin: '0 auto', padding: '60px 18px', textAlign: 'center' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('仕分け', 'SORTING')}</div>
                             {sortDone ? (
                                 <>
                                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 7vw, 56px)', color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)' }}>{J(`糸 +${sortDone.hall}`, `+${sortDone.hall} threads`)}</div>
-                                    <div style={{ marginTop: 8, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`知っていた ${sortDone.hall} 語は、そのまま糸になった。知らなかった ${sortDone.deck} 語は、デッキの候補に入った。`, `${sortDone.hall} words you knew became threads. ${sortDone.deck} words went to your deck.`)}</div>
+                                    <div style={{ marginTop: 8, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`知っていた ${sortDone.hall} 語は、そのまま糸になった。知らなかった ${sortDone.deck} 語が、あなたのデッキになった。`, `${sortDone.hall} words you knew became threads. The ${sortDone.deck} you did not know are now your deck.`)}</div>
                                 </>
                             ) : <div style={{ marginTop: 12, fontSize: 17, color: '#FFFDF2' }}>{J('仕分ける言葉は、もう残っていない。', 'There is nothing left to sort.')}</div>}
                             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
-                                {left > 0 && <button data-act="sort-more" onClick={openSort} style={{ ...btn(true), fontSize: 17, padding: '13px 28px' }}>{J('もう20枚、仕分ける', 'Sort 20 more')}</button>}
+                                <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(start, 80); }} style={{ ...btn(true), fontSize: 17, padding: '13px 28px' }}>{J('依頼を受けに行く', 'Go take a job')}</button>
                                 <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 16, padding: '13px 24px' }}>{J('街へ戻る', 'Back to town')}</button>
                             </div>
                         </div>
@@ -2850,6 +3027,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
                     <div>{b.hand} <b style={{ color: '#fff' }}>{foe.hand.length}</b></div>
+                    {match && <div style={{ color: classById(match.rival).color[0], fontFamily: 'Georgia, serif', letterSpacing: 2 }}>{classById(match.rival).name[lang === 'ja' ? 0 : 1]}</div>}
                     {ladderRef.current && <div style={{ color: '#FDA4AF' }}>Lv <b style={{ color: '#fff' }}>{ladderRef.current}</b></div>}
                 </Plaque>
             </div>
@@ -2931,6 +3109,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{me.deck.length}</b></div>
                     <div>{b.hand} <b style={{ color: '#fff' }}>{me.hand.length}</b></div>
+                    {match && <div style={{ color: classById(match.mine).color[0], fontFamily: 'Georgia, serif', letterSpacing: 2 }}>{classById(match.mine).name[lang === 'ja' ? 0 : 1]}</div>}
                     {g.reading && <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{b.evoLeft} {Array.from({ length: 2 }).map((_, i) => <span key={i} style={{ width: 10, height: 10, transform: 'rotate(45deg)', border: '1.5px solid #FFF2A8', background: i < g.reading!.evo[0] ? 'linear-gradient(135deg, #FFF6C8, #D4AF37)' : '#3B2F16', boxShadow: i < g.reading!.evo[0] ? '0 0 6px rgba(246,200,95,0.9)' : undefined }} />)}</div>}
                 </Plaque>
                 <Leader side={0} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
@@ -3209,15 +3388,32 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     }} />
             )}
             {/* 見切り: 相手の言葉の意味を、声をたよりに選ぶ */}
-            {parry && (
+            {parry && parry.choices.length === 0 && (
+                <div data-parry style={{ position: 'absolute', left: '50%', bottom: handPeek + 14, transform: 'translateX(-50%)', zIndex: 72, width: Math.min(SW - 20, 560), textAlign: 'center' }}>
+                    {parry.done === undefined ? (
+                        <>
+                            <div style={{ fontSize: 14, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)' }}>{lang === 'ja' ? 'この言葉、知ってる?' : 'Do you know this word?'}</div>
+                            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 8 }}>
+                                <button data-parry-choice="right" onClick={() => parryRes.current?.(true)} style={{ flex: 1, maxWidth: 250, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '15px 0', cursor: 'pointer', boxShadow: '0 8px 20px rgba(0,0,0,0.6), 0 0 22px rgba(246,200,95,0.6)' }}>{lang === 'ja' ? '知ってる' : 'I know it'}<div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, marginTop: 2 }}>{lang === 'ja' ? '一撃で倒して、糸にする' : 'One hit. It becomes a thread'}</div></button>
+                                <button data-parry-choice="wrong" onClick={() => parryRes.current?.(false)} style={{ flex: 1, maxWidth: 250, border: '2px solid rgba(255,255,255,0.6)', background: 'linear-gradient(180deg, rgba(42,31,8,0.96), rgba(20,14,4,0.98))', color: '#fff', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '15px 0', cursor: 'pointer', boxShadow: '0 8px 20px rgba(0,0,0,0.6)' }}>{lang === 'ja' ? '知らない' : 'I do not'}<div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 2, color: 'rgba(255,255,255,0.75)' }}>{lang === 'ja' ? '意味を見て、戦って覚える' : 'See the meaning and fight it'}</div></button>
+                            </div>
+                        </>
+                    ) : (
+                        <div style={{ display: 'inline-block', maxWidth: '100%', background: 'rgba(8,6,2,0.9)', border: `2px solid ${parry.done ? '#F6C85F' : 'rgba(255,255,255,0.6)'}`, borderRadius: 14, padding: '8px 20px', animation: 'duel-win .3s ease-out both' }}>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, letterSpacing: 2, color: parry.done ? '#FFF6C8' : '#fff' }}>{parry.done ? (lang === 'ja' ? '糸 +1' : '+1 thread') : parry.spec.word}<span style={{ fontSize: 16, marginLeft: 10, color: parry.done ? '#F6C85F' : '#FDE68A' }}>{parry.done ? parry.spec.word : ''} = {parry.spec.ja}</span></div>
+                            {parry.done && parry.spec.after && <div style={{ marginTop: 2, fontSize: 14, fontWeight: 700, lineHeight: 1.6, color: '#FFFDF2' }}>{parry.spec.after}</div>}
+                        </div>
+                    )}
+                </div>
+            )}
+            {parry && parry.choices.length > 0 && (
                 <div data-parry style={{ position: 'absolute', left: '50%', bottom: handPeek + 14, transform: 'translateX(-50%)', zIndex: 72, width: Math.min(SW - 20, 640), textAlign: 'center' }}>
                     {parry.done === undefined ? (
                         <>
                             <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)' }}>{lang === 'ja' ? '見切れ — 攻撃を1削ぐ' : 'READ IT — cut 1 attack'}</div>
                             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-                                {parry.choices.map(x => <button key={x} data-parry-choice={x === parry.spec.ja ? 'right' : 'wrong'} onClick={() => parryRes.current?.(x === parry.spec.ja)} style={{ border: '2px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: '#fff', fontWeight: 800, fontSize: 14, lineHeight: 1.35, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', boxShadow: '0 6px 16px rgba(0,0,0,0.55)', maxWidth: 220 }}>{x}</button>)}
+                                {parry.choices.map(x => <button key={x} data-parry-choice={x === parry.spec.ja ? 'right' : 'wrong'} onClick={() => parryRes.current?.(x === parry.spec.ja)} style={{ border: '2px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: '#fff', fontWeight: 800, fontSize: 14, lineHeight: 1.35, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', maxWidth: 300, textAlign: 'left' }}>{x}</button>)}
                             </div>
-                            <div style={{ height: 4, borderRadius: 2, background: 'rgba(0,0,0,0.5)', overflow: 'hidden', margin: '8px auto 0', width: 220 }}><div style={{ height: '100%', background: '#F6C85F', animation: 'duel-drain 4.2s linear forwards' }} /></div>
                         </>
                     ) : (
                         <div style={{ display: 'inline-block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 24, letterSpacing: 3, color: parry.done ? '#6EE7B7' : '#FCA5A5', background: 'rgba(8,6,2,0.85)', border: `2px solid ${parry.done ? '#10B981' : '#EF4444'}`, borderRadius: 12, padding: '6px 22px', animation: 'duel-win .3s ease-out both' }}>{parry.done ? (lang === 'ja' ? '見切った — 攻撃 −1' : 'READ — attack −1') : (lang === 'ja' ? `見切れず — ${parry.spec.ja}` : `MISSED — ${parry.spec.ja}`)}</div>

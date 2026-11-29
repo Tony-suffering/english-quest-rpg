@@ -75,9 +75,11 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }
     const figure = (who: string | null, side: 'left' | 'right') => {
         if (!who || !cast[who]?.art) return null;
         const active = line.w === who;
+        const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+        if (narrow && !active) return null;   // スマホ: 2人ならべると重なるので、話している人だけ
         // 額に入った立ち絵。台詞の箱のすぐ上に立つ。話しているほうが明るく大きい
         return (
-            <div key={who} style={{ position: 'absolute', [side]: 'max(3%, calc(50% - 450px))', bottom: 'calc(max(4%, 14px) + clamp(110px, 21vh, 170px) + 34px)', height: 'min(56vh, 480px)', aspectRatio: '2 / 3', borderRadius: 14, overflow: 'hidden',
+            <div key={who} style={{ position: 'absolute', ...(narrow ? { left: '50%', marginLeft: 'calc(min(44vh, 380px) / -3)' } : { [side]: 'max(3%, calc(50% - 450px))' }), bottom: 'calc(max(4%, 14px) + clamp(110px, 21vh, 170px) + 34px)', height: narrow ? 'min(44vh, 380px)' : 'min(56vh, 480px)', aspectRatio: '2 / 3', borderRadius: 14, overflow: 'hidden',
                 border: active ? '2px solid #F6C85F' : '1px solid rgba(255,255,255,0.25)', boxShadow: active ? '0 18px 40px rgba(0,0,0,0.7), 0 0 34px rgba(246,200,95,0.45)' : '0 10px 24px rgba(0,0,0,0.6)',
                 transform: active ? 'scale(1)' : 'scale(0.9)', transformOrigin: side === 'left' ? 'bottom left' : 'bottom right', filter: active ? 'none' : 'brightness(0.42) saturate(0.6)', opacity: narr ? 0.55 : 1,
                 transition: 'transform .35s cubic-bezier(.2,.8,.2,1), filter .35s ease, opacity .35s ease, box-shadow .35s ease', animation: 'duelstory-rise .6s cubic-bezier(.2,.8,.2,1) both', pointerEvents: 'none', background: '#0B0920' } as React.CSSProperties}>
