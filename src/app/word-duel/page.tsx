@@ -354,7 +354,7 @@ export default function WordDuelLanding() {
                 <div style={{ ...wrap, position: 'relative' }}>
                     <Rise style={{ textAlign: 'center' }}>
                         <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>物語 ・ 全14話と、その後</div>
-                        <p className="wdl-h" style={{ fontSize: 'clamp(22px, 3.8vw, 38px)', marginTop: 18, lineHeight: 1.9 }}>話がまとまらない、と上の人は言った。<br />赤い線が1本引かれて、<br />世界がひとつ白紙になった。</p>
+                        <p className="wdl-h" style={{ fontSize: 'clamp(22px, 3.8vw, 38px)', marginTop: 18, lineHeight: 1.9 }}>「まとまりがない。これでは読者に伝わらない。」<br />編集長は、原稿に一本の線を引いた。<br />その瞬間、ひとつの世界が消えた。</p>
                         <p style={{ ...lead, color: '#E8D9A8', maxWidth: 640, margin: '24px auto 0' }}>画風のちがう世界が、ホチキスで留められた街。あなたはそこの新人の運び屋です。<br />言葉を1つ覚えるたびに、糸が1本ふえる。糸で縫った所は、もう消されません。</p>
                     </Rise>
                     <Rise style={{ marginTop: 48 }}>
