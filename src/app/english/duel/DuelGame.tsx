@@ -16,7 +16,8 @@ import { createPortal } from 'react-dom';
 import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
-import StoryScene, { type StoryData, type StoryCast } from './StoryScene';   // 画風を入れる前に作った絵(id → 実際の画風)
+import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
+import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec,
@@ -1015,7 +1016,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
     const begin = () => {
         if (phase !== 'tap') return;
         try { const b = new Audio('/duel/opening/bed.mp3'); b.loop = true; b.volume = 0; bed.current = b; b.play().then(() => fade(b, 0.3, 2500)).catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
-        setPhase('play');
+        setPhase('play'); countStep('begin');
         const mont = pool.filter(c => ART[`card-${c.id}`]).map(c => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 18).map(x => x.c);
         setMont(mont);
         if (!mont.length) { later(() => play(0), 900); return; }
@@ -1541,7 +1542,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [lang, setLang] = useState<'ja' | 'en'>('ja');
     const [mounted, setMounted] = useState(false);   // 画面全体を覆う部品は body に出すので、ブラウザで開いてから描く
     useEffect(() => setMounted(true), []);
-    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening'>('home');
+    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'zukan'>('home');
+    const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
+    const fraySkip = useRef(false);                                // ほつれ直しを終えた直後の対戦では、もう一度出さない
+    const [clearCh, setClearCh] = useState<number | null>(null);    // 地区クリアを出している地区
+    const clearShown = useRef(false);                              // 「あとで」を押したら、開いているあいだは出さない
     LANG = lang;
     DEEP = pack?.id === 'c2';
     HALL_NEED = 1;   // 「覚えた」と言って最終試験に通れば、その場で殿堂(糸)。何段も進化させない
@@ -1707,6 +1712,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const start = () => {
         if (!pack) { begin(null); return; }
         if (!DEEP && !prog.placed) { openSort(); return; }   // 最初の仕分けがまだなら、先にそれ
+        if (!DEEP && !fraySkip.current && !gameRef.current && poolRef.current) {
+            const hallIds = poolRef.current.filter(c => inHall(prog, c.id)).map(c => c.id);
+            fraySync(pack.id, hallIds);
+            const due = frayDue(pack.id, hallIds, 5).map(id => poolRef.current!.find(c => c.id === id)).filter(Boolean) as CardSpec[];
+            if (due.length) { setFrayQ(due); return; }
+        }
+        fraySkip.current = false;
+        countStep('match_start');
         const f = floorOf(prog);
         const threads = (poolRef.current || []).filter(c => inHall(prog, c.id)).length;
         const goal = goalOf(poolRef.current || [], prog);
@@ -1721,10 +1734,21 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const q = [...crossed.slice(-1), ...(st.pre ? [st.pre] : [])];
         if (q.length) { storyAfter.current = go; setStoryQ(q); } else go();   // 見せる場面があれば、先に見せてから対戦
     };
+    useEffect(() => {
+        if (!pack || !pool || DEEP || !prog.placed || game || storyQ.length || view !== 'home' || clearCh !== null || clearShown.current || frayQ) return;
+        const gl = goalOf(pool, prog);
+        if (gl.g < gl.G || load<number[]>(`duel:cleared:v1:${pack.id}`, []).includes(gl.ch)) return;
+        const st = storyState(storyThreads(gl.g, gl.G));
+        if (st.pre || st.ep) return;   // 物語の続きが残っているうちは、先にそれ
+        countStep('district_clear');
+        setClearCh(gl.ch);
+    }, [pack, pool, prog, game, storyQ.length, view, clearCh, frayQ]);   // eslint-disable-line react-hooks/exhaustive-deps
+    // 開いた日を数える(続けた日数ではない)。2日目に来た人を数える
+    useEffect(() => { if (!pack || DEEP) return; countStep('open'); if (visitDays(pack.id) >= 2) countStep('day2'); }, [pack]);   // eslint-disable-line react-hooks/exhaustive-deps
     /** いま出ている会話の場面を閉じる。次があれば次へ、無ければ続き(対戦など)へ */
     const closeStory = () => {
         const cur = storyQ[0];
-        if (cur) save(STORY_SEEN_KEY, [...new Set([...load<string[]>(STORY_SEEN_KEY, []), cur.id])]);
+        if (cur) { save(STORY_SEEN_KEY, [...new Set([...load<string[]>(STORY_SEEN_KEY, []), cur.id])]); countStep('story_' + cur.id); }
         const rest = storyQ.slice(1);
         setStoryQ(rest);
         if (!rest.length) { const f = storyAfter.current; storyAfter.current = null; f?.(); }
@@ -1996,6 +2020,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 updateProg(pr => ({ ...pr, loot: [...got.filter(id => !owned(pr, id) && !pr.deck.includes(id)), ...(pr.loot || []).filter(id => !got.includes(id))].slice(0, 40) }));
             }
             if (next.winner === 0 && bossRef.current !== null) { const ch = bossRef.current; updateProg(pr => pr.bosses.includes(ch) ? pr : { ...pr, bosses: [...pr.bosses, ch] }); }
+            if (pack) countStep(next.winner === 0 ? 'win' : 'lose');
             setRecord(r => { const n = { win: r.win + (next.winner === 0 ? 1 : 0), lose: r.lose + (next.winner === 1 ? 1 : 0) }; save(RECORD_KEY, n); return n; });
         } else if (a.type === 'end') {
             sfx(next.active === 0 ? 'turn' : 'end');
@@ -2027,7 +2052,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         save(DEMO_SEEN_KEY, 1);
     };
     const stopTutor = () => {
-        save(TUTOR_DONE_KEY, 1);
+        save(TUTOR_DONE_KEY, 1); countStep('tutor_done');
         tutorRef.current = null;
         demoOn.current = false;
         setTutor(null); setSpot(null); setSel(null); setAim(null); setInspect(null);
@@ -2370,6 +2395,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             ...(pack ? [] : [{ key: 'world', icon: 'M12 2l2.4 5.6L20 9l-4.2 3.9L17 19l-5-3-5 3 1.2-6.1L4 9l5.6-1.4z', title: t.walk, sub: t.walkSub, on: () => { window.location.href = '/english/duel/world'; } }]),
             { key: 'online', icon: 'M9 12a4 4 0 0 1 4-4h3a4 4 0 0 1 0 8h-1v-2h1a2 2 0 0 0 0-4h-3a2 2 0 0 0-2 2zm6 0a4 4 0 0 1-4 4H8a4 4 0 0 1 0-8h1v2H8a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2z', title: t.online, sub: t.onlineSub, on: createRoom, off: !ready || !!pack },
             { key: 'demo', icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zm16 0h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z', title: t.how, sub: t.howSub, on: startTutor, off: !pool || pool.length < 12 },
+            ...(pack && pool && !DEEP ? [{ key: 'zukan', icon: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z', title: lang === 'ja' ? '図鑑' : 'Collection', sub: lang === 'ja' ? `糸にした札 ${pool.filter(c => inHall(prog, c.id)).length} / ${pool.length} 枚。絵は、糸にした札だけ見られる` : `${pool.filter(c => inHall(prog, c.id)).length} / ${pool.length} cards. Art shows only for words you have threaded`, on: () => setView('zukan') }] : []),
             ...(pack ? [{ key: 'story', icon: 'M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.500 19.500l1-6.300L3 8.900 9 8z', title: lang === 'ja' ? '街と殿堂' : 'Journey & Hall', sub: lang === 'ja' ? '地区ごとの糸、いまのデッキ、殿堂入りした単語' : 'Chapters and bosses, your deck, mastered words', on: () => { setPlacedMsg(null); setView('story'); } }] : []),
             ...(pack && worldHref ? [{ key: 'court', icon: 'M12 3l9 6v2H3V9zm-7 9h2v6H5zm4 0h2v6H9zm4 0h2v6h-2zm4 0h2v6h-2zM3 19h18v2H3z', title: lang === 'ja' ? 'はじまりの中庭' : 'The First Court', sub: lang === 'ja' ? '声をたよりに歩いて、言葉を捕まえる(3D)' : 'Walk toward the voice and catch the word (3D)', on: () => { window.location.href = worldHref; } }] : []),
             { key: 'guide', icon: 'M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2-3-2V5a2 2 0 0 1 2-2zm2 5v2h7V8zm0 4v2h7v-2z', title: t.guide, sub: t.guideSub, on: () => setView('guide') },
@@ -2386,9 +2412,26 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             <div id="duel-root" key={`menu-${view}`} style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100dvh', zIndex: 99999, overflowY: 'auto', overflowX: 'hidden', color: '#fff', fontFamily: 'inherit',
                 background: `linear-gradient(180deg, rgba(14,10,4,0.72) 0%, rgba(14,10,4,0.5) 40%, rgba(14,10,4,0.86) 100%), ${ART.board ? `center / cover no-repeat url(${pic('board')})` : 'radial-gradient(ellipse at 50% 40%, #5B4513, #1C1407)'}` }}>
                 <style>{CSS}</style>
+                <style>{X_CSS}</style>
                 {DEEP && <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse at 50% 30%, rgba(159,18,57,0.42), rgba(20,0,8,0.78))', mixBlendMode: 'multiply' }} />}
                 {children}
                 {storyEl}
+                {frayQ && pack && pool && <Fray cards={frayQ} lang={lang} art={c => artFor(c as CardSpec)} choices={c => choicesFor(c as CardSpec, pool)}
+                    onResult={(id, ok) => { frayMark(pack.id, id, ok); if (!ok) updateProg(pr => ({ ...pr, words: { ...pr.words, [id]: { seen: (pr.words[id]?.seen || 0) + 1, ok: [], miss: (pr.words[id]?.miss || 0) + 1 } }, loot: [...(pr.loot || []).filter(x => x !== id), id] })); }}
+                    onGo={() => { fraySkip.current = true; setFrayQ(null); start(); }} />}
+                {clearCh !== null && pack && pool && (() => {
+                    const key = `duel:cleared:v1:${pack.id}`;
+                    const chs = CHAPTERS.map((_, i) => i).filter(i => pool.some(c => chapterOf(c) === i));
+                    const leftOf = (i: number) => pool.filter(c => chapterOf(c) === i && !inHall(prog, c.id)).length;
+                    const nextCh = [...chs.filter(i => i > clearCh), ...chs.filter(i => i < clearCh).reverse()].find(i => leftOf(i) > 0);
+                    const all = pool.filter(c => inHall(prog, c.id)).length;
+                    const mark = () => save(key, [...new Set([...load<number[]>(key, []), clearCh])]);
+                    return <DistrictClear lang={lang} name={CHAPTERS[clearCh].name[0]} band={BANDS[clearCh]} count={pool.filter(c => chapterOf(c) === clearCh).length} total={pool.length} all={all} grand={nextCh === undefined}
+                        sample={pool.filter(c => chapterOf(c) === clearCh).slice(0, 22)} art={c => artFor(c as CardSpec)}
+                        next={nextCh === undefined ? null : { name: CHAPTERS[nextCh].name[0], band: BANDS[nextCh], left: leftOf(nextCh) }}
+                        onNext={() => { mark(); if (nextCh !== undefined) updateProg(pr => ({ ...pr, start: nextCh, floor: Math.max(pr.floor || 1, nextCh * 20 + 1) })); setClearCh(null); }}
+                        onClose={() => { if (nextCh === undefined) mark(); clearShown.current = true; setClearCh(null); }} />;
+                })()}
             </div>,
             document.body,
         );
@@ -2452,7 +2495,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // ── 幕開け: 初めて開いた人に、物語の序。読み終えたら中庭(3D)へ ──
         if (view === 'opening' && pack && pool) {
             return shell(
-                <Opening pool={pool} onDone={() => { save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); openSort(); }} />,
+                <Opening pool={pool} onDone={() => { countStep('opening_done'); save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); openSort(); }} />,
             );
         }
 
@@ -2473,7 +2516,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     return { ...n, deck: fillDeck(n, pool) };   // 残りの枠は、出発点の帯の言葉でこちらが詰める
                                 });
                                 playSfx('win');
-                                setSortDone({ hall: known.length, deck: unknown.length, lv });
+                                setSortDone({ hall: known.length, deck: unknown.length, lv }); countStep('sort_done');
                             }} />
                     )}
                     {sortDone && (
@@ -2498,6 +2541,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         }
 
         // ── 冒険と殿堂: 勇者・章とボス・いまのデッキ・殿堂入りした単語 ──
+        if (view === 'zukan' && pack && pool) {
+            return shell(<Zukan pool={pool} hall={new Set(pool.filter(c => inHall(prog, c.id)).map(c => c.id))} names={CHAPTERS.map(c => c.name[lang === 'ja' ? 0 : 1])} bands={BANDS} mine={goalOf(pool, prog).ch}
+                art={c => artFor(c as CardSpec)} artBig={c => artFor(c as CardSpec, true)} onBack={() => setView('home')} lang={lang} />);
+        }
         if (view === 'story' && pack && pool) {
             const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
             const sec: React.CSSProperties = { ...plate, padding: narrow ? '14px 14px' : '18px 22px', marginTop: 16 };
@@ -2857,6 +2904,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             </div>
                         );
                     })()}
+                    {pack && pool && prog.placed && !DEEP && (() => { const dc = dailyPick(pool); return dc ? <DailyCard pack={pack.id} card={dc} lang={lang} narrow={narrow} art={c => artFor(c as CardSpec)} inHall={inHall(prog, dc.id)}
+                        onKnow={() => { countStep('daily_know'); updateProg(pr => ({ ...pr, words: { ...pr.words, [dc.id]: { seen: (pr.words[dc.id]?.seen || 0) + 1, ok: ['d1'], miss: pr.words[dc.id]?.miss || 0 } }, deck: pr.deck.filter(x => x !== dc.id) })); }}
+                        onShare={typeof window !== 'undefined' && /toniolab\.com$/.test(window.location.hostname) ? () => { void shareCard(dc as XCard); } : undefined} /> : null; })()}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 24 }}>
                         {menu.filter(m => !(pack && m.key === 'online') && !(reading && (m.key === 'online' || m.key === 'world'))).map(m => (
                             <button key={m.key} data-act={m.key} disabled={m.off} onClick={m.on} className="duel-menu" style={{ ...plate, display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', cursor: m.off ? 'default' : 'pointer', opacity: m.off ? 0.5 : 1, padding: m.main ? '16px 18px' : '11px 18px',
