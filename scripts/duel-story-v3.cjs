@@ -316,6 +316,26 @@ const banter = [
     ['ghost', '負けてもだいじょうぶ。わたしはもっとひどい目にあって、このとおりです。'], ['gossip', '聞いた? 相手、あの札が苦手らしいよ。また聞きだけど。'],
 ].map(([w, ja]) => ({ w, ja, en: ja }));
 
+// 本人が別のAIに直させた文(scripts/duel-story-fixes.md)を、番号どおりに差し替える。話す人が今とちがう行は、差し替えずに知らせる
+{
+    const fx = fs.readFileSync(require('path').join(__dirname, 'duel-story-fixes.md'), 'utf8').replace(/\r\n/g, '\n').split('\n').map(l => l.match(/^\* (\S+) (.+)$/)).filter(Boolean);
+    const who = w => (cast[w] && cast[w][0]) || '';
+    let changed = 0, same = 0; const bad = [], diff = [];
+    for (const [, id, rest] of fx) {
+        const m = rest.match(/^\(語り\) (.+)$/) || rest.match(/^([^「]+)「(.+)」$/);
+        const text = m ? m[m.length - 1] : rest, speaker = m && m.length === 3 ? m[1] : null;
+        let tgt = null, cur = null, w = null;
+        let k;
+        if ((k = id.match(/^OP(\d+)-(\d+)$/))) { const b = opening.beats[k[1] - 1]; tgt = b && b.lines[k[2] - 1]; if (tgt) { cur = tgt[0]; if (cur !== text) tgt[0] = text; } }
+        else if ((k = id.match(/^BT(\d+)$/))) { tgt = banter[k[1] - 1]; if (tgt) { cur = tgt.ja; w = tgt.w; if (speaker && who(w) !== speaker) { bad.push(id + ' 話す人がちがう: 今=' + who(w) + ' 直し=' + speaker); continue; } if (cur !== text) { tgt.ja = text; tgt.en = text; } } }
+        else if ((k = id.match(/^(.+)-(\d+)$/))) { const sc = scenes.find(x => x.id === k[1]); tgt = sc && sc.lines[k[2] - 1]; if (tgt) { cur = tgt.ja; w = tgt.w; if (speaker && who(w) !== speaker) { bad.push(id + ' 話す人がちがう: 今=' + who(w) + ' 直し=' + speaker); continue; } if (!speaker && w !== 'narr' && m) { bad.push(id + ' 語りではない行: 今=' + who(w)); continue; } if (cur !== text) { tgt.ja = text; if (tgt.en === cur) tgt.en = text; } } }
+        if (!tgt) { bad.push(id + ' 番号が見つからない'); continue; }
+        if (cur !== text) { changed++; diff.push(id + '\n   前: ' + cur + '\n   後: ' + text); } else same++;
+    }
+    console.log(`直し ${fx.length} 行: 変わった ${changed}、今と同じ ${same}、入れなかった ${bad.length}`);
+    if (bad.length) console.log(bad.join('\n'));
+    if (process.argv.includes('--diff')) console.log(diff.join('\n'));
+}
 const story = {
     note: 'WORD DUEL 本編 第3版『ボツの街』。scripts/duel-story-v3.cjs が書く。floor = その話が始まる糸の本数(殿堂に入れた言葉の数)。{n} はその時点の糸の本数に置きかわる。',
     version: 3,
