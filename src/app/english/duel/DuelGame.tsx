@@ -1418,6 +1418,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             THUMB = Object.fromEntries((m.keys || []).map(k => [k, `/duel/art-s/${k}.webp`]));
             setArtV(v => v + 1);
         }).catch(() => { /* 小さい版が無ければ元の絵 */ });
+        // 1度取った絵・声・曲を端末に貯める(public/duel-sw.js)。範囲は /english/duel の下だけ、貯めるのは /duel/ の素材だけ
+        // (サイト全体の /sw.js より範囲が狭いので、対戦のページではこちらが優先される)
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/duel-sw.js', { scope: '/english/duel' }).catch(() => { /* 使えない端末は今までどおり */ });
         // データ節約: 自分で決めたことがあればそれ。無ければ、モバイル回線か「データセーバー」のときに入
         const conn = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
         const savedLite = load<boolean | null>(LITE_KEY, null);
