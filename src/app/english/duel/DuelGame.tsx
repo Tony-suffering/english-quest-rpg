@@ -1291,7 +1291,7 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
                         <div style={{ height: 46, marginTop: 6 }}>
                             {combo >= 2 && <div key={combo} style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 34, lineHeight: 1, color: '#FFF6C8', textShadow: '0 0 20px rgba(246,200,95,0.9), 0 3px 0 #5B0F1F', animation: 'duel-crest .35s cubic-bezier(.2,1.6,.4,1) both' }}>{combo} <span style={{ fontSize: 16, letterSpacing: 4 }}>COMBO</span></div>}
                         </div>
-                        <div key={cur.id} style={{ display: 'inline-block', animation: hit === true ? 'duel-combo-out .5s ease-in forwards' : 'duel-win .22s ease-out both', filter: hit === true ? 'drop-shadow(0 0 30px rgba(246,200,95,1))' : undefined }}>
+                        <div key={cur.id} style={{ display: 'block', width: cw, height: Math.round(cw * CH / CW), margin: '0 auto', lineHeight: 0, animation: hit === true ? 'duel-combo-out .5s ease-in forwards' : 'duel-win .22s ease-out both', filter: hit === true ? 'drop-shadow(0 0 30px rgba(246,200,95,1))' : undefined }}>
                             <Card spec={{ ...cur, ja: hit === false ? cur.ja : '？？？' }} w={cw} noCost />
                         </div>
                         <div style={{ marginTop: 10, minHeight: 62, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
@@ -1307,6 +1307,14 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
                     <div data-act="combo-done" style={{ padding: '46px 0' }}>
                         <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('結果', 'RESULT')}</div>
                         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(40px, 9vw, 64px)', color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)' }}>{J(`糸 +${got}`, `+${got} threads`)}</div>
+                        {cards.length >= 10 && got === cards.length && (
+                            <div data-act="combo-perfect" style={{ marginTop: 8 }}>
+                                <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontWeight: 900, fontSize: 'clamp(22px, 5vw, 34px)', letterSpacing: 6, color: '#F6C85F', textShadow: '0 0 20px rgba(246,200,95,0.9)', animation: 'duel-crest .6s cubic-bezier(.2,1.6,.4,1) .2s both' }}>{J('10連 達成', 'PERFECT TEN')}</div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 10 }}>
+                                    {cards.map((c, k) => <div key={c.id} style={{ width: 56, height: Math.round(56 * CH / CW), filter: 'drop-shadow(0 0 10px rgba(246,200,95,0.95))', animation: `duel-crest .5s cubic-bezier(.2,1.5,.4,1) ${0.3 + k * 0.07}s both` }}><Card spec={c} w={56} noCost /></div>)}
+                                </div>
+                            </div>
+                        )}
                         <div style={{ marginTop: 6, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{cards.length ? J(`最高 ${best} コンボ。知らなかった ${cards.length - got} 語は、鞄の候補に入った。`, `Best combo ${best}. The ${cards.length - got} you did not know are waiting for your bag.`) : J('まだ見ていない札は、もう残っていない。', 'There are no unseen cards left.')}</div>
                         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
                             {cards.length > 0 && <button data-act="combo-again" onClick={again} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 17, borderRadius: 12, padding: '13px 28px', cursor: 'pointer' }}>{J('もう10連', 'Ten more')}</button>}
@@ -1368,7 +1376,7 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
                     {cards.map((_, k) => <span key={k} style={{ width: 22, height: 6, borderRadius: 3, background: k < ans.length ? (ans[k] ? '#F6C85F' : 'rgba(255,255,255,0.55)') : k === i ? '#10B981' : 'rgba(255,255,255,0.16)' }} />)}
                 </div>
                 <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 800, letterSpacing: 2, color: 'rgba(255,255,255,0.75)' }}>{i + 1} / {cards.length}</div>
-                <div key={cur.id} style={{ display: 'inline-block', marginTop: 14, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
+                <div key={cur.id} style={{ display: 'block', width: cw, height: Math.round(cw * CH / CW), margin: '14px auto 0', lineHeight: 0, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
                     <Card spec={{ ...cur, ja: shown === null ? '？？？' : cur.ja }} w={cw} noCost />
                 </div>
                 <div style={{ marginTop: 12, minHeight: 66, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
@@ -1478,6 +1486,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [examRes, setExamRes] = useState<Record<string, boolean>>({});                                 // この対戦のあとで受けた最終試験の結果           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
     const [sortDone, setSortDone] = useState<{ hall: number; deck: number; lv: number; bulk?: number } | null>(null);
+    const missRef = useRef(false);                               // この対戦で「知らない」を押したか
+    const knowsRef = useRef(0);                                  // この対戦で「知ってる」で倒した数
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);               // いまの対戦の相手(住人の名前。絵と名札に使う)
@@ -1686,7 +1696,12 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         epRef.current = st.ep;
         rivalRef.current = DEEP ? null : (st.ep && EP_RIVAL[st.ep]) || RESIDENTS[((prog.matches || 0) * 5 + f) % RESIDENTS.length];
         const go = () => begin(null, f);
-        if (st.pre) { storyAfter.current = go; setStoryQ([st.pre]); } else go();   // 次の話があれば、先に見せてから対戦
+        // 糸の本数が節目を越えていたら、その特別映像を先に(いちばん新しい1つだけ。古い節目は見たことにする)
+        const seenM = load<string[]>(STORY_SEEN_KEY, []);
+        const crossed = DEEP ? [] : STORY_SCENES.filter(sc => sc.when === 'milestone' && sc.floor <= threads && !seenM.includes(sc.id));
+        if (crossed.length > 1) save(STORY_SEEN_KEY, [...seenM, ...crossed.slice(0, -1).map(sc => sc.id)]);
+        const q = [...crossed.slice(-1), ...(st.pre ? [st.pre] : [])];
+        if (q.length) { storyAfter.current = go; setStoryQ(q); } else go();   // 見せる場面があれば、先に見せてから対戦
     };
     /** いま出ている会話の場面を閉じる。次があれば次へ、無ければ続き(対戦など)へ */
     const closeStory = () => {
@@ -1720,7 +1735,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         seen.current = new Map(); setReview(false); setShownJa({});
         bossRef.current = boss; setQuiz(null); setVerdict(null); rivalWords.current = new Set();
         // 演出: ボスの階は「対決」の画面から。それ以外の塔の階は、クレイムがひとこと言う
-        chainRef.current = 0;
+        chainRef.current = 0; missRef.current = false; knowsRef.current = 0;
         const last = epRef.current === 14;
         // 対戦の頭に、相手が登場する(毎回)。最後の話(編集長)だけ長い
         if (pack && !DEEP && rivalRef.current && !tutorRef.current) { setVs(last ? 4 : 0); playSfx('strike'); window.setTimeout(() => setVs(null), last ? 3400 : 2300); }
@@ -1828,11 +1843,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
                     updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
                     sfx('strike'); sfx('win');
-                    chainRef.current += 1;
+                    chainRef.current += 1; knowsRef.current += 1;
                     setSlash({ word: spec.word || '', chain: chainRef.current, k: Date.now() });
                     window.setTimeout(() => setSlash(null), 1300);
                     await sleep(spec.after ? 2400 : 1300);
-                } else { chainRef.current = 0; sfx('end'); await sleep(1900); }
+                } else { chainRef.current = 0; missRef.current = true; sfx('end'); await sleep(1900); }
                 setParry(null);
             } else if (canParry) {
                 const all = choicesFor(spec, poolRef.current!);
@@ -3315,7 +3330,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             ))}
                         </div>
                         <div style={{ position: 'relative', width: Math.min(560, SW * 0.7), height: 2, marginTop: 10, background: `linear-gradient(90deg, transparent, ${tone.a}, transparent)`, boxShadow: `0 0 12px ${tone.glow}`, animation: 'duel-line .8s ease-out 1.15s both' }} />
-                        <div style={{ position: 'relative', marginTop: 8, fontSize: Math.max(11, Math.min(15, SW / 60)), fontWeight: 700, letterSpacing: 6, color: tone.a, animation: 'duel-fadeup .6s ease-out 1.3s both' }}>{win && ladderRef.current ? (lang === 'ja' ? '依頼を果たした' : 'JOB DONE') : win ? b.winSub : b.loseSub}</div>
+                        <div style={{ position: 'relative', marginTop: 8, fontSize: Math.max(11, Math.min(15, SW / 60)), fontWeight: 700, letterSpacing: 6, color: tone.a, animation: 'duel-fadeup .6s ease-out 1.3s both' }}>{win && ladderRef.current ? (lang === 'ja' ? `依頼を果たした${!missRef.current && knowsRef.current >= 3 ? ' ― 全知' : me.hp <= 2 ? ' ― 紙一重' : knowsRef.current >= 8 ? ' ― 一刀両断' : ''}` : `JOB DONE${!missRef.current && knowsRef.current >= 3 ? ' ― ALL KNOWN' : me.hp <= 2 ? ' ― BY A THREAD' : ''}`) : win ? b.winSub : b.loseSub}</div>
 
                         <div style={{ position: 'relative', display: 'flex', gap: Math.min(26, SW / 40), marginTop: 22 }}>
                             {tile(b.tLeader, me.hp, lang === 'ja' ? '' : ' HP', 1.5)}
