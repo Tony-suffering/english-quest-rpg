@@ -1250,49 +1250,56 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
 }
 
 /** 意味の4択。対戦のあとの確認テストと、最初のテストで使う */
-/** 仕分け。札を1枚ずつ見せて「知ってる / 知らない」を自分で決める。知ってる言葉はその場で糸に、知らない言葉は鞄(デッキ)に入る。鞄が20枚になったら終わり。
- *  やさしい帯から始めて、6枚のうち5枚を知っていたら、ひとつ上の帯に上がる(知っている言葉ばかりを延々と見せない) */
-function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progress; onDone: (known: string[], unknown: string[]) => void; onClose: () => void }) {
+/** 空の鞄(最初のレベル測定)。10枚だけ見せて「知ってる / 知らない」を自分で押す。やさしい帯から2枚ずつ、5つの帯。
+ *  本人(2026-11-29)「20枚選ばせるのは負担が大きすぎる。10枚くらい選ばせて、レベルを推測して」。
+ *  知らない言葉が出はじめた帯が、その人の出発点。鞄(デッキ)の20枚は、その帯の言葉からこちらで詰める。2つの帯を続けて1枚も知らなければ、そこで打ち切る */
+function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progress; onDone: (known: string[], unknown: string[], lv: number) => void; onClose: () => void }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
-    const need = Math.max(0, DECK_SIZE - pool.filter(c => prog.words[c.id] && !owned(prog, c.id)).length) || DECK_SIZE;
-    const [known, setKnown] = useState<string[]>([]);
-    const [unknown, setUnknown] = useState<string[]>([]);
-    const [band, setBand] = useState(0);
-    const [recent, setRecent] = useState<boolean[]>([]);
-    const [shown, setShown] = useState<null | boolean>(null);   // 答えたあと、意味を見せているあいだ
-    const used = useMemo(() => new Set([...known, ...unknown]), [known, unknown]);
-    const cur = useMemo(() => {
-        const fresh = pool.filter(c => !prog.words[c.id] && !used.has(c.id));
-        for (let b = band; b < BANDS.length; b++) { const hit = fresh.filter(c => BANDS.indexOf(c.band || 500) === b); if (hit.length) return hit[Math.floor(Math.random() * hit.length)]; }
-        return fresh[0] || null;
+    const cards = useMemo(() => {
+        const out: CardSpec[] = [];
+        for (let b = 0; b < BANDS.length; b++) {
+            const hit = pool.filter(c => BANDS.indexOf(c.band || 500) === b && !owned(prog, c.id)).map(c => ({ c, r: Math.random() })).sort((x, y) => x.r - y.r).slice(0, 2).map(x => x.c);
+            out.push(...hit);
+        }
+        return out;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [known.length, unknown.length, band]);
+    }, [pool]);
+    const [i, setI] = useState(0);
+    const [ans, setAns] = useState<boolean[]>([]);
+    const [shown, setShown] = useState<null | boolean>(null);   // 答えたあと、意味を見せているあいだ
+    const cur = cards[i];
+    const finish = (a: boolean[]) => {
+        const known = cards.filter((_, k) => a[k] === true).map(c => c.id), unknown = cards.filter((_, k) => a[k] === false).map(c => c.id);
+        const firstMiss = cards.findIndex((_, k) => a[k] === false);
+        const lv = firstMiss < 0 ? BANDS.length - 1 : BANDS.indexOf(cards[firstMiss].band || 500);   // 最初に知らない言葉が出た帯が、出発点
+        onDone(known, unknown, Math.max(0, lv));
+    };
     useEffect(() => { if (cur) speakWord(cur, 200); }, [cur]);
-    useEffect(() => { if (!cur || unknown.length >= need) onDone(known, unknown); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cur, unknown.length]);
-    if (!cur || unknown.length >= need) return null;
+    useEffect(() => { if (!cards.length) onDone([], [], 0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cards.length]);
+    if (!cur) return null;
     const answer = (ok: boolean) => {
         if (shown !== null) return;
         setShown(ok); playSfx(ok ? 'heal' : 'select');
         window.setTimeout(() => {
-            const r = [...recent, ok].slice(-6);
-            if (ok) setKnown(x => [...x, cur.id]); else setUnknown(x => [...x, cur.id]);
-            if (r.length >= 6 && r.filter(Boolean).length >= 5 && band < BANDS.length - 1) { setBand(band + 1); setRecent([]); } else setRecent(r);
-            setShown(null);
-        }, ok ? 650 : 1500);
+            const a = [...ans, ok];
+            setAns(a); setShown(null);
+            const lastFour = a.length >= 4 && a.length % 2 === 0 && a.slice(-4).every(x => !x);   // 2つの帯を続けて1枚も知らない → もう上は見せない
+            if (a.length >= cards.length || lastFour) finish(a); else setI(i + 1);
+        }, ok ? 600 : 1500);
     };
     const cw = Math.round(Math.min(230, window.innerHeight * 0.36 * CW / CH));
     return (
         <div data-sorter style={{ position: 'absolute', inset: 0, zIndex: 90, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.5), rgba(8,6,2,0.97) 62%)', overflowY: 'auto', color: '#fff' }}>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '16px 16px 40px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('仕分け', 'Sorting')}</div>
+                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('空の鞄', 'The Empty Bag')}</div>
                     <button onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid #D4AF37', background: 'transparent', color: '#FFF2A8', fontWeight: 800, fontSize: 12, borderRadius: 8, padding: '5px 12px', cursor: 'pointer' }}>{J('やめる', 'Quit')}</button>
                 </div>
-                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 10, fontSize: 14, fontWeight: 900 }}>
-                    <span style={{ color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '2px 14px' }}>{J(`糸 +${known.length}`, `+${known.length} threads`)}</span>
-                    <span style={{ color: '#fff', background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 999, padding: '2px 14px' }}>{J(`鞄 ${unknown.length} / ${need}`, `Bag ${unknown.length} / ${need}`)}</span>
+                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 12 }}>
+                    {cards.map((_, k) => <span key={k} style={{ width: 22, height: 6, borderRadius: 3, background: k < ans.length ? (ans[k] ? '#F6C85F' : 'rgba(255,255,255,0.55)') : k === i ? '#10B981' : 'rgba(255,255,255,0.16)' }} />)}
                 </div>
-                <div key={cur.id} style={{ display: 'inline-block', marginTop: 18, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
+                <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 800, letterSpacing: 2, color: 'rgba(255,255,255,0.75)' }}>{i + 1} / {cards.length}</div>
+                <div key={cur.id} style={{ display: 'inline-block', marginTop: 14, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
                     <Card spec={{ ...cur, ja: shown === null ? '？？？' : cur.ja }} w={cw} noCost />
                 </div>
                 <div style={{ marginTop: 12, minHeight: 66, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
@@ -1300,10 +1307,10 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
                     {shown === false && <div style={{ marginTop: 4, fontFamily: 'inherit', fontStyle: 'normal', fontSize: 14, color: '#FDE68A' }}>{cur.ja} — {cur.lineJa}</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 12 }}>
-                    <button data-act="sort-know" onClick={() => answer(true)} style={{ flex: 1, maxWidth: 250, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知ってる', 'I know it')}<div style={{ fontSize: 11, fontWeight: 800, marginTop: 2 }}>{J('糸にする', 'Make it a thread')}</div></button>
-                    <button data-act="sort-dont" onClick={() => answer(false)} style={{ flex: 1, maxWidth: 250, border: '2px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知らない', 'I do not')}<div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: 'rgba(255,255,255,0.75)' }}>{J('鞄に入れる', 'Into the bag')}</div></button>
+                    <button data-act="sort-know" onClick={() => answer(true)} style={{ flex: 1, maxWidth: 250, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知ってる', 'I know it')}</button>
+                    <button data-act="sort-dont" onClick={() => answer(false)} style={{ flex: 1, maxWidth: 250, border: '2px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知らない', 'I do not')}</button>
                 </div>
-                <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.7, color: 'rgba(255,255,255,0.7)' }}>{J('知っている言葉は、その場で糸になる。知らない言葉が20枚たまったら、それがあなたのデッキになる。', 'Words you know become threads at once. When 20 words you do not know are in the bag, they become your deck.')}</div>
+                <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.7, color: 'rgba(255,255,255,0.7)' }}>{J('10枚だけ。知ってるか、知らないか。それで、あなたに合う言葉を鞄に詰める。', 'Just ten cards. Know it or not. Then your bag is packed with words that fit you.')}</div>
             </div>
         </div>
     );
@@ -1398,7 +1405,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [banter, setBanter] = useState<number | null>(null);  // 対戦の始まりに、相棒クレイムが言うひとこと(何番目か)
     const [flips, setFlips] = useState<string[]>([]);           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
-    const [sortDone, setSortDone] = useState<{ hall: number; deck: number } | null>(null);
+    const [sortDone, setSortDone] = useState<{ hall: number; deck: number; lv: number; bulk?: number } | null>(null);
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -2333,35 +2340,41 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // ── 入門の儀: 物語の導入と、門番との一戦。越えた関の言葉を「掌握」にして、始める章を決める ──
         if (view === 'test' && pack && pool) {
             const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
-            const left = pool.filter(c => !prog.words[c.id]).length;
+            const below = sortDone ? pool.filter(c => chapterOf(c) < sortDone.lv && !owned(prog, c.id)).length : 0;   // 出発点より下の帯で、まだ糸になっていない言葉
             return shell(
                 <div style={{ position: 'relative', minHeight: '100%' }}>
-                    {!sortDone && left > 0 && (
+                    {!sortDone && (
                         <Sorter pool={pool} prog={prog} onClose={() => setView('home')}
-                            onDone={(known, unknown) => {
+                            onDone={(known, unknown, lv) => {
                                 updateProg(pr => {
                                     const words = { ...pr.words };
                                     for (const id of known) words[id] = { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 };
                                     for (const id of unknown) words[id] = { seen: 1, ok: [], miss: 0 };
-                                    const n = { ...pr, words, placed: true, deck: [...unknown, ...pr.deck.filter(id => !unknown.includes(id) && !known.includes(id))].slice(0, DECK_SIZE) };
-                                    return { ...n, deck: fillDeck(n, pool) };
+                                    const n = { ...pr, words, placed: true, start: lv, deck: unknown.slice(0, DECK_SIZE) };
+                                    return { ...n, deck: fillDeck(n, pool) };   // 残りの枠は、出発点の帯の言葉でこちらが詰める
                                 });
-                                if (known.length) playSfx('win');
-                                setSortDone({ hall: known.length, deck: unknown.length });
+                                playSfx('win');
+                                setSortDone({ hall: known.length, deck: unknown.length, lv });
                             }} />
                     )}
-                    {(sortDone || left === 0) && (
-                        <div data-act="sort-done" style={{ maxWidth: 560, margin: '0 auto', padding: '60px 18px', textAlign: 'center' }}>
-                            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('仕分け', 'SORTING')}</div>
-                            {sortDone ? (
-                                <>
-                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 7vw, 56px)', color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)' }}>{J(`糸 +${sortDone.hall}`, `+${sortDone.hall} threads`)}</div>
-                                    <div style={{ marginTop: 8, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`知っていた ${sortDone.hall} 語は、そのまま糸になった。知らなかった ${sortDone.deck} 語が、あなたのデッキになった。`, `${sortDone.hall} words you knew became threads. The ${sortDone.deck} you did not know are now your deck.`)}</div>
-                                </>
-                            ) : <div style={{ marginTop: 12, fontSize: 17, color: '#FFFDF2' }}>{J('仕分ける言葉は、もう残っていない。', 'There is nothing left to sort.')}</div>}
+                    {sortDone && (
+                        <div data-act="sort-done" style={{ maxWidth: 600, margin: '0 auto', padding: '52px 18px', textAlign: 'center' }}>
+                            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('鞄ができた', 'YOUR BAG IS PACKED')}</div>
+                            <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontWeight: 900, fontSize: 'clamp(26px, 5.4vw, 44px)', lineHeight: 1.3, color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)', marginTop: 6 }}>{J(`出発点は「${CHAPTERS[sortDone.lv].name[0]}」`, `You start at ${CHAPTERS[sortDone.lv].name[1]}`)}</div>
+                            <div style={{ marginTop: 10, fontSize: 16, lineHeight: 1.9, color: '#FFFDF2' }}>
+                                {J(`鞄に20枚、詰めた。知らなかった ${sortDone.deck} 枚と、同じくらいの難しさの言葉だ。`, `Twenty cards are in your bag: the ${sortDone.deck} you did not know, and words of about the same difficulty.`)}<br />
+                                {sortDone.hall > 0 && J(`知っていた ${sortDone.hall} 語は、もう糸になった。`, `The ${sortDone.hall} you knew are already threads.`)}
+                                {sortDone.bulk ? <><br />{J(`やさしい帯の ${sortDone.bulk} 語も、まとめて糸にした。`, `${sortDone.bulk} easier words were threaded in bulk.`)}</> : null}
+                            </div>
+                            {below > 0 && !sortDone.bulk && (
+                                <div style={{ margin: '20px auto 0', maxWidth: 520, padding: '14px 16px', borderRadius: 14, background: 'rgba(10,8,30,0.85)', border: '1px solid rgba(246,200,95,0.6)' }}>
+                                    <div style={{ fontSize: 14.5, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`出発点よりやさしい言葉が ${below} 語ある。全部知っているなら、いままとめて糸にできる。そのままにしておけば、相手が出してきたときに1枚ずつ「知ってる」で倒せる。`, `There are ${below} easier words below your starting point. If you know them all, thread them now. Otherwise you can knock them out one at a time when the rival plays them.`)}</div>
+                                    <button data-act="sort-bulk" onClick={() => { updateProg(pr => { const words = { ...pr.words }; for (const c of pool) if (chapterOf(c) < sortDone.lv && !owned(pr, c.id)) words[c.id] = { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 }; const n = { ...pr, words }; return { ...n, deck: fillDeck(n, pool) }; }); playSfx('win'); setSortDone({ ...sortDone, bulk: below }); }} style={{ marginTop: 10, border: '1.5px solid #F6C85F', background: 'rgba(246,200,95,0.14)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '10px 18px', cursor: 'pointer' }}>{J(`${below} 語を、まとめて糸にする`, `Thread all ${below} now`)}</button>
+                                </div>
+                            )}
                             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
-                                <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(start, 80); }} style={{ ...btn(true), fontSize: 17, padding: '13px 28px' }}>{J('依頼を受けに行く', 'Go take a job')}</button>
-                                <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 16, padding: '13px 24px' }}>{J('街へ戻る', 'Back to town')}</button>
+                                <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(start, 80); }} style={{ ...btn(true), fontSize: 18, padding: '14px 32px' }}>{J('最初の依頼へ', 'To the first job')}</button>
+                                <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 15, padding: '13px 22px' }}>{J('街へ戻る', 'Back to town')}</button>
                             </div>
                         </div>
                     )}
@@ -2422,9 +2435,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 J('対戦が終わったら《振り返り》。使った札を押して意味を確かめ、覚えた言葉は自分で「入った」を押す。', 'After a duel, look back: tap the cards you used, check the meaning, and press Got it on the ones you have learned.'),
                                 J(`「入った」を押した言葉は1段進化する。1回の対戦で上がるのは1段まで。${HALL_NEED} 段目で「殿堂」に入り、糸になる。デッキから抜けて、次の言葉が入る。`, `A word you mark evolves one step, one step per duel. At step ${HALL_NEED} it enters the Hall and becomes a thread. It leaves your deck and a new word comes in.`),
                                 J('殿堂に入る前に、1問だけ確かめがある。外すと1段戻る。相手が使った言葉は「戦利品」として、次のデッキに入ってくる。', 'Before the Hall there is one last check. A miss sends the word back one step. Words the rival used come to you as spoils.'),
-                                J(`糸が増えると、物語の次の話が始まる。継ぎ目は ${pool.length} か所。全部に糸が通ったら、このパックはクリア。知っている言葉は「仕分け」でまとめて糸にできる。`, `More threads open the next episode. There are ${pool.length} seams. Thread them all to clear the pack. Words you already know can be threaded in bulk by Sorting.`),
+                                J(`糸が増えると、物語の次の話が始まる。継ぎ目は ${pool.length} か所。全部に糸が通ったら、このパックはクリア。知っている言葉は、相手が出したときに「知ってる」を押せば、一撃で糸になる。`, `More threads open the next episode. There are ${pool.length} seams. Thread them all to clear the pack. Words you already know can be threaded in bulk by Sorting.`),
                             ].map((x, i) => <div key={i} style={{ fontSize: narrow ? 13.5 : 15, lineHeight: 1.8, color: '#FFFDF2' }}>{i + 1}. {x}</div>)}
-                            {!prog.placed && <button data-act="take-test" onClick={() => openSort()} style={{ marginTop: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 16, borderRadius: 10, padding: '11px 20px', cursor: 'pointer' }}>{J('仕分けをする', 'Start sorting')}</button>}
+                            {!prog.placed && <button data-act="take-test" onClick={() => openSort()} style={{ marginTop: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 16, borderRadius: 10, padding: '11px 20px', cursor: 'pointer' }}>{J('空の鞄へ(10枚)', 'To the Empty Bag')}</button>}
                         </div>
                         {/* 章とボス */}
                         {chs.map(ch => {
@@ -2709,7 +2722,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         const chs = [...new Set(pool.map(chapterOf))].sort((x, y) => x - y);
                         const bossCh = chs.find(ch => !prog.bosses.includes(ch) && (ch < prog.start || pool.filter(c => chapterOf(c) === ch && owned(prog, c.id)).length >= Math.ceil(pool.filter(c => chapterOf(c) === ch).length * BOSS_NEED)));
                         const allDone = chs.every(ch => prog.bosses.includes(ch));
-                        const todo = !prog.placed ? { text: lang === 'ja' ? '仕分けをする。知っている言葉は、まとめて糸にできる。知らない言葉がデッキになる。' : 'Take the placement test (about 2 minutes).', on: () => openSort() }
+                        const todo = !prog.placed ? { text: lang === 'ja' ? '空の鞄に、言葉を詰めてもらう。10枚見るだけで、あなたに合う20枚が決まる。' : 'Take the placement test (about 2 minutes).', on: () => openSort() }
                             : allDone ? { text: lang === 'ja' ? '全部の章をクリアした。残りの語を殿堂に入れよう。' : 'All chapters cleared. Fill the Hall.', on: start }
                                 : { text: lang === 'ja' ? '依頼を受ける。終わったら《振り返り》で、覚えた言葉を進化させる。' : 'Take a job, then look back and evolve the words you learned.', on: start };
                         return (
@@ -3102,8 +3115,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     ].map((x, i) => <div key={i}><b style={{ color: '#F6C85F' }}>{i + 1}.</b> {x}</div>)}
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-                                    {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('仕分けへ — 知っている言葉を、まとめて糸にする', 'To Sorting')}</button>}
-                                    <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('さっそく対戦する', 'Play a duel')}</button>
+                                    {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('空の鞄へ — 10枚で、あなたに合う言葉を詰める', 'To the Empty Bag')}</button>}
+                                    {(!pack || prog.placed) && <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('さっそく対戦する', 'Play a duel')}</button>}
                                     <button onClick={() => { stopTutor(); setView('guide'); }} style={{ border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' }}>{J('ルールブックで読み返す', 'Read the rulebook')}</button>
                                     <button onClick={startTutor} style={{ border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.75)', fontWeight: 700, fontSize: 13, padding: '6px 0', cursor: 'pointer', textDecoration: 'underline' }}>{J('チュートリアルをもう一度', 'Do the tutorial again')}</button>
                                 </div>
