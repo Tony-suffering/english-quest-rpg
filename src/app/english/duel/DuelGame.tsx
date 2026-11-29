@@ -212,8 +212,21 @@ function duck(on: boolean) {
 
 /** 取り込み済みの絵。public/duel/art/manifest.json にある分だけ(scripts/duel-art-import.mjs が書く) */
 let ART: Record<string, string> = {};
-function artFor(spec: CardSpec): string | undefined {
-    return ART[`card-${spec.id}`] || ART[`${spec.element}-${spec.ability.toLowerCase()}`] || ART[spec.element];
+/** 絵の小さい版(public/duel/art-s。scripts/duel-art-thumbs.mjs が作る)。元の絵は平均 200KB、小さい版は 35KB 前後。
+ *  本人(2026-11-29)「モバイルデータで絵を読み込むと、データ使用量が多すぎる」。手札・場・一覧は小さい版で足りる */
+let THUMB: Record<string, string> = {};
+/** データ節約(モバイル回線では最初から入。曲を流さず、絵はいつも小さい版) */
+let LITE = false;
+const LITE_KEY = 'duel:lite:v1';
+/** 大きく見せる絵か。カードの見た目の幅 × 画面の密度が、小さい版(幅 360px)を超えるときだけ元の絵を使う */
+const wantBig = (cssW: number) => !LITE && typeof window !== 'undefined' && cssW * (window.devicePixelRatio || 1) > 420;
+/** 絵の URL。小さい版があればそれ(big のときは元の絵) */
+function pic(key: string, big = false): string | undefined {
+    return big ? ART[key] || THUMB[key] : THUMB[key] || ART[key];
+}
+function artFor(spec: CardSpec, big = false): string | undefined {
+    const k = [`card-${spec.id}`, `${spec.element}-${spec.ability.toLowerCase()}`, spec.element].find(x => ART[x] || THUMB[x]);
+    return k ? pic(k, big) : undefined;
 }
 
 /** そのカードの画風(100種から id で1つ決まる。scripts/duel-art-generate.mjs の styleIndex と同じ計算) */
@@ -272,11 +285,12 @@ function Sigil({ el, size, color = '#fff' }: { el: string; size: number; color?:
 }
 
 /** カードの絵。id から毎回同じ模様になる */
-function CardArt({ spec }: { spec: CardSpec }) {
+function CardArt({ spec, w = 0 }: { spec: CardSpec; w?: number }) {
     const [c0, c1, c2] = PAL[spec.element] || PAL.flame;
-    const url = artFor(spec);
+    const url = artFor(spec, wantBig(w));
+    // 画面の外のカード(一覧の下の方など)は、見えるところまで来てから読む
     // eslint-disable-next-line @next/next/no-img-element
-    if (url) return <img src={url} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%' }} />;
+    if (url) return <img src={url} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 22%' }} />;
     const n = (i: number) => spec.id.charCodeAt(i % spec.id.length);
     const sides = 3 + (n(0) % 6), rays = 8 + (n(1) % 9), rot = n(2) % 360, r2 = 30 + (n(3) % 30);
     const poly = (r: number, k: number, off: number) => Array.from({ length: k }).map((_, i) => {
@@ -386,7 +400,7 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                 {back ? (
                     ART['card-back']
                         // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={ART['card-back']} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ? <img src={pic('card-back', wantBig(w))} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
                         : (
                             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 50%, #FFF8DC 0%, #F6C85F 45%, #B8941E 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <div style={{ position: 'absolute', inset: 8, border: '3px double #fff', borderRadius: 6, opacity: 0.8 }} />
@@ -397,7 +411,7 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                         )
                 ) : (
                     <>
-                        <CardArt spec={spec} />
+                        <CardArt spec={spec} w={w} />
                         {/* 下の幕と英語 */}
                         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '52%', background: 'linear-gradient(180deg, rgba(10,8,30,0) 0%, rgba(10,8,30,0.72) 48%, rgba(10,8,30,0.94) 100%)' }} />
                         <div style={{ position: 'absolute', left: 14, right: 14, bottom: 44, textAlign: 'center' }}>
@@ -470,7 +484,7 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
             style={{ position: 'relative', width: w, height: h, cursor: onClick ? 'pointer' : 'default', filter: fx === 'spent' ? 'saturate(0.55) brightness(0.82)' : undefined, animation: fx === 'ready' || fx === 'chosen' ? 'duel-float 2.4s ease-in-out infinite' : undefined }}>
             <div style={{ position: 'absolute', left: '8%', right: '8%', bottom: -h * 0.09, height: h * 0.16, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 70%)' }} />
             <div style={{ position: 'absolute', inset: 0, borderRadius: shape, border: `${bw}px solid transparent`, background: `linear-gradient(#111, #111) padding-box, ${edge} border-box`, overflow: 'hidden', boxShadow: anim ? undefined : glow, animation: anim }}>
-                <CardArt spec={spec} />
+                <CardArt spec={spec} w={w} />
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%)' }} />
                 {spec.ability === 'WARD' && <div style={{ position: 'absolute', inset: 0, borderRadius: shape, boxShadow: 'inset 0 0 0 3px rgba(255,255,255,0.9), inset 0 0 18px 6px rgba(96,165,250,0.95)' }} />}
             </div>
@@ -1153,7 +1167,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
             {phase === 'gate' && gate && (
                 <div key={gi} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: 16, textAlign: 'center' }}>
                     <div style={{ animation: 'duel-crest .8s cubic-bezier(.2,1.5,.4,1) both' }}>
-                        {ART['leader-rival'] && <div style={{ width: 120, height: 120, margin: '0 auto', borderRadius: '50%', backgroundImage: `url(${ART['leader-rival']})`, backgroundSize: 'cover', border: '4px solid #E11D48', boxShadow: '0 0 34px rgba(225,29,72,0.8)' }} />}
+                        {ART['leader-rival'] && <div style={{ width: 120, height: 120, margin: '0 auto', borderRadius: '50%', backgroundImage: `url(${pic('leader-rival')})`, backgroundSize: 'cover', border: '4px solid #E11D48', boxShadow: '0 0 34px rgba(225,29,72,0.8)' }} />}
                     </div>
                     <div style={{ marginTop: 14, fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF', animation: 'duel-fadeup .5s ease-out .3s both' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)}　TOEIC {BANDS[gate.ch]}</div>
                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 7vw, 64px)', lineHeight: 1.15, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.5))', animation: 'duel-fadeup .6s ease-out .45s both' }}>{CHAPTERS[gate.ch].boss[LANG === 'ja' ? 0 : 1]}</div>
@@ -1166,7 +1180,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
             {phase === 'fight' && gate && q && (
                 <div key={`${gi}-${qi}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0 14px 18px', overflowY: 'auto' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        {ART['leader-rival'] && <div style={{ width: 46, height: 46, borderRadius: '50%', backgroundImage: `url(${ART['leader-rival']})`, backgroundSize: 'cover', border: '2px solid #E11D48' }} />}
+                        {ART['leader-rival'] && <div style={{ width: 46, height: 46, borderRadius: '50%', backgroundImage: `url(${pic('leader-rival')})`, backgroundSize: 'cover', border: '2px solid #E11D48' }} />}
                         <div>
                             <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDA4AF' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)} · TOEIC {BANDS[gate.ch]}</div>
                             <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 17 }}>{CHAPTERS[gate.ch].boss[LANG === 'ja' ? 0 : 1]}</div>
@@ -1202,7 +1216,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
             {/* 結果: 階位が決まる */}
             {phase === 'end' && (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: 16, textAlign: 'center', overflowY: 'auto' }}>
-                    {ART['leader-you'] && <div style={{ width: 110, height: 110, borderRadius: '50%', backgroundImage: `url(${ART['leader-you']})`, backgroundSize: 'cover', border: '4px solid #F6C85F', boxShadow: '0 0 34px rgba(246,200,95,0.85)', animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) both' }} />}
+                    {ART['leader-you'] && <div style={{ width: 110, height: 110, borderRadius: '50%', backgroundImage: `url(${pic('leader-you')})`, backgroundSize: 'cover', border: '4px solid #F6C85F', boxShadow: '0 0 34px rgba(246,200,95,0.85)', animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) both' }} />}
                     <div style={{ marginTop: 12, fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', animation: 'duel-fadeup .5s ease-out .3s both' }}>{J('あなたの階位', 'YOUR RANK')}</div>
                     <div data-rite-rank style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(60px, 14vw, 120px)', lineHeight: 1, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.5)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', animation: 'duel-fadeup .7s ease-out .5s both' }}>Lv {rankOf(ownN)}</div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center', animation: 'duel-fadeup .6s ease-out .8s both' }}>
@@ -1253,7 +1267,7 @@ function Quiz({ title, sub, cards, pool, onDone, onClose }: { title: string; sub
                 </div>
                 <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 18 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {ART[`card-${q.c.id}`] && <img src={ART[`card-${q.c.id}`]} alt="" style={{ width: 92, height: 130, objectFit: 'cover', borderRadius: 8, border: '2px solid #D4AF37', flexShrink: 0 }} />}
+                    {ART[`card-${q.c.id}`] && <img src={pic(`card-${q.c.id}`)} loading="lazy" decoding="async" alt="" style={{ width: 92, height: 130, objectFit: 'cover', borderRadius: 8, border: '2px solid #D4AF37', flexShrink: 0 }} />}
                     <div>
                         <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{J('この語の意味は?', 'What does this word mean?')}</div>
                         <div data-quiz-word style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: (q.c.word || '').length > 11 ? 30 : 40, lineHeight: 1.15, color: '#FFF6C8' }}>{q.c.word}</div>
@@ -1371,6 +1385,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const demoOn = useRef(false);
     const [sound, setSound] = useState(true);
     const [, setArtV] = useState(0);
+    const [lite, setLite] = useState(false);   // データ節約(LITE の写し。切り替えたら描き直す)
+    const toggleLite = () => { const l = !LITE; LITE = l; setLite(l); save(LITE_KEY, l); };
     const gameRef = useRef<Game | null>(null);
     const busy = useRef(false);
     const worldDeck = useRef<CardSpec[] | null>(null);   // 中庭(/english/duel/world)で自分で選んだ20枚
@@ -1390,12 +1406,23 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const savedLang = load<string | null>(LANG_KEY, null);
         setLang(savedLang === 'en' || savedLang === 'ja' ? savedLang : (navigator.language || 'en').toLowerCase().startsWith('ja') ? 'ja' : 'en');
         fetch('/duel/voice/manifest.json', { cache: 'no-store' }).then(r => r.json()).then((m: { ids: string[]; v: number }) => {
-            VOICE = Object.fromEntries((m.ids || []).map(k => [k, `/duel/voice/${k}.mp3?v=${m.v}`]));
+            // URL に一覧の版(?v=)を付けない。付けていたときは、絵や声が1つ増えるたびに版が変わり、端末が全部を取り直していた。
+            // ファイルを作り直したとき(同じ名前)は、Vercel の既定(max-age=0, must-revalidate)で端末が問い合わせるので、新しい方が届く
+            VOICE = Object.fromEntries((m.ids || []).map(k => [k, `/duel/voice/${k}.mp3`]));
         }).catch(() => { /* 声が無ければ端末の読み上げ */ });
         fetch('/duel/art/manifest.json', { cache: 'no-store' }).then(r => r.json()).then((m: { keys: string[]; v: number }) => {
-            ART = Object.fromEntries((m.keys || []).map(k => [k, `/duel/art/${k}.webp?v=${m.v}`]));
-            setArtV(m.v || 1);
+            ART = Object.fromEntries((m.keys || []).map(k => [k, `/duel/art/${k}.webp`]));
+            setArtV(v => v + 1);
         }).catch(() => { /* 絵が無ければ模様で描く */ });
+        fetch('/duel/art-s/manifest.json', { cache: 'no-store' }).then(r => r.json()).then((m: { keys: string[] }) => {
+            THUMB = Object.fromEntries((m.keys || []).map(k => [k, `/duel/art-s/${k}.webp`]));
+            setArtV(v => v + 1);
+        }).catch(() => { /* 小さい版が無ければ元の絵 */ });
+        // データ節約: 自分で決めたことがあればそれ。無ければ、モバイル回線か「データセーバー」のときに入
+        const conn = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
+        const savedLite = load<boolean | null>(LITE_KEY, null);
+        const l = savedLite ?? (!!conn?.saveData || conn?.type === 'cellular');
+        LITE = l; setLite(l);
         if (guestRoom) { setPool([]); return () => window.removeEventListener('resize', onResize); }
         if (pack) {
             const specs = pack.cards.map((c, i) => { const sp = wordSpec(c, i); return pack.id === 'c2' ? { ...sp, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
@@ -1440,7 +1467,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     }, []);
     const hasGame = !!game;
     useEffect(() => { if (hasGame) newStage(); }, [hasGame, newStage]);
-    const bgmWant: BgmName | null = !sound || storyQ.length > 0 || (view === 'opening' && !game) ? null : !game ? 'home' : game.winner === null ? BATTLE_TRACKS[track] : game.winner === 0 ? 'victory' : null;
+    // データ節約のときは曲を流さない(1曲 1〜3MB。効果音と声は残す)
+    const bgmWant: BgmName | null = !sound || lite || storyQ.length > 0 || (view === 'opening' && !game) ? null : !game ? 'home' : game.winner === null ? BATTLE_TRACKS[track] : game.winner === 0 ? 'victory' : null;
     wantBgm.current = bgmWant;
     useEffect(() => { setBgm(bgmWant); }, [bgmWant]);
     useEffect(() => {
@@ -2123,7 +2151,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         );
         const shell = (children: React.ReactNode) => createPortal(
             <div id="duel-root" key={`menu-${view}`} style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100dvh', zIndex: 99999, overflowY: 'auto', overflowX: 'hidden', color: '#fff', fontFamily: 'inherit',
-                background: `linear-gradient(180deg, rgba(14,10,4,0.72) 0%, rgba(14,10,4,0.5) 40%, rgba(14,10,4,0.86) 100%), ${ART.board ? `center / cover no-repeat url(${ART.board})` : 'radial-gradient(ellipse at 50% 40%, #5B4513, #1C1407)'}` }}>
+                background: `linear-gradient(180deg, rgba(14,10,4,0.72) 0%, rgba(14,10,4,0.5) 40%, rgba(14,10,4,0.86) 100%), ${ART.board ? `center / cover no-repeat url(${pic('board')})` : 'radial-gradient(ellipse at 50% 40%, #5B4513, #1C1407)'}` }}>
                 <style>{CSS}</style>
                 {DEEP && <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse at 50% 30%, rgba(159,18,57,0.42), rgba(20,0,8,0.78))', mixBlendMode: 'multiply' }} />}
                 {children}
@@ -2247,7 +2275,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         )}
                         {/* 勇者 */}
                         <div style={{ ...sec, display: 'flex', gap: 16, alignItems: 'center' }}>
-                            {ART['leader-you'] && <div style={{ width: narrow ? 70 : 96, height: narrow ? 70 : 96, borderRadius: '50%', flexShrink: 0, backgroundImage: `url(${ART['leader-you']})`, backgroundSize: 'cover', border: '3px solid #F6C85F', boxShadow: '0 0 18px rgba(246,200,95,0.6)' }} />}
+                            {ART['leader-you'] && <div style={{ width: narrow ? 70 : 96, height: narrow ? 70 : 96, borderRadius: '50%', flexShrink: 0, backgroundImage: `url(${pic('leader-you')})`, backgroundSize: 'cover', border: '3px solid #F6C85F', boxShadow: '0 0 18px rgba(246,200,95,0.6)' }} />}
                             <div style={{ flex: 1 }}>
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                                     <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 26 : 34, color: '#FFF6C8' }}>Lv {rankOf(ownN)}</span>
@@ -2511,7 +2539,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px' }}>
                     <div style={{ ...plate, padding: '6px 14px', fontSize: 12, fontWeight: 800, letterSpacing: 1, color: '#FFF2A8' }}>{t.record} <b style={{ color: '#fff', fontSize: 15 }}>{record.win}</b> {t.win} <b style={{ color: '#fff', fontSize: 15 }}>{record.lose}</b> {t.lose}</div>
                     {pack && <button data-act="leave" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign('/english'); }} style={{ ...plate, color: '#FFF2A8', fontWeight: 800, fontSize: 12, padding: '6px 14px', cursor: 'pointer' }}>‹ {lang === 'ja' ? 'サイトへ戻る' : 'Back to site'}</button>}
-                    <div style={{ marginLeft: 'auto' }}>{langBtn}</div>
+                    <button data-act="lite" onClick={toggleLite} title={lang === 'ja' ? '曲を止め、絵を軽い版にして、通信量を抑える' : 'No music, lighter art, less data'} style={{ ...plate, marginLeft: 'auto', color: lite ? '#A7F3D0' : 'rgba(255,242,168,0.7)', borderColor: lite ? '#34D399' : '#D4AF37', fontWeight: 800, fontSize: 12, padding: '6px 12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>{lang === 'ja' ? `データ節約 ${lite ? '入' : '切'}` : `DATA SAVER ${lite ? 'ON' : 'OFF'}`}</button>
+                    <div>{langBtn}</div>
                 </div>
 
                 <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: narrow ? '10px 18px 30px' : '0 6% 40px', maxWidth: 620 }}>
@@ -2647,7 +2676,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     // 絵の大きさ。絵の中の魔法陣を midY に置いたまま、画面を覆える大きさにする(魔法陣が絵の中心から外れている分だけ大きく)
     const bgH = Math.max(SW / aspect, 2 * Math.max(midY, SH - midY) * (1 / (1 - 2 * Math.abs(0.5 - bgCy)) + 0.03));
     const bgW = bgH * aspect;
-    const boardSrc = ART[boardKey] || ART.board;
+    // 盤面の絵: 小さい版(幅 1280 / 縦長 900)で足りる画面ではそちら。大きな画面だけ元の絵
+    const boardBig = scr.w * (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1) > 1600 && !lite;
+    const boardSrc = pic(boardKey, boardBig) || pic('board', boardBig);
     const ringF = own ? (tall ? AR.tring : AR.ring) : null;
     const circ = ringF ? bgW * ringF * 0.86 : Math.min(SW * 0.6, SH * 0.82);   // 重ねる魔法陣の直径(絵に描かれた輪の少し内側)
     const sq = 1;
@@ -2828,6 +2859,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             )}
             {/* 右上: 音と戻る */}
             <div style={{ position: 'absolute', right: 10, top: 10, display: 'flex', gap: 6, zIndex: 8 }}>
+                <Plaque style={{ padding: 0, borderColor: lite ? '#34D399' : undefined }}><button data-act="lite" onClick={toggleLite} style={{ background: 'none', border: 'none', color: lite ? '#A7F3D0' : '#FFF2A8', fontSize: 10, fontWeight: 800, letterSpacing: 1, padding: '5px 9px', cursor: 'pointer' }}>{lang === 'ja' ? `節約 ${lite ? '入' : '切'}` : `SAVER ${lite ? 'ON' : 'OFF'}`}</button></Plaque>
                 <Plaque style={{ padding: 0 }}><button data-act="lang" onClick={() => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); save(LANG_KEY, l); }} style={{ background: 'none', border: 'none', color: '#FFF2A8', fontSize: 10, fontWeight: 800, letterSpacing: 1, padding: '5px 9px', cursor: 'pointer' }}>{lang === 'ja' ? 'English' : '日本語'}</button></Plaque>
                 <Plaque style={{ padding: 0 }}><button onClick={() => { soundRef.current = !sound; setSound(!sound); if (sound) { voiceEl?.pause(); try { window.speechSynthesis.cancel(); } catch { /* 無い端末 */ } } }} style={{ background: 'none', border: 'none', color: '#FFF2A8', fontSize: 10, fontWeight: 800, letterSpacing: 1, padding: '5px 9px', cursor: 'pointer' }}>{sound ? b.soundOn : b.soundOff}</button></Plaque>
                 <Plaque style={{ padding: 0 }}><button onClick={() => { leaveNet(); gameRef.current = null; setGame(null); }} style={{ background: 'none', border: 'none', color: '#FFF2A8', fontSize: 10, fontWeight: 800, letterSpacing: 1, padding: '5px 9px', cursor: 'pointer' }}>{b.quit}</button></Plaque>
@@ -2929,7 +2961,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     return (
                         <div data-tutor="finish" style={{ position: 'absolute', inset: 0, zIndex: 86, background: 'rgba(8,6,2,0.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, overflowY: 'auto' }}>
                             <div style={{ maxWidth: 560, width: '100%', textAlign: 'center', color: '#fff', animation: 'duel-fadeup .5s ease-out both' }}>
-                                {ART['leader-you'] && <div style={{ width: 110, height: 110, margin: '0 auto', borderRadius: '50%', backgroundImage: `url(${ART['leader-you']})`, backgroundSize: 'cover', border: '4px solid #F6C85F', boxShadow: '0 0 30px rgba(246,200,95,0.8)' }} />}
+                                {ART['leader-you'] && <div style={{ width: 110, height: 110, margin: '0 auto', borderRadius: '50%', backgroundImage: `url(${pic('leader-you')})`, backgroundSize: 'cover', border: '4px solid #F6C85F', boxShadow: '0 0 30px rgba(246,200,95,0.8)' }} />}
                                 <div style={{ marginTop: 12, fontSize: 13, fontWeight: 800, letterSpacing: 4, color: '#F6C85F' }}>{J('チュートリアル完了', 'TUTORIAL COMPLETE')}</div>
                                 <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.min(44, SW / 11), lineHeight: 1.2, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('これで遊べます', 'You are ready')}</div>
                                 <div style={{ marginTop: 14, textAlign: 'left', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(212,175,55,0.5)', borderRadius: 12, padding: '12px 16px', fontSize: 15, lineHeight: 1.9 }}>
@@ -2972,7 +3004,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div key={`${tutor.i}-${nudge}`} data-tutor={tutor.i} style={{ position: 'absolute', zIndex: 83, ...(portrait ? { left: 10, right: 10, ...(spot && spot.y + spot.h / 2 < SH * 0.5 ? { bottom: 12 } : { top: 44 }) } : { left: 12, top: 64, width: Math.min(430, SW * 0.33) }),   // スマホ: 照らしている場所と反対側に出す
                             background: 'linear-gradient(180deg, #FFFDF7, #FEF3C7)', border: '3px solid #D4AF37', borderRadius: 16, boxShadow: '0 14px 34px rgba(0,0,0,0.6), inset 0 0 0 1px #fff', padding: '12px 14px 12px', animation: nudge ? 'duel-nudge .4s ease' : 'duel-cap .35s ease-out' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                                {ART['leader-you'] && <div style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, backgroundImage: `url(${ART['leader-you']})`, backgroundSize: 'cover', border: '2px solid #D4AF37' }} />}
+                                {ART['leader-you'] && <div style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, backgroundImage: `url(${pic('leader-you')})`, backgroundSize: 'cover', border: '2px solid #D4AF37' }} />}
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#8C6D0F' }}>{J(`レッスン ${st.lesson + 1} / ${TUTOR_LESSONS.length}`, `LESSON ${st.lesson + 1} / ${TUTOR_LESSONS.length}`)}　{inLesson} / {lessonSteps.length}</div>
                                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 17, color: INK, lineHeight: 1.2 }}>{TUTOR_LESSONS[st.lesson][lang === 'ja' ? 0 : 1]}</div>
@@ -3052,7 +3084,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div style={{ position: 'relative', width: Math.min(120, SH * 0.14), height: Math.min(120, SH * 0.14), borderRadius: '50%', padding: 4, background: `conic-gradient(${tone.c}, ${tone.a}, ${tone.b}, ${tone.c}, ${tone.a}, ${tone.b}, ${tone.c})`, boxShadow: `0 0 40px 6px ${tone.glow}`, animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .25s both' }}>
                             <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: '#14101F' }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                {ART[win ? 'leader-you' : 'leader-rival'] && <img src={ART[win ? 'leader-you' : 'leader-rival']} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: win ? undefined : 'saturate(0.6)' }} />}
+                                {ART[win ? 'leader-you' : 'leader-rival'] && <img src={pic(win ? 'leader-you' : 'leader-rival')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: win ? undefined : 'saturate(0.6)' }} />}
                             </div>
                         </div>
 
@@ -3099,7 +3131,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             {[...seen.current.values()].map(c => (
                                 <div key={c.id} onClick={() => setShownJa(x => ({ ...x, [c.id]: !x[c.id] }))} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: 10, borderRadius: 12, cursor: 'pointer', background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37' }}>
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    {ART[`card-${c.id}`] && <img src={ART[`card-${c.id}`]} alt="" style={{ width: 64, height: 90, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />}
+                                    {ART[`card-${c.id}`] && <img src={pic(`card-${c.id}`)} loading="lazy" decoding="async" alt="" style={{ width: 64, height: 90, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />}
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                                             <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 24, color: '#FFF6C8' }}>{c.word}</span>
