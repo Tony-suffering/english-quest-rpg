@@ -9,6 +9,9 @@ export type StoryLine = { w: string; ja: string; en: string };
 export type StoryData = { id: string; floor: number; when: string; bg: string; title: [string, string]; lines: StoryLine[] };
 export type StoryCast = Record<string, { ja: string; en: string; art: string }>;
 
+// 台詞の声は、まだ付けていない(本人 2026-11-29「勝手に音声つけないで」)。声を作ったら true にする
+const VOICED = false;
+
 const CSS = `
 @keyframes duelstory-in { 0% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes duelstory-drift { 0% { transform: scale(1.06) translate3d(-1%, 0, 0); } 100% { transform: scale(1.16) translate3d(1.5%, -1%, 0); } }
@@ -18,7 +21,7 @@ const CSS = `
 @keyframes duelstory-mote { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate3d(var(--dx), -110vh, 0); opacity: 0; } }
 `;
 
-export default function StoryScene({ scene, cast, lang, onDone, tick, sound }: { scene: StoryData; cast: StoryCast; lang: 'ja' | 'en'; onDone: () => void; tick?: () => void; sound?: boolean }) {
+export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }: { scene: StoryData; cast: StoryCast; lang: 'ja' | 'en'; onDone: () => void; tick?: () => void; sound?: boolean; n?: number }) {
     const [i, setI] = useState(0);
     const [shown, setShown] = useState(0);          // いま出ている文字数
     const [left, setLeft] = useState<string | null>(null);     // 左に立っている人物(主人公)
@@ -33,7 +36,7 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound }: {
         return () => { music.current?.pause(); music.current = null; voice.current?.pause(); };
     }, [sound]);
     const line = scene.lines[i];
-    const text = lang === 'ja' ? line.ja : line.en;
+    const text = (lang === 'ja' ? line.ja : line.en || line.ja).replace('{n}', String(n ?? 0));   // {n} = いま通っている糸の本数
     const narr = line.w === 'narr';
     const done = shown >= text.length;
     const title = i === 0 && narr && scene.lines.length > 1 && /^(第|Chapter)/.test(text);
@@ -43,7 +46,7 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound }: {
         if (line.w === 'you') setLeft('you'); else if (line.w !== 'narr') setRight(line.w);
         // 声(日本語だけ)。その行の声が無ければ、何も鳴らない
         voice.current?.pause();
-        if (sound && lang === 'ja') { try { const v = new Audio(`/duel/story/voice/${scene.id}-${i}.mp3`); voice.current = v; v.play().catch(() => { /* 声が無い行 */ }); } catch { /* 無い端末 */ } }
+        if (VOICED && sound && lang === 'ja') { try { const v = new Audio(`/duel/story/voice/${scene.id}-${i}.mp3`); voice.current = v; v.play().catch(() => { /* 声が無い行 */ }); } catch { /* 無い端末 */ } }
         if (sound && scene.id === 'ending' && i === 3) { music.current?.pause(); try { const r = new Audio('/duel/opening/rise.mp3'); r.volume = 0.5; music.current = r; r.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ } }
         let n = 0;
         const id = window.setInterval(() => {
@@ -68,7 +71,7 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound }: {
     });
 
     const serif = 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif';
-    const bgSrc = scene.bg === 'end' ? '/duel/opening/meeting.webp' : `/duel/story/${scene.bg}.webp`;
+    const bgSrc = `/duel/story/${scene.bg}.webp`;
     const figure = (who: string | null, side: 'left' | 'right') => {
         if (!who || !cast[who]?.art) return null;
         const active = line.w === who;
@@ -96,7 +99,7 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound }: {
             {!title && figure(right, 'right')}
 
             {/* 上: どの場面か */}
-            <div style={{ position: 'absolute', left: 16, top: 14, fontSize: 12, fontWeight: 800, letterSpacing: 3, color: '#F6C85F', textShadow: '0 1px 4px #000' }}>{scene.floor > 0 ? (lang === 'ja' ? `塔 ${scene.floor}階` : `FLOOR ${scene.floor}`) : (lang === 'ja' ? '塔の入口' : 'THE GATE')}<span style={{ color: 'rgba(255,255,255,0.75)', marginLeft: 12, letterSpacing: 1 }}>{scene.title[lang === 'ja' ? 0 : 1]}</span></div>
+            <div style={{ position: 'absolute', left: 16, right: 104, top: 14, fontSize: 12, fontWeight: 800, letterSpacing: 2, color: '#F6C85F', textShadow: '0 1px 4px #000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{scene.title[lang === 'ja' ? 0 : 1]}</div>
             <button data-act="story-skip" onClick={e => { e.stopPropagation(); onDone(); }} style={{ position: 'absolute', right: 14, top: 10, border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(0,0,0,0.4)', color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: 700, letterSpacing: 2, borderRadius: 999, padding: '5px 14px', cursor: 'pointer' }}>{lang === 'ja' ? '飛ばす' : 'Skip'}</button>
 
             {title ? (

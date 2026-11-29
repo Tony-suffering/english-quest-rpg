@@ -1,5 +1,6 @@
 {
-  "note": "WORD DUEL 沈黙の塔 の本編。塔の階にはさむ会話。floor = その階、when = before(対戦の前) / after(勝ったあと)。日本語は scripts/duel-story-polish.mjs で別のAIに通して直す(直す前の文は ja0 に残る)。",
+  "note": "WORD DUEL 本編 第3版『ボツの街』。scripts/duel-story-v3.cjs が書く。floor = その話が始まる糸の本数(殿堂に入れた言葉の数)。{n} はその時点の糸の本数に置きかわる。",
+  "version": 3,
   "cast": {
     "narr": {
       "ja": "",
@@ -8,1885 +9,1737 @@
     },
     "you": {
       "ja": "あなた",
-      "en": "You",
+      "en": "あなた",
       "art": "you"
     },
-    "claim": {
-      "ja": "クレイム",
-      "en": "Claim",
-      "art": "claim",
-      "ja0": "クレイム"
+    "gray": {
+      "ja": "グレイ",
+      "en": "グレイ",
+      "art": "gray"
     },
-    "b1": {
-      "ja": "うなずきの門番",
-      "en": "The Nodding Gatekeeper",
-      "art": "boss1",
-      "ja0": "うなずきの門番"
+    "ink": {
+      "ja": "インク",
+      "en": "インク",
+      "art": "ink"
     },
-    "b2": {
-      "ja": "持ち帰りの番人",
-      "en": "The Keeper of Later",
-      "art": "boss2",
-      "ja0": "持ち帰りの番人"
+    "midori": {
+      "ja": "ミドリ",
+      "en": "ミドリ",
+      "art": "midori"
     },
-    "b3": {
-      "ja": "空気の議長",
-      "en": "The Chair",
-      "art": "boss3",
-      "ja0": "空気の議長"
+    "boss": {
+      "ja": "上司",
+      "en": "上司",
+      "art": "boss"
     },
-    "b4": {
-      "ja": "赤ペンの魔術師",
-      "en": "The Red-Pen Mage",
-      "art": "boss4",
-      "ja0": "赤ペンの魔術師"
+    "granny": {
+      "ja": "おばあちゃん",
+      "en": "おばあちゃん",
+      "art": "granny"
     },
-    "b5": {
-      "ja": "沈黙の王",
-      "en": "The King of Silence",
-      "art": "boss5",
-      "ja0": "沈黙の王"
+    "senior": {
+      "ja": "先輩",
+      "en": "先輩",
+      "art": "senior"
+    },
+    "robot": {
+      "ja": "ロボット",
+      "en": "ロボット",
+      "art": "robot"
+    },
+    "ghost": {
+      "ja": "幽霊",
+      "en": "幽霊",
+      "art": "ghost"
+    },
+    "news": {
+      "ja": "ニュース",
+      "en": "ニュース",
+      "art": "news"
+    },
+    "weather": {
+      "ja": "天気予報",
+      "en": "天気予報",
+      "art": "weather"
+    },
+    "pa": {
+      "ja": "館内アナウンス",
+      "en": "館内アナウンス",
+      "art": "pa"
+    },
+    "recept": {
+      "ja": "受付",
+      "en": "受付",
+      "art": "recept"
+    },
+    "alien": {
+      "ja": "宇宙人",
+      "en": "宇宙人",
+      "art": "alien"
+    },
+    "wizard": {
+      "ja": "魔法使い",
+      "en": "魔法使い",
+      "art": "wizard"
+    },
+    "doctor": {
+      "ja": "医者",
+      "en": "医者",
+      "art": "doctor"
+    },
+    "villain": {
+      "ja": "悪役",
+      "en": "悪役",
+      "art": "villain"
+    },
+    "general": {
+      "ja": "将軍",
+      "en": "将軍",
+      "art": "general"
+    },
+    "herald": {
+      "ja": "王の伝令",
+      "en": "王の伝令",
+      "art": "herald"
+    },
+    "gossip": {
+      "ja": "うわさ好き",
+      "en": "うわさ好き",
+      "art": "gossip"
+    },
+    "diary": {
+      "ja": "日記の会社員",
+      "en": "日記の会社員",
+      "art": "diary"
+    },
+    "shop": {
+      "ja": "通販の司会",
+      "en": "通販の司会",
+      "art": "shop"
+    },
+    "live": {
+      "ja": "実況",
+      "en": "実況",
+      "art": "live"
+    },
+    "trailer": {
+      "ja": "予告編",
+      "en": "予告編",
+      "art": "trailer"
+    },
+    "slow": {
+      "ja": "のんびり屋",
+      "en": "のんびり屋",
+      "art": "slow"
+    },
+    "guest": {
+      "ja": "客",
+      "en": "客",
+      "art": "guest"
+    },
+    "carrot": {
+      "ja": "にんじん",
+      "en": "にんじん",
+      "art": "carrot"
     }
   },
   "scenes": [
     {
-      "id": "meet",
+      "id": "ep1",
+      "ep": 1,
       "floor": 0,
       "when": "before",
-      "bg": "ch1",
+      "bg": "alley",
       "title": [
-        "最初の1語",
-        "The First Word"
+        "第1話　ドラゴンがプリンターを食べた",
+        "Episode 1"
+      ],
+      "lines": [
+        {
+          "w": "trailer",
+          "ja": "この夏。ひとりの新人が、最大の敵に立ち向かう。月曜の締め切りだ。",
+          "en": "この夏。ひとりの新人が、最大の敵に立ち向かう。月曜の締め切りだ。"
+        },
+        {
+          "w": "narr",
+          "ja": "白黒の雨が降る路地。隣のビルは晴れていて、線が太い。",
+          "en": "白黒の雨が降る路地。隣のビルは晴れていて、線が太い。"
+        },
+        {
+          "w": "gray",
+          "ja": "雨は止まなかった。おれの人生と同じだ。",
+          "en": "雨は止まなかった。おれの人生と同じだ。"
+        },
+        {
+          "w": "you",
+          "ja": "聞こえてるぞ。",
+          "en": "聞こえてるぞ。"
+        },
+        {
+          "w": "gray",
+          "ja": "……心の中で言ったつもりだった。",
+          "en": "……心の中で言ったつもりだった。"
+        },
+        {
+          "w": "narr",
+          "ja": "向かいのビルから女が走ってきた。境目を越えたとたん、白黒になった。",
+          "en": "向かいのビルから女が走ってきた。境目を越えたとたん、白黒になった。"
+        },
+        {
+          "w": "midori",
+          "ja": "色が! 色が抜けた!",
+          "en": "色が! 色が抜けた!"
+        },
+        {
+          "w": "you",
+          "ja": "出れば戻る。用件は。",
+          "en": "出れば戻る。用件は。"
+        },
+        {
+          "w": "midori",
+          "ja": "ドラゴンがプリンターを食べたんです。本当です。報告書が出せません。",
+          "en": "ドラゴンがプリンターを食べたんです。本当です。報告書が出せません。"
+        },
+        {
+          "w": "gray",
+          "ja": "嘘にしては出来が悪い。つまり本当だ。",
+          "en": "嘘にしては出来が悪い。つまり本当だ。"
+        },
+        {
+          "w": "you",
+          "ja": "どこの竜だ。",
+          "en": "どこの竜だ。"
+        },
+        {
+          "w": "midori",
+          "ja": "隣の世界の。油絵の。",
+          "en": "隣の世界の。油絵の。"
+        },
+        {
+          "w": "you",
+          "ja": "油絵の世界に弁償という考えはない。あっちでも通じるようにしてくる。",
+          "en": "油絵の世界に弁償という考えはない。あっちでも通じるようにしてくる。"
+        },
+        {
+          "w": "narr",
+          "ja": "あなたは鞄から札を1枚抜いた。別の世界から運んできた言葉だ。",
+          "en": "あなたは鞄から札を1枚抜いた。別の世界から運んできた言葉だ。"
+        }
+      ]
+    },
+    {
+      "id": "ep1-after",
+      "ep": 1,
+      "floor": 0,
+      "when": "after",
+      "bg": "alley",
+      "title": [
+        "第1話　ドラゴンがプリンターを食べた",
+        "Episode 1"
       ],
       "lines": [
         {
           "w": "narr",
-          "ja": "門をくぐると、床一面に言葉が落ちていた。",
-          "en": "Past the gate, the floor was covered in fallen words.",
-          "ja0": "門をくぐると、床いっぱいに言葉が落ちていた。"
+          "ja": "竜は洞窟の奥から、金貨を1枚くわえてきた。",
+          "en": "竜は洞窟の奥から、金貨を1枚くわえてきた。"
         },
         {
-          "w": "claim",
-          "ja": "やっと来たか。待ちくたびれたぞ。",
-          "en": "Finally. I got tired of waiting."
+          "w": "narr",
+          "ja": "境目で小さな音がした。糸が1本、通った音だ。",
+          "en": "境目で小さな音がした。糸が1本、通った音だ。"
         },
         {
-          "w": "you",
-          "ja": "……カードがしゃべった。",
-          "en": "...The card just talked.",
-          "ja0": "……カードが、しゃべった。"
-        },
-        {
-          "w": "claim",
-          "ja": "カードじゃない。お前があの会議で飲み込んだ言葉だ。「それは違います」って言いたかったろ。あれが俺だ。",
-          "en": "I am not a card. I am the word you swallowed in that meeting. You wanted to say, that is not right. That was me.",
-          "ja0": "カードじゃない。お前があの会議で飲み込んだ言葉だ。「それは違います」って言いたかったろ。あれが俺。"
+          "w": "midori",
+          "ja": "金貨じゃなくて、プリンターを返してほしいんですけど。",
+          "en": "金貨じゃなくて、プリンターを返してほしいんですけど。"
         },
         {
           "w": "you",
-          "ja": "クレーム、か。",
-          "en": "Claim. As in a complaint?"
+          "ja": "言葉は通じた。返すかどうかは、竜が決める。",
+          "en": "言葉は通じた。返すかどうかは、竜が決める。"
         },
         {
-          "w": "claim",
-          "ja": "クレイムだ。苦情じゃない。主張だ。お前んとこの人間は、だいたいそこで間違える。",
-          "en": "As in to assert. Not a complaint. People from your country get that wrong all the time.",
-          "ja0": "クレイムだ。苦情じゃない、主張だ。お前の国の人間は、だいたいそこを間違える。"
-        },
-        {
-          "w": "you",
-          "ja": "あのときは言わなかっただけだ。",
-          "en": "I just chose not to say it back then.",
-          "ja0": "あのときは、言わなかっただけだ。"
-        },
-        {
-          "w": "claim",
-          "ja": "言えなかった、な。主張が仕事だ。そこは訂正しとくぞ。",
-          "en": "You could not say it. Asserting is my job, so I will correct you every time.",
-          "ja0": "言えなかった、な。主張するのが俺の仕事だから、訂正はきっちりやる。"
-        },
-        {
-          "w": "claim",
-          "ja": "この塔にはお前みたいなやつが落とした言葉が千ある。上に行くほど言葉は重くなる。",
-          "en": "This tower holds a thousand words dropped by people like you. The higher you go, the heavier they get.",
-          "ja0": "この塔には、お前みたいなやつが落とした言葉が千ある。上へ行くほど、重い言葉だ。"
+          "w": "midori",
+          "ja": "いつですか。",
+          "en": "いつですか。"
         },
         {
           "w": "you",
-          "ja": "全部、取り返すのか。",
-          "en": "And I take all of them back?"
+          "ja": "竜の腹しだいだ。",
+          "en": "竜の腹しだいだ。"
         },
         {
-          "w": "claim",
-          "ja": "全部だ。1語ずつ、2回ずつ。1回言えたくらいじゃ、人間はまた落とすからな。",
-          "en": "All of them. One word at a time, twice each. Say it only once and you people drop it again."
+          "w": "narr",
+          "ja": "オフィスに戻ると、プリンターのあった場所に猫が座っていた。床に、ホチキスの針が1本落ちていた。",
+          "en": "オフィスに戻ると、プリンターのあった場所に猫が座っていた。床に、ホチキスの針が1本落ちていた。"
+        },
+        {
+          "w": "gray",
+          "ja": "針は新しかった。おれは偶然を信じない。",
+          "en": "針は新しかった。おれは偶然を信じない。"
+        },
+        {
+          "w": "narr",
+          "ja": "糸の端は、どこか上のほうへ伸びて、見えなくなっていた。",
+          "en": "糸の端は、どこか上のほうへ伸びて、見えなくなっていた。"
         }
-      ],
-      "title0": "最初の1語"
+      ]
     },
     {
-      "id": "c1-start",
-      "floor": 1,
-      "when": "before",
-      "bg": "ch1",
-      "title": [
-        "第1章 相づちの階",
-        "Chapter 1: The Nodding Floors"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "第1章　相づちの階",
-          "en": "Chapter 1: The Nodding Floors",
-          "ja0": "第1章　相槌の階"
-        },
-        {
-          "w": "narr",
-          "ja": "ここは塔のいちばん下だ。よく使う言葉ほど、たくさん落ちている。",
-          "en": "The bottom of the tower. The most common words are the ones dropped most often.",
-          "ja0": "塔のいちばん下。いちばんよく使う言葉ほど、いちばんたくさん落ちている。"
-        },
-        {
-          "w": "you",
-          "ja": "postpone、confirm、refund。どれも知ってる。",
-          "en": "Postpone, confirm, refund. I know all of these.",
-          "ja0": "postpone、confirm、refund。知っている言葉ばかりだ。"
-        },
-        {
-          "w": "claim",
-          "ja": "知ってるのと口から出るのは別だ。知ってても出てこなかった。だからここにある。",
-          "en": "Knowing a word and getting it out of your mouth are different things. You knew them and they still did not come out. That is why they are here.",
-          "ja0": "知ってるのと、口から出るのは別だ。知ってるのに出なかったから、ここにある。"
-        },
-        {
-          "w": "claim",
-          "ja": "言葉だって持ち主のところに帰りたい。でも一度落とされたんだ。すぐには信用しない。勝負して認めさせろ。",
-          "en": "Words want to go home to their owners. But they were dropped once, so they do not trust you yet. Duel them and earn it.",
-          "ja0": "言葉は、持ち主のところへ帰りたがってる。でも一度落とされたから、すぐには信用しない。勝負して、認めさせろ。"
-        }
-      ],
-      "title0": "第1章 相槌の階"
-    },
-    {
-      "id": "c1-5",
-      "floor": 5,
-      "when": "before",
-      "bg": "ch1",
-      "title": [
-        "名札の壁",
-        "The Wall of Names"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "5階。壁は名札で埋め尽くされていた。",
-          "en": "Floor 5. The wall was covered in name tags.",
-          "ja0": "5階。壁に、名札がびっしり貼ってある。"
-        },
-        {
-          "w": "you",
-          "ja": "名札か。どれも人の名前だ。",
-          "en": "They are names. All of them are people.",
-          "ja0": "名前が書いてある。全部、人の名前だ。"
-        },
-        {
-          "w": "claim",
-          "ja": "言葉を落としたやつらの名前だ。落ちた言葉はその場で持ち主の名前を覚える。帰るときに迷わないようにな。",
-          "en": "The people who dropped them. A word memorizes its owner the moment it falls, so it can find its way back.",
-          "ja0": "落とした人間の名前だ。言葉は、落とされた瞬間に持ち主の名前を覚える。帰るときに迷わないようにな。"
-        },
-        {
-          "w": "you",
-          "ja": "俺の名前もあるのか。",
-          "en": "Is my name here too?"
-        },
-        {
-          "w": "claim",
-          "ja": "上に行きゃ山ほどある。安心しろ、お前だけじゃない。お前の上司の名前もあったぞ。",
-          "en": "Plenty, higher up. Relax, you are not the only one. I saw your boss up there too.",
-          "ja0": "上のほうに山ほどある。安心しろ、お前だけじゃない。お前の上司の名前もあったぞ。"
-        },
-        {
-          "w": "you",
-          "ja": "……あの人も言えなかったのか。",
-          "en": "...Even he could not say it?",
-          "ja0": "……あの人も、言えなかったのか。"
-        },
-        {
-          "w": "claim",
-          "ja": "言えるやつなんかいない。言ったやつがいるだけだ。",
-          "en": "Nobody can say it. There are only people who did.",
-          "ja0": "言えるやつなんか、いない。言ったやつがいるだけだ。"
-        }
-      ],
-      "title0": "名札の壁"
-    },
-    {
-      "id": "c1-mid",
-      "floor": 10,
-      "when": "before",
-      "bg": "ch1",
-      "title": [
-        "sorry の床",
-        "The Floor of Sorry"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "10階。床は同じ言葉で埋まっていた。",
-          "en": "Floor 10. The whole floor was buried under one word.",
-          "ja0": "10階。床が、同じ言葉で埋まっていた。"
-        },
-        {
-          "w": "you",
-          "ja": "sorry、sorry、sorry……全部これか。",
-          "en": "Sorry, sorry, sorry... Is all of this the same word?",
-          "ja0": "sorry、sorry、sorry……これ、全部か。"
-        },
-        {
-          "w": "claim",
-          "ja": "この階はほとんどそれだ。落とした連中も、だいたい同じ国のやつらだ。",
-          "en": "This floor is almost nothing else. The owners are mostly from one country.",
-          "ja0": "この階はほとんどそれだ。持ち主は、だいたい同じ国の人間。"
-        },
-        {
-          "w": "you",
-          "ja": "……",
-          "en": "..."
-        },
-        {
-          "w": "claim",
-          "ja": "悪くもないのに謝ると、言いたかった言葉の席がなくなる。sorry の下を掘ってみろ。本当に言いたかったやつが埋まってる。",
-          "en": "When you apologize for nothing, there is no seat left for the word you meant. Dig under the sorry. The one you really wanted is down there."
-        },
-        {
-          "w": "narr",
-          "ja": "掘ってみると、ちがう言葉が1枚だけ出てきた。",
-          "en": "You dig. One different word comes up.",
-          "ja0": "掘ると、1枚だけ、ちがう言葉が出てきた。"
-        },
-        {
-          "w": "you",
-          "ja": "confirm。",
-          "en": "Confirm."
-        },
-        {
-          "w": "claim",
-          "ja": "「確認させてください」。謝るかわりに、それを言えばよかったんだ。",
-          "en": "Let me confirm. That is what you should have said instead of sorry."
-        }
-      ],
-      "title0": "sorry の床"
-    },
-    {
-      "id": "c1-15",
-      "floor": 15,
-      "when": "before",
-      "bg": "ch1",
-      "title": [
-        "行ったり来たり",
-        "Back and Forth"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "15階。ひとつの言葉が同じ場所を行ったり来たりしていた。",
-          "en": "Floor 15. One word was pacing back and forth in the same spot.",
-          "ja0": "15階。ひとつの言葉が、同じ場所を行ったり来たりしていた。"
-        },
-        {
-          "w": "you",
-          "ja": "available。「空いている」。",
-          "en": "Available."
-        },
-        {
-          "w": "claim",
-          "ja": "「その日は空いてます」でいいのに、「たぶん大丈夫だと思います」って答えたやつがいてな。予定は決まらず、仕事も来なかった。そいつの言葉だ。",
-          "en": "Someone should have said, I am available that day. They said, I think it is probably fine. No meeting got booked, and no work came either.",
-          "ja0": "「その日は空いてます」と言えばよかったのに、「たぶん大丈夫だと思います」と言ったやつの言葉だ。おかげで予定は入らず、仕事も来なかった。"
-        },
-        {
-          "w": "you",
-          "ja": "耳が痛い。",
-          "en": "That stings."
-        },
-        {
-          "w": "claim",
-          "ja": "痛いうちに覚えとけ。はっきり言ってくれたほうが、相手は楽なんだ。",
-          "en": "Remember it while it stings. A clear answer is easier on the other person.",
-          "ja0": "痛いうちに覚えとけ。はっきり言われたほうが、相手は楽なんだ。"
-        }
-      ],
-      "title0": "行ったり来たり"
-    },
-    {
-      "id": "c1-boss",
+      "id": "ep2",
+      "ep": 2,
       "floor": 20,
       "when": "before",
-      "bg": "ch1",
+      "bg": "sky",
       "title": [
-        "うなずきの門番",
-        "The Nodding Gatekeeper"
+        "第2話　値切れない検問",
+        "Episode 2"
       ],
       "lines": [
         {
+          "w": "trailer",
+          "ja": "雲はひとつ。船はふたつ。値段は、まだない。",
+          "en": "雲はひとつ。船はふたつ。値段は、まだない。"
+        },
+        {
+          "w": "ink",
+          "ja": "やあやあ! わしはキャプテン・インク! この雲はわしのだ!",
+          "en": "やあやあ! わしはキャプテン・インク! この雲はわしのだ!"
+        },
+        {
+          "w": "alien",
+          "ja": "通行には許可証が要ります。規定では、おやつを取る前にあいさつも要ります。",
+          "en": "通行には許可証が要ります。規定では、おやつを取る前にあいさつも要ります。"
+        },
+        {
+          "w": "ink",
+          "ja": "いくらだ。まけろ。",
+          "en": "いくらだ。まけろ。"
+        },
+        {
+          "w": "alien",
+          "ja": "「まける」に当たる項目が、規定にありません。",
+          "en": "「まける」に当たる項目が、規定にありません。"
+        },
+        {
           "w": "narr",
-          "ja": "20階。大きな男が扉の前でうなずいていた。",
-          "en": "Floor 20. A huge man stood in front of the door, nodding.",
-          "ja0": "20階。大きな男が、扉の前でうなずいていた。"
+          "ja": "インクの体がぐにゃりと曲がって、踊りはじめた。",
+          "en": "インクの体がぐにゃりと曲がって、踊りはじめた。"
         },
         {
-          "w": "b1",
-          "ja": "なるほど。なるほど。なるほど。",
-          "en": "I see. I see. I see."
-        },
-        {
-          "w": "you",
-          "ja": "まだ何も言ってない。",
-          "en": "I have not said anything yet.",
-          "ja0": "まだ何も言っていない。"
-        },
-        {
-          "w": "b1",
-          "ja": "なるほど。",
-          "en": "I see."
-        },
-        {
-          "w": "claim",
-          "ja": "こいつが門番だ。会議でさっぱりわかってないのに、一度も聞き返さなかった連中の「なるほど」が固まってできた。",
-          "en": "This is the gatekeeper. He is made of every I see from people who never understood a thing in the meeting and never once asked.",
-          "ja0": "こいつが門番だ。会議で一度もわからなかったのに、一度も聞き返さなかった連中の「なるほど」が、固まってできた。"
-        },
-        {
-          "w": "b1",
-          "ja": "なるほど。……なるほど？",
-          "en": "You are absolutely right. ...What were we talking about?",
-          "ja0": "おっしゃるとおりです。……それで、何の話でしたか。"
+          "w": "ink",
+          "ja": "難しい話を聞くと踊ってしまうんだ。止まらん。",
+          "en": "難しい話を聞くと踊ってしまうんだ。止まらん。"
         },
         {
           "w": "you",
-          "ja": "ここを通してくれ。",
-          "en": "I need to get through this door.",
-          "ja0": "ここを通してほしい。"
+          "ja": "規定に1行足しに来た。",
+          "en": "規定に1行足しに来た。"
         },
         {
-          "w": "b1",
-          "ja": "なるほど。……なるほど？",
-          "en": "I see. ...Through, meaning?",
-          "ja0": "なるほど。……通す、とは。"
-        },
-        {
-          "w": "claim",
-          "ja": "だめだ、通じてない。うなずくだけで何も聞いちゃいない。言葉をぶつけて起こせ。",
-          "en": "No use. He is nodding and hearing nothing. Hit him with words and wake him up.",
-          "ja0": "だめだ、通じてない。うなずいてるだけで、何も聞いてない。言葉をぶつけて、起こせ。"
+          "w": "alien",
+          "ja": "追加には審査が要ります。審査は勝負で行います。",
+          "en": "追加には審査が要ります。審査は勝負で行います。"
         }
-      ],
-      "title0": "うなずきの門番"
+      ]
     },
     {
-      "id": "c1-clear",
+      "id": "ep2-after",
+      "ep": 2,
       "floor": 20,
       "when": "after",
-      "bg": "ch1",
+      "bg": "sky",
       "title": [
-        "聞き返す",
-        "Asking Again"
+        "第2話　値切れない検問",
+        "Episode 2"
       ],
       "lines": [
         {
-          "w": "b1",
-          "ja": "……いま、なんと言った。",
-          "en": "...What did you just say?"
+          "w": "alien",
+          "ja": "登録しました。「双方が納得すれば、条件は変えられる」。",
+          "en": "登録しました。「双方が納得すれば、条件は変えられる」。"
+        },
+        {
+          "w": "ink",
+          "ja": "雲は半分ずつだ! おい運び屋、おまえ面白いな。連れていけ。",
+          "en": "雲は半分ずつだ! おい運び屋、おまえ面白いな。連れていけ。"
         },
         {
           "w": "you",
-          "ja": "「もう一度言ってください」。",
-          "en": "Could you say that again?",
-          "ja0": "「もう一度、言ってください」。"
-        },
-        {
-          "w": "b1",
-          "ja": "それだ。ずっと誰かにそう言ってほしかった。わからないままうなずくのは疲れる。",
-          "en": "That. I have been waiting for someone to say that. Nodding without understanding is exhausting.",
-          "ja0": "それだ。それを、ずっと誰かに言ってほしかった。わからないままうなずくのは、疲れる。"
+          "ja": "船は。",
+          "en": "船は。"
         },
         {
           "w": "narr",
-          "ja": "門番は初めて首を横に振った。扉が開いた。",
-          "en": "For the first time, the gatekeeper shook his head. The door opened.",
-          "ja0": "門番は、はじめて首を横に振った。扉が開いた。"
+          "ja": "インクは海賊船を四つ折りにして、帽子にしまった。",
+          "en": "インクは海賊船を四つ折りにして、帽子にしまった。"
         },
         {
-          "w": "claim",
-          "ja": "聞き返すのは負けじゃない。覚えとけ。",
-          "en": "Asking again is not losing. Remember that.",
-          "ja0": "聞き返すのは、負けじゃない。覚えとけ。"
+          "w": "ink",
+          "ja": "この糸、どこまで続いとるんだ。",
+          "en": "この糸、どこまで続いとるんだ。"
+        },
+        {
+          "w": "you",
+          "ja": "知らない。たどったことがない。",
+          "en": "知らない。たどったことがない。"
         }
-      ],
-      "title0": "聞き返す"
+      ]
     },
     {
-      "id": "c2-start",
-      "floor": 21,
-      "when": "before",
-      "bg": "ch2",
-      "title": [
-        "第2章 持ち帰りの階",
-        "Chapter 2: The Floors of Later"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "第2章　持ち帰りの階",
-          "en": "Chapter 2: The Floors of Later"
-        },
-        {
-          "w": "narr",
-          "ja": "21階から上は紙の匂いがした。壁も床も、送られずに残った下書きでできていた。",
-          "en": "From floor 21 up, it smelled of paper. The walls and floors were built from drafts that were never sent.",
-          "ja0": "21階から上は、紙の匂いがした。壁も床も、送られなかった下書きでできている。"
-        },
-        {
-          "w": "you",
-          "ja": "「お世話になっております」で止まってる。何千通も。",
-          "en": "Thousands of emails that stop right after the greeting.",
-          "ja0": "「お世話になっております」で止まっているメールが、何千通もある。"
-        },
-        {
-          "w": "claim",
-          "ja": "挨拶だけ書いて、本題の手前でやめたやつだ。値上げに納期遅れ、お断り。言いにくい話ほどよく落ちてくる。",
-          "en": "People wrote the opening and quit just before the hard part. A price increase, a late delivery, a no. The harder it is to say, the more of it falls.",
-          "ja0": "書き出しだけ書いて、言いにくい本題の手前でやめたやつだ。値上げ、納期の遅れ、お断り。言いにくい話ほど、よく落ちてくる。"
-        },
-        {
-          "w": "you",
-          "ja": "俺のもあるか。",
-          "en": "Are any of them mine?"
-        },
-        {
-          "w": "claim",
-          "ja": "あるぞ。読むか。",
-          "en": "Oh yes. Shall I read one?"
-        },
-        {
-          "w": "you",
-          "ja": "読まなくていい。",
-          "en": "No."
-        },
-        {
-          "w": "claim",
-          "ja": "「請求書の金額が違います」。たった1行だ。お前はこれが書けなくて、3万円多く払った。",
-          "en": "The amount on the invoice is wrong. One line. You could not write it, so you paid thirty thousand yen extra."
-        },
-        {
-          "w": "you",
-          "ja": "読むなって言った。",
-          "en": "I said no.",
-          "ja0": "読むなと言った。"
-        },
-        {
-          "w": "claim",
-          "ja": "主張するのが仕事だ。",
-          "en": "Asserting is my job."
-        }
-      ],
-      "title0": "第2章 持ち帰りの階"
-    },
-    {
-      "id": "c2-25",
-      "floor": 25,
-      "when": "before",
-      "bg": "ch2",
-      "title": [
-        "片面のトースト",
-        "Toast on One Side"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "25階。下書きの束のあいだにレシートが1枚はさまっていた。",
-          "en": "Floor 25. A single receipt was tucked between the stacks of drafts.",
-          "ja0": "25階。下書きの束のあいだに、レシートが1枚はさまっていた。"
-        },
-        {
-          "w": "you",
-          "ja": "返品用のレシートだ。2年前か。",
-          "en": "A receipt for a return. Dated two years ago.",
-          "ja0": "返品のレシートだ。日付は2年前。"
-        },
-        {
-          "w": "claim",
-          "ja": "「返金してください」が言えなくて、壊れたトースターを2年も使ったやつがいる。",
-          "en": "Somebody could not say, I would like a refund, and used a broken toaster for two years.",
-          "ja0": "「返金してください」が言えなくて、壊れたトースターを2年使ったやつがいる。"
-        },
-        {
-          "w": "you",
-          "ja": "使えたのか。",
-          "en": "Did it work?"
-        },
-        {
-          "w": "claim",
-          "ja": "片面しか焼けない。そいつは2年も片面だけ焼けたパンを食ってた。",
-          "en": "It toasts one side. That person ate bread toasted on one side for two years.",
-          "ja0": "片面しか焼けない。そいつは2年、片面だけ焼けたパンを食った。"
-        },
-        {
-          "w": "you",
-          "ja": "……言えばよかったのに。",
-          "en": "...They should have just said it."
-        },
-        {
-          "w": "claim",
-          "ja": "お前が言うな。",
-          "en": "You are in no position to talk."
-        }
-      ],
-      "title0": "片面のトースト"
-    },
-    {
-      "id": "c2-mid",
-      "floor": 30,
-      "when": "before",
-      "bg": "ch2",
-      "title": [
-        "震える deadline",
-        "The Trembling Deadline"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "30階。下書きの山で小さな言葉がひとつ震えていた。",
-          "en": "Floor 30. In a mountain of drafts, one small word was trembling.",
-          "ja0": "30階。下書きの山の中で、小さな言葉がひとつ、震えていた。"
-        },
-        {
-          "w": "you",
-          "ja": "deadline。",
-          "en": "Deadline."
-        },
-        {
-          "w": "claim",
-          "ja": "締め切りだ。みんな、こいつの名前を呼ぶのを後回しにする。後回しにされすぎて、もう人間を信用してない。",
-          "en": "Deadline. Everyone puts off saying its name. It has been put off so many times that it stopped trusting people.",
-          "ja0": "締め切り。みんな、こいつの名前を呼ぶのを先に延ばす。延ばされすぎて、人間を信用しなくなった。"
-        },
-        {
-          "w": "you",
-          "ja": "……明日までにやる。",
-          "en": "...I will do it by tomorrow.",
-          "ja0": "……明日までに、やる。"
-        },
-        {
-          "w": "narr",
-          "ja": "deadline は震えるのをやめて、おとなしくカードに戻った。",
-          "en": "The deadline stopped trembling and quietly turned back into a card."
-        },
-        {
-          "w": "claim",
-          "ja": "締め切りを口にしたら、もう守るしかない。だからみんな言わないんだ。お前、いま自分の首を絞めたぞ。",
-          "en": "Once you say a deadline out loud, you have to keep it. That is why nobody says it. You just tied your own hands.",
-          "ja0": "口に出した締め切りは、守るしかなくなる。だからみんな言わないんだ。お前、いま自分の首を絞めたぞ。"
-        },
-        {
-          "w": "you",
-          "ja": "知ってる。",
-          "en": "I know."
-        }
-      ],
-      "title0": "震える deadline"
-    },
-    {
-      "id": "c2-35",
-      "floor": 35,
-      "when": "before",
-      "bg": "ch2",
-      "title": [
-        "空いた椅子",
-        "The Empty Chair"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "35階。机がひとつに椅子がふたつ。ほこりが積もっているのは片方だけだ。",
-          "en": "Floor 35. One table, two chairs. Only one of them was covered in dust.",
-          "ja0": "35階。机がひとつ、椅子がふたつ。片方にだけ、ほこりが積もっている。"
-        },
-        {
-          "w": "claim",
-          "ja": "交渉の席だ。片方は来た。もう片方は「言い値でいいです」ってメールをよこして、それきりだ。",
-          "en": "A negotiating table. One side showed up. The other emailed, your price is fine, and never came.",
-          "ja0": "交渉の席だ。片方は来た。もう片方は「言い値でいいです」とメールして、来なかった。"
-        },
-        {
-          "w": "you",
-          "ja": "来なかったやつの椅子は、こっちか。",
-          "en": "So this is the chair that stayed empty.",
-          "ja0": "来なかったほうの椅子が、こっちか。"
-        },
-        {
-          "w": "claim",
-          "ja": "座ってみろ。",
-          "en": "Sit in it."
-        },
-        {
-          "w": "narr",
-          "ja": "腰を下ろすと、机の上に言葉がひとつ浮かんだ。negotiate。",
-          "en": "You sat down. One word rose over the table. Negotiate.",
-          "ja0": "座ると、机の上に言葉がひとつ浮かんだ。negotiate。"
-        },
-        {
-          "w": "claim",
-          "ja": "値切れとは言ってない。席に着けって言ってるんだ。",
-          "en": "I am not telling you to haggle. I am telling you to take your seat.",
-          "ja0": "値切れとは言わない。席に着け、と言ってる。"
-        }
-      ],
-      "title0": "空いた椅子"
-    },
-    {
-      "id": "c2-boss",
-      "floor": 40,
-      "when": "before",
-      "bg": "ch2",
-      "title": [
-        "持ち帰りの番人",
-        "The Keeper of Later"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "40階。机の向こうで番人が帳簿を抱えていた。",
-          "en": "Floor 40. Behind a desk sat a keeper, hugging a ledger.",
-          "ja0": "40階。机の向こうに、帳簿を抱えた番人が座っていた。"
-        },
-        {
-          "w": "b2",
-          "ja": "ご用件は承りました。いったん持ち帰って検討いたします。",
-          "en": "Your request has been noted. I will take it back and consider it.",
-          "ja0": "ご用件は承りました。いったん持ち帰って、検討いたします。"
-        },
-        {
-          "w": "you",
-          "ja": "まだ用件を言ってない。",
-          "en": "I have not made a request yet.",
-          "ja0": "まだ用件を言っていない。"
-        },
-        {
-          "w": "b2",
-          "ja": "前向きに検討いたします。",
-          "en": "I will consider it positively.",
-          "ja0": "前向きに、検討いたします。"
-        },
-        {
-          "w": "claim",
-          "ja": "この階の主だ。「持ち帰ります」って言ったきり戻ってこなかった返事が、全部あの帳簿に入ってる。",
-          "en": "The master of these floors. Every answer that someone took back and never brought again is in that ledger.",
-          "ja0": "この階の主だ。「持ち帰ります」と言ったきり、二度と持って来なかった返事が、全部この帳簿に入ってる。"
-        },
-        {
-          "w": "b2",
-          "ja": "結論は次回の会議で。なお、次回の日程は次回決定いたします。",
-          "en": "We will conclude at the next meeting. The date of the next meeting will be decided next time.",
-          "ja0": "結論は、次回の会議で。次回の日程は、次回決めます。"
-        },
-        {
-          "w": "you",
-          "ja": "いま、ここで決めたい。",
-          "en": "I want to decide here and now."
-        },
-        {
-          "w": "b2",
-          "ja": "……そのお言葉は、当方の帳簿にはございません。",
-          "en": "...I am afraid those words are not in my ledger.",
-          "ja0": "……そのお言葉は、当方の帳簿にございません。"
-        }
-      ],
-      "title0": "持ち帰りの番人"
-    },
-    {
-      "id": "c2-clear",
-      "floor": 40,
-      "when": "after",
-      "bg": "ch2",
-      "title": [
-        "いま決める",
-        "Deciding Now"
-      ],
-      "lines": [
-        {
-          "w": "b2",
-          "ja": "「いま決めます」。……そうか。決めてしまえば、持ち帰る必要はないのですね。",
-          "en": "I will decide now. ...I see. If you decide, there is nothing to take back.",
-          "ja0": "「いま決めます」。……そうか。決めてしまえば、持ち帰らなくていいのか。"
-        },
-        {
-          "w": "narr",
-          "ja": "番人は帳簿を閉じた。積もりに積もった「検討中」が音もなく消えた。",
-          "en": "The keeper closed the ledger. A mountain of under consideration vanished without a sound.",
-          "ja0": "番人は帳簿を閉じた。積もりに積もった「検討中」が、音もなく消えた。"
-        },
-        {
-          "w": "b2",
-          "ja": "肩が軽くなりました。どうぞ先へ。上の階には、私より黙るのがうまい者ばかりです。",
-          "en": "My shoulders feel light. Go on. Those above are far better at silence than I am.",
-          "ja0": "肩が軽い。先へ行きなさい。上の階の者たちは、私よりずっと、黙るのがうまい。"
-        },
-        {
-          "w": "claim",
-          "ja": "いい顔してたな、あいつ。持ち帰るほうも重かったんだな。",
-          "en": "Did you see his face? Carrying it all back was heavy for him too.",
-          "ja0": "いい顔してたな、あいつ。持ち帰るほうも、重かったんだ。"
-        }
-      ],
-      "title0": "いま決める"
-    },
-    {
-      "id": "c3-start",
-      "floor": 41,
-      "when": "before",
-      "bg": "ch3",
-      "title": [
-        "第3章 空気の階",
-        "Chapter 3: The Floors of Reading the Room"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "第3章　空気の階",
-          "en": "Chapter 3: The Floors of Reading the Room"
-        },
-        {
-          "w": "narr",
-          "ja": "41階。ふっと音が消えた。言葉は床に落ちていない。どれも宙に浮いたまま動かない。",
-          "en": "Floor 41. Suddenly, there was no sound. The words had not fallen. They all hung frozen in the air.",
-          "ja0": "41階。急に、音がなくなった。言葉は落ちていない。全部、宙に浮いたまま止まっている。"
-        },
-        {
-          "w": "you",
-          "ja": "誰も拾わないのか。",
-          "en": "Nobody picks them up?"
-        },
-        {
-          "w": "claim",
-          "ja": "拾えないんだ。ここの言葉は言おうと思えば言えた。でも口を開く前に、みんなまわりの顔を見た。",
-          "en": "Nobody can. These words could have been said. But before saying them, everyone looked at everyone else.",
-          "ja0": "拾えないんだ。この階の言葉は、言おうと思えば言えた。でも言う前に、全員がまわりの顔を見た。"
-        },
-        {
-          "w": "you",
-          "ja": "空気を読んだ。",
-          "en": "They read the room."
-        },
-        {
-          "w": "claim",
-          "ja": "そう。空気は何も言わない。で、誰も何も言わなかった。ほら、「反対です」「わかりません」「それ、意味ありますか」。",
-          "en": "Right. And the room says nothing, so nobody said anything. These are those words. I disagree. I do not understand. Is there a point to this?",
-          "ja0": "そう。で、空気は何も言わないから、誰も何も言わなかった。浮いてるのはその言葉だ。「反対です」「わかりません」「それ、意味ありますか」。"
-        },
-        {
-          "w": "you",
-          "ja": "最後のは言わなくて正解だろ。",
-          "en": "That last one was probably better left unsaid.",
-          "ja0": "最後のは、言わなくて正解じゃないか。"
-        },
-        {
-          "w": "claim",
-          "ja": "言い方の問題だ。上に行けば、ましな言い方が拾える。",
-          "en": "It is a matter of wording. You will find better ways to say it upstairs.",
-          "ja0": "言い方の問題だ。上の階で、ましな言い方を拾える。"
-        }
-      ],
-      "title0": "第3章 空気の階"
-    },
-    {
-      "id": "c3-45",
-      "floor": 45,
-      "when": "before",
-      "bg": "ch3",
-      "title": [
-        "30人ぶん",
-        "Thirty of the Same"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "45階。同じ言葉が30個、輪になって浮かんでいた。",
-          "en": "Floor 45. Thirty copies of the same sentence floated in a ring.",
-          "ja0": "45階。同じ言葉が30個、輪になって浮いていた。"
-        },
-        {
-          "w": "you",
-          "ja": "全部同じだ。「この数字、間違ってませんか？」",
-          "en": "They are all the same. Is this number not wrong?",
-          "ja0": "全部同じだ。「この数字、間違っていませんか」。"
-        },
-        {
-          "w": "claim",
-          "ja": "同じ会議にいた30人ぶんだ。全員が気づいて、全員が「誰かが言うだろう」と思った。",
-          "en": "Thirty people in one meeting. Every one of them noticed, and every one of them thought someone else would say it.",
-          "ja0": "同じ会議の30人ぶんだ。全員が気づいて、全員が「誰かが言うだろう」と思った。"
-        },
-        {
-          "w": "you",
-          "ja": "誰も言わなかった。",
-          "en": "And nobody did."
-        },
-        {
-          "w": "claim",
-          "ja": "で、間違った数字のまま工場が建った。",
-          "en": "So the factory was built on the wrong number."
-        },
-        {
-          "w": "you",
-          "ja": "……笑えない。",
-          "en": "...That is not funny."
-        },
-        {
-          "w": "claim",
-          "ja": "笑うとこじゃねえよ。拾え。30個とも同じ言葉だ。1個でいい。",
-          "en": "It is not supposed to be. Pick it up. They are all the same sentence. One is enough.",
-          "ja0": "笑うところじゃない。拾え。30個とも同じ言葉だ、1個でいい。"
-        }
-      ],
-      "title0": "30人ぶん"
-    },
-    {
-      "id": "c3-mid",
+      "id": "ep3",
+      "ep": 3,
       "floor": 50,
       "when": "before",
-      "bg": "ch3",
+      "bg": "moon",
       "title": [
-        "塔の半分",
-        "Halfway"
+        "第3話　月は清掃のため閉鎖中です",
+        "Episode 3"
       ],
       "lines": [
         {
+          "w": "news",
+          "ja": "月は清掃のため、一時閉鎖中です。",
+          "en": "月は清掃のため、一時閉鎖中です。"
+        },
+        {
           "w": "narr",
-          "ja": "50階。塔のちょうど半分まで来て、初めて下が見えた。",
-          "en": "Floor 50. Exactly halfway up, you could see the bottom for the first time.",
-          "ja0": "50階。塔のちょうど半分で、はじめて下が見えた。"
+          "ja": "見上げると、月のあった所だけ空が紙の色だった。",
+          "en": "見上げると、月のあった所だけ空が紙の色だった。"
+        },
+        {
+          "w": "wizard",
+          "ja": "清掃なものか。消されたんじゃ。わしは見た。",
+          "en": "清掃なものか。消されたんじゃ。わしは見た。"
+        },
+        {
+          "w": "midori",
+          "ja": "戻せないんですか。魔法で。",
+          "en": "戻せないんですか。魔法で。"
+        },
+        {
+          "w": "wizard",
+          "ja": "免許を更新し忘れての。今日のわしは、棒を持ったただの老人じゃ。",
+          "en": "免許を更新し忘れての。今日のわしは、棒を持ったただの老人じゃ。"
+        },
+        {
+          "w": "ghost",
+          "ja": "月に住んでいました。いまは住所がありません。それでも請求書は、毎月1日に届きます。",
+          "en": "月に住んでいました。いまは住所がありません。それでも請求書は、毎月1日に届きます。"
+        },
+        {
+          "w": "gray",
+          "ja": "空の端に赤い線が1本。定規で引いてある。迷いがない。……こいつは仕事でやってる。",
+          "en": "空の端に赤い線が1本。定規で引いてある。迷いがない。……こいつは仕事でやってる。"
+        },
+        {
+          "w": "weather",
+          "ja": "今夜から明日にかけて、白紙が西から広がるでしょう。お出かけの際は、消えてもいい服で。",
+          "en": "今夜から明日にかけて、白紙が西から広がるでしょう。お出かけの際は、消えてもいい服で。"
         },
         {
           "w": "you",
-          "ja": "落ちてくる。いまも。",
-          "en": "They are still falling. Right now."
-        },
-        {
-          "w": "claim",
-          "ja": "毎日だ。朝9時と午後の会議どきがいちばん多い。",
-          "en": "Every day. Most of them at nine in the morning and during afternoon meetings.",
-          "ja0": "毎日だ。朝の9時と、午後の会議の時間がいちばん多い。"
-        },
-        {
-          "w": "you",
-          "ja": "俺が取り返すより落ちてくるほうが速い。",
-          "en": "They fall faster than I can take them back.",
-          "ja0": "俺が取り返すより、落ちてくるほうが速い。"
-        },
-        {
-          "w": "claim",
-          "ja": "そうだな。",
-          "en": "They do."
-        },
-        {
-          "w": "you",
-          "ja": "じゃあ、きりがない。",
-          "en": "Then there is no end to it."
-        },
-        {
-          "w": "claim",
-          "ja": "千でいい。千の言葉を取り返したやつは、もう言葉を落とさない。そいつが会議で口を開くと、まわりも言葉を落とさなくなる。俺はそれを3回見た。",
-          "en": "A thousand is enough. Someone who takes back a thousand stops dropping them. And when one more person stops, the people in their meetings stop too. I have seen it happen three times.",
-          "ja0": "千でいい。千の言葉を取り返したやつは、もう落とさなくなる。落とさないやつがひとり増えると、そいつのいる会議では、まわりも落とさなくなる。俺はそれを3回見た。"
-        },
-        {
-          "w": "you",
-          "ja": "3回だけか。",
-          "en": "Only three?"
-        },
-        {
-          "w": "claim",
-          "ja": "3回もだ。",
-          "en": "Three whole times."
+          "ja": "月の言葉を1つ、こっちに通す。残っていれば場所がわかる。",
+          "en": "月の言葉を1つ、こっちに通す。残っていれば場所がわかる。"
         }
-      ],
-      "title0": "塔の半分"
+      ]
     },
     {
-      "id": "c3-55",
-      "floor": 55,
-      "when": "before",
-      "bg": "ch3",
-      "title": [
-        "前の持ち主",
-        "The Last Owner"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "55階。クレイムがめずらしく黙っていた。",
-          "en": "Floor 55. For once, Claim was quiet.",
-          "ja0": "55階。クレイムが、めずらしく黙っていた。"
-        },
-        {
-          "w": "you",
-          "ja": "どうした。",
-          "en": "What is it?"
-        },
-        {
-          "w": "claim",
-          "ja": "この階に、俺の前の持ち主が落とした言葉がある。",
-          "en": "My last owner has words on this floor.",
-          "ja0": "この階に、俺の前の持ち主の言葉がある。"
-        },
-        {
-          "w": "you",
-          "ja": "前の持ち主？",
-          "en": "Your last owner?",
-          "ja0": "前の持ち主?"
-        },
-        {
-          "w": "claim",
-          "ja": "言葉は使い回しだからな。お前より前に、俺を飲み込んだやつがいた。そいつは結局、取りに来なかった。",
-          "en": "Words get reused. Someone swallowed me before you did. That one never came to get me.",
-          "ja0": "言葉は使い回しだ。お前の前にも、俺を飲み込んだやつがいた。そいつは、最後まで取りに来なかった。"
-        },
-        {
-          "w": "you",
-          "ja": "……",
-          "en": "..."
-        },
-        {
-          "w": "claim",
-          "ja": "だから、お前が門をくぐったときはけっこううれしかった。二度は言わないぞ。",
-          "en": "So when you walked through that gate, I was pretty happy. I will not say that twice.",
-          "ja0": "だから、お前が門をくぐったとき、俺はけっこう嬉しかった。二度は言わないぞ。"
-        }
-      ],
-      "title0": "前の持ち主"
-    },
-    {
-      "id": "c3-boss",
-      "floor": 60,
-      "when": "before",
-      "bg": "ch3",
-      "title": [
-        "空気の議長",
-        "The Chair"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "60階。長い机の端に議長が座っていた。椅子は30脚。埋まっているのは1脚だけだ。",
-          "en": "Floor 60. At the end of a long table sat the Chair. There were thirty seats. Only one was taken.",
-          "ja0": "60階。長い机の端に、議長が座っていた。椅子は30あるが、座っているのは議長だけだ。"
-        },
-        {
-          "w": "b3",
-          "ja": "本件について、ご異議のある方は。",
-          "en": "Are there any objections to this matter?"
-        },
-        {
-          "w": "narr",
-          "ja": "誰も答えない。誰もいないからだ。",
-          "en": "Nobody answers. There is nobody there."
-        },
-        {
-          "w": "b3",
-          "ja": "ご異議なしと認めます。",
-          "en": "Hearing none, the motion carries.",
-          "ja0": "ご異議なし、と認めます。"
-        },
-        {
-          "w": "claim",
-          "ja": "こいつは大昔から同じ採決をくり返してる。反対がないんじゃない。こいつが反対なんて言えない空気にしてるんだ。",
-          "en": "He has been repeating this vote for ages. It is not that nobody objects. He removes the air in which anyone could.",
-          "ja0": "こいつは大昔から、この採決をくり返してる。反対がないんじゃない。反対を言える空気を、自分で消してるんだ。"
-        },
-        {
-          "w": "you",
-          "ja": "異議があります。",
-          "en": "I object."
-        },
-        {
-          "w": "b3",
-          "ja": "……議事の妨げになります。空気をお読みください。",
-          "en": "...You are disrupting the proceedings. Kindly read the room.",
-          "ja0": "……議事の妨げになります。空気を、お読みください。"
-        },
-        {
-          "w": "you",
-          "ja": "読んだ。そのうえで言ってる。",
-          "en": "I read it. I am saying it anyway.",
-          "ja0": "読んだ。読んだうえで、言っている。"
-        }
-      ],
-      "title0": "空気の議長"
-    },
-    {
-      "id": "c3-clear",
-      "floor": 60,
+      "id": "ep3-after",
+      "ep": 3,
+      "floor": 50,
       "when": "after",
-      "bg": "ch3",
+      "bg": "moon",
       "title": [
-        "異議あり",
-        "Objection"
-      ],
-      "lines": [
-        {
-          "w": "b3",
-          "ja": "異議が出ました。……いつ以来でしょうか。",
-          "en": "An objection. ...I cannot remember the last one.",
-          "ja0": "異議が、出た。……いつ以来だろう。"
-        },
-        {
-          "w": "b3",
-          "ja": "正直に申し上げます。私も賛成ではありませんでした。誰も何も言わないので、決まったことにしていたんです。",
-          "en": "I confess. I did not agree either. Nobody said anything, so I treated it as decided.",
-          "ja0": "白状しよう。私も、賛成ではなかった。誰も何も言わないので、決まったことにしていた。"
-        },
-        {
-          "w": "narr",
-          "ja": "議長が木槌を置くと、宙に浮いていた言葉がいっせいに床へ下りてきた。",
-          "en": "The Chair put down the gavel. All the floating words came down to the floor at once.",
-          "ja0": "議長は木槌を置いた。浮いていた言葉が、いっせいに床へ下りてきた。"
-        },
-        {
-          "w": "claim",
-          "ja": "空気は読んでいい。読んだあとで黙るかどうかは別の話だ。",
-          "en": "Read the room all you like. Whether you stay quiet after reading it is a separate question.",
-          "ja0": "空気は読んでいい。読んだあとで黙るかどうかは、別の話だ。"
-        }
-      ],
-      "title0": "異議あり"
-    },
-    {
-      "id": "c4-start",
-      "floor": 61,
-      "when": "before",
-      "bg": "ch4",
-      "title": [
-        "第4章 赤ペンの階",
-        "Chapter 4: The Red-Pen Floors"
+        "第3話　月は清掃のため閉鎖中です",
+        "Episode 3"
       ],
       "lines": [
         {
           "w": "narr",
-          "ja": "第4章　赤ペンの階",
-          "en": "Chapter 4: The Red-Pen Floors"
+          "ja": "空に、細い三日月が1本だけ戻った。",
+          "en": "空に、細い三日月が1本だけ戻った。"
         },
         {
-          "w": "narr",
-          "ja": "61階。息が白い。言葉という言葉が赤い線を引かれたまま凍っている。",
-          "en": "Floor 61. It was cold. Every single word was frozen with a red line through it.",
-          "ja0": "61階。寒い。言葉という言葉が、赤い線を引かれたまま凍っている。"
-        },
-        {
-          "w": "you",
-          "ja": "全部、直されてる。",
-          "en": "They have all been corrected.",
-          "ja0": "全部、直されている。"
-        },
-        {
-          "w": "claim",
-          "ja": "「a が抜けている」「時制が違う」「不自然」。何度も直されて、そのうち持ち主が口を開かなくなった言葉だ。",
-          "en": "Missing article. Wrong tense. Unnatural. Corrected again and again, until the owner stopped opening their mouth.",
-          "ja0": "「a が抜けている」「時制が違う」「不自然」。直されて、直されて、そのうち持ち主が口を開かなくなった言葉だ。"
-        },
-        {
-          "w": "you",
-          "ja": "直してもらえるのはいいことだろ。",
-          "en": "Being corrected is a good thing.",
-          "ja0": "直してもらえるのは、いいことだろう。"
-        },
-        {
-          "w": "claim",
-          "ja": "直すだけならな。ここの主は直し終わるまで口に出すなと言う。で、いつまでたっても直し終わらない。",
-          "en": "Being corrected, yes. But the master of these floors says nothing leaves until the correcting is finished. And it never finishes.",
-          "ja0": "直されるのはな。でもこの階の主は、直し終わるまで外に出すなと言う。で、直し終わる日は来ない。"
-        },
-        {
-          "w": "you",
-          "ja": "……俺の言葉がいちばん多いの、ここだろ。",
-          "en": "...Most of my words are on these floors, aren't they?",
-          "ja0": "……俺の言葉がいちばん多いのは、この階だな。"
-        },
-        {
-          "w": "claim",
-          "ja": "気づいたか。半分以上がここだ。",
-          "en": "You noticed. More than half of them.",
-          "ja0": "気づいたか。半分以上、ここだ。"
+          "w": "ghost",
+          "ja": "……家賃は、あれで足りるでしょうか。",
+          "en": "……家賃は、あれで足りるでしょうか。"
         }
-      ],
-      "title0": "第4章 赤ペンの階"
+      ]
     },
     {
-      "id": "c4-65",
-      "floor": 65,
-      "when": "before",
-      "bg": "ch4",
-      "title": [
-        "出されなかった礼状",
-        "The Unsent Thank-You"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "65階。氷の中に手紙が1通閉じ込められていた。赤字だらけで元の文が読めない。",
-          "en": "Floor 65. One letter in the ice, so full of red ink that the original could not be read.",
-          "ja0": "65階。氷の中に、手紙が1通。赤い字で埋まっていて、元の文が読めない。"
-        },
-        {
-          "w": "you",
-          "ja": "何て書いてあった。",
-          "en": "What did it say?",
-          "ja0": "何が書いてあったんだ。"
-        },
-        {
-          "w": "claim",
-          "ja": "「ありがとう」だ。英語でたった3行。先生に見せたら赤字だらけで返ってきて、そいつは出すのをやめた。",
-          "en": "Thank you. A three-line note in English. It came back from the teacher covered in red, so they never sent it.",
-          "ja0": "「ありがとう」だ。英語で書いた、たった3行の礼状。先生に見せたら真っ赤になって返ってきて、そいつは出すのをやめた。"
-        },
-        {
-          "w": "you",
-          "ja": "礼状なのに。",
-          "en": "A thank-you note.",
-          "ja0": "礼状を。"
-        },
-        {
-          "w": "claim",
-          "ja": "相手は今も、礼のひとつもなかったと思ってる。文法は直った。届かなかっただけだ。",
-          "en": "The other person still thinks nobody thanked them. The grammar got fixed. It just never arrived.",
-          "ja0": "相手は今も、礼を言われてないと思ってる。文法は正しくなった。届かなかっただけだ。"
-        }
-      ],
-      "title0": "出されなかった礼状"
-    },
-    {
-      "id": "c4-mid",
-      "floor": 70,
-      "when": "before",
-      "bg": "ch4",
-      "title": [
-        "1ページ目",
-        "Page One"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "70階。氷の中にノートが1冊埋まっていた。",
-          "en": "Floor 70. A notebook was buried in the ice.",
-          "ja0": "70階。氷の中に、ノートが1冊埋まっていた。"
-        },
-        {
-          "w": "you",
-          "ja": "俺の字だ。",
-          "en": "That is my handwriting."
-        },
-        {
-          "w": "claim",
-          "ja": "英語の勉強を始めた日のノートだ。1ページ目に「完璧に話せるようになってから話す」って書いてある。",
-          "en": "The notebook from the day you started studying English. Page one says: I will speak once I can speak perfectly.",
-          "ja0": "英語の勉強を始めた日のノートだ。1ページ目に「完璧に話せるようになってから、話す」と書いてある。"
-        },
-        {
-          "w": "you",
-          "ja": "書いた覚えがある。",
-          "en": "I remember writing that."
-        },
-        {
-          "w": "claim",
-          "ja": "で、完璧になったか。",
-          "en": "And? Are you perfect yet?"
-        },
-        {
-          "w": "you",
-          "ja": "なってない。",
-          "en": "No.",
-          "ja0": "なっていない。"
-        },
-        {
-          "w": "claim",
-          "ja": "だろうな。順番が逆なんだ。話したやつから、ましになる。",
-          "en": "Thought so. You had the order backward. The ones who speak are the ones who get better."
-        },
-        {
-          "w": "narr",
-          "ja": "ノートを閉じると、氷にひびが入った。",
-          "en": "You closed the notebook. A crack ran through the ice."
-        }
-      ],
-      "title0": "1ページ目"
-    },
-    {
-      "id": "c4-75",
-      "floor": 75,
-      "when": "before",
-      "bg": "ch4",
-      "title": [
-        "壁に向かって10年",
-        "Ten Years at the Wall"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "75階。ひとつの言葉が氷の壁に向かって同じ音をくり返していた。",
-          "en": "Floor 75. One word faced the wall of ice, repeating the same sound over and over.",
-          "ja0": "75階。言葉がひとつ、氷の壁に向かって、同じ音を何度もくり返している。"
-        },
-        {
-          "w": "you",
-          "ja": "練習か。",
-          "en": "Is it practicing?",
-          "ja0": "練習しているのか。"
-        },
-        {
-          "w": "claim",
-          "ja": "work と walk。もう10年だ。人前じゃまだ一度も言ってない。",
-          "en": "Work and walk. Ten years of it. Never once said in front of a person.",
-          "ja0": "work と walk。10年やってる。まだ人前では一度も言ってない。"
-        },
-        {
-          "w": "you",
-          "ja": "10年。",
-          "en": "Ten years."
-        },
-        {
-          "w": "claim",
-          "ja": "壁には完璧に通じてるぞ。",
-          "en": "The wall understands it perfectly."
-        },
-        {
-          "w": "you",
-          "ja": "……人に言えば、1回で済んだのに。",
-          "en": "...One try with a real person would have settled it."
-        },
-        {
-          "w": "claim",
-          "ja": "通じなきゃ、もう1回言えばいい。それだけのことに10年だ。",
-          "en": "Right. If they do not get it, you say it again. That is all it is. Ten years.",
-          "ja0": "そう。通じなかったら、もう1回言えばいい。それだけの話に、10年。"
-        }
-      ],
-      "title0": "壁に向かって10年"
-    },
-    {
-      "id": "c4-boss",
-      "floor": 80,
-      "when": "before",
-      "bg": "ch4",
-      "title": [
-        "赤ペンの魔術師",
-        "The Red-Pen Mage"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "80階。魔術師は宙に浮いた文を赤ペンでひとつずつ消していた。",
-          "en": "Floor 80. The mage was crossing out floating sentences with a red pen, one at a time.",
-          "ja0": "80階。魔術師は、宙に浮いた文を、1本ずつ赤いペンで消していた。"
-        },
-        {
-          "w": "b4",
-          "ja": "冠詞がありません。消去。前置詞が違います。消去。発音が悪い。これは最初からなかったことにしましょう。",
-          "en": "No article. Deleted. Wrong preposition. Deleted. Poor pronunciation. Let us agree this one never existed.",
-          "ja0": "冠詞がない。消去。前置詞が違う。消去。発音が悪い。これは、最初から無かったことにしましょう。"
-        },
-        {
-          "w": "you",
-          "ja": "それは俺の文だ。",
-          "en": "That is my sentence."
-        },
-        {
-          "w": "b4",
-          "ja": "ええ、存じています。あなたのためですよ。間違った英語をお聞かせするくらいなら、黙っているほうが美しいでしょう。",
-          "en": "I am aware. It is for your own good. Silence is more beautiful than letting people hear incorrect English.",
-          "ja0": "存じています。あなたのためです。間違った英語を人に聞かせるくらいなら、黙っているほうが美しい。"
-        },
-        {
-          "w": "claim",
-          "ja": "耳を貸すな。こいつの指摘は全部当たってる。だからたちが悪い。",
-          "en": "Do not listen. Everything this one says is correct. That is what makes it dangerous.",
-          "ja0": "耳を貸すな。こいつの言うことは、全部正しい。だから、たちが悪い。"
-        },
-        {
-          "w": "b4",
-          "ja": "完璧になってからいらっしゃい。そのときはお通ししましょう。",
-          "en": "Come back when you are perfect. I will let you through.",
-          "ja0": "完璧になったら、いらっしゃい。お通しします。"
-        },
-        {
-          "w": "you",
-          "ja": "完璧にはならない。だからいま通る。",
-          "en": "I will never be perfect. So I am going through now.",
-          "ja0": "完璧にはならない。だから、いま通る。"
-        }
-      ],
-      "title0": "赤ペンの魔術師"
-    },
-    {
-      "id": "c4-clear",
-      "floor": 80,
-      "when": "after",
-      "bg": "ch4",
-      "title": [
-        "間違ったまま",
-        "Still Wrong"
-      ],
-      "lines": [
-        {
-          "w": "b4",
-          "ja": "……いまの文、三単現の s が抜けていましたよ。",
-          "en": "...That sentence was missing its third-person s.",
-          "ja0": "……いまの文、三単現の s が抜けていました。"
-        },
-        {
-          "w": "you",
-          "ja": "知ってる。でも通じただろ。",
-          "en": "I know. But you understood it.",
-          "ja0": "知ってる。でも、通じただろう。"
-        },
-        {
-          "w": "b4",
-          "ja": "通じました。……悔しいほど、はっきりと。",
-          "en": "I did. ...Annoyingly clearly.",
-          "ja0": "通じました。……悔しいことに、はっきりと。"
-        },
-        {
-          "w": "narr",
-          "ja": "魔術師は赤ペンを折った。氷が溶け、言葉が間違った形のまま流れ出した。",
-          "en": "The mage snapped the red pen. The frozen words melted and flowed out, mistakes and all.",
-          "ja0": "魔術師は赤いペンを折った。凍っていた言葉が、間違った形のまま、溶けて流れ出した。"
-        },
-        {
-          "w": "b4",
-          "ja": "直すのは口に出したあとでいい。そんな簡単なことを、私は誰にも教えませんでした。",
-          "en": "Correction can come after you speak. Such a simple thing, and I never taught it to anyone.",
-          "ja0": "直すのは、言ったあとでいい。そんな簡単なことを、私は誰にも教えなかった。"
-        }
-      ],
-      "title0": "間違ったまま"
-    },
-    {
-      "id": "c5-start",
-      "floor": 81,
-      "when": "before",
-      "bg": "ch5",
-      "title": [
-        "第5章 王の階",
-        "Chapter 5: The King's Floors"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "第5章　王の階",
-          "en": "Chapter 5: The King's Floors"
-        },
-        {
-          "w": "narr",
-          "ja": "81階。ここから上には床がない。言えなかった言葉が階段になっている。",
-          "en": "Floor 81. From here up, there is no floor. The unsaid words themselves form the stairs.",
-          "ja0": "81階。ここから上には、床がない。言えなかった言葉そのものが、階段になっている。"
-        },
-        {
-          "w": "you",
-          "ja": "踏んでいいのか。",
-          "en": "Is it all right to step on them?"
-        },
-        {
-          "w": "claim",
-          "ja": "踏め。踏まれたくらいで怒る言葉は、ここまで落ちてこない。",
-          "en": "Step. A word that minds being stepped on never falls this far."
-        },
-        {
-          "w": "you",
-          "ja": "……クレイム。お前、だんだん透けてないか。",
-          "en": "...Claim. Are you getting more transparent?",
-          "ja0": "……クレイム。お前、だんだん透けてきていないか。"
-        },
-        {
-          "w": "claim",
-          "ja": "気のせいだ。",
-          "en": "You are imagining it."
-        },
-        {
-          "w": "you",
-          "ja": "向こうの壁が見える。",
-          "en": "I can see the wall through you."
-        },
-        {
-          "w": "claim",
-          "ja": "主張する。気のせいだ。",
-          "en": "I assert that you are imagining it."
-        }
-      ],
-      "title0": "第5章 王の階"
-    },
-    {
-      "id": "c5-85",
-      "floor": 85,
-      "when": "before",
-      "bg": "ch5",
-      "title": [
-        "いちばん古い言葉",
-        "The Oldest Words"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "85階に上がると、足元の言葉が急に古びた。",
-          "en": "Floor 85. The words underfoot had suddenly grown old.",
-          "ja0": "85階。足もとの言葉が、急に古くなった。"
-        },
-        {
-          "w": "you",
-          "ja": "字がかすれて読めない。",
-          "en": "The letters are too faded to read."
-        },
-        {
-          "w": "claim",
-          "ja": "いちばん古いやつだ。子どものころのな。「いやだ」「やりたい」「なんで」。",
-          "en": "The oldest ones. From when you were a kid. No. I want to. Why.",
-          "ja0": "いちばん古い言葉だ。子どものころのやつ。「いやだ」「やりたい」「なんで」。"
-        },
-        {
-          "w": "you",
-          "ja": "英語じゃない。",
-          "en": "Those are not English."
-        },
-        {
-          "w": "claim",
-          "ja": "英語を覚える前から黙ってただろ。王はそのころからお前のそばにいる。",
-          "en": "You learned to stay quiet long before you learned English. The king has been with you since then.",
-          "ja0": "黙るのを覚えたのは、英語より前だろ。王は、そのころからお前のそばにいる。"
-        },
-        {
-          "w": "you",
-          "ja": "……ずっと俺を守ってたのか。",
-          "en": "...Has he been protecting me all this time?",
-          "ja0": "……ずっと、守ってくれていたのか。"
-        },
-        {
-          "w": "claim",
-          "ja": "守ってたのか、閉じ込めてたのか。上に行って自分で決めろ。",
-          "en": "Protecting you or locking you in. You decide that yourself, upstairs.",
-          "ja0": "守ってたのか、閉じ込めてたのか。それは上で、自分で決めろ。"
-        }
-      ],
-      "title0": "いちばん古い言葉"
-    },
-    {
-      "id": "c5-mid",
+      "id": "ep4",
+      "ep": 4,
       "floor": 90,
       "when": "before",
-      "bg": "ch5",
+      "bg": "office",
       "title": [
-        "引っ越し",
-        "Moving Out"
+        "第4話　針40本",
+        "Episode 4"
       ],
       "lines": [
         {
+          "w": "gray",
+          "ja": "消えたホチキスは問題じゃない。問題は、真夜中に誰が針を40本も必要としたかだ。",
+          "en": "消えたホチキスは問題じゃない。問題は、真夜中に誰が針を40本も必要としたかだ。"
+        },
+        {
+          "w": "gossip",
+          "ja": "聞いた? 毎晩、印刷室に明かりがついてるって。警備員は何も見てないって。目を閉じて勤務してるから。",
+          "en": "聞いた? 毎晩、印刷室に明かりがついてるって。警備員は何も見てないって。目を閉じて勤務してるから。"
+        },
+        {
+          "w": "robot",
+          "ja": "在庫を確認しました。フォーク900本。スプーン0本。ホチキスの針、残り212本。",
+          "en": "在庫を確認しました。フォーク900本。スプーン0本。ホチキスの針、残り212本。"
+        },
+        {
+          "w": "midori",
+          "ja": "きのうは?",
+          "en": "きのうは?"
+        },
+        {
+          "w": "robot",
+          "ja": "252本です。",
+          "en": "252本です。"
+        },
+        {
+          "w": "gray",
+          "ja": "毎晩40本。5日でなくなる。",
+          "en": "毎晩40本。5日でなくなる。"
+        },
+        {
+          "w": "ink",
+          "ja": "針がなくなると、どうなる。",
+          "en": "針がなくなると、どうなる。"
+        },
+        {
           "w": "narr",
-          "ja": "90階。クレイムの声が小さくなっていた。",
-          "en": "Floor 90. Claim's voice had grown quiet.",
-          "ja0": "90階。クレイムの声が、小さくなっていた。"
-        },
-        {
-          "w": "claim",
-          "ja": "黙ってたけどな。俺たちは持ち主が口に出すと消える。一度口に出た言葉は、もう塔にはいられない。",
-          "en": "I did not tell you. We disappear once our owner says us. A word that has left the mouth cannot stay in the tower.",
-          "ja0": "黙ってたが、俺たちは、持ち主に言ってもらえたら消える。口から出た言葉は、もう塔にはいられない。"
+          "ja": "あなたは境目の壁を見た。2つの世界の継ぎ目に、針が並んで打ってある。",
+          "en": "あなたは境目の壁を見た。2つの世界の継ぎ目に、針が並んで打ってある。"
         },
         {
           "w": "you",
-          "ja": "じゃあ、俺が千の言葉を全部取り返したら。",
-          "en": "So when I have taken back all thousand..."
+          "ja": "この街は、針で留まってる。",
+          "en": "この街は、針で留まってる。"
         },
         {
-          "w": "claim",
-          "ja": "全員いなくなる。お前の口ん中に引っ越すだけだ。静かになるぞ。",
-          "en": "All thousand of us go. We just move into your mouth. It will be quiet here.",
-          "ja0": "全員、いなくなる。お前の口の中に引っ越すだけだ。静かになるぞ。"
+          "w": "pa",
+          "ja": "お知らせします。針の残りが少なくなっております。整然と、あわててください。",
+          "en": "お知らせします。針の残りが少なくなっております。整然と、あわててください。"
         },
         {
-          "w": "you",
-          "ja": "……お前がいなくなったら、誰が俺の代わりに言うんだ。",
-          "en": "...If you are gone, who says things for me?"
-        },
-        {
-          "w": "claim",
-          "ja": "お前が言うんだよ。ずっと代わりにしゃべってやった。もう十分だろ。",
-          "en": "You do. I have done the talking for you long enough.",
-          "ja0": "それを、お前がやるんだよ。ずっと代わりにしゃべってやった。もう十分だろ。"
+          "w": "gray",
+          "ja": "今夜、張りこむ。",
+          "en": "今夜、張りこむ。"
         }
-      ],
-      "title0": "引っ越し"
+      ]
     },
     {
-      "id": "c5-95",
-      "floor": 95,
-      "when": "before",
-      "bg": "ch5",
-      "title": [
-        "輪郭だけ",
-        "Only an Outline"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "95階。クレイムはもう輪郭しか残っていなかった。",
-          "en": "Floor 95. Only the outline of Claim was left.",
-          "ja0": "95階。クレイムの体は、もう輪郭しか残っていなかった。"
-        },
-        {
-          "w": "you",
-          "ja": "聞こえるか。",
-          "en": "Can you hear me?"
-        },
-        {
-          "w": "claim",
-          "ja": "聞こえる。前よりでかい声が出るようになったな。",
-          "en": "I can. Your voice is louder than it used to be.",
-          "ja0": "聞こえる。お前の声は、前よりでかい。"
-        },
-        {
-          "w": "you",
-          "ja": "最後まで来い。",
-          "en": "Come with me to the end."
-        },
-        {
-          "w": "claim",
-          "ja": "行くさ。ただ、王の前じゃ口は出せない。あそこじゃお前の言葉しか通らない。",
-          "en": "I will. But I cannot speak for you in front of the king. Only your own words carry up there.",
-          "ja0": "行くさ。ただ、王の前では、俺は口を出せない。あそこは、お前の言葉しか通らない。"
-        },
-        {
-          "w": "you",
-          "ja": "わかった。",
-          "en": "All right."
-        },
-        {
-          "w": "claim",
-          "ja": "……なあ。初めて会った日、俺を「カード」って呼んだろ。あれは傷ついた。主張しとく。",
-          "en": "...Hey. On the first day you called me a card. That hurt. I am asserting that for the record.",
-          "ja0": "……なあ。最初の日、お前は俺を「カード」と呼んだ。あれは傷ついた。主張しておく。"
-        }
-      ],
-      "title0": "輪郭だけ"
-    },
-    {
-      "id": "c5-boss",
-      "floor": 100,
-      "when": "before",
-      "bg": "ch5",
-      "title": [
-        "沈黙の王",
-        "The King of Silence"
-      ],
-      "lines": [
-        {
-          "w": "narr",
-          "ja": "100階。玉座の王は思っていたよりずっと小さかった。",
-          "en": "Floor 100. The king on the throne was much smaller than you had imagined.",
-          "ja0": "100階。玉座の王は、思っていたより、ずっと小さかった。"
-        },
-        {
-          "w": "b5",
-          "ja": "よく来た。……いや、よく戻った。",
-          "en": "You have come. No. You have come back.",
-          "ja0": "よく来た。——いや。よく、戻った。"
-        },
-        {
-          "w": "narr",
-          "ja": "王がフードを下ろした。あの会議の日の、あなたの顔があった。",
-          "en": "The king lowered his hood. Underneath was your own face, from the day of that meeting.",
-          "ja0": "王が、フードを下ろした。そこにあったのは、あの会議の日の、あなたの顔だった。"
-        },
-        {
-          "w": "b5",
-          "ja": "わたしはお前の言葉を食べたのではない。預かったのだ。あの日、お前が望んだ。「もう二度と、あんな思いはしたくない」と。",
-          "en": "I did not eat your words. I kept them. You asked me to, that day. You said you never wanted to feel that way again.",
-          "ja0": "わたしは、お前の言葉を食べたのではない。預かったのだ。あの日、お前が頼んだ。「もう二度と、あんな思いはしたくない」と。"
-        },
-        {
-          "w": "you",
-          "ja": "……頼んだ。",
-          "en": "...I did."
-        },
-        {
-          "w": "b5",
-          "ja": "だから守ってきた。言わねば笑われぬ。言わねば間違えぬ。黙っていれば、お前は安全だ。いまもそうだ。",
-          "en": "So I protected you. Say nothing, and nobody laughs. Say nothing, and you are never wrong. Stay silent, and you are safe. You still are.",
-          "ja0": "だから守ってきた。言わなければ、笑われない。言わなければ、間違えない。黙っていれば、お前は安全だ。いまも、そうだ。"
-        },
-        {
-          "w": "claim",
-          "ja": "……主張しろ。",
-          "en": "...Assert yourself.",
-          "ja0": "……主張、しろ。"
-        },
-        {
-          "w": "you",
-          "ja": "ずっと安全だった。そのあいだ、俺はどこにもいなかった。",
-          "en": "I was safe. The whole time. And the whole time, I was not anywhere.",
-          "ja0": "安全だった。ずっと。——そのあいだ、俺はどこにもいなかった。"
-        },
-        {
-          "w": "you",
-          "ja": "返してくれ。笑われるのは俺が引き受ける。",
-          "en": "Give them back. If someone laughs, I will take it.",
-          "ja0": "返してくれ。笑われるのは、俺が引き受ける。"
-        }
-      ],
-      "title0": "沈黙の王"
-    },
-    {
-      "id": "ending",
-      "floor": 100,
+      "id": "ep4-after",
+      "ep": 4,
+      "floor": 90,
       "when": "after",
-      "bg": "end",
+      "bg": "office",
       "title": [
-        "あの会議",
-        "That Meeting"
+        "第4話　針40本",
+        "Episode 4"
+      ],
+      "lines": [
+        {
+          "w": "gray",
+          "ja": "張りこみの許可は下りた。あとは夜を待つだけだ。おれは待つのが得意だ。待たされてばかりだったからな。",
+          "en": "張りこみの許可は下りた。あとは夜を待つだけだ。おれは待つのが得意だ。待たされてばかりだったからな。"
+        },
+        {
+          "w": "you",
+          "ja": "聞こえてるぞ。",
+          "en": "聞こえてるぞ。"
+        }
+      ]
+    },
+    {
+      "id": "ep5",
+      "ep": 5,
+      "floor": 140,
+      "when": "before",
+      "bg": "printroom",
+      "title": [
+        "第5話　夜の印刷室",
+        "Episode 5"
       ],
       "lines": [
         {
           "w": "narr",
-          "ja": "王は何も言わなかった。ただうなずいて、最後の1語を差し出した。",
-          "en": "The king said nothing. He nodded in silence and held out the last word.",
-          "ja0": "王は、何も言わなかった。黙ったままうなずいて、最後の1語を差し出した。"
+          "ja": "真夜中。印刷室に明かりがついた。プリンターのない机の前に、小さな人が座っていた。ホチキスを持っている。",
+          "en": "真夜中。印刷室に明かりがついた。プリンターのない机の前に、小さな人が座っていた。ホチキスを持っている。"
+        },
+        {
+          "w": "gray",
+          "ja": "動くな。……いや、動いてくれ。年寄りを驚かせる趣味はない。",
+          "en": "動くな。……いや、動いてくれ。年寄りを驚かせる趣味はない。"
+        },
+        {
+          "w": "granny",
+          "ja": "あら。見つかっちゃった。",
+          "en": "あら。見つかっちゃった。"
         },
         {
           "w": "narr",
-          "ja": "塔が静かにほどけていく。千の言葉が上へ、上へと帰っていく。",
-          "en": "The tower quietly came undone. A thousand words rose, up and up, on their way home.",
-          "ja0": "塔が、静かにほどけていく。千の言葉が、上へ、上へ、帰っていく。"
+          "ja": "足もとに紙の束が積んであった。全部、絵柄がちがう。",
+          "en": "足もとに紙の束が積んであった。全部、絵柄がちがう。"
         },
         {
-          "w": "narr",
-          "ja": "会議室に蛍光灯がともっている。全員があなたを見ている。",
-          "en": "A meeting room. Fluorescent light. Everyone is looking at you.",
-          "ja0": "——会議室。蛍光灯。全員が、あなたを見ている。"
+          "w": "granny",
+          "ja": "上の人がね、すぐ消すのよ。まとまりがないって。もったいないから印刷しておいたの。念のため、全部。",
+          "en": "上の人がね、すぐ消すのよ。まとまりがないって。もったいないから印刷しておいたの。念のため、全部。"
         },
         {
-          "w": "narr",
-          "ja": "あなたは口を開いた。",
-          "en": "You opened your mouth.",
-          "ja0": "あなたは、口を開いた。"
+          "w": "midori",
+          "ja": "全部って……この街、全部ですか。",
+          "en": "全部って……この街、全部ですか。"
         },
         {
-          "w": "narr",
-          "ja": "発音はよくなかった。文法もひとつ間違えた。",
-          "en": "Your pronunciation was not good. You made one grammar mistake.",
-          "ja0": "発音は、よくなかった。文法も、ひとつ間違えた。"
+          "w": "granny",
+          "ja": "綴じただけよ。順番はめちゃくちゃだけど。",
+          "en": "綴じただけよ。順番はめちゃくちゃだけど。"
         },
         {
-          "w": "narr",
-          "ja": "会議はそのまま進んだ。誰も笑わなかった。",
-          "en": "The meeting simply went on. Nobody laughed.",
-          "ja0": "会議は、そのまま進んだ。誰も、笑わなかった。"
+          "w": "ink",
+          "ja": "わしも、ばあさんが刷ったのか。",
+          "en": "わしも、ばあさんが刷ったのか。"
         },
         {
-          "w": "narr",
-          "ja": "帰り道、ポケットの中から小さな声が聞こえた気がした。",
-          "en": "On the way home, you thought you heard a small voice in your pocket.",
-          "ja0": "帰り道、ポケットの中で、小さな声がした気がした。"
+          "w": "granny",
+          "ja": "あなたはインクが濃くて大変だったわ。",
+          "en": "あなたはインクが濃くて大変だったわ。"
         },
         {
-          "w": "claim",
-          "ja": "な。誰も死ななかったろ。",
-          "en": "See? Nobody died."
+          "w": "granny",
+          "ja": "でも、もう刷れないの。あの子が食べちゃったから。針もあと少し。",
+          "en": "でも、もう刷れないの。あの子が食べちゃったから。針もあと少し。"
         },
         {
-          "w": "narr",
-          "ja": "WORD DUEL　沈黙の塔　完",
-          "en": "WORD DUEL: The Tower of Silence. The End."
+          "w": "granny",
+          "ja": "あなた、言葉を通すと糸が出るでしょう。針より丈夫よ、あれは。",
+          "en": "あなた、言葉を通すと糸が出るでしょう。針より丈夫よ、あれは。"
+        },
+        {
+          "w": "you",
+          "ja": "何本要る。",
+          "en": "何本要る。"
+        },
+        {
+          "w": "granny",
+          "ja": "数えたの。継ぎ目が990か所あるのよ。1か所に、糸が1本。",
+          "en": "数えたの。継ぎ目が990か所あるのよ。1か所に、糸が1本。"
         }
+      ]
+    },
+    {
+      "id": "ep5-after",
+      "ep": 5,
+      "floor": 140,
+      "when": "after",
+      "bg": "printroom",
+      "title": [
+        "第5話　夜の印刷室",
+        "Episode 5"
       ],
-      "title0": "あの会議"
+      "lines": [
+        {
+          "w": "granny",
+          "ja": "糸が通った所の針は、抜いてよそに打ち直せるの。だから、急いでくれると助かるわ。",
+          "en": "糸が通った所の針は、抜いてよそに打ち直せるの。だから、急いでくれると助かるわ。"
+        },
+        {
+          "w": "narr",
+          "ja": "おばあちゃんは空の机をなでた。猫がその上に乗った。",
+          "en": "おばあちゃんは空の机をなでた。猫がその上に乗った。"
+        },
+        {
+          "w": "gray",
+          "ja": "針40本の犯人は見つかった。逮捕はしなかった。この街ごと、証拠だったからだ。",
+          "en": "針40本の犯人は見つかった。逮捕はしなかった。この街ごと、証拠だったからだ。"
+        }
+      ]
+    },
+    {
+      "id": "ep6",
+      "ep": 6,
+      "floor": 200,
+      "when": "before",
+      "bg": "neon",
+      "title": [
+        "第6話　上の人",
+        "Episode 6"
+      ],
+      "lines": [
+        {
+          "w": "recept",
+          "ja": "ようこそ。計画にちょっとした支障が出ております。計画を進めていた建物がなくなりました。",
+          "en": "ようこそ。計画にちょっとした支障が出ております。計画を進めていた建物がなくなりました。"
+        },
+        {
+          "w": "narr",
+          "ja": "ネオンの街の一角が白かった。その前に、灰色の背広の男が立っている。手に赤いペン。",
+          "en": "ネオンの街の一角が白かった。その前に、灰色の背広の男が立っている。手に赤いペン。"
+        },
+        {
+          "w": "boss",
+          "ja": "君が運び屋か。仕事は見ている。丁寧だ。",
+          "en": "君が運び屋か。仕事は見ている。丁寧だ。"
+        },
+        {
+          "w": "midori",
+          "ja": "部長……!",
+          "en": "部長……!"
+        },
+        {
+          "w": "boss",
+          "ja": "ここでは編集長と呼ばれている。この街を、読める形にするのが役目だ。",
+          "en": "ここでは編集長と呼ばれている。この街を、読める形にするのが役目だ。"
+        },
+        {
+          "w": "boss",
+          "ja": "刑事と海賊と人魚が同じページにいる。読者はどこを読めばいい。",
+          "en": "刑事と海賊と人魚が同じページにいる。読者はどこを読めばいい。"
+        },
+        {
+          "w": "ink",
+          "ja": "わしを読め!",
+          "en": "わしを読め!"
+        },
+        {
+          "w": "boss",
+          "ja": "君はとくに、要らない。",
+          "en": "君はとくに、要らない。"
+        },
+        {
+          "w": "gray",
+          "ja": "男は怒っていなかった。怒っていないやつがいちばん厄介だと、おれは知っていた。",
+          "en": "男は怒っていなかった。怒っていないやつがいちばん厄介だと、おれは知っていた。"
+        },
+        {
+          "w": "boss",
+          "ja": "聞こえているよ。その癖も、いずれ直す。",
+          "en": "聞こえているよ。その癖も、いずれ直す。"
+        },
+        {
+          "w": "you",
+          "ja": "消したものを戻せ。",
+          "en": "消したものを戻せ。"
+        },
+        {
+          "w": "boss",
+          "ja": "戻したら前例になる。わたしとはまだ早い。まず、これと。",
+          "en": "戻したら前例になる。わたしとはまだ早い。まず、これと。"
+        },
+        {
+          "w": "narr",
+          "ja": "白い壁の中から、線だけでできた人影が出てきた。",
+          "en": "白い壁の中から、線だけでできた人影が出てきた。"
+        }
+      ]
+    },
+    {
+      "id": "ep6-after",
+      "ep": 6,
+      "floor": 200,
+      "when": "after",
+      "bg": "neon",
+      "title": [
+        "第6話　上の人",
+        "Episode 6"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "人影は消えた。上司はもういなかった。",
+          "en": "人影は消えた。上司はもういなかった。"
+        },
+        {
+          "w": "pa",
+          "ja": "本日の旅程です。朝食、幽霊の出る城、昼食、そして後悔。",
+          "en": "本日の旅程です。朝食、幽霊の出る城、昼食、そして後悔。"
+        }
+      ]
+    },
+    {
+      "id": "ep7",
+      "ep": 7,
+      "floor": 270,
+      "when": "before",
+      "bg": "clinic",
+      "title": [
+        "第7話　半分",
+        "Episode 7"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "朝、インクの左半分がなかった。断面に赤い線が残っている。",
+          "en": "朝、インクの左半分がなかった。断面に赤い線が残っている。"
+        },
+        {
+          "w": "midori",
+          "ja": "インクさん!",
+          "en": "インクさん!"
+        },
+        {
+          "w": "ink",
+          "ja": "騒ぐな。半分ある。ほれ、まだ踊れる。",
+          "en": "騒ぐな。半分ある。ほれ、まだ踊れる。"
+        },
+        {
+          "w": "doctor",
+          "ja": "診ましょう。……半分ですね。コーヒーを処方します。",
+          "en": "診ましょう。……半分ですね。コーヒーを処方します。"
+        },
+        {
+          "w": "midori",
+          "ja": "それで治るんですか。",
+          "en": "それで治るんですか。"
+        },
+        {
+          "w": "doctor",
+          "ja": "治りません。でも気は楽になります。",
+          "en": "治りません。でも気は楽になります。"
+        },
+        {
+          "w": "you",
+          "ja": "戻す言葉は月で使った。糸になった言葉は、その継ぎ目に縫いこまれる。よそには回せない。",
+          "en": "戻す言葉は月で使った。糸になった言葉は、その継ぎ目に縫いこまれる。よそには回せない。"
+        },
+        {
+          "w": "you",
+          "ja": "残す言葉ならある。戻せはしない。これ以上減らさない。",
+          "en": "残す言葉ならある。戻せはしない。これ以上減らさない。"
+        },
+        {
+          "w": "ink",
+          "ja": "それでいい。半分あれば船は漕げる。",
+          "en": "それでいい。半分あれば船は漕げる。"
+        }
+      ]
+    },
+    {
+      "id": "ep7-after",
+      "ep": 7,
+      "floor": 270,
+      "when": "after",
+      "bg": "clinic",
+      "title": [
+        "第7話　半分",
+        "Episode 7"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "赤い線が止まった。インクは半分のままだった。",
+          "en": "赤い線が止まった。インクは半分のままだった。"
+        },
+        {
+          "w": "ink",
+          "ja": "運び屋。あの背広はわしを要らんと言った。おまえはどう思う。",
+          "en": "運び屋。あの背広はわしを要らんと言った。おまえはどう思う。"
+        },
+        {
+          "w": "you",
+          "ja": "要る。",
+          "en": "要る。"
+        },
+        {
+          "w": "ink",
+          "ja": "理由は。",
+          "en": "理由は。"
+        },
+        {
+          "w": "you",
+          "ja": "ない。",
+          "en": "ない。"
+        },
+        {
+          "w": "ink",
+          "ja": "ならいい。理由があるやつは、理由がなくなったら捨てる。",
+          "en": "ならいい。理由があるやつは、理由がなくなったら捨てる。"
+        }
+      ]
+    },
+    {
+      "id": "ep8",
+      "ep": 8,
+      "floor": 350,
+      "when": "before",
+      "bg": "council",
+      "title": [
+        "第8話　世界を終わらせるのは誰の仕事か",
+        "Episode 8"
+      ],
+      "lines": [
+        {
+          "w": "villain",
+          "ja": "愚か者め! 世界を終わらせるのは、このわたしの仕事だ! 背広ごときに先を越されてたまるか!",
+          "en": "愚か者め! 世界を終わらせるのは、このわたしの仕事だ! 背広ごときに先を越されてたまるか!"
+        },
+        {
+          "w": "general",
+          "ja": "反撃の計画はある。ただし、天気しだいだ。",
+          "en": "反撃の計画はある。ただし、天気しだいだ。"
+        },
+        {
+          "w": "weather",
+          "ja": "あすは全域で白紙。ところにより、法務部。",
+          "en": "あすは全域で白紙。ところにより、法務部。"
+        },
+        {
+          "w": "general",
+          "ja": "……延期だ。",
+          "en": "……延期だ。"
+        },
+        {
+          "w": "villain",
+          "ja": "世界の終わりも昼食後に延期してやる。話はそれからだ。",
+          "en": "世界の終わりも昼食後に延期してやる。話はそれからだ。"
+        },
+        {
+          "w": "herald",
+          "ja": "静粛に。最初の議題。王様のプリンをいつも盗むのは誰か。",
+          "en": "静粛に。最初の議題。王様のプリンをいつも盗むのは誰か。"
+        },
+        {
+          "w": "midori",
+          "ja": "いま、それですか!",
+          "en": "いま、それですか!"
+        },
+        {
+          "w": "narr",
+          "ja": "グレイは3日ぶりに帰ってきた。帽子がなかった。",
+          "en": "グレイは3日ぶりに帰ってきた。帽子がなかった。"
+        },
+        {
+          "w": "gray",
+          "ja": "糸をたどった。運び屋が言葉を通すたびに出る、あの糸だ。全部、編集部につながってる。",
+          "en": "糸をたどった。運び屋が言葉を通すたびに出る、あの糸だ。全部、編集部につながってる。"
+        },
+        {
+          "w": "gray",
+          "ja": "通じた言葉は、その場で写しが上司の机に届く。やつは、どの世界でも通じる言葉だけを集めてる。",
+          "en": "通じた言葉は、その場で写しが上司の机に届く。やつは、どの世界でも通じる言葉だけを集めてる。"
+        },
+        {
+          "w": "gray",
+          "ja": "990そろったら、それだけで1本の話を書く。ほかは全部消す。",
+          "en": "990そろったら、それだけで1本の話を書く。ほかは全部消す。"
+        },
+        {
+          "w": "ink",
+          "ja": "こいつが働くほど、背広が得をしてたのか。",
+          "en": "こいつが働くほど、背広が得をしてたのか。"
+        },
+        {
+          "w": "gray",
+          "ja": "そうだ。おれは事実を言った。言いたくはなかった。",
+          "en": "そうだ。おれは事実を言った。言いたくはなかった。"
+        },
+        {
+          "w": "you",
+          "ja": "聞こえてる。",
+          "en": "聞こえてる。"
+        }
+      ]
+    },
+    {
+      "id": "ep8-after",
+      "ep": 8,
+      "floor": 350,
+      "when": "after",
+      "bg": "council",
+      "title": [
+        "第8話　世界を終わらせるのは誰の仕事か",
+        "Episode 8"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "鞄の中で札が光った。次の依頼だ。あなたは鞄を閉じた。",
+          "en": "鞄の中で札が光った。次の依頼だ。あなたは鞄を閉じた。"
+        }
+      ]
+    },
+    {
+      "id": "ep9",
+      "ep": 9,
+      "floor": 440,
+      "when": "before",
+      "bg": "office",
+      "title": [
+        "第9話　仕事をやめた日",
+        "Episode 9"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "あなたは3日、鞄を開けなかった。街は静かになった。通じなくなったからだ。",
+          "en": "あなたは3日、鞄を開けなかった。街は静かになった。通じなくなったからだ。"
+        },
+        {
+          "w": "diary",
+          "ja": "きょうの日記。隣の世界の人に道を聞かれた。何を言っているのかわからなかった。猫だけがうなずいていた。",
+          "en": "きょうの日記。隣の世界の人に道を聞かれた。何を言っているのかわからなかった。猫だけがうなずいていた。"
+        },
+        {
+          "w": "midori",
+          "ja": "運ばなければ、上司に言葉は届かない。それはわかります。",
+          "en": "運ばなければ、上司に言葉は届かない。それはわかります。"
+        },
+        {
+          "w": "midori",
+          "ja": "でも運ばなかったら、針がなくなって、どっちみち全部ばらばらです。",
+          "en": "でも運ばなかったら、針がなくなって、どっちみち全部ばらばらです。"
+        },
+        {
+          "w": "narr",
+          "ja": "窓の外が暗くなった。竜だった。口に何かくわえている。",
+          "en": "窓の外が暗くなった。竜だった。口に何かくわえている。"
+        },
+        {
+          "w": "narr",
+          "ja": "竜はそれを窓の前に置いた。プリンターだった。噛みあとだらけで、よだれでべとべとだ。",
+          "en": "竜はそれを窓の前に置いた。プリンターだった。噛みあとだらけで、よだれでべとべとだ。"
+        },
+        {
+          "w": "gray",
+          "ja": "竜は何も言わなかった。この街の言葉を知らないからだ。だが、弁償という言葉だけは知っていた。",
+          "en": "竜は何も言わなかった。この街の言葉を知らないからだ。だが、弁償という言葉だけは知っていた。"
+        },
+        {
+          "w": "midori",
+          "ja": "動かない……。",
+          "en": "動かない……。"
+        },
+        {
+          "w": "senior",
+          "ja": "叩くのをやめれば、プリンターは元に戻ります。前にも説明しましたよね。",
+          "en": "叩くのをやめれば、プリンターは元に戻ります。前にも説明しましたよね。"
+        },
+        {
+          "w": "narr",
+          "ja": "先輩は電源を抜いて、10数えて、差し直した。ランプがついた。",
+          "en": "先輩は電源を抜いて、10数えて、差し直した。ランプがついた。"
+        },
+        {
+          "w": "granny",
+          "ja": "あら。これでまた刷れるわ。",
+          "en": "あら。これでまた刷れるわ。"
+        },
+        {
+          "w": "you",
+          "ja": "糸は編集部につながってる。だったら、こっちからもたどれる。",
+          "en": "糸は編集部につながってる。だったら、こっちからもたどれる。"
+        }
+      ]
+    },
+    {
+      "id": "ep9-after",
+      "ep": 9,
+      "floor": 440,
+      "when": "after",
+      "bg": "office",
+      "title": [
+        "第9話　仕事をやめた日",
+        "Episode 9"
+      ],
+      "lines": [
+        {
+          "w": "ink",
+          "ja": "行くのか。",
+          "en": "行くのか。"
+        },
+        {
+          "w": "you",
+          "ja": "行く。届け先が変わっただけだ。",
+          "en": "行く。届け先が変わっただけだ。"
+        }
+      ]
+    },
+    {
+      "id": "ep10",
+      "ep": 10,
+      "floor": 530,
+      "when": "before",
+      "bg": "white",
+      "title": [
+        "第10話　編集部",
+        "Episode 10"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "糸の先は、真っ白な世界だった。机が1つ。原稿の束が1つ。",
+          "en": "糸の先は、真っ白な世界だった。机が1つ。原稿の束が1つ。"
+        },
+        {
+          "w": "recept",
+          "ja": "お待ちしておりました。給与の格差は解消いたしました。今では全員、同じ額です。ゼロです。",
+          "en": "お待ちしておりました。給与の格差は解消いたしました。今では全員、同じ額です。ゼロです。"
+        },
+        {
+          "w": "boss",
+          "ja": "来ると思っていた。主人公は、ここで来るものだ。",
+          "en": "来ると思っていた。主人公は、ここで来るものだ。"
+        },
+        {
+          "w": "boss",
+          "ja": "いま{n}語ある。どの世界の読者が読んでも、つまずかない。",
+          "en": "いま{n}語ある。どの世界の読者が読んでも、つまずかない。"
+        },
+        {
+          "w": "narr",
+          "ja": "ミドリは原稿を読んだ。しばらくして、顔を上げた。",
+          "en": "ミドリは原稿を読んだ。しばらくして、顔を上げた。"
+        },
+        {
+          "w": "midori",
+          "ja": "……読みやすいです。すごく。",
+          "en": "……読みやすいです。すごく。"
+        },
+        {
+          "w": "midori",
+          "ja": "でも、何も起きません。誰もプリンターを食べられない。",
+          "en": "でも、何も起きません。誰もプリンターを食べられない。"
+        },
+        {
+          "w": "boss",
+          "ja": "食べられないほうがいいだろう。",
+          "en": "食べられないほうがいいだろう。"
+        },
+        {
+          "w": "midori",
+          "ja": "困りますよ。困りますけど、あれがなかったら、わたしは誰とも会ってません。",
+          "en": "困りますよ。困りますけど、あれがなかったら、わたしは誰とも会ってません。"
+        },
+        {
+          "w": "boss",
+          "ja": "奥の部屋を見ていくといい。運び屋、とくに君は。",
+          "en": "奥の部屋を見ていくといい。運び屋、とくに君は。"
+        }
+      ]
+    },
+    {
+      "id": "ep10-after",
+      "ep": 10,
+      "floor": 530,
+      "when": "after",
+      "bg": "white",
+      "title": [
+        "第10話　編集部",
+        "Episode 10"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "上司は原稿に目を戻した。奥の扉は、開いたままだった。",
+          "en": "上司は原稿に目を戻した。奥の扉は、開いたままだった。"
+        }
+      ]
+    },
+    {
+      "id": "ep11",
+      "ep": 11,
+      "floor": 630,
+      "when": "before",
+      "bg": "backroom",
+      "title": [
+        "第11話　奥の部屋",
+        "Episode 11"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "奥の部屋は、天井まで紙が積んであった。どの紙にも赤い字で2文字。ボツ。",
+          "en": "奥の部屋は、天井まで紙が積んであった。どの紙にも赤い字で2文字。ボツ。"
+        },
+        {
+          "w": "ink",
+          "ja": "おお、わしだ。元気そうだな。",
+          "en": "おお、わしだ。元気そうだな。"
+        },
+        {
+          "w": "narr",
+          "ja": "ミドリの手が止まった。その紙には、字しかなかった。人が1人、言葉だけで書いてある。絵はない。",
+          "en": "ミドリの手が止まった。その紙には、字しかなかった。人が1人、言葉だけで書いてある。絵はない。"
+        },
+        {
+          "w": "narr",
+          "ja": "日付は山のいちばん下。いちばん古い。",
+          "en": "日付は山のいちばん下。いちばん古い。"
+        },
+        {
+          "w": "gray",
+          "ja": "運び屋。……あんただ。",
+          "en": "運び屋。……あんただ。"
+        },
+        {
+          "w": "granny",
+          "ja": "この子はね、絵がつく前に消されたの。だから字だけ刷ったのよ。",
+          "en": "この子はね、絵がつく前に消されたの。だから字だけ刷ったのよ。"
+        },
+        {
+          "w": "granny",
+          "ja": "絵がないから、どの世界の紙にも挟めたわ。便利な子。",
+          "en": "絵がないから、どの世界の紙にも挟めたわ。便利な子。"
+        },
+        {
+          "w": "you",
+          "ja": "道理で、帰る場所がないわけだ。",
+          "en": "道理で、帰る場所がないわけだ。"
+        },
+        {
+          "w": "ink",
+          "ja": "帰る場所がないやつは、どこにでも行ける。わしは海賊だから知っとる。",
+          "en": "帰る場所がないやつは、どこにでも行ける。わしは海賊だから知っとる。"
+        }
+      ]
+    },
+    {
+      "id": "ep11-after",
+      "ep": 11,
+      "floor": 630,
+      "when": "after",
+      "bg": "backroom",
+      "title": [
+        "第11話　奥の部屋",
+        "Episode 11"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "あなたはその紙をたたんで、鞄のいちばん底に入れた。",
+          "en": "あなたはその紙をたたんで、鞄のいちばん底に入れた。"
+        }
+      ]
+    },
+    {
+      "id": "ep12",
+      "ep": 12,
+      "floor": 730,
+      "when": "before",
+      "bg": "white",
+      "title": [
+        "第12話　席",
+        "Episode 12"
+      ],
+      "lines": [
+        {
+          "w": "boss",
+          "ja": "座りたまえ。主人公の席だ。",
+          "en": "座りたまえ。主人公の席だ。"
+        },
+        {
+          "w": "boss",
+          "ja": "君を最初に消したのはわたしだ。あのときは置く場所がなかった。いまはある。",
+          "en": "君を最初に消したのはわたしだ。あのときは置く場所がなかった。いまはある。"
+        },
+        {
+          "w": "boss",
+          "ja": "絵柄も決めてやろう。名前も。帰る場所も。",
+          "en": "絵柄も決めてやろう。名前も。帰る場所も。"
+        },
+        {
+          "w": "you",
+          "ja": "この話に、刑事は出るか。",
+          "en": "この話に、刑事は出るか。"
+        },
+        {
+          "w": "boss",
+          "ja": "出ない。独り言がうるさい。",
+          "en": "出ない。独り言がうるさい。"
+        },
+        {
+          "w": "you",
+          "ja": "海賊は。",
+          "en": "海賊は。"
+        },
+        {
+          "w": "boss",
+          "ja": "出ない。筋に関係がない。",
+          "en": "出ない。筋に関係がない。"
+        },
+        {
+          "w": "you",
+          "ja": "ドラゴンにプリンターを食われる新入社員は。",
+          "en": "ドラゴンにプリンターを食われる新入社員は。"
+        },
+        {
+          "w": "boss",
+          "ja": "出ない。意味がわからない。",
+          "en": "出ない。意味がわからない。"
+        },
+        {
+          "w": "you",
+          "ja": "じゃあ座らない。",
+          "en": "じゃあ座らない。"
+        },
+        {
+          "w": "boss",
+          "ja": "帰る場所が欲しくないのか。",
+          "en": "帰る場所が欲しくないのか。"
+        },
+        {
+          "w": "you",
+          "ja": "欲しい。ただ、あいつらがいない所は帰る場所じゃない。",
+          "en": "欲しい。ただ、あいつらがいない所は帰る場所じゃない。"
+        }
+      ]
+    },
+    {
+      "id": "ep12-after",
+      "ep": 12,
+      "floor": 730,
+      "when": "after",
+      "bg": "white",
+      "title": [
+        "第12話　席",
+        "Episode 12"
+      ],
+      "lines": [
+        {
+          "w": "gray",
+          "ja": "運び屋はそう言った。おれは少し、目の調子が悪くなった。",
+          "en": "運び屋はそう言った。おれは少し、目の調子が悪くなった。"
+        },
+        {
+          "w": "ink",
+          "ja": "泣いとるぞ、こいつ。",
+          "en": "泣いとるぞ、こいつ。"
+        },
+        {
+          "w": "gray",
+          "ja": "色が見えないだけだ。",
+          "en": "色が見えないだけだ。"
+        }
+      ]
+    },
+    {
+      "id": "ep13",
+      "ep": 13,
+      "floor": 830,
+      "when": "before",
+      "bg": "square",
+      "title": [
+        "第13話　野菜一同を代表して",
+        "Episode 13"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "街じゅうから人が来た。1人が1つずつ、言葉を持ってきた。",
+          "en": "街じゅうから人が来た。1人が1つずつ、言葉を持ってきた。"
+        },
+        {
+          "w": "shop",
+          "ja": "いまならもう1本ついてきます!",
+          "en": "いまならもう1本ついてきます!"
+        },
+        {
+          "w": "robot",
+          "ja": "針の残り、12本。通した糸、{n}本。",
+          "en": "針の残り、12本。通した糸、{n}本。"
+        },
+        {
+          "w": "boss",
+          "ja": "野菜まで並んでいるのか。野菜の話は本筋に関係がない。",
+          "en": "野菜まで並んでいるのか。野菜の話は本筋に関係がない。"
+        },
+        {
+          "w": "carrot",
+          "ja": "野菜一同を代表して申し上げます。私たちをゆでるのはやめてください。それから、消すのも。",
+          "en": "野菜一同を代表して申し上げます。私たちをゆでるのはやめてください。それから、消すのも。"
+        },
+        {
+          "w": "narr",
+          "ja": "上司の手が止まった。",
+          "en": "上司の手が止まった。"
+        },
+        {
+          "w": "slow",
+          "ja": "あのう。規則、やっと最後まで読めました。春から読んでいたんですが。",
+          "en": "あのう。規則、やっと最後まで読めました。春から読んでいたんですが。"
+        },
+        {
+          "w": "slow",
+          "ja": "いちばん最後に書いてあります。「読者が望むかぎり、ボツは取り消せる」。",
+          "en": "いちばん最後に書いてあります。「読者が望むかぎり、ボツは取り消せる」。"
+        },
+        {
+          "w": "boss",
+          "ja": "……読者は望んでいない。",
+          "en": "……読者は望んでいない。"
+        },
+        {
+          "w": "slow",
+          "ja": "それは、読者に聞かないと。",
+          "en": "それは、読者に聞かないと。"
+        }
+      ]
+    },
+    {
+      "id": "ep13-after",
+      "ep": 13,
+      "floor": 830,
+      "when": "after",
+      "bg": "square",
+      "title": [
+        "第13話　野菜一同を代表して",
+        "Episode 13"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "街の継ぎ目という継ぎ目で、糸が光っていた。残りは、あと少しだ。",
+          "en": "街の継ぎ目という継ぎ目で、糸が光っていた。残りは、あと少しだ。"
+        }
+      ]
+    },
+    {
+      "id": "ep14",
+      "ep": 14,
+      "floor": 989,
+      "when": "before",
+      "bg": "white",
+      "title": [
+        "第14話　苦情",
+        "Episode 14"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "編集部の扉が開いた。買い物袋をさげた人が立っていた。",
+          "en": "編集部の扉が開いた。買い物袋をさげた人が立っていた。"
+        },
+        {
+          "w": "guest",
+          "ja": "すみません。これ、返金をお願いします。",
+          "en": "すみません。これ、返金をお願いします。"
+        },
+        {
+          "w": "guest",
+          "ja": "読みやすいんです。読みやすいんですけど、何も起きません。",
+          "en": "読みやすいんです。読みやすいんですけど、何も起きません。"
+        },
+        {
+          "w": "guest",
+          "ja": "前のは、竜がプリンターを食べてたでしょう。あっちを読みたかったんです。",
+          "en": "前のは、竜がプリンターを食べてたでしょう。あっちを読みたかったんです。"
+        },
+        {
+          "w": "boss",
+          "ja": "……あなたは。",
+          "en": "……あなたは。"
+        },
+        {
+          "w": "guest",
+          "ja": "読者ですけど。",
+          "en": "読者ですけど。"
+        },
+        {
+          "w": "boss",
+          "ja": "読者のためにやってきた。20年。",
+          "en": "読者のためにやってきた。20年。"
+        },
+        {
+          "w": "guest",
+          "ja": "聞かれたこと、ありませんでしたよ。",
+          "en": "聞かれたこと、ありませんでしたよ。"
+        },
+        {
+          "w": "boss",
+          "ja": "君が通した言葉は、わたしの机にも同じ数だけある。同じ言葉だ。",
+          "en": "君が通した言葉は、わたしの机にも同じ数だけある。同じ言葉だ。"
+        },
+        {
+          "w": "boss",
+          "ja": "同じ言葉で、わたしは1本の話を書く。君はばらばらの街を縫う。どちらの使い方が残るか、ここで決めよう。",
+          "en": "同じ言葉で、わたしは1本の話を書く。君はばらばらの街を縫う。どちらの使い方が残るか、ここで決めよう。"
+        },
+        {
+          "w": "live",
+          "ja": "さあ始まります! 編集長対、絵柄のない運び屋! 観客は、消されたはずの全員です!",
+          "en": "さあ始まります! 編集長対、絵柄のない運び屋! 観客は、消されたはずの全員です!"
+        }
+      ]
+    },
+    {
+      "id": "ep14-after",
+      "ep": 14,
+      "floor": 989,
+      "when": "after",
+      "bg": "white",
+      "title": [
+        "第14話　苦情",
+        "Episode 14"
+      ],
+      "lines": [
+        {
+          "w": "narr",
+          "ja": "最後の糸が通った。針が1本、床に落ちた。また1本。街じゅうで、小さな金属の音がした。",
+          "en": "最後の糸が通った。針が1本、床に落ちた。また1本。街じゅうで、小さな金属の音がした。"
+        },
+        {
+          "w": "narr",
+          "ja": "世界は離れなかった。糸でつながっていた。絵柄はばらばらのままだ。",
+          "en": "世界は離れなかった。糸でつながっていた。絵柄はばらばらのままだ。"
+        },
+        {
+          "w": "robot",
+          "ja": "針の残り、0本。糸、990本。足ります。",
+          "en": "針の残り、0本。糸、990本。足ります。"
+        },
+        {
+          "w": "narr",
+          "ja": "上司は奥の部屋へ行って、山のいちばん下から1枚抜いた。字だけの紙。赤い字でボツ。",
+          "en": "上司は奥の部屋へ行って、山のいちばん下から1枚抜いた。字だけの紙。赤い字でボツ。"
+        },
+        {
+          "w": "narr",
+          "ja": "上司はその2文字に、線を引いた。",
+          "en": "上司はその2文字に、線を引いた。"
+        },
+        {
+          "w": "boss",
+          "ja": "これが、わたしの最後の赤だ。",
+          "en": "これが、わたしの最後の赤だ。"
+        },
+        {
+          "w": "narr",
+          "ja": "インクの左半分が戻った。前よりうるさく踊った。",
+          "en": "インクの左半分が戻った。前よりうるさく踊った。"
+        },
+        {
+          "w": "news",
+          "ja": "月は清掃が終わり、営業を再開しました。",
+          "en": "月は清掃が終わり、営業を再開しました。"
+        },
+        {
+          "w": "ghost",
+          "ja": "住所が戻りました。請求書は、たまっていました。",
+          "en": "住所が戻りました。請求書は、たまっていました。"
+        },
+        {
+          "w": "narr",
+          "ja": "ミドリのプリンターには噛みあとが残っている。誰も買い替えようと言わない。猫がその上で寝ている。",
+          "en": "ミドリのプリンターには噛みあとが残っている。誰も買い替えようと言わない。猫がその上で寝ている。"
+        },
+        {
+          "w": "gray",
+          "ja": "ひとつだけ、片づいていない事件がある。最後のドーナツだ。あの朝、9時前に取ったのは誰だ。",
+          "en": "ひとつだけ、片づいていない事件がある。最後のドーナツだ。あの朝、9時前に取ったのは誰だ。"
+        },
+        {
+          "w": "granny",
+          "ja": "あら。あれ、わたしよ。",
+          "en": "あら。あれ、わたしよ。"
+        },
+        {
+          "w": "gray",
+          "ja": "……。事件は解決した。20年かかった。雨は止まなかった。ただ、悪い気はしなかった。",
+          "en": "……。事件は解決した。20年かかった。雨は止まなかった。ただ、悪い気はしなかった。"
+        },
+        {
+          "w": "you",
+          "ja": "聞こえてるぞ。",
+          "en": "聞こえてるぞ。"
+        },
+        {
+          "w": "gray",
+          "ja": "聞かせてるんだ。",
+          "en": "聞かせてるんだ。"
+        },
+        {
+          "w": "narr",
+          "ja": "鞄の中で札が1枚光った。次の依頼だ。",
+          "en": "鞄の中で札が1枚光った。次の依頼だ。"
+        },
+        {
+          "w": "narr",
+          "ja": "WORD DUEL　ボツの街　完",
+          "en": "WORD DUEL　ボツの街　完"
+        }
+      ]
     }
   ],
-  "naming": {
-    "title": "沈黙の塔",
-    "titleReading": "ちんもくのとう",
-    "titleCandidates": [
+  "opening": {
+    "beats": [
       {
-        "title": "沈黙の塔",
-        "reading": "ちんもくのとう",
-        "why": "短く呼びやすく、黙るたびに高くなる塔をひと息で言い表せる。"
+        "img": "blank",
+        "lines": [
+          [
+            "話がまとまらない、と上の人は言った。",
+            ""
+          ],
+          [
+            "赤い線が1本引かれて、世界がひとつ白紙になった。",
+            ""
+          ]
+        ]
       },
       {
-        "title": "声なき塔",
-        "reading": "こえなきとう",
-        "why": "言葉が積もっているのに声はしない、塔の不気味さが出る。"
+        "img": "granny",
+        "lines": [
+          [
+            "その夜、ひとりのおばあちゃんが、消されたものを全部印刷した。",
+            ""
+          ],
+          [
+            "念のために。",
+            ""
+          ]
+        ]
       },
       {
-        "title": "言葉の底",
-        "reading": "ことばのそこ",
-        "why": "言えなかった言葉がどこへ落ちるのか、耳にしただけで気になる。"
+        "img": "town",
+        "lines": [
+          [
+            "刷った紙を、順番もかまわずホチキスで留めた。",
+            ""
+          ],
+          [
+            "そうしてできたのが、この街だ。",
+            ""
+          ]
+        ]
       },
       {
-        "title": "沈黙の王",
-        "reading": "ちんもくのおう",
-        "why": "誰を倒す物語かが伝わり、正体を知ったあとでも響く。"
+        "img": "redpen",
+        "lines": [
+          [
+            "絵柄がばらばらで、話は通じない。",
+            ""
+          ],
+          [
+            "そして上の人は、きょうも消している。",
+            ""
+          ]
+        ]
       },
       {
-        "title": "沈黙を破れ",
-        "reading": "ちんもくをやぶれ",
-        "why": "対戦への掛け声にも、会議での最後の一言にも重なる。"
+        "img": "courier",
+        "lines": [
+          [
+            "あなたは運び屋。",
+            ""
+          ],
+          [
+            "通じない言葉を、通じるようにするのが仕事だ。",
+            ""
+          ]
+        ]
       }
     ],
-    "chapters": [
-      {
-        "name": "相づちの階",
-        "boss": "うなずきの門番"
-      },
-      {
-        "name": "持ち帰りの階",
-        "boss": "持ち帰りの番人"
-      },
-      {
-        "name": "空気の階",
-        "boss": "空気の議長"
-      },
-      {
-        "name": "赤ペンの階",
-        "boss": "赤ペンの魔術師"
-      },
-      {
-        "name": "王の階",
-        "boss": "沈黙の王"
-      }
+    "hush": [
+      "……読者は、どこを読めばいい。",
+      ""
     ],
-    "opening": [
-      "あの会議で、あなたは一言も言えなかった。",
-      "言いたいことはあった。",
-      "でも、言葉が出てこなかった。",
-      "言えなかった言葉は消えない。",
-      "落ちていく。",
-      "世界じゅうで言えなかった言葉が、世界の底で塔になる。",
-      "《沈黙の塔》",
-      "塔の主は、沈黙の王。",
-      "人が黙るたび、王は太る。",
-      "いまもあなたの言葉を食べている。",
-      "取り返しに行こう。",
-      "1語ずつ。",
-      "これが最初の1枚。",
-      "この言葉に触れろ。",
-      "塔へ入る"
+    "touch": [
+      "札に触れろ。",
+      ""
     ],
-    "terms": {
-      "未踏": "未踏",
-      "修練": "修練",
-      "掌握": "掌握",
-      "殿堂": "殿堂",
-      "殿堂入り": "殿堂入り",
-      "刻印": "刻印",
-      "試練": "試練",
-      "入門の儀": "入門の儀",
-      "階位": "階位",
-      "戦利品": "戦利品",
-      "昇格の間": "昇格の間",
-      "見切り": "見切り",
-      "冒険と殿堂": "冒険と殿堂",
-      "はじまりの中庭": "はじまりの中庭",
-      "塔 第N階に挑む": "塔の第N階に挑む",
-      "ルールブック": "ルールブック"
-    }
+    "got": [
+      "最初の依頼だ。",
+      ""
+    ]
   },
   "banter": [
     {
-      "ja": "黙ってても時間は進むが、言葉は進まない。出せ。",
-      "en": "Time moves on even if you stay quiet, but your words won’t get anywhere. Spit ’em out.",
-      "ja0": "黙ってても時間は進む。言葉は進まない。出せ。"
+      "w": "gray",
+      "ja": "相手は札を伏せた。何か隠している。たぶん昼飯だ。",
+      "en": "相手は札を伏せた。何か隠している。たぶん昼飯だ。"
     },
     {
-      "ja": "相手の言葉をよく聞け。知らない言葉は、あとで拾える。",
-      "en": "Listen closely to what they say. You can pick up the words you don’t know later.",
-      "ja0": "相手の言葉をよく聞け。知らない言葉は、あとで拾える。"
+      "w": "gray",
+      "ja": "おれは勝負を見ていた。口は出さない。心の声は出る。",
+      "en": "おれは勝負を見ていた。口は出さない。心の声は出る。"
     },
     {
-      "ja": "間違えて覚えた言葉は直せる。出さなかった言葉は直せない。",
-      "en": "You can fix a word you learned wrong. You can’t fix one you never said.",
-      "ja0": "間違えて覚えた言葉は直せる。出さなかった言葉は直せない。"
+      "w": "ink",
+      "ja": "難しい札だな。踊っていいか。",
+      "en": "難しい札だな。踊っていいか。"
     },
     {
-      "ja": "さっきの会議より、ここのほうが安全だ。誰もお前を見てない。",
-      "en": "It’s safer here than in that meeting earlier. Nobody’s watching you.",
-      "ja0": "さっきの会議より、ここのほうが安全だ。誰もお前を見てない。"
+      "w": "ink",
+      "ja": "負けても死なん。わしで試した。",
+      "en": "負けても死なん。わしで試した。"
     },
     {
-      "ja": "いいか、声に出るまでが単語だ。",
-      "en": "Listen up: it’s not a word till you say it out loud.",
-      "ja0": "いいか、声に出るまでが単語だ。"
+      "w": "midori",
+      "ja": "落ち着いていきましょう。締め切りは、まだです。たぶん。",
+      "en": "落ち着いていきましょう。締め切りは、まだです。たぶん。"
     },
     {
-      "ja": "負けても言葉は減らない。安心して殴られろ。",
-      "en": "Losing won’t cost you any words. Go ahead and take a hit.",
-      "ja0": "負けても言葉は減らない。安心して殴られろ。"
+      "w": "midori",
+      "ja": "その言葉、うちの会社でも通じますように。",
+      "en": "その言葉、うちの会社でも通じますように。"
     },
     {
-      "ja": "この階の連中は気が短い。先に名前を呼んでやれ。",
-      "en": "The folks on this floor have short fuses. Call them by name first.",
-      "ja0": "この階の連中は気が短い。先に名前を呼んでやれ。"
+      "w": "granny",
+      "ja": "無理しなくていいのよ。負けても刷り直してあげるから。",
+      "en": "無理しなくていいのよ。負けても刷り直してあげるから。"
     },
     {
-      "ja": "同じ言葉に2回勝て。1回目はまぐれ、2回目からがお前の言葉だ。",
-      "en": "Beat the same word twice. The first win’s a fluke; the second makes it yours.",
-      "ja0": "同じ言葉に2回勝て。1回目はまぐれ、2回目からがお前の言葉だ。"
+      "w": "granny",
+      "ja": "はい、針。あ、いらないのよね。糸の人だったわ。",
+      "en": "はい、針。あ、いらないのよね。糸の人だったわ。"
     },
     {
-      "ja": "弱い言葉から出せ。弱いうちに、たくさん使ってやれ。",
-      "en": "Start with your weakest words. Use them a lot while they’re still weak.",
-      "ja0": "弱い言葉から出せ。弱いうちに、たくさん使ってやれ。"
+      "w": "robot",
+      "ja": "勝率を計算しました。数字は伏せます。士気のためです。",
+      "en": "勝率を計算しました。数字は伏せます。士気のためです。"
     },
     {
-      "ja": "「聞いたことがある」で止めるな。そういう言葉がいちばん抜けやすい。",
-      "en": "Don’t stop at ‘I’ve heard that one before.’ Those are the words you forget first.",
-      "ja0": "「聞いたことがある」で止めるな。それがいちばん落ちやすい。"
+      "w": "pa",
+      "ja": "まもなく勝負が始まります。整然と、応援してください。",
+      "en": "まもなく勝負が始まります。整然と、応援してください。"
     },
     {
-      "ja": "上の階の言葉は重いぞ。重いぶん、ぶつけると効く。",
-      "en": "The words upstairs are heavy. That’s why they hit harder when you throw them.",
-      "ja0": "上の階の言葉は重いぞ。重いぶん、ぶつけると効く。"
+      "w": "live",
+      "ja": "さあ1枚目! 何を出す! 考えている! まだ考えている!",
+      "en": "さあ1枚目! 何を出す! 考えている! まだ考えている!"
     },
     {
-      "ja": "俺に頼るな、と言いたいが、まあ今日は頼れ。",
-      "en": "I’d tell you not to lean on me, but fine, lean on me today.",
-      "ja0": "俺に頼るな。と言いたいが、まあ今日は頼れ。"
+      "w": "trailer",
+      "ja": "この勝負。賭けられたのは、たったひとつの言葉。",
+      "en": "この勝負。賭けられたのは、たったひとつの言葉。"
     },
     {
-      "ja": "英語は度胸じゃない。回数だ。",
-      "en": "English isn’t about guts. It’s about reps.",
-      "ja0": "英語は度胸じゃない。回数だ。"
+      "w": "villain",
+      "ja": "愚か者め! 勝つのはわたしだ! ……今回は応援する側だがな!",
+      "en": "愚か者め! 勝つのはわたしだ! ……今回は応援する側だがな!"
     },
     {
-      "ja": "発音を笑うやつはいない。いたら俺が物申してやる。",
-      "en": "Nobody’s gonna laugh at your pronunciation. If they do, I’ll have a word with them.",
-      "ja0": "発音を笑うやつはいない。いたら俺が主張してやる。"
+      "w": "general",
+      "ja": "作戦はある。出す札は、任せる。",
+      "en": "作戦はある。出す札は、任せる。"
     },
     {
-      "ja": "今日は単語をいくつ取り返す？　3つでいい、3つで上等だ。",
-      "en": "How many words are you taking back today? Three’s enough—three’s damn good.",
-      "ja0": "今日は何語、取り返す。3つでいい。3つで上等だ。"
+      "w": "doctor",
+      "ja": "緊張していますね。コーヒーを処方します。",
+      "en": "緊張していますね。コーヒーを処方します。"
     },
     {
-      "ja": "知らない言葉が出たら喜べ。持って帰れる。",
-      "en": "Be glad when a word you don’t know comes up. You get to take it home.",
-      "ja0": "知らない言葉が出たら喜べ。持って帰れる。"
+      "w": "weather",
+      "ja": "このあとの勝負は、ところにより逆転でしょう。",
+      "en": "このあとの勝負は、ところにより逆転でしょう。"
     },
     {
-      "ja": "お前、さっきより口が動いてるぞ。気のせいじゃない。",
-      "en": "Hey, you’re getting more words out than before. You’re not imagining it.",
-      "ja0": "お前、さっきより口が動いてるぞ。気のせいじゃない。"
+      "w": "ghost",
+      "ja": "負けてもだいじょうぶ。わたしはもっとひどい目にあって、このとおりです。",
+      "en": "負けてもだいじょうぶ。わたしはもっとひどい目にあって、このとおりです。"
     },
     {
-      "ja": "完璧な文を待つな。出してから直せ。",
-      "en": "Don’t wait for the perfect sentence. Say it first, fix it after.",
-      "ja0": "完璧な文を待つな。出してから直せ。"
+      "w": "gossip",
+      "ja": "聞いた? 相手、あの札が苦手らしいよ。また聞きだけど。",
+      "en": "聞いた? 相手、あの札が苦手らしいよ。また聞きだけど。"
     }
   ]
 }

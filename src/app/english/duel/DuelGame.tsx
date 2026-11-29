@@ -381,7 +381,7 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
     const ring =
         fx === 'chosen' ? `0 0 0 4px #fff, 0 0 30px 10px ${GOLD}`
             : fx === 'playable' ? '0 0 0 3px rgba(52,211,153,0.95), 0 0 18px 5px rgba(16,185,129,0.75)'
-                : R.shadow;
+                : spec.evo ? `0 0 0 ${1 + spec.evo}px #F6C85F, 0 0 ${8 + spec.evo * 8}px ${spec.evo * 2}px rgba(246,200,95,0.85)` : R.shadow;
     const words = spec.text.split(' ');
     const step = Math.min(0.16, 1.15 / words.length);
     const size = spec.text.length > 80 ? 12 : spec.text.length > 55 ? 13.5 : spec.text.length > 30 ? 15.5 : 18;
@@ -459,8 +459,8 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
             {!back && (
                 <>
                     {!noCost && <div style={{ position: 'absolute', left: -w * 0.06, top: -w * 0.06 }}><Gem value={spec.cost} color={['#6EE7B7', '#047857']} size={Math.round(w * 0.22)} /></div>}
-                    <div style={{ position: 'absolute', left: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.atk} color={['#93C5FD', '#1D4ED8']} size={Math.round(w * 0.22)} /></div>
-                    <div style={{ position: 'absolute', right: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.hp} color={['#FCA5A5', '#B91C1C']} size={Math.round(w * 0.22)} /></div>
+                    {!noCost && <div style={{ position: 'absolute', left: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.atk} color={['#93C5FD', '#1D4ED8']} size={Math.round(w * 0.22)} /></div>}
+                    {!noCost && <div style={{ position: 'absolute', right: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.hp} color={['#FCA5A5', '#B91C1C']} size={Math.round(w * 0.22)} /></div>}
                 </>
             )}
         </div>
@@ -823,7 +823,7 @@ type WordStat = { seen: number; ok: string[]; miss: number; k?: boolean };   // 
 type Progress = { words: Record<string, WordStat>; placed: boolean; start: number; bosses: number[]; deck: string[]; bench: string[]; loot: string[]; matches?: number; floor?: number };   // floor = 塔のいまの階(次に戦う相手の Lv)   // loot = 戦利品(相手が使った、まだ手にしていない言葉。次にデッキへ入る)
 const emptyProg = (): Progress => ({ words: {}, placed: false, start: 0, bosses: [], deck: [], bench: [], loot: [] });
 const progKey = (id: string) => `duel:progress:v1:${id}`;
-let HALL_NEED = 2;        // 殿堂入りに要る正解の回数(別の対戦で)
+let HALL_NEED = 3;        // 殿堂入りに要る正解の回数(別の対戦で)
 const BOSS_NEED = 0.8;      // ボスに挑むのに要る、その章の殿堂の割合
 const okCount = (p: Progress, id: string) => p.words[id]?.ok.length || 0;
 const inHall = (p: Progress, id: string) => okCount(p, id) >= HALL_NEED;
@@ -849,7 +849,11 @@ const FRAME: Slot[] = [
     [6, 6, 7, 'WARD'],
 ];
 /** 言葉を枠に座らせる。上の点数帯の言葉ほど、最初から攻撃が高い(成長している手応え) */
-const seat = (c: CardSpec, sl: Slot): CardSpec => ({ ...c, cost: sl[0], atk: sl[1] + Math.floor(BANDS.indexOf(c.band || 500) / 2), hp: sl[2] + (BANDS.indexOf(c.band || 500) >= 4 ? 1 : 0), ability: sl[3] });
+// 札そのものは数値を持たない。コスト・攻撃・体力・能力は、全部この20の枠から来る(本人 2026-11-29「カード自体には数値を持たせないで、もともとの20枚の数値パターンをカードに当てはめる。そうすれば敵の難易度も調整できる」)。
+// 前は点数帯で攻撃と体力を足していたが、やめた。どの言葉をどの枠に入れても、強さは枠で決まる。
+const seat = (c: CardSpec, sl: Slot): CardSpec => ({ ...c, cost: sl[0], atk: sl[1], hp: sl[2], ability: sl[3] });
+/** 相手の枠。相手の強さは、この枠の数値だけで決める。Lv 1〜10 は体力が1低い、11〜30 は自分と同じ、31〜60 は体力+1、61〜90 は攻撃も+1、91〜 はコスト3以上の攻撃がさらに+1 */
+const rivalSlot = (sl: Slot, lv: number): Slot => { const t = lv <= 10 ? -1 : lv <= 30 ? 0 : lv <= 60 ? 1 : lv <= 90 ? 2 : 3; return [sl[0], Math.max(1, sl[1] + (t >= 2 ? 1 : 0) + (t >= 3 && sl[0] >= 3 ? 1 : 0)), Math.max(1, sl[2] + (t < 0 ? -1 : t >= 1 ? 1 : 0)), sl[3]]; };
 /** 4択の選択肢。品詞をそろえ、点数帯の近い言葉の意味から選ぶ(ありえない選択肢を混ぜない) */
 function choicesFor(c: CardSpec, pool: CardSpec[]): string[] {
     // 裏版: まぎらわしい語の定義3つと、正しい定義
@@ -876,11 +880,11 @@ function speakWord(spec: CardSpec, delay = 0) {
 const BANDS = [500, 600, 700, 800, 900];
 const chapterOf = (c: CardSpec) => Math.max(0, BANDS.indexOf(c.band || 500));   // 点数帯が章
 const CHAPTERS: { name: [string, string]; boss: [string, string]; intro: [string, string]; arena: number }[] = [
-    { name: ['相づちの階', 'The Nodding Floors'], boss: ['うなずきの門番', 'The Nodding Gatekeeper'], intro: ['塔のいちばん下。よく使う言葉ほど、たくさん落ちている。', 'The bottom of the tower. The most common words are dropped the most.'], arena: 0 },
-    { name: ['持ち帰りの階', 'The Floors of Later'], boss: ['持ち帰りの番人', 'The Keeper of Later'], intro: ['送られなかった下書きでできた階。言いにくい話ほど、よく落ちてくる。', 'Floors built from unsent drafts. The harder it is to say, the more of it falls.'], arena: 5 },
-    { name: ['空気の階', 'The Floors of Reading the Room'], boss: ['空気の議長', 'The Chair'], intro: ['言えたのに、まわりの顔を見てやめた言葉が、宙に浮いている。', 'Words that could have been said hang in the air.'], arena: 3 },
-    { name: ['赤ペンの階', 'The Red-Pen Floors'], boss: ['赤ペンの魔術師', 'The Red-Pen Mage'], intro: ['直されて、直されて、口を開かなくなった人の言葉が凍っている。', 'Words frozen after being corrected again and again.'], arena: 4 },
-    { name: ['王の階', "The King's Floors"], boss: ['沈黙の王', 'The King of Silence'], intro: ['床がない。言えなかった言葉そのものが、階段になっている。', 'No floor. The unsaid words themselves are the stairs.'], arena: 1 },
+    { name: ['白黒の路地', 'The Noir Alley'], boss: ['探偵グレイ', 'Detective Gray'], intro: ['雨の止まない路地。いちばんよく使う言葉が行き交う。', 'An alley where the rain never stops and the most common words pass by.'], arena: 0 },
+    { name: ['雲の検問', 'The Cloud Checkpoint'], boss: ['キャプテン・インク', 'Captain Ink'], intro: ['海賊船と宇宙船が雲を取り合う空。値段と条件の言葉。', 'A sky where a pirate ship and a saucer share one cloud.'], arena: 5 },
+    { name: ['会議の広間', 'The Council Hall'], boss: ['頼りない将軍', 'The Unsure General'], intro: ['3つの世界の会議室が、1つの部屋に留めてある。', 'Three meeting rooms stapled into one.'], arena: 3 },
+    { name: ['ネオンの屋台街', 'The Neon Stalls'], boss: ['悪役', 'The Villain'], intro: ['光る雨の街。契約と決まりごとの、かたい言葉。', 'A street of glowing rain and stiff contract words.'], arena: 4 },
+    { name: ['編集部の前', 'Outside the Editorial Office'], boss: ['編集長', 'The Editor'], intro: ['白い紙の世界のすぐ手前。いちばん重い言葉。', 'Just before the world of blank paper. The heaviest words.'], arena: 1 },
 ];
 const HERO_TITLES: [number, string, string][] = [[0, '見習い', 'Apprentice'], [0.2, '冒険者', 'Adventurer'], [0.4, '騎士', 'Knight'], [0.7, '英雄', 'Hero'], [1, '伝説', 'Legend']];
 const heroTitle = (hall: number, _total: number) => { const r = (rankOf(hall) - 1) / 99; /* 称号は階位で決める(いま有る語数に対する割合ではなく、千語の塔のどこにいるか) */ void _total; let t = HERO_TITLES[0]; for (const x of HERO_TITLES) if (r >= x[0]) t = x; return LANG === 'ja' ? t[1] : t[2]; };
@@ -900,7 +904,7 @@ function applyAnswers(p: Progress, res: Record<string, boolean>, pool: CardSpec[
     const day = `m${p.matches || 0}`;   // 刻印は1つの対戦につき1つまで。別の対戦でもう1つ刻むと殿堂
     for (const [id, ok] of Object.entries(res)) {
         const w = words[id] || { seen: 0, ok: [], miss: 0 };
-        words[id] = ok ? { ...w, ok: w.ok.includes(day) ? w.ok : [...w.ok, day] } : { ...w, ok: [], miss: w.miss + 1 };
+        words[id] = ok ? { ...w, ok: w.ok.includes(day) ? w.ok : [...w.ok, day] } : { ...w, ok: w.ok.slice(0, -1), miss: w.miss + 1 };
     }
     const n = { ...p, words };
     return fill ? { ...n, deck: fillDeck(n, pool) } : n;   // fill しないとき: 空いた枠に迎える言葉を、本人に選ばせる
@@ -916,14 +920,24 @@ const PROLOGUE: { art: string; ja: string; en: string }[] = [
     { art: 'board', ja: 'あなたは、言霊使いの見習い。\n言葉を1つ取り戻すたびに、塔を1段のぼる。\n頂は、Lv 100。', en: 'You are an apprentice wordbinder.\nEvery word you win back takes you one step up the tower.\nThe summit is Lv 100.' },
     { art: 'board-shrine', ja: '塔の入口には、門番が立っている。\n放たれる言葉の意味を見切れば、打ち返せる。\nいま手の内にある言葉で、力を示せ。', en: 'A gatekeeper guards the entrance.\nRead the meaning of each word it casts and you strike back.\nShow what you already hold.' },
 ];
-const OPENING_KEY = 'duel:opening:seen:v1';
+const OPENING_KEY = 'duel:opening:seen:v3';
 // ── 本編(塔の階にはさむ会話)──
 // 本人(2026-11-28)「ストーリーラインをちゃんと作って。いつどこで挟むのとか」。章の最初の階・真ん中の階・ボスの階の前、ボスに勝ったあと、に会話が入る(各章4場面、最後に結末)。
 // 台詞の日本語は、俺が書いたものを別のAIに通して直してある(scripts/duel-story-polish.mjs)。見た場面は端末に覚えておき、同じ場面は二度出さない。《冒険と殿堂》から読み返せる。
-const STORY_SEEN_KEY = 'duel:story:seen:v1';
+const STORY_SEEN_KEY = 'duel:story:seen:v3';
 const STORY_SCENES = STORY.scenes as unknown as StoryData[];
 const STORY_CAST = STORY.cast as unknown as StoryCast;
-const STORY_BANTER = ((STORY as unknown as { banter?: { ja: string; en: string }[] }).banter || []);
+const STORY_BANTER = ((STORY as unknown as { banter?: { w: string; ja: string; en: string }[] }).banter || []);
+/** 物語(第3版)の進み方。話は糸の本数(殿堂に入れた言葉の数)で始まる。点数帯とは関係なく、全員が第1話から読む(本人 2026-11-29「TOEIC のレベルでスタートすると、物語をどう高得点者に読ませるの?」)。
+ *  pre = これから見せる話(対戦の前)。ep = いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る) */
+function storyState(threads: number): { pre: StoryData | null; ep: number | null } {
+    const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
+    const epOf = (sc: StoryData) => (sc as unknown as { ep: number }).ep;
+    const pend = STORY_SCENES.find(sc => sc.when === 'after' && !seen.has(sc.id) && seen.has(`ep${epOf(sc)}`));   // 前の場面は見たが、まだ勝っていない話
+    if (pend) return { pre: null, ep: epOf(pend) };
+    const pre = STORY_SCENES.find(sc => sc.when === 'before' && sc.floor <= threads && !seen.has(sc.id)) || null;
+    return { pre, ep: pre ? epOf(pre) : null };
+}
 /** その階の前(または勝ったあと)に出す、まだ見ていない場面。最初の対戦の前には、相棒との出会いを先に出す */
 function scenesFor(floor: number, when: 'before' | 'after'): StoryData[] {
     const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
@@ -936,12 +950,15 @@ function scenesFor(floor: number, when: 'before' | 'after'): StoryData[] {
 // 物語: この教材を使う人の実感から始める。会議で一言も言えなかった。言えなかった言葉は消えずに落ちていき、世界の底に積もって塔になる。塔の主・沈黙の王は、人が黙るたびに太る。1語ずつ、取り返しに行く。
 // 作り: 場面ごとに専用の絵(scripts/duel-opening-generate.mjs、public/duel/opening)。絵はゆっくり寄る。語りの声に合わせて1行ずつ出る。王の場面で音が消える。最後に、自分の手で最初の1語に触れて取り返す。そこから曲が立ち上がって題が出る。
 const CINE: { img: string; narr: string; origin: string; from: number; to: number; lines: [string, string][]; hush?: [string, string]; grab?: boolean }[] = [
-    { img: 'meeting', narr: 'n1', origin: '50% 62%', from: 1.04, to: 1.22, lines: [['あの会議で、あなたは一言も言えなかった。', 'In that meeting, you could not say a single word.'], ['言いたいことはあった。', 'You had something to say.'], ['でも、言葉が出てこなかった。', 'The words would not come.']] },
-    { img: 'fall', narr: 'n2', origin: '50% 12%', from: 1.3, to: 1.02, lines: [['言えなかった言葉は消えない。', 'Words left unsaid do not disappear.'], ['落ちていく。', 'They fall.']] },
+    { img: 'festival', narr: 'n1', origin: '50% 62%', from: 1.04, to: 1.22, lines: [['あの会議で、あなたは一言も言えなかった。', 'In that meeting, you could not say a single word.'], ['言いたいことはあった。', 'You had something to say.'], ['でも、言葉が出てこなかった。', 'The words would not come.']] },
+    { img: 'ascend', narr: 'n2', origin: '50% 12%', from: 1.3, to: 1.02, lines: [['言えなかった言葉は消えない。', 'Words left unsaid do not disappear.'], ['落ちていく。', 'They fall.']] },
     { img: 'tower', narr: 'n3', origin: '50% 88%', from: 1.34, to: 1.02, lines: [['世界中から落ちた言葉が、世界の底に積もっていく。', 'There is a place where the unsaid words of the whole world pile up.'], ['《沈黙の塔》', 'The Tower of Silence']] },
     { img: 'king', narr: 'n4', origin: '50% 30%', from: 1.02, to: 1.26, lines: [['塔の主は、沈黙の王。', 'Its master is the King of Silence.'], ['誰かが黙るたびに太る。', 'He grows fatter every time someone stays quiet.']], hush: ['いまもあなたの言葉を食べている。', 'He is eating your words right now.'] },
     { img: 'hero', narr: 'n5', origin: '50% 55%', from: 1.24, to: 1.04, lines: [['取り返しに行こう。', 'Let us go and take them back.'], ['1語ずつ。', 'One word at a time.']], grab: true },
 ];
+// 第2版(2026-11-29): 物語を、現実と関係のない冒険ものに書き直した。語りの文言は duel-story.json の opening にある(OpenAI の文章モデルが書いた)。
+const OP = (STORY as unknown as { opening?: { beats: { lines: [string, string][] }[]; hush: [string, string]; touch: [string, string]; got: [string, string] } }).opening;
+if (OP) { CINE.forEach((c, i) => { const b = OP.beats[i] as unknown as { img?: string; lines: [string, string][] }; if (b) { c.lines = b.lines; if (b.img) c.img = b.img; c.origin = '50% 50%'; } }); CINE[3].hush = OP.hush; }
 function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const [phase, setPhase] = useState<'tap' | 'play' | 'grab' | 'got' | 'title'>('tap');
@@ -955,7 +972,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
     const voice = useRef<HTMLAudioElement | null>(null);
     const alive = useRef(true);
     // 最初の1語: claim(主張する)。「言えなかった」話の最初に取り返す言葉
-    const first = useMemo(() => pool.find(c => c.word === 'claim') || pool[0], [pool]);
+    const first = useMemo(() => pool.find(c => c.word === 'reimburse') || pool[0], [pool]);
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(() => { if (alive.current) fn(); }, ms)); };
     const fade = (el: HTMLAudioElement | null, to: number, ms: number) => {
         if (!el) return;
@@ -1028,7 +1045,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
             {/* 絵。場面ごとに1枚。重ねて置き、いまの場面だけ見せる(切り替わりは溶ける)。ゆっくり寄る・引く */}
             <div style={{ position: 'absolute', inset: 0, filter: hush ? 'grayscale(1) brightness(0.45) contrast(1.15)' : 'none', transition: 'filter .35s ease', animation: hush === 1 ? 'duel-quake .45s ease' : undefined }}>
                 {CINE.map((x, i) => (
-                    <div key={x.img} style={{ position: 'absolute', inset: '-2%', opacity: phase !== 'tap' && i === beat ? 1 : 0, transition: 'opacity 1.6s ease', backgroundImage: `url(/duel/opening/${x.img}.webp)`, backgroundSize: 'cover', backgroundPosition: x.origin,
+                    <div key={x.img} style={{ position: 'absolute', inset: '-2%', opacity: phase === 'tap' ? (i === 2 ? 0.62 : 0) : i === beat ? 1 : 0, transition: 'opacity 1.6s ease', backgroundImage: `url(/duel/opening/${x.img}.webp)`, backgroundSize: 'cover', backgroundPosition: x.origin,
                         transformOrigin: x.origin, transform: `scale(${phase !== 'tap' && i <= beat ? x.to : x.from})`, transitionProperty: 'opacity, transform', transitionDuration: '1.6s, 16s', transitionTimingFunction: 'ease, cubic-bezier(.2,.5,.3,1)' }} />
                 ))}
             </div>
@@ -1051,7 +1068,10 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                     <div style={{ width: 74, height: 74, borderRadius: '50%', border: '2px solid #F6C85F', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'duel-pulse 1.6s ease-in-out infinite', boxShadow: '0 0 30px rgba(246,200,95,0.45)' }}>
                         <svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#F6C85F" /></svg>
                     </div>
-                    <div data-act="opening-begin" style={{ fontFamily: serif, fontSize: 'clamp(18px, 3vw, 26px)', fontWeight: 700, letterSpacing: 4, color: '#FFFDF2' }}>{J('画面を押して、はじめる', 'Press to begin')}</div>
+                    <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 10, color: '#F6C85F', order: -3 }}>TONIO LAB</div>
+                    <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontSize: 'clamp(40px, 9vw, 104px)', lineHeight: 1, letterSpacing: 4, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', order: -2 }}>WORD DUEL</div>
+                    <div style={{ fontFamily: serif, fontSize: 'clamp(15px, 2.4vw, 24px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', order: -1, marginBottom: 10 }}>{J('ボツの街', 'THE TOWN OF CUT PAGES')}</div>
+                    <div data-act="opening-begin" style={{ fontFamily: serif, fontSize: 'clamp(18px, 3vw, 26px)', fontWeight: 700, letterSpacing: 4, color: '#FFFDF2', textShadow: '0 2px 8px #000' }}>{J('画面を押して、はじめる', 'Press to begin')}</div>
                     <div style={{ fontSize: 13, letterSpacing: 2, color: 'rgba(255,255,255,0.6)' }}>{J('音が出ます。イヤホンがおすすめです。', 'Sound on. Headphones recommended.')}</div>
                 </div>
             )}
@@ -1062,9 +1082,9 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                     {hush === 0 && c.lines.map((l, i) => i <= line && (
                         <div key={`${beat}-${i}`} style={{ fontFamily: serif, fontWeight: 700, lineHeight: 1.7, letterSpacing: l[0].startsWith('《') ? 8 : 2, fontSize: l[0].startsWith('《') ? 'clamp(30px, 6.5vw, 72px)' : 'clamp(18px, 3.2vw, 36px)',
                             ...(l[0].startsWith('《') ? { background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 26px rgba(246,200,95,0.6))' } : { color: '#FFFDF2', textShadow: '0 2px 10px #000, 0 0 30px rgba(0,0,0,0.9)' }),
-                            animation: 'duel-cine-line 1.3s cubic-bezier(.2,.7,.2,1) both' }}>{LANG === 'ja' ? l[0] : l[1]}</div>
+                            animation: 'duel-cine-line 1.3s cubic-bezier(.2,.7,.2,1) both' }}>{LANG === 'ja' ? l[0] : l[1] || l[0]}</div>
                     ))}
-                    {hush === 2 && c.hush && <div style={{ fontFamily: serif, fontWeight: 700, fontSize: 'clamp(15px, 2.4vw, 24px)', letterSpacing: 6, color: 'rgba(255,255,255,0.86)', animation: 'duel-cine-line 2s ease both' }}>{LANG === 'ja' ? c.hush[0] : c.hush[1]}</div>}
+                    {hush === 2 && c.hush && <div style={{ fontFamily: serif, fontWeight: 700, fontSize: 'clamp(15px, 2.4vw, 24px)', letterSpacing: 6, color: 'rgba(255,255,255,0.86)', animation: 'duel-cine-line 2s ease both' }}>{LANG === 'ja' ? c.hush[0] : c.hush[1] || c.hush[0]}</div>}
                 </div>
             )}
 
@@ -1074,11 +1094,11 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                     <div data-act="opening-grab" onClick={grab} style={{ position: 'relative', cursor: phase === 'grab' ? 'pointer' : 'default', animation: phase === 'grab' ? 'duel-bob 1.6s ease-in-out infinite' : 'duel-crest .7s cubic-bezier(.2,1.5,.4,1) both', filter: `drop-shadow(0 0 ${phase === 'grab' ? 26 : 44}px rgba(246,200,95,${phase === 'grab' ? 0.75 : 1}))`, display: 'inline-block' }}>
                         <div style={{ transform: phase === 'grab' ? 'translateX(50%)' : 'none' }}><Card spec={phase === 'grab' ? { ...first, ja: '', ability: 'NONE' } : { ...first, ability: 'NONE' }} w={Math.round(Math.min(230, window.innerHeight * 0.34 * CW / CH))} back={phase === 'grab'} noCost /></div>
                     </div>
-                    {phase === 'grab' && <div style={{ marginTop: 26, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 5, color: '#FFF6C8', textShadow: '0 2px 8px #000', animation: 'duel-breathe 1.8s ease-in-out infinite' }}>{J('この言葉に触れろ。', 'Touch this word')}</div>}
+                    {phase === 'grab' && <div style={{ marginTop: 26, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 5, color: '#FFF6C8', textShadow: '0 2px 8px #000', animation: 'duel-breathe 1.8s ease-in-out infinite' }}>{OP ? OP.touch[LANG === 'ja' ? 0 : 1] || OP.touch[0] : J('この言葉に触れろ。', 'Touch this word')}</div>}
                     {phase === 'got' && (
                         <div style={{ marginTop: 22, animation: 'duel-cine-line 1.2s ease .5s both' }}>
                             <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('取り戻した', 'WON BACK')}</div>
-                            <div style={{ fontFamily: serif, fontSize: 'clamp(17px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 3, color: '#FFFDF2', textShadow: '0 2px 8px #000', marginTop: 4 }}>{J('これが最初の1枚。', 'This is your first card.')}</div>
+                            <div style={{ fontFamily: serif, fontSize: 'clamp(17px, 2.6vw, 24px)', fontWeight: 700, letterSpacing: 3, color: '#FFFDF2', textShadow: '0 2px 8px #000', marginTop: 4 }}>{OP ? OP.got[LANG === 'ja' ? 0 : 1] || OP.got[0] : J('これが最初の1枚。', 'This is your first card.')}</div>
                         </div>
                     )}
                 </div>
@@ -1092,7 +1112,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                         {'WORD DUEL'.split('').map((ch, i) => <span key={i} style={{ display: 'inline-block', minWidth: ch === ' ' ? '0.3em' : undefined, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', animation: `duel-letter .8s cubic-bezier(.2,1.3,.3,1) ${0.5 + i * 0.09}s both` }}>{ch}</span>)}
                     </div>
                     <div style={{ width: 'min(520px, 70vw)', height: 2, marginTop: 14, background: 'linear-gradient(90deg, transparent, #FFF6C8, transparent)', boxShadow: '0 0 14px rgba(246,200,95,0.9)', animation: 'duel-line .9s ease-out 1.5s both' }} />
-                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('沈黙の塔', 'THE TOWER OF SILENCE')}</div>
+                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('ボツの街', 'THE TOWN OF CUT PAGES')}</div>
                     <button data-act="opening-enter" onClick={leave} style={{ marginTop: 34, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, letterSpacing: 4, borderRadius: 12, padding: '14px 46px', cursor: 'pointer', boxShadow: '0 10px 26px rgba(0,0,0,0.6), 0 0 26px rgba(246,200,95,0.6)', animation: 'duel-cine-line 1s ease 2.8s both' }}>{J('塔に入る', 'Enter the tower')}</button>
                 </div>
             )}
@@ -1239,7 +1259,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
 }
 
 /** 意味の4択。対戦のあとの確認テストと、最初のテストで使う */
-function Quiz({ title, sub, cards, pool, onDone, onClose }: { title: string; sub: string; cards: CardSpec[]; pool: CardSpec[]; onDone: (res: Record<string, boolean>) => void; onClose: () => void }) {
+function Quiz({ title, sub, cards, pool, onDone, onClose, skip }: { title: string; sub: string; cards: CardSpec[]; pool: CardSpec[]; onDone: (res: Record<string, boolean>) => void; onClose: () => void; skip?: boolean }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const qs = useMemo(() => cards.map(c => {
         return { c, choices: choicesFor(c, pool) };
@@ -1261,6 +1281,7 @@ function Quiz({ title, sub, cards, pool, onDone, onClose }: { title: string; sub
                     <button onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid #D4AF37', background: 'transparent', color: '#FFF2A8', fontWeight: 800, fontSize: 12, borderRadius: 8, padding: '5px 12px', cursor: 'pointer' }}>{J('やめる', 'Quit')}</button>
                 </div>
                 <div style={{ marginTop: 2, fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>{sub}</div>
+                {skip && !picked && <button data-act="quiz-skip" onClick={() => { setRes(r => ({ ...r, [q.c.id]: false })); playSfx('click'); if (i + 1 >= qs.length) onDone({ ...res, [q.c.id]: false }); else setI(i + 1); }} style={{ display: 'block', width: '100%', marginTop: 12, border: '1.5px solid rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 17, letterSpacing: 2, borderRadius: 12, padding: '12px 0', cursor: 'pointer' }}>{J('知らない(デッキへ)', 'I do not know it (to my deck)')}</button>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
                     <span style={{ fontSize: 12, fontWeight: 900, color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '1px 10px' }}>{i + 1} / {qs.length}</span>
                     <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.15)', overflow: 'hidden' }}><div style={{ width: `${((i + (picked ? 1 : 0)) / qs.length) * 100}%`, height: '100%', background: '#10B981', transition: 'width .3s ease' }} /></div>
@@ -1325,6 +1346,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const rivalWords = useRef<Set<string>>(new Set());    // この対戦で相手が使った言葉(戦利品になる)
     const [vs, setVs] = useState<number | null>(null);          // ボス戦の始まりに出す「対決」の画面(その章の番号)
     const [banter, setBanter] = useState<number | null>(null);  // 対戦の始まりに、相棒クレイムが言うひとこと(何番目か)
+    const [flips, setFlips] = useState<string[]>([]);           // 振り返りで、めくって答えを見た札
+    const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
+    const [sortDone, setSortDone] = useState<{ hall: number; deck: number } | null>(null);
+    const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
     const ladderRef = useRef<number | null>(null);        // いま戦っている塔の階(相手の Lv)。塔の対戦でなければ null
@@ -1361,7 +1386,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening'>('home');
     LANG = lang;
     DEEP = pack?.id === 'c2';
-    HALL_NEED = DEEP ? 3 : 2;
+    HALL_NEED = 3;   // 進化は3段。3段目で殿堂に入って、糸になる
     const [detail, setDetail] = useState<CardSpec | null>(null);   // カード一覧で大きく見ているカード
     const [reveal, setReveal] = useState<{ id: number; spec: CardSpec; side: 0 | 1; ms: number } | null>(null);
     const [demo, setDemo] = useState<{ cap: string; n: number; total: number } | null>(null);
@@ -1419,7 +1444,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             setArtV(v => v + 1);
         }).catch(() => { /* 小さい版が無ければ元の絵 */ });
         // 1度取った絵・声・曲を端末に貯める(public/duel-sw.js)。範囲は /english/duel の下だけ、貯めるのは /duel/ の素材だけ
-        // (サイト全体の /sw.js より範囲が狭いので、対戦のページではこちらが優先される)
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/duel-sw.js', { scope: '/english/duel' }).catch(() => { /* 使えない端末は今までどおり */ });
         // データ節約: 自分で決めたことがあればそれ。無ければ、モバイル回線か「データセーバー」のときに入
         const conn = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
@@ -1428,7 +1452,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         LITE = l; setLite(l);
         if (guestRoom) { setPool([]); return () => window.removeEventListener('resize', onResize); }
         if (pack) {
-            const specs = pack.cards.map((c, i) => { const sp = wordSpec(c, i); return pack.id === 'c2' ? { ...sp, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
+            const specs = pack.cards.filter(c => !c.extra).map((c, i) => { const sp: CardSpec = { ...wordSpec(c, i), after: c.after }; return pack.id === 'c2' ? { ...sp, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
             setPool(specs);
             const p0 = { ...emptyProg(), ...load<Partial<Progress>>(progKey(pack.id), {}) };
             setProg({ ...p0, deck: fillDeck(p0, specs) });
@@ -1501,7 +1525,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             // 覚えたい言葉ほど軽い枠へ: 刻印の少ない言葉から順に、コストの軽い枠に座らせる(同じ刻印の中では毎回ばらばら)
             const need = (c: CardSpec) => owned(prog, c.id) ? 9 : okCount(prog, c.id);
             words = shuffle(words, rng).sort((x, y) => need(x) - need(y));
-            const mine = words.map((c, i) => seat(c, FRAME[i % FRAME.length]));
+            const mine = words.map((c, i) => seat(c, FRAME[i % FRAME.length])).map(u => { const e = okCount(prog, u.id); return e ? { ...u, evo: e } : u; });   // 進化は見た目だけ(縁が金になる)。数値は枠のまま
             // 相手は、こちらがまだ手にしていない言葉を使う。1つ上の点数帯から先に(相手の言葉は、いつも自分の少し上にいる)
             const sh = shuffle(all, makeRng(seed + 7));
             const lb = floor ? floorBand(floor) : prog.start;   // 相手の点数帯。塔の階で決まる
@@ -1509,8 +1533,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const fresh = sh.filter(c => !owned(prog, c.id) && !ids.includes(c.id)).sort((x, y) => above(x) - above(y));
             const base = boss === null ? [...fresh, ...sh.filter(c => !fresh.includes(c))] : [...sh.filter(c => chapterOf(c) === boss), ...sh.filter(c => chapterOf(c) !== boss)];
             const seats = shuffle(FRAME, makeRng(seed + 11));
-            const up = floor ? Math.floor(floor / 34) : 0;   // 上の階ほど、相手のユニットが少し強い
-            const rival = base.slice(0, DECK_SIZE).map((c, i) => { const u = seat(c, seats[i % seats.length]); return { ...u, atk: u.atk + (i % 3 === 0 ? up : 0), hp: u.hp + up }; });
+            const rival = base.slice(0, DECK_SIZE).map((c, i) => seat(c, rivalSlot(seats[i % seats.length], floor || 1)));
             return { mine, rival };
         }
         const sh = shuffle(pool || [], makeRng(seed));
@@ -1524,9 +1547,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const start = () => {
         if (!pack) { begin(null); return; }
         const f = floorOf(prog);
-        const go = () => begin(f % 20 === 0 ? f / 20 - 1 : null, f);
-        const q = DEEP ? [] : scenesFor(f, 'before');   // 裏版に物語は無い
-        if (q.length) { storyAfter.current = go; setStoryQ(q); } else go();   // その階に会話があれば、先に見せてから対戦
+        const threads = (poolRef.current || []).filter(c => inHall(prog, c.id)).length;
+        const st = DEEP ? { pre: null, ep: null } : storyState(threads);   // 裏版に物語は無い
+        epRef.current = st.ep;
+        const go = () => begin(null, f);
+        if (st.pre) { storyAfter.current = go; setStoryQ([st.pre]); } else go();   // 次の話があれば、先に見せてから対戦
     };
     /** いま出ている会話の場面を閉じる。次があれば次へ、無ければ続き(対戦など)へ */
     const closeStory = () => {
@@ -1536,7 +1561,12 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         setStoryQ(rest);
         if (!rest.length) { const f = storyAfter.current; storyAfter.current = null; f?.(); }
     };
-    const storyEl = storyQ[0] ? <StoryScene key={storyQ[0].id} scene={storyQ[0]} cast={STORY_CAST} lang={lang} onDone={closeStory} sound={sound} /> : null;
+    const storyEl = storyQ[0] ? <StoryScene key={storyQ[0].id} scene={storyQ[0]} cast={STORY_CAST} lang={lang} onDone={closeStory} sound={sound} n={(poolRef.current || []).filter(c => inHall(prog, c.id)).length} /> : null;
+    /** 仕分け: まだ触っていない札を20枚、次々に見せる。知っていて意味を当てた言葉は、その場で糸になる。知らない言葉はデッキの候補に回る */
+    const openSort = () => {
+        const fresh = (poolRef.current || []).filter(c => !prog.words[c.id]).map(c => ({ c, k: BANDS.indexOf(c.band || 500) * 10 + Math.random() * 14 })).sort((a, b) => a.k - b.k).slice(0, 20).map(x => x.c);
+        setSortDone(null); setSortCards(fresh); setView('test');
+    };
     /** 試練のあと: 迎えると決めた言葉をデッキに入れ、残りの空きを埋める */
     const settleDeck = () => {
         if (!pool) return;
@@ -1554,10 +1584,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         seen.current = new Map(); setReview(false); setShownJa({});
         bossRef.current = boss; setQuiz(null); setVerdict(null); rivalWords.current = new Set();
         // 演出: ボスの階は「対決」の画面から。それ以外の塔の階は、クレイムがひとこと言う
-        if (pack && boss !== null && !DEEP) { setVs(boss); playSfx('strike'); window.setTimeout(() => setVs(null), 3400); }
-        else if (pack && floor && STORY_BANTER.length && !DEEP) {
+        if (pack && epRef.current === 14 && !DEEP) { setVs(4); playSfx('strike'); window.setTimeout(() => setVs(null), 3400); }
+        else if (pack && floor && STORY_BANTER.length && !DEEP && !epRef.current) {
             const n = (floor * 7) % STORY_BANTER.length;
-            window.setTimeout(() => { setBanter(n); if (sound && lang === 'ja') { try { new Audio(`/duel/story/voice/banter-${n}.mp3`).play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ } } }, 1400);
+            window.setTimeout(() => setBanter(n), 1400);
             window.setTimeout(() => setBanter(null), 7400);
         }
         forcedArena.current = boss !== null ? CHAPTERS[boss].arena : null;
@@ -1760,7 +1790,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (next.reading) { saveReadLog(readLog.current, next.winner === 0); setRite(null); }
             updateProg(pr => ({ ...pr, matches: (pr.matches || 0) + 1 }));
             if (next.winner === 0 && ladderRef.current) { const f = ladderRef.current; updateProg(pr => floorOf(pr) === f ? { ...pr, floor: Math.min(100, f + 1) } : pr);
-                const q = DEEP ? [] : scenesFor(f, 'after'); if (q.length) window.setTimeout(() => { storyAfter.current = null; setStoryQ(q); }, 2800); }   // ボスに勝ったあとの会話   // 勝ったら、塔を1つのぼる
+                const e = epRef.current; const seenS = new Set(load<string[]>(STORY_SEEN_KEY, [])); const q = e && !DEEP ? STORY_SCENES.filter(sc => sc.id === `ep${e}-after` && !seenS.has(sc.id)) : []; if (q.length) window.setTimeout(() => { storyAfter.current = null; setStoryQ(q); }, 2800); }   // ボスに勝ったあとの会話   // 勝ったら、塔を1つのぼる
             if (rivalWords.current.size) {
                 // 戦利品: 相手が使った、まだ手にしていない言葉。次にデッキへ入る
                 const got = [...rivalWords.current];
@@ -2136,7 +2166,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,242,168,0.25)', borderRadius: 12 };
         const menu: { key: string; icon: string; title: string; sub: string; on: () => void; main?: boolean; off?: boolean }[] = [
             ...(resume ? [{ key: 'resume', icon: 'M8 5v14l11-7z', title: lang === 'ja' ? '対戦の続きに戻る' : 'Resume match', sub: lang === 'ja' ? `友だちとの対戦が途中のまま(部屋 ${resume.code})` : `Your match with a friend is unfinished (room ${resume.code})`, on: resume.go }] : []),
-            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? `塔 第${floorOf(prog)}階に挑む` : `Tower: Floor ${floorOf(prog)}`) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}${floorOf(prog) % 20 === 0 ? '(この章のボス)' : ''}。${DEEP ? (lang === 'ja' ? '深度 ' : 'Depth ') + (floorBand(floorOf(prog)) + 1) : 'TOEIC ' + BANDS[floorBand(floorOf(prog))]} の言葉を使ってくる。勝てば次の階へ、頂は Lv 100` : `Rival Lv ${floorOf(prog)}, using ${DEEP ? (lang === 'ja' ? '深度 ' : 'Depth ') + (floorBand(floorOf(prog)) + 1) : 'TOEIC ' + BANDS[floorBand(floorOf(prog))]} words. Win to climb. The summit is Lv 100`) : t.playSub, on: start, main: true, off: !ready },
+            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}${floorOf(prog) % 20 === 0 ? '(この章のボス)' : ''}。${DEEP ? (lang === 'ja' ? '深度 ' : 'Depth ') + (floorBand(floorOf(prog)) + 1) : 'TOEIC ' + BANDS[floorBand(floorOf(prog))]} の言葉を使ってくる。言葉を3回進化させると、糸が1本通る` : `Rival Lv ${floorOf(prog)}, using ${DEEP ? (lang === 'ja' ? '深度 ' : 'Depth ') + (floorBand(floorOf(prog)) + 1) : 'TOEIC ' + BANDS[floorBand(floorOf(prog))]} words. Win to climb. The summit is Lv 100`) : t.playSub, on: start, main: true, off: !ready },
             ...(pack ? [] : [{ key: 'world', icon: 'M12 2l2.4 5.6L20 9l-4.2 3.9L17 19l-5-3-5 3 1.2-6.1L4 9l5.6-1.4z', title: t.walk, sub: t.walkSub, on: () => { window.location.href = '/english/duel/world'; } }]),
             { key: 'online', icon: 'M9 12a4 4 0 0 1 4-4h3a4 4 0 0 1 0 8h-1v-2h1a2 2 0 0 0 0-4h-3a2 2 0 0 0-2 2zm6 0a4 4 0 0 1-4 4H8a4 4 0 0 1 0-8h1v2H8a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2z', title: t.online, sub: t.onlineSub, on: createRoom, off: !ready || !!pack },
             { key: 'demo', icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zm16 0h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z', title: t.how, sub: t.howSub, on: startTutor, off: !pool || pool.length < 12 },
@@ -2228,18 +2258,40 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
 
         // ── 入門の儀: 物語の導入と、門番との一戦。越えた関の言葉を「掌握」にして、始める章を決める ──
         if (view === 'test' && pack && pool) {
+            const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
+            const left = pool.filter(c => !prog.words[c.id]).length;
             return shell(
-                <EntryRite pool={pool} skipStory onClose={() => setView('home')}
-                    onDone={r => {
-                        updateProg(pr => {
-                            const words = { ...pr.words };
-                            for (const c of pool) if (r.passed.includes(chapterOf(c))) words[c.id] = { ...(words[c.id] || { seen: 0, ok: [], miss: 0 }), k: true };
-                            const n = { ...pr, words, placed: true, start: r.start, floor: r.start * 20 + 1, deck: [] as string[] };
-                            return { ...n, deck: fillDeck(n, pool) };
-                        });
-                        setPlacedMsg({ ch: r.start, score: r.right, n: r.asked });
-                        setView('story');
-                    }} />,
+                <div style={{ position: 'relative', minHeight: '100%' }}>
+                    {sortCards && sortCards.length > 0 && !sortDone && (
+                        <Quiz skip title={J('仕分け', 'Sorting')} sub={J(`まだ触っていない言葉があと ${left} 枚。知っていて意味を当てた言葉は、その場で糸になる。知らない言葉はデッキに回る。`, `${left} untouched words left. Words you know and get right become threads at once. Words you do not know go to your deck.`)} cards={sortCards} pool={pool} onClose={() => setView('home')}
+                            onDone={res => {
+                                const hall = Object.values(res).filter(Boolean).length;
+                                updateProg(pr => {
+                                    const words = { ...pr.words };
+                                    for (const [id, ok] of Object.entries(res)) words[id] = ok ? { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 } : { seen: 1, ok: [], miss: 0 };
+                                    const n = { ...pr, words, placed: true };
+                                    return { ...n, deck: fillDeck(n, pool) };
+                                });
+                                if (hall) playSfx('win');
+                                setSortDone({ hall, deck: Object.keys(res).length - hall });
+                            }} />
+                    )}
+                    {(sortDone || !sortCards || sortCards.length === 0) && (
+                        <div data-act="sort-done" style={{ maxWidth: 560, margin: '0 auto', padding: '60px 18px', textAlign: 'center' }}>
+                            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('仕分け', 'SORTING')}</div>
+                            {sortDone ? (
+                                <>
+                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 7vw, 56px)', color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)' }}>{J(`糸 +${sortDone.hall}`, `+${sortDone.hall} threads`)}</div>
+                                    <div style={{ marginTop: 8, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`知っていた ${sortDone.hall} 語は、そのまま糸になった。知らなかった ${sortDone.deck} 語は、デッキの候補に入った。`, `${sortDone.hall} words you knew became threads. ${sortDone.deck} words went to your deck.`)}</div>
+                                </>
+                            ) : <div style={{ marginTop: 12, fontSize: 17, color: '#FFFDF2' }}>{J('仕分ける言葉は、もう残っていない。', 'There is nothing left to sort.')}</div>}
+                            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
+                                {left > 0 && <button data-act="sort-more" onClick={openSort} style={{ ...btn(true), fontSize: 17, padding: '13px 28px' }}>{J('もう20枚、仕分ける', 'Sort 20 more')}</button>}
+                                <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 16, padding: '13px 24px' }}>{J('街へ戻る', 'Back to town')}</button>
+                            </div>
+                        </div>
+                    )}
+                </div>,
             );
         }
 
@@ -2298,7 +2350,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 J('見切りそこねた言葉は、刻印が消える。相手が使った言葉は「戦利品」として、次のデッキに入ってくる。', 'A miss wipes the marks. Words the rival used come to you as spoils and enter your next deck.'),
                                 J(`章の語の ${Math.round(BOSS_NEED * 100)}% が殿堂入りすると、その章のボスに挑める。ボスに勝つと章クリア。全部の章のボスを倒したら、このパックはクリア。`, `When ${Math.round(BOSS_NEED * 100)}% of a chapter is in the Hall you can fight its boss. Beat every boss to clear the pack.`),
                             ].map((x, i) => <div key={i} style={{ fontSize: narrow ? 13.5 : 15, lineHeight: 1.8, color: '#FFFDF2' }}>{i + 1}. {x}</div>)}
-                            {!prog.placed && <button data-act="take-test" onClick={() => setView('test')} style={{ marginTop: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 16, borderRadius: 10, padding: '11px 20px', cursor: 'pointer' }}>{J('《入門の儀》に挑む', 'Enter the Rite of Entry')}</button>}
+                            {!prog.placed && <button data-act="take-test" onClick={() => openSort()} style={{ marginTop: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 16, borderRadius: 10, padding: '11px 20px', cursor: 'pointer' }}>{J('《入門の儀》に挑む', 'Enter the Rite of Entry')}</button>}
                         </div>
                         {/* 章とボス */}
                         {chs.map(ch => {
@@ -2322,7 +2374,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                         <span style={{ fontSize: 13, fontWeight: 900, color: '#fff', whiteSpace: 'nowrap' }}>{J('殿堂', 'Hall')} {h} / {list.length}</span>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
-                                        {(() => { const seen = new Set(load<string[]>(STORY_SEEN_KEY, [])); const mine = STORY_SCENES.filter(sc => seen.has(sc.id) && (sc.floor === 0 ? ch === 0 : Math.floor((sc.floor - 1) / 20) === ch)); return mine.length ? <button data-act="story-replay" onClick={() => { storyAfter.current = null; setStoryQ(mine); }} style={{ border: '1px solid rgba(246,200,95,0.8)', background: 'rgba(246,200,95,0.12)', color: '#FFF6C8', fontWeight: 800, fontSize: 14, borderRadius: 10, padding: '9px 16px', cursor: 'pointer' }}>{J(`物語を読み返す(${mine.length})`, `Replay story (${mine.length})`)}</button> : null; })()}
+                                        {(() => { const seen = new Set(load<string[]>(STORY_SEEN_KEY, [])); const mine = ch === 0 ? STORY_SCENES.filter(sc => seen.has(sc.id)) : []; return mine.length ? <button data-act="story-replay" onClick={() => { storyAfter.current = null; setStoryQ(mine); }} style={{ border: '1px solid rgba(246,200,95,0.8)', background: 'rgba(246,200,95,0.12)', color: '#FFF6C8', fontWeight: 800, fontSize: 14, borderRadius: 10, padding: '9px 16px', cursor: 'pointer' }}>{J(`物語を読み返す(${mine.length})`, `Replay story (${mine.length})`)}</button> : null; })()}
                                         <button data-act="boss" disabled={!open} onClick={() => begin(ch)} style={{ border: open ? '2px solid #FFF6C8' : '1px solid rgba(255,255,255,0.3)', background: open ? 'linear-gradient(180deg, #E11D48, #881337)' : 'rgba(255,255,255,0.06)', color: '#fff', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '9px 18px', cursor: open ? 'pointer' : 'default', opacity: open ? 1 : 0.6 }}>{J(`ボス「${CHAPTERS[ch].boss[0]}」${cleared ? 'ともう一度' : 'に挑む'}`, `${cleared ? 'Rematch' : 'Fight'} ${CHAPTERS[ch].boss[1]}`)}</button>
                                         <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.8)' }}>{cleared ? J('この章はクリア済み。', 'Chapter cleared.') : open ? (ch < prog.start ? J('テストで合格した章。ボスにはいつでも挑める。', 'You passed this chapter in the test. The boss is open.') : J('ボスに挑める。勝てば章クリア。', 'The boss is open. Win to clear the chapter.')) : J(`あと ${need - h} 語、殿堂入りするとボスに挑める。`, `${need - h} more words in the Hall to open the boss.`)}</span>
                                     </div>
@@ -2584,7 +2636,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         const chs = [...new Set(pool.map(chapterOf))].sort((x, y) => x - y);
                         const bossCh = chs.find(ch => !prog.bosses.includes(ch) && (ch < prog.start || pool.filter(c => chapterOf(c) === ch && owned(prog, c.id)).length >= Math.ceil(pool.filter(c => chapterOf(c) === ch).length * BOSS_NEED)));
                         const allDone = chs.every(ch => prog.bosses.includes(ch));
-                        const todo = !prog.placed ? { text: lang === 'ja' ? '《入門の儀》に挑む。門番との一戦で、あなたの階位が決まる。' : 'Take the placement test (about 2 minutes).', on: () => setView('test') }
+                        const todo = !prog.placed ? { text: lang === 'ja' ? '仕分けをする。知っている言葉は、まとめて糸にできる。知らない言葉がデッキになる。' : 'Take the placement test (about 2 minutes).', on: () => openSort() }
                             : allDone ? { text: lang === 'ja' ? '全部の章をクリアした。残りの語を殿堂に入れよう。' : 'All chapters cleared. Fill the Hall.', on: start }
                                 : { text: lang === 'ja' ? `塔 第${floorOf(prog)}階に挑む。終わったら《昇格の間》で、育てる言葉を選ぶ。` : `Climb to floor ${floorOf(prog)}, then choose the words to raise.`, on: start };
                         return (
@@ -2802,7 +2854,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div style={{ fontSize: 9, letterSpacing: 2, color: '#6EE7B7' }}>{b.energy}</div>
                     <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {foe.energyMax}</span></div>
                 </Plaque>
-                <Leader side={1} art={pack && !DEEP && bossRef.current !== null ? `/duel/story/boss${bossRef.current + 1}.webp` : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
+                <Leader side={1} art={pack && !DEEP && epRef.current === 14 ? '/duel/story/boss.webp' : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
                     onClick={legal.leader && selUnit ? () => perform({ type: 'attack', a: selUnit.uid, t: null }) : undefined} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
@@ -2977,7 +3029,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     ].map((x, i) => <div key={i}><b style={{ color: '#F6C85F' }}>{i + 1}.</b> {x}</div>)}
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-                                    {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); setView('test'); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('《入門の儀》へ — 門番と戦って、階位を決める', 'To the Rite of Entry')}</button>}
+                                    {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('《入門の儀》へ — 門番と戦って、階位を決める', 'To the Rite of Entry')}</button>}
                                     <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('さっそく対戦する', 'Play a duel')}</button>
                                     <button onClick={() => { stopTutor(); setView('guide'); }} style={{ border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' }}>{J('ルールブックで読み返す', 'Read the rulebook')}</button>
                                     <button onClick={startTutor} style={{ border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.75)', fontWeight: 700, fontSize: 13, padding: '6px 0', cursor: 'pointer', textDecoration: 'underline' }}>{J('チュートリアルをもう一度', 'Do the tutorial again')}</button>
@@ -3110,7 +3162,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}</span> : (
                                 <>
                                     <button style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => { leaveNet(); gameRef.current = null; setGame(null); }}>{b.home}</button>
-                                    {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks(checkCards().slice(0, 3).map(c => c.id)); setPromo(true); }}>{lang === 'ja' ? '昇格の間へ' : 'ASCENSION'}</button>}
+                                    {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks([]); setFlips([]); setPromo(true); }}>{lang === 'ja' ? '振り返りへ' : 'ASCENSION'}</button>}
                                     {pack && seen.current.size > 0 && <button data-act="review" style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => setReview(true)}>{b.words} · {seen.current.size}</button>}
                                     {g.reading && bank && readLog.current.length > 0 && <button data-act="report" style={{ ...btn(true), fontSize: 16, padding: '13px 26px', background: 'linear-gradient(135deg, #34D399, #047857)', boxShadow: '0 6px 16px rgba(4,120,87,0.5)' }} onClick={() => setReport(true)}>{b.report}</button>}
                                     {!net && <button data-act="rematch" style={{ ...btn(true), fontSize: 16, padding: '13px 34px' }} onClick={start}>{b.rematch}</button>}
@@ -3153,7 +3205,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
 
             {/* 対戦のあとの確認テスト */}
             {quiz && pool && (
-                <Quiz title={lang === 'ja' ? '試練' : 'Trial'} sub={lang === 'ja' ? `この対戦で出た語から ${quiz.length} 問。別の対戦で ${HALL_NEED} 回正解した語は殿堂入りする。` : `${quiz.length} words from this duel. ${HALL_NEED} correct answers on different days put a word in the Hall.`} cards={quiz} pool={pool} onClose={() => setQuiz(null)}
+                <Quiz title={lang === 'ja' ? '最後の確かめ' : 'The Last Check'} sub={lang === 'ja' ? `3段目に上がる言葉を、最後に確かめる。${quiz.length} 問。当てれば殿堂に入って、糸が通る。外すと1段戻る。` : `${quiz.length} words from this duel. ${HALL_NEED} correct answers on different days put a word in the Hall.`} cards={quiz} pool={pool} onClose={() => setQuiz(null)}
                     onDone={res => {
                         const before = prog;
                         const after = applyAnswers(before, res, pool, false);
@@ -3182,35 +3234,55 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 </div>
             )}
 
-            {/* 昇格の間: 対戦のあと、育てる言葉を自分で選ぶ(本人 2026-11-28「対戦が終わったあとに、レベルアップするカードを選ぶ時間があったほうがいい。それが入れ替えの合図」) */}
+            {/* 振り返り: 対戦のあと、使った言葉を自分で見直して、入ったと思う言葉を進化させる(本人 2026-11-29「テストもいいけど、対戦終わったあと、自分で振り返る時間とか作って進化させればよくね?」) */}
             {promo && pool && (() => {
                 const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
                 const ids = fillDeck(prog, pool);
-                const cands = ids.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
-                const cw = portrait ? Math.floor((SW - 28 - 3 * 10) / 4) : 112;
-                const MAXP = 3;
+                const day = `m${prog.matches || 0}`;
+                const cands = (ids.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[]).sort((a, b) => Number(seen.current.has(b.id)) - Number(seen.current.has(a.id)));
+                const cw = portrait ? Math.floor((SW - 28 - 2 * 10) / 3) : 132;
+                const done = (id: string) => !!prog.words[id]?.ok.includes(day);   // この対戦で、もう1段上げた言葉
+                const go = () => {
+                    const sel = picks.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
+                    const last = sel.filter(c => okCount(prog, c.id) >= HALL_NEED - 1);   // これで3段目になる言葉は、最後に1問だけ確かめる
+                    const res: Record<string, boolean> = {};
+                    for (const c of sel) if (!last.includes(c)) res[c.id] = true;
+                    const before = prog;
+                    const mid = applyAnswers(before, res, pool, false);
+                    updateProg(pr => applyAnswers(pr, res, pool, false));
+                    if (Object.keys(res).length) playSfx('heal');
+                    setPromo(false); setFlips([]);
+                    if (last.length) setQuiz(last);
+                    else { setInvite([]); setVerdict({ score: sel.length, n: sel.length, fresh: [], boss: bossRef.current, rb: rankOf(pool.filter(c => owned(before, c.id)).length), ra: rankOf(pool.filter(c => owned(mid, c.id)).length) }); }
+                };
                 return (
                     <div data-promo style={{ position: 'absolute', inset: 0, zIndex: 87, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.55), rgba(8,6,2,0.97) 60%)', overflowY: 'auto', color: '#fff' }}>
-                        <div style={{ maxWidth: 820, margin: '0 auto', padding: '20px 14px 110px', textAlign: 'center' }}>
+                        <div style={{ maxWidth: 900, margin: '0 auto', padding: '20px 14px 120px', textAlign: 'center' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('対戦を終えて', 'AFTER THE DUEL')}</div>
-                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(30px, 6vw, 48px)', lineHeight: 1.15, background: 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('昇格の間', 'Hall of Ascension')}</div>
-                            <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`手応えのあった言葉を、${MAXP}つまで選べ。試練で見切れば、刻印が1つ刻まれる。刻印が ${HALL_NEED} つそろった言葉は殿堂に入り、空いた枠に新しい言葉を迎える。`, `Choose up to ${MAXP} words you feel you have. Read them in the Trial to earn a mark. ${HALL_NEED} marks send a word to the Hall and open a slot for a new one.`)}</div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '22px 10px', justifyContent: 'center', marginTop: 22 }}>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(30px, 6vw, 48px)', lineHeight: 1.15, background: 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('振り返り', 'Looking Back')}</div>
+                            <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.8, color: '#FFFDF2' }}>{J('札を押すと、裏の意味が出る。意味が出る前に思い出せた言葉だけ「入った」を押して、進化させる。1回の対戦で上がるのは1段まで。3段目で糸になる。', 'Tap a card to see its meaning. If you recalled it before it appeared, press Got it to evolve the card. One step per duel. The third step turns the word into a thread.')}</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '30px 12px', justifyContent: 'center', marginTop: 26 }}>
                                 {cands.map(c => {
-                                    const on = picks.includes(c.id), played = seen.current.has(c.id), mk = okCount(prog, c.id);
+                                    const open = flips.includes(c.id), on = picks.includes(c.id), mk = okCount(prog, c.id), locked = done(c.id);
                                     return (
-                                        <div key={c.id} data-promo-card={c.id} onClick={() => setPicks(x => x.includes(c.id) ? x.filter(y => y !== c.id) : x.length >= MAXP ? x : [...x, c.id])} style={{ position: 'relative', cursor: 'pointer', transform: on ? 'translateY(-8px)' : undefined, transition: 'transform .18s ease', filter: on ? 'drop-shadow(0 0 16px rgba(246,200,95,0.95))' : played ? undefined : 'saturate(0.55) brightness(0.8)' }}>
-                                            <Card spec={c} w={cw} noCost fx={on ? 'chosen' : undefined} />
-                                            <span style={{ position: 'absolute', left: '50%', top: -9, transform: 'translateX(-50%)', fontSize: 10, fontWeight: 900, color: '#fff', background: mk ? '#047857' : '#57534E', border: '1.5px solid #fff', borderRadius: 999, padding: '0 7px', whiteSpace: 'nowrap', lineHeight: 1.6 }}>{J('刻印', 'MARK')} {mk}/{HALL_NEED}</span>
-                                            {played && <span style={{ position: 'absolute', left: '50%', bottom: -9, transform: 'translateX(-50%)', fontSize: 9, fontWeight: 900, color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '0 7px', whiteSpace: 'nowrap', lineHeight: 1.6 }}>{J('場に出た', 'PLAYED')}</span>}
+                                        <div key={c.id} data-promo-card={c.id} style={{ position: 'relative', width: cw }}>
+                                            <div onClick={() => { if (!open) { setFlips(x => [...x, c.id]); speakWord(c); playSfx('select'); } }} style={{ cursor: open ? 'default' : 'pointer', transform: on ? 'translateY(-6px)' : undefined, transition: 'transform .18s ease', filter: on ? 'drop-shadow(0 0 16px rgba(246,200,95,0.95))' : undefined }}>
+                                                <Card spec={{ ...c, evo: mk, ja: open ? c.ja : '？？？' }} w={cw} noCost fx={on ? 'chosen' : undefined} />
+                                            </div>
+                                            <span style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%)', display: 'flex', gap: 3, padding: '2px 7px', borderRadius: 999, background: 'rgba(8,6,2,0.9)', border: '1px solid #D4AF37' }}>
+                                                {Array.from({ length: HALL_NEED }).map((_, k) => <span key={k} style={{ width: 9, height: 9, transform: 'rotate(45deg)', background: k < mk ? 'linear-gradient(135deg, #FFF6C8, #D4AF37)' : '#3B2F16', border: '1px solid #FFF2A8', boxShadow: k < mk ? '0 0 6px rgba(246,200,95,0.9)' : undefined }} />)}
+                                            </span>
+                                            {open && (locked
+                                                ? <div style={{ marginTop: 8, fontSize: 12, fontWeight: 800, color: '#6EE7B7' }}>{J('この対戦で進化ずみ', 'Evolved this duel')}</div>
+                                                : <button data-act="promo-got" onClick={() => setPicks(x => x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id])} style={{ marginTop: 8, width: '100%', border: on ? '2px solid #FFF6C8' : '1.5px solid #D4AF37', background: on ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(255,255,255,0.08)', color: on ? '#2A1F08' : '#FFF6C8', fontWeight: 900, fontSize: 14, borderRadius: 10, padding: '7px 0', cursor: 'pointer' }}>{on ? J('入った', 'Got it') : J('入った?', 'Got it?')}</button>)}
                                         </div>
                                     );
                                 })}
                             </div>
                         </div>
                         <div style={{ position: 'sticky', bottom: 0, display: 'flex', gap: 10, justifyContent: 'center', alignItems: 'center', padding: '12px 14px', background: 'linear-gradient(180deg, rgba(8,6,2,0), rgba(8,6,2,0.96) 35%)' }}>
-                            <button onClick={() => setPromo(false)} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37' }}>{J('今回は選ばない', 'Not this time')}</button>
-                            <button data-act="promo-go" disabled={!picks.length} onClick={() => { setQuiz(picks.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[]); setPromo(false); }} style={{ ...btn(true, !picks.length), fontSize: 17, padding: '13px 30px' }}>{J(`試練を受ける(${picks.length} / ${MAXP})`, `Take the Trial (${picks.length} / ${MAXP})`)}</button>
+                            <button onClick={() => { setPromo(false); setFlips([]); }} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37' }}>{J('今回は進化させない', 'Not this time')}</button>
+                            <button data-act="promo-go" disabled={!picks.length} onClick={go} style={{ ...btn(true, !picks.length), fontSize: 17, padding: '13px 30px' }}>{J(`進化させる(${picks.length})`, `Evolve (${picks.length})`)}</button>
                         </div>
                     </div>
                 );
@@ -3220,7 +3292,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             {verdict && (
                 <div data-verdict style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'rgba(8,6,2,0.95)', overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
                     <div style={{ maxWidth: 560, width: '100%', textAlign: 'center', color: '#fff' }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 3, color: '#F6C85F' }}>{lang === 'ja' ? '試練の結果' : 'TRIAL RESULT'}</div>
+                        <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 3, color: '#F6C85F' }}>{lang === 'ja' ? '振り返りの結果' : 'LOOKING BACK'}</div>
                         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 64, lineHeight: 1.1, color: '#FFF6C8' }}>{verdict.score} <span style={{ fontSize: 30, color: '#D4AF37' }}>/ {verdict.n}</span></div>
                         {verdict.fresh.length > 0 ? (
                             <>
@@ -3234,11 +3306,18 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     </div>
                                 )}
                                 <div style={{ marginTop: 10, fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 30, color: '#F6C85F', textShadow: '0 0 20px rgba(246,200,95,0.8)' }}>{lang === 'ja' ? `殿堂入り ${verdict.fresh.length} 語` : `${verdict.fresh.length} into the Hall`}</div>
-                                <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>{verdict.fresh.map((c, i) => <div key={c.id} style={{ position: 'relative', filter: 'drop-shadow(0 0 20px rgba(246,200,95,0.95))', animation: `duel-crest .8s cubic-bezier(.2,1.5,.4,1) ${0.5 + i * 0.25}s both` }}><Card spec={c} w={130} noCost fx="chosen" /><span style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%) rotate(-4deg)', fontSize: 12, fontWeight: 900, letterSpacing: 2, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #fff', borderRadius: 6, padding: '1px 10px', whiteSpace: 'nowrap', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>{lang === 'ja' ? '殿堂入り' : 'HALL'}</span></div>)}</div>
+                                <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>{verdict.fresh.map((c, i) => <div key={c.id} style={{ position: 'relative', filter: 'drop-shadow(0 0 20px rgba(246,200,95,0.95))', animation: `duel-crest .8s cubic-bezier(.2,1.5,.4,1) ${0.5 + i * 0.25}s both` }}><Card spec={c} w={130} noCost fx="chosen" /><span style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%) rotate(-4deg)', fontSize: 12, fontWeight: 900, letterSpacing: 2, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #fff', borderRadius: 6, padding: '1px 10px', whiteSpace: 'nowrap', boxShadow: '0 4px 10px rgba(0,0,0,0.5)' }}>{lang === 'ja' ? '殿堂入り' : 'HALL'}</span></div>)}
+                                    <div style={{ flexBasis: '100%' }} />
+                                    {verdict.fresh.filter(c => c.after).map((c, i) => (
+                                        <div key={`a${c.id}`} data-after={c.id} style={{ flexBasis: '100%', maxWidth: 560, margin: '0 auto', textAlign: 'left', padding: '10px 14px', borderRadius: 12, background: 'rgba(10,8,30,0.9)', border: '1px solid rgba(246,200,95,0.6)', animation: `duel-cine-line .9s ease ${1.2 + i * 0.5}s both` }}>
+                                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{c.word} ・ {lang === 'ja' ? '後日談' : 'AFTERWARDS'}</div>
+                                            <div style={{ fontSize: 16, lineHeight: 1.7, fontWeight: 700, color: '#FFFDF2' }}>{c.after}</div>
+                                        </div>
+                                    ))}</div>
                                 <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.7 }}>{lang === 'ja' ? `手にした言葉が ${verdict.fresh.length} 増えた。空いた枠には、次の言葉が入る。` : 'Your level went up. New words take the empty slots.'}</div>
                             </>
                         ) : (
-                            <div style={{ marginTop: 12, fontSize: 15, lineHeight: 1.8 }}>{lang === 'ja' ? `見切った言葉に、刻印が1つ刻まれた。別の対戦でもう一度見切ると、殿堂に入る(1つの対戦で刻める刻印は、言葉ごとに1つ)。見切りそこねた言葉は、刻印が消える。` : 'Correct words moved one step closer. Answer them again on another day to put them in the Hall. Wrong ones start over.'}</div>
+                            <div style={{ marginTop: 12, fontSize: 15, lineHeight: 1.8 }}>{lang === 'ja' ? '入った言葉が、1段ずつ進化した。3段目まで進化した言葉は、糸になって街を縫う。次の対戦でまた使って、また振り返る。' : 'The words you had each evolved one step. A word that reaches the third step becomes a thread.'}</div>
                         )}
                         {pool && verdict.fresh.length > 0 && (() => {
                             // 空いた枠に迎える言葉: 戦利品が先、そのあと次の未踏の言葉
@@ -3376,10 +3455,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <div data-act="banter" style={{ position: 'absolute', left: '50%', top: midY, transform: 'translate(-50%, -50%)', zIndex: 30, display: 'flex', alignItems: 'center', gap: 12, maxWidth: Math.min(560, SW * 0.86), pointerEvents: 'none', animation: 'duel-cine-line .6s ease both' }}>
                     <div style={{ flex: 'none', width: 64, height: 64, borderRadius: '50%', overflow: 'hidden', border: '2px solid #F6C85F', boxShadow: '0 0 18px rgba(246,200,95,0.7)', background: '#0B0920' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/duel/story/claim.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 36%', transform: 'scale(1.5)' }} />
+                        <img src={`/duel/story/${STORY_BANTER[banter].w}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 20%' }} />
                     </div>
                     <div style={{ padding: '10px 16px', borderRadius: 14, background: 'rgba(10,8,30,0.92)', border: '1px solid rgba(246,200,95,0.7)', boxShadow: '0 10px 26px rgba(0,0,0,0.6)' }}>
-                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{lang === 'ja' ? 'クレイム' : 'CLAIM'}</div>
+                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{STORY_CAST[STORY_BANTER[banter].w]?.ja}</div>
                         <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.6, color: '#FFFDF2' }}>{STORY_BANTER[banter][lang]}</div>
                     </div>
                 </div>
@@ -3393,14 +3472,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     </div>
                     <div style={{ position: 'absolute', right: '-6%', top: 0, bottom: 0, width: '54%', overflow: 'hidden', borderLeft: '4px solid #E11D48', animation: 'duel-vs-r .55s cubic-bezier(.2,.8,.2,1) .12s both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/duel/story/boss${vs + 1}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
+                        <img src="/duel/story/boss.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
                     </div>
                     <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
                         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.2, SH * 0.3)), lineHeight: 1, color: '#FFF6C8', textShadow: '0 6px 0 #5B0F1F, 0 0 40px rgba(246,200,95,0.9)', animation: 'duel-vs-mid .6s cubic-bezier(.2,1.4,.4,1) .45s both' }}>VS</div>
                     </div>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: '9%', textAlign: 'center', animation: 'duel-cine-line .8s ease .9s both' }}>
-                        <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF' }}>{lang === 'ja' ? `塔 ${(vs + 1) * 20}階　第${vs + 1}章のボス` : `FLOOR ${(vs + 1) * 20}  CHAPTER ${vs + 1} BOSS`}</div>
-                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.07, 54)), letterSpacing: 6, color: '#fff', textShadow: '0 4px 0 rgba(0,0,0,0.7), 0 0 26px rgba(225,29,72,0.8)' }}>{CHAPTERS[vs].boss[lang === 'ja' ? 0 : 1]}</div>
+                        <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF' }}>{lang === 'ja' ? '最後の依頼' : 'THE LAST JOB'}</div>
+                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.07, 54)), letterSpacing: 6, color: '#fff', textShadow: '0 4px 0 rgba(0,0,0,0.7), 0 0 26px rgba(225,29,72,0.8)' }}>{lang === 'ja' ? '編集長' : 'THE EDITOR'}</div>
                     </div>
                 </div>
             )}
