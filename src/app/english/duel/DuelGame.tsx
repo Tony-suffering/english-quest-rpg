@@ -921,6 +921,16 @@ const STORY_BANTER = ((STORY as unknown as { banter?: { w: string; ja: string; e
 // 対戦の相手。話のある対戦は、その話の相手。話の無い対戦は、住人が順番に出てくる(本人 2026-11-29「相手もストーリーに合わせたり、毎回変えないと」)
 const EP_RIVAL: Record<number, string> = { 1: 'dragon', 2: 'alien', 3: 'ghost', 4: 'robot', 5: 'granny', 6: 'boss', 7: 'doctor', 8: 'villain', 9: 'senior', 10: 'recept', 11: 'boss', 12: 'boss', 13: 'carrot', 14: 'boss' };
 const RESIDENTS = ['gray', 'ink', 'midori', 'wizard', 'general', 'herald', 'gossip', 'diary', 'shop', 'live', 'trailer', 'slow', 'guest', 'news', 'weather', 'pa', 'recept', 'alien', 'robot', 'ghost', 'doctor', 'villain', 'senior', 'granny'];
+/** 自分の地区(最初の10枚で決まった出発点)の進み具合。g = 糸にした数、G = その地区の言葉の数 */
+function goalOf(pool: CardSpec[], prog: Progress): { g: number; G: number; ch: number } {
+    const ch = Math.max(0, Math.min(CHAPTERS.length - 1, prog.start || 0));
+    const mine = pool.filter(c => chapterOf(c) === ch);
+    return { g: mine.filter(c => inHall(prog, c.id)).length, G: mine.length || 1, ch };
+}
+/** 物語は 990 本の物差しで書いてある(第14話 = 989本)。自分の地区の進み具合を、その物差しに直す。地区の最後の1語が残った所が 989 */
+const storyThreads = (g: number, G: number) => G <= 1 ? 990 : g >= G - 1 ? 989 + (g - (G - 1)) : Math.floor((g * 989) / (G - 1));
+/** 物語の中の「990」のうち、自分のゴールの数として言っている行。地区の数に置きかえて見せる */
+const GOAL_LINES: Record<string, number[]> = { ep5: [12], ep8: [10], 'ep14-after': [2] };
 function storyState(threads: number): { pre: StoryData | null; ep: number | null } {
     const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
     const epOf = (sc: StoryData) => (sc as unknown as { ep: number }).ep;
@@ -1699,7 +1709,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!DEEP && !prog.placed) { openSort(); return; }   // 最初の仕分けがまだなら、先にそれ
         const f = floorOf(prog);
         const threads = (poolRef.current || []).filter(c => inHall(prog, c.id)).length;
-        const st = DEEP ? { pre: null, ep: null } : storyState(threads);   // 裏版に物語は無い
+        const goal = goalOf(poolRef.current || [], prog);
+        const st = DEEP ? { pre: null, ep: null } : storyState(storyThreads(goal.g, goal.G));   // 裏版に物語は無い。話は、自分の地区の進み具合で進む
         epRef.current = st.ep;
         rivalRef.current = DEEP ? null : (st.ep && EP_RIVAL[st.ep]) || RESIDENTS[((prog.matches || 0) * 5 + f) % RESIDENTS.length];
         const go = () => begin(null, f);
@@ -1718,7 +1729,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         setStoryQ(rest);
         if (!rest.length) { const f = storyAfter.current; storyAfter.current = null; f?.(); }
     };
-    const storyEl = storyQ[0] ? <StoryScene key={storyQ[0].id} scene={storyQ[0]} cast={STORY_CAST} lang={lang} onDone={closeStory} sound={sound} n={(poolRef.current || []).filter(c => inHall(prog, c.id)).length} /> : null;
+    const storyGoal = goalOf(poolRef.current || [], prog);
+    const storyScene = storyQ[0] && GOAL_LINES[storyQ[0].id] && !DEEP ? { ...storyQ[0], lines: storyQ[0].lines.map((l, i) => GOAL_LINES[storyQ[0].id].includes(i) ? { ...l, ja: l.ja.replace('990', String(storyGoal.G)), en: (l.en || '').replace('990', String(storyGoal.G)) } : l) } : storyQ[0];
+    const storyEl = storyScene ? <StoryScene key={storyScene.id} scene={storyScene} cast={STORY_CAST} lang={lang} onDone={closeStory} sound={sound} n={(storyScene as unknown as { when?: string }).when === 'milestone' ? (poolRef.current || []).filter(c => inHall(prog, c.id)).length : storyGoal.g} /> : null;
     /** 仕分け: まだ触っていない札を20枚、次々に見せる。知っていて意味を当てた言葉は、その場で糸になる。知らない言葉はデッキの候補に回る */
     const openSort = () => {
         setSortDone(null); setSortCards([]);
@@ -2472,6 +2485,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 {sortDone.hall > 0 && J(`知っていた ${sortDone.hall} 語は、もう糸になった。`, `The ${sortDone.hall} you knew are already threads.`)}
                                 {sortDone.bulk ? <><br />{J(`やさしい帯の ${sortDone.bulk} 語も、まとめて糸にした。`, `${sortDone.bulk} easier words were threaded in bulk.`)}</> : null}
                             </div>
+                            <div data-act="sort-goal" style={{ marginTop: 14, fontSize: 16, fontWeight: 800, lineHeight: 1.8, color: '#F6C85F' }}>{J(`ゴールは、この地区の ${goalOf(pool, prog).G} 語。全部が糸になったら、物語は結末まで行く。`, `Your goal: the ${goalOf(pool, prog).G} words of this district. Thread them all and the story reaches its ending.`)}</div>
                             {below > 0 && <div style={{ marginTop: 14, fontSize: 14.5, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)' }}>{J(`出発点よりやさしい言葉が ${below} 語ある。対戦のあとの「10連コンボ」で、絵を見ながら10枚ずつ片づけられる。`, `There are ${below} easier words below your starting point. Clear them ten at a time in the combo round after each duel.`)}</div>}
                             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
                                 <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(load<number>(TUTOR_DONE_KEY, 0) ? start : startTutor, 80); }} style={{ ...btn(true), fontSize: 18, padding: '14px 32px' }}>{load<number>(TUTOR_DONE_KEY, 0) ? J('最初の依頼へ', 'To the first job') : J('練習を1回だけ(1分)', 'One practice round (1 min)')}</button>
@@ -2536,7 +2550,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 J('対戦が終わったら《最終試験》。覚えた札を押して、その場で意味を答える。', 'After a duel comes the final exam. Tap a card you have learned and answer its meaning on the spot.'),
                                 J('当たった言葉は「殿堂」に入って糸になる。鞄からは抜けて、次の言葉が自動で入る。', 'Words you get right enter the Hall and become threads. They leave your bag and new words come in automatically.'),
                                 J('外した言葉は鞄に残る。相手が出した言葉は、知っていれば「知ってる」で一撃。知らなければ、次の鞄に入ってくる。', 'Words you miss stay in your bag. When the rival plays a word you know, one tap knocks it out. If you do not know it, it joins your next bag.'),
-                                J(`糸が増えると、物語の次の話が始まる。継ぎ目は ${pool.length} か所。全部に糸が通ったら、このパックはクリア。知っている言葉は、相手が出したときに「知ってる」を押せば、一撃で糸になる。`, `More threads open the next episode. There are ${pool.length} seams. Thread them all to clear the pack. Words you already know can be threaded in bulk by Sorting.`),
+                                J(`糸が増えると、物語の次の話が始まる。ゴールは、あなたの地区「${CHAPTERS[goalOf(pool, prog).ch].name[0]}」の ${goalOf(pool, prog).G} 語。全部に糸が通ったら、物語は結末まで行く。その先に、全 ${pool.length} 語がある。`, `More threads open the next episode. There are ${pool.length} seams. Thread them all to clear the pack. Words you already know can be threaded in bulk by Sorting.`),
                             ].map((x, i) => <div key={i} style={{ fontSize: narrow ? 13.5 : 15, lineHeight: 1.8, color: '#FFFDF2' }}>{i + 1}. {x}</div>)}
                             {!prog.placed && <button data-act="take-test" onClick={() => openSort()} style={{ marginTop: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 16, borderRadius: 10, padding: '11px 20px', cursor: 'pointer' }}>{J('空の鞄へ(10枚)', 'To the Empty Bag')}</button>}
                         </div>
@@ -3133,7 +3147,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit', visibility: portrait ? 'hidden' : undefined }}>
                     <div>{b.turn} <b style={{ color: '#fff' }}>{g.turn}</b></div>
                     <div><b style={{ color: '#fff' }}>{record.win}</b> {b.win} · <b style={{ color: '#fff' }}>{record.lose}</b> {b.lose}</div>
-                    {pack && pool && (() => { const n = pool.filter(c => inHall(prog, c.id)).length; return <div data-threads style={{ color: '#F6C85F' }}>{lang === 'ja' ? '糸' : 'Threads'} <b key={n} style={{ color: '#fff', display: 'inline-block', animation: 'duel-crest .5s cubic-bezier(.2,1.6,.4,1) both' }}>{n}</b> / {pool.length}</div>; })()}
+                    {pack && pool && (() => { const gl = goalOf(pool, prog); const all = pool.filter(c => inHall(prog, c.id)).length; const done = gl.g >= gl.G; const n = done ? all : gl.g; return <div data-threads style={{ color: '#F6C85F' }}>{lang === 'ja' ? '糸' : 'Threads'} <b key={n} style={{ color: '#fff', display: 'inline-block', animation: 'duel-crest .5s cubic-bezier(.2,1.6,.4,1) both' }}>{n}</b> / {done ? pool.length : gl.G}</div>; })()}
                 </Plaque>
             </div>
 
