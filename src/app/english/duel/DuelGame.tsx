@@ -20,10 +20,9 @@ import StoryScene, { type StoryData, type StoryCast } from './StoryScene';   // 
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec,
-    canEvolve, canRead5, withReading, FX_NAME, FX_TEXT,
+    canEvolve, canRead5, withReading,
     type Action, type CardSpec, type Game, type PoolCard, type Side, type WordPack,
 } from '@/lib/duel';
-import { CLASSES, classById, seatDeck, type ClassId } from '@/lib/duel-classes';
 import { DocToken, Part5Rite, Part6Rite, Part7Reader, ReadingReport, makePicker, saveReadLog, useBank, type P5, type P6, type P7, type ReadLog } from './ReadingPanels';
 
 const GOLD = '#D4AF37';
@@ -219,7 +218,6 @@ let THUMB: Record<string, string> = {};
 /** データ節約(モバイル回線では最初から入。曲を流さず、絵はいつも小さい版) */
 let LITE = false;
 const LITE_KEY = 'duel:lite:v1';
-const CLASS_KEY = 'duel:class:v1';   // 型の対戦で最後に選んだ型
 /** 大きく見せる絵か。カードの見た目の幅 × 画面の密度が、小さい版(幅 360px)を超えるときだけ元の絵を使う */
 const wantBig = (cssW: number) => !LITE && typeof window !== 'undefined' && cssW * (window.devicePixelRatio || 1) > 420;
 /** 絵の URL。小さい版があればそれ(big のときは元の絵) */
@@ -437,11 +435,6 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                                     <b style={{ letterSpacing: 1, color: c1 }}>{abilityName(spec.ability)}</b> {LANG === 'ja' ? ABILITY_JA[spec.ability] : ABILITY_TEXT[spec.ability]}
                                 </div>
                             )}
-                            {spec.fx && (
-                                <div style={{ marginTop: 3, fontSize: 9, lineHeight: 1.3, color: 'rgba(255,242,168,0.92)', textShadow: '0 1px 2px #000' }}>
-                                    <b style={{ letterSpacing: 1, color: c1 }}>{FX_NAME[spec.fx.kind][LANG === 'ja' ? 0 : 1]}</b> {FX_TEXT[spec.fx.kind](spec.fx.n ?? 1)[LANG === 'ja' ? 0 : 1]}
-                                </div>
-                            )}
                         </div>
                         {/* 上: コスト … 属性と枠 */}
                         <div style={{ position: 'absolute', right: 6, top: 7, display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -495,8 +488,8 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%)' }} />
                 {spec.ability === 'WARD' && <div style={{ position: 'absolute', inset: 0, borderRadius: shape, boxShadow: 'inset 0 0 0 3px rgba(255,255,255,0.9), inset 0 0 18px 6px rgba(96,165,250,0.95)' }} />}
             </div>
-            {(spec.ability !== 'NONE' || spec.fx) && (
-                <div style={{ position: 'absolute', left: '50%', top: -Math.round(w * 0.07), transform: 'translateX(-50%)', fontSize: Math.max(8, w * 0.1), fontWeight: 900, letterSpacing: 1, color: '#fff', background: `linear-gradient(180deg, ${c1}, ${c2})`, border: '1.5px solid #fff', borderRadius: 999, padding: '0 7px', lineHeight: 1.5, whiteSpace: 'nowrap', boxShadow: '0 2px 5px rgba(0,0,0,0.45)' }}>{[spec.ability !== 'NONE' ? abilityName(spec.ability) : '', spec.fx ? FX_NAME[spec.fx.kind][LANG === 'ja' ? 0 : 1] : ''].filter(Boolean).join(' · ')}</div>
+            {spec.ability !== 'NONE' && (
+                <div style={{ position: 'absolute', left: '50%', top: -Math.round(w * 0.07), transform: 'translateX(-50%)', fontSize: Math.max(8, w * 0.1), fontWeight: 900, letterSpacing: 1, color: '#fff', background: `linear-gradient(180deg, ${c1}, ${c2})`, border: '1.5px solid #fff', borderRadius: 999, padding: '0 7px', lineHeight: 1.5, whiteSpace: 'nowrap', boxShadow: '0 2px 5px rgba(0,0,0,0.45)' }}>{abilityName(spec.ability)}</div>
             )}
             <div style={{ position: 'absolute', left: -gem * 0.28, bottom: -gem * 0.22 }}><Gem value={atk} color={['#93C5FD', '#1D4ED8']} size={gem} tint={atk > spec.atk ? '#BBF7D0' : undefined} /></div>
             <div style={{ position: 'absolute', right: -gem * 0.28, bottom: -gem * 0.22 }}><Gem value={hp} color={['#FCA5A5', '#B91C1C']} size={gem} tint={hp < spec.hp ? '#FECACA' : undefined} /></div>
@@ -1440,10 +1433,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [lang, setLang] = useState<'ja' | 'en'>('ja');
     const [mounted, setMounted] = useState(false);   // 画面全体を覆う部品は body に出すので、ブラウザで開いてから描く
     useEffect(() => setMounted(true), []);
-    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'classes'>('home');
-    // 型の対戦(src/lib/duel-classes.ts)。いまの対戦の自分と相手の型。null なら今までどおりの対戦
-    const classRef = useRef<{ mine: ClassId; rival: ClassId } | null>(null);
-    const [match, setMatch] = useState<{ mine: ClassId; rival: ClassId } | null>(null);
+    const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening'>('home');
     LANG = lang;
     DEEP = pack?.id === 'c2';
     HALL_NEED = 3;   // 進化は3段。3段目で殿堂に入って、糸になる
@@ -1605,14 +1595,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     };
 
     /** 対戦する。単語パックでは、塔のいまの階に挑む(20階ごとはその章のボス) */
-    /** 型を選んで対戦する。相手の型は、自分とちがう型からくじで */
-    const startClass = (id: ClassId) => {
-        const others = CLASSES.filter(c => c.id !== id);
-        classRef.current = { mine: id, rival: others[Math.floor(Math.random() * others.length)].id };
-        save(CLASS_KEY, id);
-        setView('home');
-        begin(null);
-    };
     const start = () => {
         if (!pack) { begin(null); return; }
         if (!DEEP && !prog.placed) { openSort(); return; }   // 最初の仕分けがまだなら、先にそれ
@@ -1669,14 +1651,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const ids = new Set(deck.map(c => c.id));
             rival = autoDeck(shuffle(pool.filter(c => !ids.has(c.id)), makeRng(seed)).slice(0, 70));
         }
-        // 型の対戦: カードの数値は捨てて、選んだ型の20の枠に座らせる(相手も別の型で同じように)
-        const cm = !pack && !reading ? classRef.current : null;
-        if (cm) {
-            const rng = makeRng(seed + 11);
-            deck = seatDeck(deck, classById(cm.mine), rng);
-            rival = seatDeck(rival, classById(cm.rival), rng);
-        }
-        setMatch(cm);
         let g = newGame(deck, rival, seed);
         if (reading && bank) {
             // 読解モード: この対戦で相手が置く文書を、先に8枚決めておく(足りなくなることはまず無い)
@@ -1859,8 +1833,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 const at = center(`[data-u="${u.uid}"]`);
                 if (!at) continue;
                 if (after && after.hp < u.hp) { newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: `-${u.hp - after.hp}`, color: '#EF4444' }); newHits.push(`u${u.uid}`); }
-                // 号令・成長・背水で強くなった
-                else if (after && (after.atk > u.atk || after.hp > u.hp) && a.type !== 'evolve') newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: `+${after.atk - u.atk}/+${after.hp - u.hp}`, color: '#D4AF37' });
                 if (!after) {
                     newPops.push({ id: fxId.current++, x: at.x, y: at.y, text: lost > 0 ? `-${lost}` : 'KO', color: '#EF4444' });
                     newGhosts.push({ id: fxId.current++, x: at.x, y: at.y, w: at.w, spec: u.card });
@@ -1916,7 +1888,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     /** チュートリアルを始める(決まった山で、案内のとおりに自分で押していく) */
     const startTutor = () => {
         if (!pool || pool.length < 12) return;
-        classRef.current = null; setMatch(null);   // チュートリアルのあとの「さっそく対戦」は、いつもの対戦
         demoToken.current++;
         demoOn.current = true;                       // 相手の手は台本が動かす
         const g0 = tutorGame(pool);
@@ -2269,8 +2240,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))', border: '1.5px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,242,168,0.25)', borderRadius: 12 };
         const menu: { key: string; icon: string; title: string; sub: string; on: () => void; main?: boolean; off?: boolean }[] = [
             ...(resume ? [{ key: 'resume', icon: 'M8 5v14l11-7z', title: lang === 'ja' ? '対戦の続きに戻る' : 'Resume match', sub: lang === 'ja' ? `友だちとの対戦が途中のまま(部屋 ${resume.code})` : `Your match with a friend is unfinished (room ${resume.code})`, on: resume.go }] : []),
-            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら振り返りで、覚えた言葉を進化させる。3段目で糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: () => { classRef.current = null; start(); }, main: true, off: !ready },
-            ...(pack || reading ? [] : [{ key: 'classes', icon: 'M12 2l8 4v6c0 5-3.5 8.700-8 10-4.500-1.300-8-5-8-10V6zm0 4l-4 2v4c0 2.800 1.700 5 4 6 2.300-1 4-3.200 4-6V8z', title: lang === 'ja' ? '五つの型で戦う' : 'Five Paths', sub: lang === 'ja' ? '疾風・竜脈・城壁・軍勢・背水。型を選ぶと、あなたのカードがその型の20の枠に座る' : 'Storm, Dragon, Bastion, Legion, Last Stand. Your cards take the 20 places of the path you choose', on: () => setView('classes'), off: !ready }]),
+            { key: 'duel', icon: 'M5 3l7 7 7-7 2 2-7 7 3 3-2 2-3-3-3 3-2-2 3-3-7-7z', title: pack ? (lang === 'ja' ? (DEEP ? `第${floorOf(prog)}戦に挑む` : '依頼を受ける') : (DEEP ? `Duel ${floorOf(prog)}` : 'Take a job')) : t.play, sub: pack ? (lang === 'ja' ? `相手は Lv ${floorOf(prog)}。終わったら振り返りで、覚えた言葉を進化させる。3段目で糸が1本通る` : `Rival Lv ${floorOf(prog)}. Afterwards, look back and evolve the words you learned. The third step makes a thread`) : t.playSub, on: start, main: true, off: !ready },
             ...(pack ? [] : [{ key: 'world', icon: 'M12 2l2.4 5.6L20 9l-4.2 3.9L17 19l-5-3-5 3 1.2-6.1L4 9l5.6-1.4z', title: t.walk, sub: t.walkSub, on: () => { window.location.href = '/english/duel/world'; } }]),
             { key: 'online', icon: 'M9 12a4 4 0 0 1 4-4h3a4 4 0 0 1 0 8h-1v-2h1a2 2 0 0 0 0-4h-3a2 2 0 0 0-2 2zm6 0a4 4 0 0 1-4 4H8a4 4 0 0 1 0-8h1v2H8a2 2 0 0 0 0 4h3a2 2 0 0 0 2-2z', title: t.online, sub: t.onlineSub, on: createRoom, off: !ready || !!pack },
             { key: 'demo', icon: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zm16 0h-5a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h5z', title: t.how, sub: t.howSub, on: startTutor, off: !pool || pool.length < 12 },
@@ -2296,71 +2266,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             </div>,
             document.body,
         );
-
-        // ── 五つの型を選ぶ(src/lib/duel-classes.ts)。カードに数値は無く、選んだ型の20の枠に座る ──
-        if (view === 'classes') {
-            const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
-            const last = load<string | null>(CLASS_KEY, null);
-            return shell(
-                <>
-                    <div style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: 'linear-gradient(180deg, rgba(14,10,4,0.96), rgba(14,10,4,0.75))', borderBottom: '1px solid rgba(212,175,55,0.5)' }}>
-                        <button data-act="back" onClick={() => setView('home')} style={{ ...plate, color: '#FFF2A8', fontWeight: 900, fontSize: 13, padding: '7px 16px', cursor: 'pointer' }}>‹ {t.back}</button>
-                        <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 20, letterSpacing: 2, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{J('五つの型', 'FIVE PATHS')}</div>
-                        <div style={{ marginLeft: 'auto' }}>{langBtn}</div>
-                    </div>
-                    <div style={{ maxWidth: 1240, margin: '0 auto', padding: narrow ? '16px 14px 50px' : '26px 22px 60px' }}>
-                        <div style={{ textAlign: 'center', marginBottom: 22 }}>
-                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', marginBottom: 8 }}>{J('型を選ぶ', 'CHOOSE YOUR PATH')}</div>
-                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 30 : 44, lineHeight: 1.15, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.55)) drop-shadow(0 0 18px rgba(246,200,95,0.5))' }}>{J('同じカードでも、型が変われば役が変わる', 'Same cards, different roles')}</div>
-                            <div style={{ maxWidth: 640, margin: '10px auto 0', fontSize: 14, lineHeight: 1.75, color: 'rgba(255,253,242,0.85)' }}>{J('カードに数値は無い。強さ・能力・効果は、型が持つ20の枠が決める。あなたのカードは、対戦のたびに選んだ型の枠へくじで座る。相手はほかの4つの型のどれか。', 'Cards carry no numbers. Each path has twenty places that decide cost, power and effects. Every duel, your cards are dealt into the places of the path you choose. The rival walks one of the other four.')}</div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: narrow ? '1fr' : scr.w < 1100 ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)', gap: 14 }}>
-                            {CLASSES.map((c, i) => {
-                                const curve = Array.from({ length: 10 }, (_, k) => c.slots.filter(s => s[0] === k + 1).length);
-                                const top = Math.max(...curve);
-                                const marks = new Map<string, number>();
-                                c.slots.forEach(s => { if (s[4]) { const k = FX_NAME[s[4].kind][lang === 'ja' ? 0 : 1]; marks.set(k, (marks.get(k) || 0) + 1); } if (s[3] !== 'NONE') { const k = abilityName(s[3]); marks.set(k, (marks.get(k) || 0) + 1); } });
-                                const chips = [...marks.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
-                                const chosen = last === c.id;
-                                return (
-                                    <div key={c.id} data-class={c.id} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10, padding: '18px 16px 16px', borderRadius: 12, overflow: 'hidden',
-                                        background: `linear-gradient(180deg, ${c.color[1]}55 0%, rgba(20,14,4,0.94) 38%, rgba(12,8,2,0.97) 100%)`, border: `1.5px solid ${chosen ? '#FFF2A8' : c.color[0]}`,
-                                        boxShadow: `0 14px 34px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,242,168,0.15), 0 0 ${chosen ? 30 : 16}px ${c.color[0]}${chosen ? '99' : '44'}`, animation: `duel-fadeup .5s ease-out ${0.05 + i * 0.07}s both` }}>
-                                        {/* 型の紋章 */}
-                                        <div style={{ position: 'relative', height: 92, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                            <div style={{ position: 'absolute', width: 120, height: 120, borderRadius: '50%', background: `radial-gradient(circle, ${c.color[0]}66 0%, transparent 65%)`, animation: 'duel-breathe 3.2s ease-in-out infinite' }} />
-                                            <div style={{ position: 'relative', width: 74, height: 74, transform: 'rotate(45deg)', borderRadius: 10, border: '2px solid #FFF2A8', background: `radial-gradient(circle at 35% 30%, #fff 0%, ${c.color[0]} 35%, ${c.color[1]} 100%)`, boxShadow: `0 0 22px ${c.color[0]}, 0 8px 16px rgba(0,0,0,0.6)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <div style={{ transform: 'rotate(-45deg)' }}><Sigil el={c.element} size={38} color="#fff" /></div>
-                                            </div>
-                                        </div>
-                                        <div style={{ textAlign: 'center' }}>
-                                            <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 4, color: c.color[0] }}>{c.name[1]}</div>
-                                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 34, lineHeight: 1.1, color: '#FFF6C8', textShadow: `0 2px 0 rgba(0,0,0,0.6), 0 0 16px ${c.color[0]}` }}>{c.name[lang === 'ja' ? 0 : 1]}</div>
-                                            <div style={{ marginTop: 4, fontSize: 13, fontWeight: 800, color: c.color[0] }}>{c.tag[lang === 'ja' ? 0 : 1]}</div>
-                                        </div>
-                                        {/* コストの山(20の枠の内訳) */}
-                                        <div>
-                                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 46, padding: '0 2px', borderBottom: '1px solid rgba(212,175,55,0.5)' }}>
-                                                {curve.map((v, k) => <div key={k} title={`${J('コスト', 'Cost')} ${k + 1}: ${v}`} style={{ flex: 1, height: v ? `${Math.max(10, (v / top) * 100)}%` : 2, borderRadius: '3px 3px 0 0', background: v ? `linear-gradient(180deg, ${c.color[0]}, ${c.color[1]})` : 'rgba(255,255,255,0.12)' }} />)}
-                                            </div>
-                                            <div style={{ display: 'flex', gap: 3, padding: '0 2px', marginTop: 2 }}>{curve.map((_, k) => <div key={k} style={{ flex: 1, textAlign: 'center', fontSize: 9, fontWeight: 800, color: 'rgba(255,242,168,0.6)' }}>{k + 1}</div>)}</div>
-                                        </div>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
-                                            {chips.map(([k, v]) => <span key={k} style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: c.color[0], borderRadius: 4, padding: '1px 7px' }}>{k} ×{v}</span>)}
-                                        </div>
-                                        <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.7, color: 'rgba(255,253,242,0.82)' }}>{c.plan[lang === 'ja' ? 0 : 1]}</div>
-                                        <button data-act={`class-${c.id}`} disabled={!ready} onClick={() => startClass(c.id)} className="duel-menu" style={{ border: '2px solid #FFF6C8', borderRadius: 8, padding: '11px 0', cursor: ready ? 'pointer' : 'default', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 16, letterSpacing: 1,
-                                            background: `linear-gradient(180deg, #FFF2A8 0%, ${c.color[0]} 45%, ${c.color[1]} 100%)`, color: '#1C1407', boxShadow: `0 8px 18px rgba(0,0,0,0.5), 0 0 16px ${c.color[0]}88` }}>{J('この型で戦う', 'Walk this path')}</button>
-                                        {chosen && <div style={{ position: 'absolute', top: 10, right: 10, fontSize: 10, fontWeight: 900, letterSpacing: 1, color: '#2A1F08', background: gold, borderRadius: 3, padding: '1px 6px' }}>{J('前回', 'LAST')}</div>}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                        <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12, color: 'rgba(255,253,242,0.6)' }}>{J('試作。CPU 同士で全部の組み合わせを1組400戦ずつ戦わせて、どの型も勝率 48〜56% に収めてある。', 'Prototype. Balanced by 400 CPU duels per pairing: every path wins 48-56% overall.')}</div>
-                    </div>
-                </>,
-            );
-        }
 
         // ── カード一覧: 押すと、そのカードが大きく出る ──
         if (view === 'cards') {
@@ -3027,7 +2932,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
                     <div>{b.hand} <b style={{ color: '#fff' }}>{foe.hand.length}</b></div>
-                    {match && <div style={{ color: classById(match.rival).color[0], fontFamily: 'Georgia, serif', letterSpacing: 2 }}>{classById(match.rival).name[lang === 'ja' ? 0 : 1]}</div>}
                     {ladderRef.current && <div style={{ color: '#FDA4AF' }}>Lv <b style={{ color: '#fff' }}>{ladderRef.current}</b></div>}
                 </Plaque>
             </div>
@@ -3109,7 +3013,6 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{me.deck.length}</b></div>
                     <div>{b.hand} <b style={{ color: '#fff' }}>{me.hand.length}</b></div>
-                    {match && <div style={{ color: classById(match.mine).color[0], fontFamily: 'Georgia, serif', letterSpacing: 2 }}>{classById(match.mine).name[lang === 'ja' ? 0 : 1]}</div>}
                     {g.reading && <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{b.evoLeft} {Array.from({ length: 2 }).map((_, i) => <span key={i} style={{ width: 10, height: 10, transform: 'rotate(45deg)', border: '1.5px solid #FFF2A8', background: i < g.reading!.evo[0] ? 'linear-gradient(135deg, #FFF6C8, #D4AF37)' : '#3B2F16', boxShadow: i < g.reading!.evo[0] ? '0 0 6px rgba(246,200,95,0.9)' : undefined }} />)}</div>}
                 </Plaque>
                 <Leader side={0} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
