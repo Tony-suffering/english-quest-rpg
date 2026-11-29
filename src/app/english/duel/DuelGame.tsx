@@ -1061,7 +1061,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 10, color: '#F6C85F', order: -3 }}>TONIO LAB</div>
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontSize: 'clamp(40px, 9vw, 104px)', lineHeight: 1, letterSpacing: 4, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', order: -2 }}>WORD DUEL</div>
-                    <div style={{ fontFamily: serif, fontSize: 'clamp(15px, 2.4vw, 24px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', order: -1, marginBottom: 10 }}>{J('', '')}</div>
+                    <div style={{ fontFamily: serif, fontSize: 'clamp(15px, 2.4vw, 24px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', order: -1, marginBottom: 10 }}>{J('990の糸で紡ぐ物語', 'A STORY WOVEN FROM 990 THREADS')}</div>
                     <div data-act="opening-begin" style={{ fontFamily: serif, fontSize: 'clamp(18px, 3vw, 26px)', fontWeight: 700, letterSpacing: 4, color: '#FFFDF2', textShadow: '0 2px 8px #000' }}>{J('画面を押して、はじめる', 'Press to begin')}</div>
                     <div style={{ fontSize: 13, letterSpacing: 2, color: 'rgba(255,255,255,0.6)' }}>{J('音が出ます。イヤホンがおすすめです。', 'Sound on. Headphones recommended.')}</div>
                 </div>
@@ -1103,7 +1103,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                         {'WORD DUEL'.split('').map((ch, i) => <span key={i} style={{ display: 'inline-block', minWidth: ch === ' ' ? '0.3em' : undefined, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 5px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 30px rgba(246,200,95,0.6))', animation: `duel-letter .8s cubic-bezier(.2,1.3,.3,1) ${0.5 + i * 0.09}s both` }}>{ch}</span>)}
                     </div>
                     <div style={{ width: 'min(520px, 70vw)', height: 2, marginTop: 14, background: 'linear-gradient(90deg, transparent, #FFF6C8, transparent)', boxShadow: '0 0 14px rgba(246,200,95,0.9)', animation: 'duel-line .9s ease-out 1.5s both' }} />
-                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('', '')}</div>
+                    <div style={{ marginTop: 12, fontFamily: serif, fontSize: 'clamp(16px, 2.6vw, 26px)', fontWeight: 700, letterSpacing: 12, color: '#FFFDF2', textShadow: '0 2px 8px #000', animation: 'duel-cine-line 1.2s ease 1.8s both' }}>{J('990の糸で紡ぐ物語', 'A STORY WOVEN FROM 990 THREADS')}</div>
                     <button data-act="opening-enter" onClick={leave} style={{ marginTop: 34, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, letterSpacing: 4, borderRadius: 12, padding: '14px 46px', cursor: 'pointer', boxShadow: '0 10px 26px rgba(0,0,0,0.6), 0 0 26px rgba(246,200,95,0.6)', animation: 'duel-cine-line 1s ease 2.8s both' }}>{J('塔に入る', 'Enter the tower')}</button>
                 </div>
             )}
