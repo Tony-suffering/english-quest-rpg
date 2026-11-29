@@ -980,19 +980,16 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
         return () => { alive.current = false; timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
     }, []);
     /** 語りを流して、長さに合わせて行を出す。鳴らせないときは、時間で送る */
-    const say = (key: string, n: number, done: () => void) => {
-        let started = false;
-        const run = (dur: number) => {
-            if (started) return; started = true;
-            for (let i = 0; i < n; i++) later(() => setLine(i), Math.round((dur * 1000 * i) / n) + 250);
-            later(done, Math.round(dur * 1000) + 900);
-        };
-        void key; run(n * 2.1);   // 声は無い。文字を読む速さで行を送る
+    const say = (key: string, lens: number[], done: () => void) => {
+        void key;   // 声は無い。文字を読む速さで行を送る(1行 = 0.75秒 + 1文字 0.06秒)
+        let t = 250;
+        lens.forEach((n, i) => { later(() => setLine(i), t); t += Math.round(750 + n * 60); });
+        later(done, t + 500);
     };
     const play = (i: number) => {
         const c = CINE[i];
         setBeat(i); setLine(-1); setHush(0);
-        say(c.narr, c.lines.length, () => {
+        say(c.narr, c.lines.map(l => l[0].length), () => {
             if (c.hush) {
                 // 王の場面: 一撃のあと、音が消える。少しして、ささやきだけが聞こえる
                 playSfx('face');
@@ -1085,10 +1082,10 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
             {/* 語りの文字。1行ずつ、声に合わせて出る */}
             {phase === 'play' && (
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: '14%', padding: '0 6%', textAlign: 'center', pointerEvents: 'none' }}>
-                    {hush === 0 && c.lines.map((l, i) => i <= line && (
+                    {hush === 0 && c.lines.map((l, i) => i <= line && i > line - 3 && (
                         <div key={`${beat}-${i}`} style={{ fontFamily: serif, fontWeight: 700, lineHeight: 1.7, letterSpacing: l[0].startsWith('《') ? 8 : 2, fontSize: l[0].startsWith('《') ? 'clamp(30px, 6.5vw, 72px)' : 'clamp(18px, 3.2vw, 36px)',
                             ...(l[0].startsWith('《') ? { background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 26px rgba(246,200,95,0.6))' } : { color: '#FFFDF2', textShadow: '0 2px 10px #000, 0 0 30px rgba(0,0,0,0.9)' }),
-                            animation: 'duel-cine-line 1.3s cubic-bezier(.2,.7,.2,1) both' }}>{LANG === 'ja' ? l[0] : l[1] || l[0]}</div>
+                            opacity: i === line ? 1 : 0.5, transition: 'opacity .5s ease', animation: 'duel-cine-line .8s cubic-bezier(.2,.7,.2,1) both' }}>{LANG === 'ja' ? l[0] : l[1] || l[0]}</div>
                     ))}
                     {hush === 2 && c.hush && <div style={{ fontFamily: serif, fontWeight: 700, fontSize: 'clamp(15px, 2.4vw, 24px)', letterSpacing: 6, color: 'rgba(255,255,255,0.86)', animation: 'duel-cine-line 2s ease both' }}>{LANG === 'ja' ? c.hush[0] : c.hush[1] || c.hush[0]}</div>}
                 </div>
