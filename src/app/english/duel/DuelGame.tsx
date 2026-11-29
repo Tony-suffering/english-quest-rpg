@@ -90,6 +90,7 @@ const CSS = `
 @keyframes duel-vs-r { 0% { opacity: 0; transform: translateX(70%) skewX(-8deg); } 100% { opacity: 1; transform: skewX(-8deg); } }
 @keyframes duel-vs-mid { 0% { opacity: 0; transform: scale(3.4) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes duel-vs-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duel-mont { 0% { transform: scale(1.18); filter: brightness(1.7); } 100% { transform: scale(1.04); filter: brightness(1); } }
 @keyframes duel-slash-line { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0.85; } }
 @keyframes duel-slash-text { 0% { opacity: 0; transform: scale(1.7); } 18% { opacity: 1; transform: scale(1); } 75% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(-18px) scale(1); } }
 @keyframes duel-combo-out { 0% { transform: none; opacity: 1; } 30% { transform: scale(1.12) rotate(-3deg); opacity: 1; } 100% { transform: translate(60%, -40%) scale(0.2) rotate(40deg); opacity: 0; } }
@@ -713,50 +714,33 @@ const DEMO_JA = [
 // 本人(2026-11-28)「丁寧なチュートリアルがないと絶対にわからない。なにをどうすればいいのかを丁寧に説明するチュートリアルを作って、デラックスに」。
 // 見るだけのデモ(上の DEMO_STEPS)とは別。決まった山で1戦ぶんを、案内のとおりに自分で押していく。
 // 押す場所だけを照らし、ちがう行動は受け付けない。相手の手は台本が動かす。行動は本番と同じ apply() を通る。
-type TStep = { lesson: number; kind: 'say' | 'do' | 'rival' | 'finish'; ja: string; en: string; jaPhone?: string; act?: Action; spot?: string; packOnly?: boolean };
-const TUTOR_LESSONS: [string, string][] = [['勝ち方と画面', 'Goal and screen'], ['カードを出す', 'Play a card'], ['相手の番', "The rival's turn"], ['攻撃する', 'Attack'], ['能力「速攻」', 'Ability: Rush'], ['能力「守護」', 'Ability: Ward'], ['ほかの能力', 'Other abilities'], ['このあと', 'What comes next']];
+type TStep = { lesson: number; kind: 'say' | 'do' | 'rival' | 'finish'; ja: string; en: string; jaPhone?: string; act?: Action; spot?: string; packOnly?: boolean; who?: string };   // who = しゃべる住人
+const TUTOR_LESSONS: [string, string][] = [['札を出す', 'Play a card'], ['殴る', 'Attack'], ['速攻', 'Rush'], ['守護', 'Ward'], ['本番の前に', 'Before the real thing']];
 const TUTOR: TStep[] = [
-    { lesson: 0, kind: 'say', ja: 'ようこそ。これから3分で、遊び方をひととおり実際にやってみます。案内のとおりに、光っている所を押していくだけです。', en: 'Welcome. In three minutes you will try everything yourself. Just press the highlighted spot each time.' },
-    { lesson: 0, kind: 'say', spot: '[data-leader="1"]', ja: '上にいるのが、相手のリーダーです。赤い盾の数字が「体力」で、いまは 20。これを 0 にしたら、あなたの勝ちです。', en: 'At the top is the rival leader. The red shield shows its health: 20. Bring it to 0 and you win.' },
-    { lesson: 0, kind: 'say', spot: '[data-leader="0"]', ja: '下にいるのが、あなたのリーダーです。こちらの体力が 0 になると、負けです。', en: 'At the bottom is your leader. If its health reaches 0, you lose.' },
-    { lesson: 0, kind: 'say', spot: '[data-hand]', ja: '画面のいちばん下に並んでいるのが、あなたの手札です。ここからカードを選んで、場に出していきます。', en: 'Along the bottom is your hand. You play cards from here onto the field.' },
-    { lesson: 0, kind: 'say', spot: '[data-act="end"]', ja: '右の丸いボタンが「ターン終了」。まわりの緑の珠が、いま使える「エナジー」です。エナジーは、毎ターン 1 つずつ増えていきます。', en: 'The round button on the right ends your turn. The green gems around it are your energy. You get one more every turn.' },
+    { lesson: 0, kind: 'say', who: 'midori', ja: '練習を1回だけやります。光っている所を押すだけです。1分で終わります。たぶん。', en: 'One practice round. Just press whatever is glowing. It takes a minute. Probably.' },
+    { lesson: 0, kind: 'say', who: 'gray', spot: '[data-leader="1"]', ja: '上にいるのが相手だ。赤い数字が体力。20ある。0にすれば、こっちの勝ちだ。', en: 'That is the rival up there. The red number is health. Twenty. Take it to zero and we win.' },
+    { lesson: 0, kind: 'say', who: 'midori', spot: '[data-hand="0"]', ja: '下に並んでいるのが手札です。左上の緑の数字がコスト。右の珠がエナジー。足りていれば出せます。経費とちがって、毎回1つ増えます。', en: 'These are your cards. The green number is the cost. The orbs on the right are energy. If you have enough, you can play it. Unlike our budget, it grows by one every turn.' },
+    { lesson: 0, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: '光っている札を押して、場に出してください。', jaPhone: '光っている札を押してください。大きく出たら「場に出す」を押します。', en: 'Press the glowing card to play it.' },
+    { lesson: 0, kind: 'say', who: 'gray', spot: '[data-u="1"]', ja: '札は、出すと英語でしゃべる。左下の青が攻撃、右下の赤が体力。出したばかりの札は、まだ殴れない。新人と同じだ。', en: 'A card speaks English when it lands. Blue is attack, red is health. A card that just arrived cannot hit yet. Same as a new hire.' },
+    { lesson: 0, kind: 'do', who: 'midori', act: { type: 'end' }, ja: 'やることがなくなりました。右の丸いボタンで、番を相手に渡します。', en: 'Nothing left to do. Press the round button on the right to end your turn.' },
 
-    { lesson: 1, kind: 'say', spot: '[data-hand="0"]', ja: 'カードの左上の緑の数字が「コスト」。出すのに必要なエナジーの数です。このカードはコスト 1。いまエナジーは 1 あるので、出せます。出せるカードは、緑に光ります。', en: 'The green number at the top left of a card is its cost: the energy you need. This one costs 1 and you have 1, so you can play it. Playable cards glow green.' },
-    { lesson: 1, kind: 'do', act: { type: 'play', idx: 0 }, ja: 'では、光っているカードを押して、場に出してみましょう。', jaPhone: '光っているカードを押してください。大きく表示されたら、「場に出す」を押します。', en: 'Now press the glowing card to play it.' },
-    { lesson: 1, kind: 'say', spot: '[data-u="1"]', ja: '出ました。カードを出すと、その英語が声で流れます。場に出たカードは「ユニット」と呼びます。左下の青い数字が「攻撃」、右下の赤い数字が「体力」です。', en: 'Done. The line on the card was spoken aloud. A card on the field is called a unit. Blue at the bottom left is attack, red at the bottom right is health.' },
-    { lesson: 1, kind: 'say', ja: 'ユニットは、出したターンには攻撃できません。攻撃できるのは、次のあなたの番からです。', en: 'A unit cannot attack on the turn it is played. It can attack from your next turn.' },
-    { lesson: 1, kind: 'do', act: { type: 'end' }, ja: 'いまは、もうできることがありません。右の「ターン終了」を押して、相手に番を渡しましょう。', en: 'There is nothing more to do. Press End Turn on the right.' },
+    { lesson: 1, kind: 'rival', who: 'ink', act: { type: 'play', idx: 0 }, ja: '相手も札を出してきたぞ。攻撃1、体力2。弱そうだな。わしほどではないが。', en: 'The rival played a card too. Attack one, health two. Looks weak. Not as weak as me, mind you.' },
+    { lesson: 1, kind: 'rival', who: 'midori', act: { type: 'end' }, ja: '相手の番が終わりました。あなたの番になると、札を1枚引いて、エナジーが1つ増えます。', en: 'The rival is done. On your turn you draw a card and gain one energy.' },
+    { lesson: 1, kind: 'do', who: 'gray', act: { type: 'attack', a: 1, t: 2 }, ja: '光っている札は殴れる。自分の札を押して、次に相手の札を押せ。', en: 'A glowing card can hit. Press your card, then press theirs.' },
+    { lesson: 1, kind: 'say', who: 'ink', ja: 'ぶつかると、お互いの攻撃のぶんだけ体力が減る。相手は消えた。こっちは残った。計算は合っとる。たぶん。', en: 'When cards clash, each loses health equal to the other one\'s attack. Theirs is gone. Ours is still here. The math checks out. Probably.' },
 
-    { lesson: 2, kind: 'rival', act: { type: 'play', idx: 0 }, ja: '相手の番です。相手も、同じようにユニットを出してきます。', en: "It is the rival's turn. The rival plays a unit too." },
-    { lesson: 2, kind: 'say', spot: '[data-u="2"]', ja: '相手のユニットは、攻撃 1、体力 2。数字の見方は、あなたのユニットと同じです。', en: 'The rival unit has 1 attack and 2 health. The numbers read the same way as yours.' },
-    { lesson: 2, kind: 'rival', act: { type: 'end' }, ja: '相手がターンを終えます。あなたの番になると、山札からカードを1枚引いて、エナジーが 2 に増えます。', en: 'The rival ends the turn. On your turn you draw a card and your energy rises to 2.' },
+    { lesson: 2, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: 'この札の能力は「速攻」。出したその番に殴れます。押して出してください。', jaPhone: 'この札の能力は「速攻」。出したその番に殴れます。札を押して「場に出す」。', en: 'This card has Rush. It can hit on the turn it arrives. Play it.' },
+    { lesson: 2, kind: 'do', who: 'gray', act: { type: 'attack', a: 3, t: null }, ja: '相手の場は空だ。邪魔がいなければ、本人を殴れる。いま出した札を押して、上の相手を押せ。', en: 'Their side is empty. With nobody in the way, you hit the rival directly. Press the card you just played, then the rival.' },
+    { lesson: 2, kind: 'do', who: 'midori', act: { type: 'end' }, ja: '相手の体力が20から18に減りました。番を終わりましょう。', en: 'The rival went from twenty to eighteen. End your turn.' },
 
-    { lesson: 3, kind: 'say', spot: '[data-u="1"]', ja: 'あなたの番です。さっき出したユニットが光っています。光っているユニットは、攻撃できます。', en: 'Your turn. The unit you played is glowing, which means it can attack.' },
-    { lesson: 3, kind: 'do', act: { type: 'attack', a: 1, t: 2 }, ja: 'まず、自分のユニットを押して選びます。次に、相手のユニットを押してください。', en: 'First press your unit to select it. Then press the rival unit.' },
-    { lesson: 3, kind: 'say', ja: 'ユニットどうしがぶつかると、お互いに、相手の「攻撃」の数だけ体力が減ります。相手は体力 2 に 2 ダメージを受けて、破壊されました。あなたのユニットは 1 ダメージを受けて、体力が 3 から 2 になりました。', en: 'When units fight, each loses health equal to the other\'s attack. The rival had 2 health, took 2 and was destroyed. Yours took 1 and went from 3 to 2.' },
+    { lesson: 3, kind: 'rival', who: 'ink', act: { type: 'play', idx: 0 }, ja: '「守護」が出た! こいつがいるあいだ、ほかは殴れん。先にこいつだ。わしも昔、門番をやった。寝ておった。', en: 'A Ward! While it stands you cannot hit anything else. It goes first. I was a guard once. I slept through it.' },
+    { lesson: 3, kind: 'rival', who: 'gray', act: { type: 'end' }, ja: '相手は番を終えた。', en: 'The rival ended the turn.' },
+    { lesson: 3, kind: 'do', who: 'gray', act: { type: 'attack', a: 1, t: 4 }, ja: '1体目。自分の札を押して、守護を押せ。', en: 'First one. Press your card, then the Ward.' },
+    { lesson: 3, kind: 'do', who: 'gray', act: { type: 'attack', a: 3, t: 4 }, ja: 'もう1体。札が殴れるのは、1つの番に1回だ。おれの残業とはちがう。', en: 'Now the other. A card hits once per turn. Unlike my overtime.' },
 
-    { lesson: 4, kind: 'say', spot: '[data-hand="0"]', ja: 'カードには「能力」を持つものがあります。このカードの能力は「速攻」。出したターンに、すぐ攻撃できます。', en: 'Some cards have an ability. This one has Rush: it can attack on the turn it is played.' },
-    { lesson: 4, kind: 'do', act: { type: 'play', idx: 0 }, ja: 'コストは 2。エナジーは 2 あるので出せます。押して、場に出してください。', jaPhone: 'コストは 2。エナジーは 2 あるので出せます。カードを押して、「場に出す」を押してください。', en: 'It costs 2 and you have 2 energy. Press it to play it.' },
-    { lesson: 4, kind: 'say', spot: '[data-leader="1"]', ja: '相手の場には、もうユニットがいません。邪魔がいないときは、相手のリーダーを直接攻撃できます。', en: 'The rival field is empty. With nothing in the way, you can attack the rival leader directly.' },
-    { lesson: 4, kind: 'do', act: { type: 'attack', a: 3, t: null }, ja: 'いま出した「速攻」のユニットを押して、次に、相手のリーダーを押してください。', en: 'Press the Rush unit you just played, then press the rival leader.' },
-    { lesson: 4, kind: 'say', spot: '[data-leader="1"]', ja: '相手のリーダーの体力が、20 から 18 に減りました。リーダーを攻撃したときは、こちらのユニットは傷つきません。', en: 'The rival leader went from 20 to 18. Your unit is not hurt when it attacks a leader.' },
-    { lesson: 4, kind: 'do', act: { type: 'end' }, ja: 'ここでターンを終了しましょう。', en: 'End your turn here.' },
-
-    { lesson: 5, kind: 'rival', act: { type: 'play', idx: 0 }, ja: '相手が、能力「守護」を持つユニットを出しました。', en: 'The rival played a unit with Ward.' },
-    { lesson: 5, kind: 'say', spot: '[data-u="4"]', ja: '「守護」のユニットがいるあいだは、ほかのユニットも、リーダーも、攻撃できません。先に「守護」を倒す必要があります。', en: 'While a Ward unit is on the field, you cannot attack anything else, not even the leader. You have to destroy the Ward first.' },
-    { lesson: 5, kind: 'rival', act: { type: 'end' }, ja: '相手がターンを終えます。', en: 'The rival ends the turn.' },
-    { lesson: 5, kind: 'do', act: { type: 'attack', a: 1, t: 4 }, ja: '「守護」を倒しましょう。まず1体目。自分のユニットを押して、「守護」のユニットを押してください。', en: 'Break the Ward. Press one of your units, then press the Ward unit.' },
-    { lesson: 5, kind: 'do', act: { type: 'attack', a: 3, t: 4 }, ja: 'もう1体でも攻撃します。1体のユニットが攻撃できるのは、1ターンに1回です。', en: 'Attack with your other unit too. Each unit can attack once per turn.' },
-    { lesson: 5, kind: 'say', ja: '「守護」を倒しました。これで、また相手のリーダーを狙えるようになります。', en: 'The Ward is gone. The leader is open again.' },
-
-    { lesson: 6, kind: 'say', spot: '[data-hand="0"]', ja: '次は、能力「ひらめき」。出したときに、山札からカードを1枚引けます。', en: 'Next, Insight: when played, you draw a card.' },
-    { lesson: 6, kind: 'do', act: { type: 'play', idx: 0 }, ja: 'コストは 3。押して、場に出してください。', jaPhone: 'コストは 3。カードを押して、「場に出す」を押してください。', en: 'It costs 3. Press it to play it.' },
-    { lesson: 6, kind: 'say', spot: '[data-hand]', ja: '手札が1枚増えました。能力は、あと2つあります。「回復」は、出したときに自分のリーダーの体力が 2 戻ります。「一撃」は、出したときに相手のいちばん強いユニットに 2 ダメージを与えます。', en: 'You drew a card. Two more abilities: Heal restores 2 health to your leader, and Strike deals 2 damage to the strongest rival unit.' },
-
-    { lesson: 7, kind: 'say', ja: '対戦は、このくり返しです。カードを出す、攻撃する、ターンを終える。相手のリーダーの体力を先に 0 にしたほうが勝ちです。山札が無くなって、カードを引けなくなったときも負けになります。', en: 'A duel is this, repeated: play cards, attack, end your turn. First to bring the other leader to 0 wins. You also lose if you cannot draw.' },
-    { lesson: 7, kind: 'say', packOnly: true, ja: '対戦が終わると《最終試験》です。覚えた札を押して、その場で意味を答えます。当たった言葉は「殿堂」に入って糸になります。糸が増えると、物語が進みます。', en: 'After a duel comes the final exam. Tap a card you have learned and answer its meaning on the spot. Words you get right enter the Hall and become threads. More threads move the story on.' },
-    { lesson: 7, kind: 'finish', ja: 'これで、遊び方はすべてです。', en: 'That is everything.' },
+    { lesson: 4, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: '最後です。「ひらめき」は、出すと札を1枚引けます。押して出してください。', jaPhone: '最後です。「ひらめき」は、出すと札を1枚引けます。札を押して「場に出す」。', en: 'Last one. Insight draws you a card when it arrives. Play it.' },
+    { lesson: 4, kind: 'say', who: 'midori', packOnly: true, ja: '本番では、相手が札を出すたびに「知ってる?」と聞かれます。知っている言葉は一撃で消えて、糸になります。知らない言葉とは、戦いながら覚えます。', en: 'In a real job, every time the rival plays a card you are asked if you know the word. Words you know vanish in one hit and become threads. Words you do not know, you learn by fighting them.' },
+    { lesson: 4, kind: 'finish', who: 'gray', ja: '練習は終わりだ。雨は止まなかった。本番も、だいたいこんな調子だ。', en: 'Practice is over. The rain never stopped. The real thing goes about the same.' },
 ];
 const sameAct = (x: Action, y: Action) => x.type === y.type && (x.type === 'play' ? x.idx === (y as { idx: number }).idx : x.type === 'attack' ? x.a === (y as { a: number }).a && x.t === (y as { t: number | null }).t : true);
 function tutorGame(pool: CardSpec[]): Game {
@@ -924,6 +908,7 @@ const PROLOGUE: { art: string; ja: string; en: string }[] = [
     { art: 'board-shrine', ja: '塔の入口には、門番が立っている。\n放たれる言葉の意味を見切れば、打ち返せる。\nいま手の内にある言葉で、力を示せ。', en: 'A gatekeeper guards the entrance.\nRead the meaning of each word it casts and you strike back.\nShow what you already hold.' },
 ];
 const OPENING_KEY = 'duel:opening:seen:v3';
+const TUTOR_DONE_KEY = 'duel:tutor:done:v1';   // 練習を終えた(か、やめた)
 // ── 本編(塔の階にはさむ会話)──
 // 本人(2026-11-28)「ストーリーラインをちゃんと作って。いつどこで挟むのとか」。章の最初の階・真ん中の階・ボスの階の前、ボスに勝ったあと、に会話が入る(各章4場面、最後に結末)。
 // 台詞の日本語は、俺が書いたものを別のAIに通して直してある(scripts/duel-story-polish.mjs)。見た場面は端末に覚えておき、同じ場面は二度出さない。《冒険と殿堂》から読み返せる。
@@ -979,6 +964,9 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
     const alive = useRef(true);
     // 最初の1語: claim(主張する)。「言えなかった」話の最初に取り返す言葉
     const first = useMemo(() => pool.find(c => c.word === 'reimburse') || pool[0], [pool]);
+    // 見せ場: この遊びのいちばんの売りは、990枚の絵柄が全部ちがうこと。最初の3秒で、それを目に入れる
+    const [mont, setMont] = useState<CardSpec[]>([]);
+    const [mi, setMi] = useState(-1);
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(() => { if (alive.current) fn(); }, ms)); };
     const fade = (el: HTMLAudioElement | null, to: number, ms: number) => {
         if (!el) return;
@@ -999,7 +987,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
             for (let i = 0; i < n; i++) later(() => setLine(i), Math.round((dur * 1000 * i) / n) + 250);
             later(done, Math.round(dur * 1000) + 900);
         };
-        void key; run(n * 2.8);   // 声は無い。文字を読む速さで行を送る
+        void key; run(n * 2.1);   // 声は無い。文字を読む速さで行を送る
     };
     const play = (i: number) => {
         const c = CINE[i];
@@ -1021,7 +1009,17 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
         if (phase !== 'tap') return;
         try { const b = new Audio('/duel/opening/bed.mp3'); b.loop = true; b.volume = 0; bed.current = b; b.play().then(() => fade(b, 0.3, 2500)).catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
         setPhase('play');
-        later(() => play(0), 900);
+        const mont = pool.filter(c => ART[`card-${c.id}`]).map(c => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 18).map(x => x.c);
+        setMont(mont);
+        if (!mont.length) { later(() => play(0), 900); return; }
+        mont.forEach(c => { const im = new Image(); im.src = ART[`card-${c.id}`]; });
+        let k = 0;
+        const id = window.setInterval(() => {
+            if (!alive.current) { window.clearInterval(id); return; }
+            if (k >= mont.length) { window.clearInterval(id); setMi(-1); play(0); return; }
+            setMi(k); if (k % 2 === 0) playSfx('draw'); k++;
+        }, 175);
+        timers.current.push(id);
     };
     const grab = () => {
         if (phase !== 'grab') return;
@@ -1046,6 +1044,17 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
                         transformOrigin: x.origin, transform: `scale(${phase !== 'tap' && i <= beat ? x.to : x.from})`, transitionProperty: 'opacity, transform', transitionDuration: '1.6s, 16s', transitionTimingFunction: 'ease, cubic-bezier(.2,.5,.3,1)' }} />
                 ))}
             </div>
+            {/* 見せ場: 札の絵が次々に切りかわる */}
+            {mi >= 0 && mont[mi] && (
+                <div style={{ position: 'absolute', inset: 0, zIndex: 2, background: '#05040A' }}>
+                    <div key={mi} style={{ position: 'absolute', inset: 0, backgroundImage: `url(${ART[`card-${mont[mi].id}`]})`, backgroundSize: 'cover', backgroundPosition: '50% 30%', animation: 'duel-mont .2s ease-out both' }} />
+                    <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 55%, rgba(5,4,10,0.15), rgba(5,4,10,0.75))' }} />
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: '16%', textAlign: 'center', padding: '0 5%' }}>
+                        <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontSize: 'clamp(54px, 15vw, 170px)', lineHeight: 1, color: '#FFF6C8', textShadow: '0 6px 0 rgba(0,0,0,0.7), 0 0 40px rgba(246,200,95,0.8)' }}>{Math.min(990, Math.round(((mi + 1) / mont.length) * 990))}</div>
+                        <div style={{ marginTop: 6, fontFamily: serif, fontWeight: 700, fontSize: 'clamp(17px, 3vw, 32px)', letterSpacing: 4, color: '#FFFDF2', textShadow: '0 2px 10px #000' }}>{J('枚。全部、絵柄がちがう。', 'cards. Every one in a different style.')}</div>
+                    </div>
+                </div>
+            )}
             {/* 暗がりと、映画の帯 */}
             <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse 90% 80% at 50% 45%, rgba(0,0,0,0) 35%, rgba(3,2,8,0.78) 100%), linear-gradient(180deg, rgba(3,2,8,0.2) 0%, rgba(3,2,8,0) 30%, rgba(3,2,8,0.82) 100%)' }} />
             <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '9%', background: '#05040A', transform: phase === 'tap' ? 'translateY(-100%)' : 'none', transition: 'transform 1.2s cubic-bezier(.2,.8,.2,1)' }} />
@@ -2007,6 +2016,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         save(DEMO_SEEN_KEY, 1);
     };
     const stopTutor = () => {
+        save(TUTOR_DONE_KEY, 1);
         tutorRef.current = null;
         demoOn.current = false;
         setTutor(null); setSpot(null); setSel(null); setAim(null); setInspect(null);
@@ -2431,7 +2441,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // ── 幕開け: 初めて開いた人に、物語の序。読み終えたら中庭(3D)へ ──
         if (view === 'opening' && pack && pool) {
             return shell(
-                <Opening pool={pool} onDone={() => { save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); startTutor(); }} />,
+                <Opening pool={pool} onDone={() => { save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); openSort(); }} />,
             );
         }
 
@@ -2466,7 +2476,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             </div>
                             {below > 0 && <div style={{ marginTop: 14, fontSize: 14.5, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)' }}>{J(`出発点よりやさしい言葉が ${below} 語ある。対戦のあとの「10連コンボ」で、絵を見ながら10枚ずつ片づけられる。`, `There are ${below} easier words below your starting point. Clear them ten at a time in the combo round after each duel.`)}</div>}
                             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
-                                <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(start, 80); }} style={{ ...btn(true), fontSize: 18, padding: '14px 32px' }}>{J('最初の依頼へ', 'To the first job')}</button>
+                                <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(load<number>(TUTOR_DONE_KEY, 0) ? start : startTutor, 80); }} style={{ ...btn(true), fontSize: 18, padding: '14px 32px' }}>{load<number>(TUTOR_DONE_KEY, 0) ? J('最初の依頼へ', 'To the first job') : J('練習を1回だけ(1分)', 'One practice round (1 min)')}</button>
                                 <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 15, padding: '13px 22px' }}>{J('街へ戻る', 'Back to town')}</button>
                             </div>
                         </div>
@@ -3210,7 +3220,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
                                     {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('空の鞄へ — 10枚で、あなたに合う言葉を詰める', 'To the Empty Bag')}</button>}
-                                    {(!pack || prog.placed) && <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('さっそく対戦する', 'Play a duel')}</button>}
+                                    {(!pack || prog.placed) && <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{pack ? J('最初の依頼へ', 'To the first job') : J('さっそく対戦する', 'Play a duel')}</button>}
                                     <button onClick={() => { stopTutor(); setView('guide'); }} style={{ border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' }}>{J('ルールブックで読み返す', 'Read the rulebook')}</button>
                                     <button onClick={startTutor} style={{ border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.75)', fontWeight: 700, fontSize: 13, padding: '6px 0', cursor: 'pointer', textDecoration: 'underline' }}>{J('チュートリアルをもう一度', 'Do the tutorial again')}</button>
                                 </div>
@@ -3239,10 +3249,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div key={`${tutor.i}-${nudge}`} data-tutor={tutor.i} style={{ position: 'absolute', zIndex: 83, ...(portrait ? { left: 10, right: 10, ...(spot && spot.y + spot.h / 2 < SH * 0.5 ? { bottom: 12 } : { top: 44 }) } : { left: 12, top: 64, width: Math.min(430, SW * 0.33) }),   // スマホ: 照らしている場所と反対側に出す
                             background: 'linear-gradient(180deg, #FFFDF7, #FEF3C7)', border: '3px solid #D4AF37', borderRadius: 16, boxShadow: '0 14px 34px rgba(0,0,0,0.6), inset 0 0 0 1px #fff', padding: '12px 14px 12px', animation: nudge ? 'duel-nudge .4s ease' : 'duel-cap .35s ease-out' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                                {ART['leader-you'] && <div style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, backgroundImage: `url(${pic('leader-you')})`, backgroundSize: 'cover', border: '2px solid #D4AF37' }} />}
+                                <div key={st.who || 'midori'} style={{ width: 62, height: 62, borderRadius: 12, flexShrink: 0, backgroundImage: `url(/duel/story/${st.who || 'midori'}.webp)`, backgroundSize: 'cover', backgroundPosition: '50% 14%', border: '2px solid #D4AF37', boxShadow: '0 4px 10px rgba(0,0,0,0.35)', animation: 'duel-crest .35s cubic-bezier(.2,1.5,.4,1) both' }} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#8C6D0F' }}>{J(`レッスン ${st.lesson + 1} / ${TUTOR_LESSONS.length}`, `LESSON ${st.lesson + 1} / ${TUTOR_LESSONS.length}`)}　{inLesson} / {lessonSteps.length}</div>
-                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 17, color: INK, lineHeight: 1.2 }}>{TUTOR_LESSONS[st.lesson][lang === 'ja' ? 0 : 1]}</div>
+                                    <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#8C6D0F' }}>{J(`練習 ${tutor.i + 1} / ${steps.length}`, `PRACTICE ${tutor.i + 1} / ${steps.length}`)}　{TUTOR_LESSONS[st.lesson][lang === 'ja' ? 0 : 1]}</div>
+                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 18, color: INK, lineHeight: 1.2 }}>{STORY_CAST[st.who || 'midori']?.ja}</div>
                                 </div>
                                 {isDo && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#047857', borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{J('やってみよう', 'YOUR MOVE')}</span>}
                             </div>
@@ -3252,7 +3262,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
                                 {!isDo && <button data-act="tutor-next" disabled={!tutor.ready} onClick={tutorNext} style={{ border: 'none', background: tutor.ready ? 'linear-gradient(135deg, #F6C85F, #B8941E)' : '#E7E5E4', color: tutor.ready ? '#fff' : '#A8A29E', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '9px 26px', cursor: tutor.ready ? 'pointer' : 'default', boxShadow: tutor.ready ? '0 6px 14px rgba(184,148,30,0.45)' : undefined }}>{tutor.ready ? J('次へ', 'Next') : J('相手の番...', 'Rival...')}</button>}
                                 {isDo && <span style={{ fontSize: 13, fontWeight: 800, color: '#047857' }}>{J('光っている所を押すと、先へ進みます。', 'Press the highlighted spot to continue.')}</span>}
-                                <button data-act="tutor-skip" onClick={stopTutor} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: SUB, fontSize: 12, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>{J('チュートリアルをやめる', 'Skip tutorial')}</button>
+                                <button data-act="tutor-skip" onClick={stopTutor} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: SUB, fontSize: 12, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>{J('練習を飛ばす', 'Skip practice')}</button>
                             </div>
                         </div>
                     </>
