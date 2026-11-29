@@ -35,6 +35,12 @@ export default function StoryScene({ scene, cast, lang, onDone, tick, sound, n }
         try { const a = new Audio('/duel/opening/bed.mp3'); a.loop = true; a.volume = 0.2; music.current = a; a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
         return () => { music.current?.pause(); music.current = null; voice.current?.pause(); };
     }, [sound]);
+    // その場面に出る人と背景の絵を、先に全部読んでおく(話す番になってから読むと、枠だけ出て絵が遅れる)
+    useEffect(() => {
+        const keys = new Set<string>([scene.bg, ...scene.lines.map(l => cast[l.w]?.art).filter(Boolean) as string[]]);
+        keys.forEach(k => { const im = new Image(); im.src = `/duel/story/${k}.webp`; });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [scene.id]);
     const line = scene.lines[i];
     const text = (lang === 'ja' ? line.ja : line.en || line.ja).replace('{n}', String(n ?? 0));   // {n} = いま通っている糸の本数
     const narr = line.w === 'narr';

@@ -498,7 +498,7 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
 }
 
 /** リーダー。金の輪の中に絵(無ければ紋章)。右下に体力、下に名前の札 */
-function Leader({ side, hp, size, hit, target, onClick, art }: { side: 0 | 1; hp: number; size: number; hit: boolean; target: boolean; onClick?: () => void; art?: string }) {
+function Leader({ side, hp, size, hit, target, onClick, art, label }: { side: 0 | 1; hp: number; size: number; hit: boolean; target: boolean; onClick?: () => void; art?: string; label?: string }) {
     const c = side === 0 ? ['#A7F3D0', '#059669', '#064E3B'] : ['#FECDD3', '#E11D48', '#881337'];
     const img = art || ART[side === 0 ? 'leader-you' : 'leader-rival'];   // ボス戦では、相手の顔がそのボスになる
     const gem = Math.round(size * 0.46);
@@ -522,7 +522,7 @@ function Leader({ side, hp, size, hit, target, onClick, art }: { side: 0 | 1; hp
                 )}
             </div>
             <div style={{ position: 'absolute', right: -gem * 0.5, bottom: -gem * 0.12 }}><Gem value={hp} color={['#FCA5A5', '#B91C1C']} size={gem} tint={hp < START_HP ? '#FECACA' : undefined} /></div>
-            <div style={{ position: 'absolute', left: '50%', bottom: -Math.round(size * 0.2), transform: 'translateX(-50%)', fontSize: Math.max(9, size * 0.12), fontWeight: 900, letterSpacing: 3, color: '#FFF2A8', background: 'linear-gradient(180deg, #5B4513, #2E220A)', border: '1.5px solid #D4AF37', borderRadius: 4, padding: '1px 10px', fontFamily: 'Georgia, serif', whiteSpace: 'nowrap' }}>{side === 0 ? BT[LANG].you : BT[LANG].rival}</div>
+            <div style={{ position: 'absolute', left: '50%', bottom: -Math.round(size * 0.2), transform: 'translateX(-50%)', fontSize: Math.max(9, size * 0.12), fontWeight: 900, letterSpacing: 3, color: '#FFF2A8', background: 'linear-gradient(180deg, #5B4513, #2E220A)', border: '1.5px solid #D4AF37', borderRadius: 4, padding: '1px 10px', fontFamily: 'Georgia, serif', whiteSpace: 'nowrap' }}>{label || (side === 0 ? BT[LANG].you : BT[LANG].rival)}</div>
         </div>
     );
 }
@@ -930,6 +930,9 @@ const STORY_CAST = STORY.cast as unknown as StoryCast;
 const STORY_BANTER = ((STORY as unknown as { banter?: { w: string; ja: string; en: string }[] }).banter || []);
 /** 物語(第3版)の進み方。話は糸の本数(殿堂に入れた言葉の数)で始まる。点数帯とは関係なく、全員が第1話から読む(本人 2026-11-29「TOEIC のレベルでスタートすると、物語をどう高得点者に読ませるの?」)。
  *  pre = これから見せる話(対戦の前)。ep = いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る) */
+// 対戦の相手。話のある対戦は、その話の相手。話の無い対戦は、住人が順番に出てくる(本人 2026-11-29「相手もストーリーに合わせたり、毎回変えないと」)
+const EP_RIVAL: Record<number, string> = { 1: 'dragon', 2: 'alien', 3: 'ghost', 4: 'robot', 5: 'granny', 6: 'boss', 7: 'doctor', 8: 'villain', 9: 'senior', 10: 'recept', 11: 'boss', 12: 'boss', 13: 'carrot', 14: 'boss' };
+const RESIDENTS = ['gray', 'ink', 'midori', 'wizard', 'general', 'herald', 'gossip', 'diary', 'shop', 'live', 'trailer', 'slow', 'guest', 'news', 'weather', 'pa', 'recept', 'alien', 'robot', 'ghost', 'doctor', 'villain', 'senior', 'granny'];
 function storyState(threads: number): { pre: StoryData | null; ep: number | null } {
     const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
     const epOf = (sc: StoryData) => (sc as unknown as { ep: number }).ep;
@@ -1406,6 +1409,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [flips, setFlips] = useState<string[]>([]);           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
     const [sortDone, setSortDone] = useState<{ hall: number; deck: number; lv: number; bulk?: number } | null>(null);
+    const rivalRef = useRef<string | null>(null);               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -1609,6 +1613,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const threads = (poolRef.current || []).filter(c => inHall(prog, c.id)).length;
         const st = DEEP ? { pre: null, ep: null } : storyState(threads);   // 裏版に物語は無い
         epRef.current = st.ep;
+        rivalRef.current = DEEP ? null : (st.ep && EP_RIVAL[st.ep]) || RESIDENTS[((prog.matches || 0) * 5 + f) % RESIDENTS.length];
         const go = () => begin(null, f);
         if (st.pre) { storyAfter.current = go; setStoryQ([st.pre]); } else go();   // 次の話があれば、先に見せてから対戦
     };
@@ -2940,7 +2945,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div style={{ fontSize: 9, letterSpacing: 2, color: '#6EE7B7' }}>{b.energy}</div>
                     <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {foe.energyMax}</span></div>
                 </Plaque>
-                <Leader side={1} art={pack && !DEEP && epRef.current === 14 ? '/duel/story/boss.webp' : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
+                <Leader side={1} art={pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
                     onClick={legal.leader && selUnit ? () => perform({ type: 'attack', a: selUnit.uid, t: null }) : undefined} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>

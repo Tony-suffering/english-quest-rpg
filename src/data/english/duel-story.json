@@ -141,6 +141,11 @@
       "ja": "にんじん",
       "en": "にんじん",
       "art": "carrot"
+    },
+    "dragon": {
+      "ja": "ドラゴン",
+      "en": "ドラゴン",
+      "art": "dragon"
     }
   },
   "scenes": [
