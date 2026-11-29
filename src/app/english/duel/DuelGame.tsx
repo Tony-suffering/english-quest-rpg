@@ -1593,6 +1593,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         fetch('/duel/art-s/manifest.json', { cache: 'no-store' }).then(r => r.json()).then((m: { keys: string[] }) => {
             THUMB = Object.fromEntries((m.keys || []).map(k => [k, `/duel/art-s/${k}.webp`]));
             setArtV(v => v + 1);
+            for (const u of [...['card-back', 'leader-you', 'leader-rival', 'board'].map(k => THUMB[k] || `/duel/art/${k}.webp`), ...['midori', 'gray', 'ink'].map(k => `/duel/story/${k}.webp`)]) { const im = new Image(); im.src = u; }   // 先に読んでおく
         }).catch(() => { /* 小さい版が無ければ元の絵 */ });
         // 1度取った絵・声・曲を端末に貯める(public/duel-sw.js)。範囲は /english/duel の下だけ、貯めるのは /duel/ の素材だけ
         // (サイト全体の /sw.js より範囲が狭いので、対戦のページではこちらが優先される)

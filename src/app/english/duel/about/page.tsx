@@ -27,6 +27,7 @@ const DEMO: Demo[] = [
 ];
 const art = (id: string) => `/duel/art-s/card-${id}.webp`;
 const WALL = Array.from({ length: 44 }, (_, i) => `tw${String(3 + i * 22).padStart(3, '0')}`);
+const HERO = WALL.filter((_, i) => i % 3 === 0);   // 表紙の左右で切りかわる札(15枚)
 const CAST = ['gray', 'midori', 'ink', 'dragon', 'carrot', 'ghost', 'granny', 'alien', 'doctor', 'general', 'moon', 'herald'];
 
 const CSS = `
@@ -40,8 +41,9 @@ const CSS = `
 .wdl-cta::after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); animation: wdl-shine 3.2s ease-in-out infinite; }
 .wdl-h { font-family: ${serif}; font-weight: 900; line-height: 1.35; margin: 0; text-wrap: balance; }
 .wdl p { text-wrap: pretty; }
-.wdl-row { display: flex; gap: 14px; width: max-content; }
-.wdl-row > div { width: 150px; height: 208px; border-radius: 10px; background-size: cover; background-position: 50% 30%; border: 2px solid rgba(246,200,95,.55); box-shadow: 0 8px 22px rgba(0,0,0,.6); flex-shrink: 0; }
+.wdl-row { display: flex; gap: 0; width: max-content; }
+.wdl-row > img { height: 208px; width: auto; max-width: none; flex-shrink: 0; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+.wdl-hero-bg { background-image: url(/duel/lp/hero.webp); }
 .wdl-shot { border-radius: 14px; border: 2px solid rgba(217,178,74,.7); box-shadow: 0 24px 60px rgba(0,0,0,.55); width: 100%; }
 .wdl-phone { border-radius: 26px; border: 6px solid #1B1610; outline: 2px solid rgba(217,178,74,.7); box-shadow: 0 24px 60px rgba(0,0,0,.6); width: 100%; }
 .wdl-why { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; align-items: center; margin-top: 76px; }
@@ -71,7 +73,8 @@ const CSS = `
   .wdl-why { grid-template-columns: 1fr; gap: 20px; margin-top: 56px; }
   .wdl-side { top: 15% !important; width: 25vw !important; opacity: .7 !important; }
   .wdl-why.rev > :first-child { order: 0; }
-  .wdl-row > div { width: 104px; height: 144px; }
+  .wdl-row > img { height: 144px; }
+  .wdl-hero-bg { background-image: url(/duel/lp/hero-s.webp); }
   .wdl-cta { font-size: 18px; padding: 15px 30px; }
   .wdl-num { font-size: 46px; }
 }
@@ -191,7 +194,13 @@ export default function WordDuelLanding() {
     const scroller = useRef<HTMLDivElement>(null);
     useEffect(() => { setEl(document.body); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; }; }, []);
     // 表紙のうしろで、札の絵が切りかわる
-    useEffect(() => { const id = window.setInterval(() => setHeroK(k => (k + 1) % WALL.length), 1400); return () => window.clearInterval(id); }, []);
+    useEffect(() => {
+        const pre = (id: string) => { const im = new Image(); im.src = art(id); };
+        DEMO.forEach(d => pre(d.id));
+        HERO.slice(0, 4).forEach(pre);
+        const id = window.setInterval(() => setHeroK(k => { const n = (k + 1) % HERO.length; pre(HERO[(n + 1) % HERO.length]); pre(HERO[(n + 7) % HERO.length]); return n; }), 1600);
+        return () => window.clearInterval(id);
+    }, []);
     const dust = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ l: (i * 37) % 100, s: 2 + (i % 4), d: 9 + (i % 7) * 2.3, w: (i * 1.7) % 12 })), []);
     if (!el) return null;
     const wrap: React.CSSProperties = { maxWidth: 1080, margin: '0 auto', padding: '0 22px' };
@@ -202,13 +211,13 @@ export default function WordDuelLanding() {
 
             {/* ── 表紙 ── */}
             <section style={{ position: 'relative', minHeight: '100svh', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', textAlign: 'center' }}>
-                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url(/duel/opening/town.webp)', backgroundSize: 'cover', backgroundPosition: '50% 40%', animation: 'wdl-ken 22s ease-in-out infinite alternate' }} />
+                <div className="wdl-hero-bg" style={{ position: 'absolute', inset: 0, backgroundSize: 'cover', backgroundPosition: '50% 40%', animation: 'wdl-ken 22s ease-in-out infinite alternate' }} />
                 <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 46%, rgba(8,6,10,.5), rgba(8,6,10,.9) 78%)' }} />
                 {dust.map((d, i) => <span key={i} className="wdl-dust" style={{ left: `${d.l}%`, bottom: -10, width: d.s, height: d.s, animationDuration: `${d.d}s`, animationDelay: `-${d.w}s` }} />)}
                 {/* 左右に、切りかわる札 */}
                 {[0, 1].map(side => (
                     <div key={side} aria-hidden className="wdl-side" style={{ position: 'absolute', top: '50%', [side ? 'right' : 'left']: 'max(3vw, calc(50% - 600px))', width: 'min(19vw, 230px)', aspectRatio: '150 / 208', transform: `translateY(-50%) rotate(${side ? 7 : -7}deg)`, borderRadius: 14, border: `3px solid ${GOLD}`, overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.8), 0 0 40px rgba(246,200,95,.3)', opacity: 0.92 } as React.CSSProperties}>
-                        <div key={heroK} style={{ position: 'absolute', inset: 0, backgroundImage: `url(${art(WALL[(heroK + side * 19) % WALL.length])})`, backgroundSize: 'cover', backgroundPosition: '50% 30%', animation: 'wdl-pop .5s ease-out both' }} />
+                        <div key={heroK} style={{ position: 'absolute', inset: 0, backgroundImage: `url(${art(HERO[(heroK + side * 6) % HERO.length])})`, backgroundSize: 'cover', backgroundPosition: '50% 30%', animation: 'wdl-pop .5s ease-out both' }} />
                     </div>
                 ))}
                 <div style={{ position: 'relative', padding: '90px 18px 110px', maxWidth: 760 }}>
@@ -232,8 +241,8 @@ export default function WordDuelLanding() {
                     <p style={{ ...lead, color: '#D8CBA0', padding: '0 22px' }}>浮世絵、白黒映画、ねんど、少年まんが、ステンドグラス。<br />1語に1枚。同じ絵は、1枚もありません。</p>
                 </Rise>
                 <div style={{ marginTop: 44, transform: 'rotate(-3deg) scale(1.06)' }}>
-                    <div className="wdl-row" style={{ animation: 'wdl-left 70s linear infinite' }}>{[...WALL.slice(0, 22), ...WALL.slice(0, 22)].map((id, i) => <div key={i} style={{ backgroundImage: `url(${art(id)})` }} />)}</div>
-                    <div className="wdl-row" style={{ animation: 'wdl-right 80s linear infinite', marginTop: 14 }}>{[...WALL.slice(22), ...WALL.slice(22)].map((id, i) => <div key={i} style={{ backgroundImage: `url(${art(id)})` }} />)}</div>
+                    <div className="wdl-row" style={{ animation: 'wdl-left 70s linear infinite' }}><img src="/duel/lp/wall-a.webp" alt="" /><img src="/duel/lp/wall-a.webp" alt="" /></div>
+                    <div className="wdl-row" style={{ animation: 'wdl-right 80s linear infinite', marginTop: 14 }}><img src="/duel/lp/wall-b.webp" alt="" /><img src="/duel/lp/wall-b.webp" alt="" /></div>
                 </div>
             </section>
 
@@ -309,7 +318,7 @@ export default function WordDuelLanding() {
 
             {/* ── 物語 ── */}
             <section style={{ position: 'relative', padding: '110px 0 100px', overflow: 'hidden' }}>
-                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url(/duel/opening/redpen.webp)', backgroundSize: 'cover', backgroundPosition: '50% 50%', opacity: 0.5 }} />
+                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url(/duel/lp/redpen.webp)', backgroundSize: 'cover', backgroundPosition: '50% 50%', opacity: 0.5 }} />
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #0B0907 0%, rgba(11,9,7,.72) 30%, rgba(11,9,7,.86) 70%, #0B0907 100%)' }} />
                 <div style={{ ...wrap, position: 'relative' }}>
                     <Rise style={{ textAlign: 'center' }}>
