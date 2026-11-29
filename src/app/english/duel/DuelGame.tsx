@@ -90,6 +90,7 @@ const CSS = `
 @keyframes duel-vs-r { 0% { opacity: 0; transform: translateX(70%) skewX(-8deg); } 100% { opacity: 1; transform: skewX(-8deg); } }
 @keyframes duel-vs-mid { 0% { opacity: 0; transform: scale(3.4) rotate(-12deg); } 60% { opacity: 1; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes duel-vs-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duel-combo-out { 0% { transform: none; opacity: 1; } 30% { transform: scale(1.12) rotate(-3deg); opacity: 1; } 100% { transform: translate(60%, -40%) scale(0.2) rotate(40deg); opacity: 0; } }
 @keyframes duel-cine-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
 @keyframes duel-drain { from { width: 100%; } to { width: 0%; } }
 @keyframes duel-bob { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -9px); } }
@@ -1253,6 +1254,69 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
 }
 
 /** 意味の4択。対戦のあとの確認テストと、最初のテストで使う */
+/** 10連コンボ。まだ見ていない札を10枚、1枚ずつ絵を見せる。「知ってる」で一撃(その場で糸)、「知らない」で鞄の候補へ。知ってるが続くとコンボの数が上がる */
+function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog: Progress; onKnow: (c: CardSpec) => void; onDont: (c: CardSpec) => void; onClose: () => void }) {
+    const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
+    const pick = () => pool.filter(c => !prog.words[c.id] && !owned(prog, c.id) && !prog.deck.includes(c.id)).map(c => ({ c, k: BANDS.indexOf(c.band || 500) * 10 + Math.random() * 6 })).sort((a, b) => a.k - b.k).slice(0, 10).map(x => x.c);
+    const [cards, setCards] = useState<CardSpec[]>(pick);
+    const [i, setI] = useState(0);
+    const [combo, setCombo] = useState(0);
+    const [best, setBest] = useState(0);
+    const [hit, setHit] = useState<null | boolean>(null);
+    const [got, setGot] = useState(0);
+    const cur = cards[i];
+    useEffect(() => { if (cur) speakWord(cur, 150); }, [cur]);
+    const answer = (ok: boolean) => {
+        if (hit !== null || !cur) return;
+        setHit(ok);
+        if (ok) { onKnow(cur); setGot(g => g + 1); setCombo(c => { const n = c + 1; setBest(b => Math.max(b, n)); return n; }); playSfx('strike'); } else { onDont(cur); setCombo(0); playSfx('select'); }
+        window.setTimeout(() => { setHit(null); setI(i + 1); }, ok ? 520 : 1500);
+    };
+    const again = () => { setCards(pick()); setI(0); setCombo(0); setHit(null); };
+    const cw = Math.round(Math.min(250, window.innerHeight * 0.4 * CW / CH));
+    return (
+        <div data-combo style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'radial-gradient(ellipse at 50% 0%, rgba(140,30,50,0.55), rgba(8,6,2,1) 62%), #0A0608', overflowY: 'auto', color: '#fff' }}>
+            <div style={{ maxWidth: 560, margin: '0 auto', padding: '14px 16px 40px', textAlign: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('10連コンボ', 'Ten-Card Combo')}</div>
+                    <button onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid #D4AF37', background: 'transparent', color: '#FFF2A8', fontWeight: 800, fontSize: 12, borderRadius: 8, padding: '5px 12px', cursor: 'pointer' }}>{J('やめる', 'Quit')}</button>
+                </div>
+                {cur ? (
+                    <>
+                        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginTop: 10 }}>
+                            {cards.map((_, k) => <span key={k} style={{ width: 22, height: 6, borderRadius: 3, background: k < i ? '#F6C85F' : k === i ? '#10B981' : 'rgba(255,255,255,0.16)' }} />)}
+                        </div>
+                        <div style={{ height: 46, marginTop: 6 }}>
+                            {combo >= 2 && <div key={combo} style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 34, lineHeight: 1, color: '#FFF6C8', textShadow: '0 0 20px rgba(246,200,95,0.9), 0 3px 0 #5B0F1F', animation: 'duel-crest .35s cubic-bezier(.2,1.6,.4,1) both' }}>{combo} <span style={{ fontSize: 16, letterSpacing: 4 }}>COMBO</span></div>}
+                        </div>
+                        <div key={cur.id} style={{ display: 'inline-block', animation: hit === true ? 'duel-combo-out .5s ease-in forwards' : 'duel-win .22s ease-out both', filter: hit === true ? 'drop-shadow(0 0 30px rgba(246,200,95,1))' : undefined }}>
+                            <Card spec={{ ...cur, ja: hit === false ? cur.ja : '？？？' }} w={cw} noCost />
+                        </div>
+                        <div style={{ marginTop: 10, minHeight: 62, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
+                            {cur.text}
+                            {hit === false && <div style={{ marginTop: 4, fontFamily: 'inherit', fontStyle: 'normal', fontSize: 14, color: '#FDE68A' }}>{cur.ja} — {cur.lineJa}</div>}
+                        </div>
+                        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 10 }}>
+                            <button data-act="combo-know" onClick={() => answer(true)} style={{ flex: 1, maxWidth: 250, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知ってる', 'I know it')}<div style={{ fontSize: 11, fontWeight: 800, marginTop: 2 }}>{J('一撃で糸にする', 'One hit')}</div></button>
+                            <button data-act="combo-dont" onClick={() => answer(false)} style={{ flex: 1, maxWidth: 250, border: '2px solid rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 20, letterSpacing: 2, borderRadius: 14, padding: '16px 0', cursor: 'pointer' }}>{J('知らない', 'I do not')}<div style={{ fontSize: 11, fontWeight: 700, marginTop: 2, color: 'rgba(255,255,255,0.75)' }}>{J('鞄の候補へ', 'To the bag')}</div></button>
+                        </div>
+                    </>
+                ) : (
+                    <div data-act="combo-done" style={{ padding: '46px 0' }}>
+                        <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J('結果', 'RESULT')}</div>
+                        <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(40px, 9vw, 64px)', color: '#FFF6C8', textShadow: '0 0 26px rgba(246,200,95,0.7)' }}>{J(`糸 +${got}`, `+${got} threads`)}</div>
+                        <div style={{ marginTop: 6, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{cards.length ? J(`最高 ${best} コンボ。知らなかった ${cards.length - got} 語は、鞄の候補に入った。`, `Best combo ${best}. The ${cards.length - got} you did not know are waiting for your bag.`) : J('まだ見ていない札は、もう残っていない。', 'There are no unseen cards left.')}</div>
+                        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
+                            {cards.length > 0 && <button data-act="combo-again" onClick={again} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 17, borderRadius: 12, padding: '13px 28px', cursor: 'pointer' }}>{J('もう10連', 'Ten more')}</button>}
+                            <button data-act="combo-close" onClick={onClose} style={{ border: '1px solid #D4AF37', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 16, borderRadius: 12, padding: '13px 24px', cursor: 'pointer' }}>{J('終わる', 'Done')}</button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 /** 空の鞄(最初のレベル測定)。10枚だけ見せて「知ってる / 知らない」を自分で押す。やさしい帯から2枚ずつ、5つの帯。
  *  本人(2026-11-29)「20枚選ばせるのは負担が大きすぎる。10枚くらい選ばせて、レベルを推測して」。
  *  知らない言葉が出はじめた帯が、その人の出発点。鞄(デッキ)の20枚は、その帯の言葉からこちらで詰める。2つの帯を続けて1枚も知らなければ、そこで打ち切る */
@@ -1407,6 +1471,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [vs, setVs] = useState<number | null>(null);          // ボス戦の始まりに出す「対決」の画面(その章の番号)
     const [banter, setBanter] = useState<number | null>(null);  // 対戦の始まりに、相棒クレイムが言うひとこと(何番目か)
     const [flips, setFlips] = useState<string[]>([]);
+    const [comboOn, setComboOn] = useState(false);   // 10連コンボ(対戦ごとのおまけ)を出しているか
     const [exam, setExam] = useState<{ c: CardSpec; choices: string[]; picked?: string } | null>(null);   // いま受けている最終試験(1語)
     const [examRes, setExamRes] = useState<Record<string, boolean>>({});                                 // この対戦のあとで受けた最終試験の結果           // 振り返りで、めくって答えを見た札
     const [sortCards, setSortCards] = useState<CardSpec[] | null>(null);   // 仕分けに出している札
@@ -2373,12 +2438,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 {sortDone.hall > 0 && J(`知っていた ${sortDone.hall} 語は、もう糸になった。`, `The ${sortDone.hall} you knew are already threads.`)}
                                 {sortDone.bulk ? <><br />{J(`やさしい帯の ${sortDone.bulk} 語も、まとめて糸にした。`, `${sortDone.bulk} easier words were threaded in bulk.`)}</> : null}
                             </div>
-                            {below > 0 && !sortDone.bulk && (
-                                <div style={{ margin: '20px auto 0', maxWidth: 520, padding: '14px 16px', borderRadius: 14, background: 'rgba(10,8,30,0.85)', border: '1px solid rgba(246,200,95,0.6)' }}>
-                                    <div style={{ fontSize: 14.5, lineHeight: 1.8, color: '#FFFDF2' }}>{J(`出発点よりやさしい言葉が ${below} 語ある。全部知っているなら、いままとめて糸にできる。そのままにしておけば、相手が出してきたときに1枚ずつ「知ってる」で倒せる。`, `There are ${below} easier words below your starting point. If you know them all, thread them now. Otherwise you can knock them out one at a time when the rival plays them.`)}</div>
-                                    <button data-act="sort-bulk" onClick={() => { updateProg(pr => { const words = { ...pr.words }; for (const c of pool) if (chapterOf(c) < sortDone.lv && !owned(pr, c.id)) words[c.id] = { seen: 1, ok: ['s1', 's2', 's3'], miss: 0 }; const n = { ...pr, words }; return { ...n, deck: fillDeck(n, pool) }; }); playSfx('win'); setSortDone({ ...sortDone, bulk: below }); }} style={{ marginTop: 10, border: '1.5px solid #F6C85F', background: 'rgba(246,200,95,0.14)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '10px 18px', cursor: 'pointer' }}>{J(`${below} 語を、まとめて糸にする`, `Thread all ${below} now`)}</button>
-                                </div>
-                            )}
+                            {below > 0 && <div style={{ marginTop: 14, fontSize: 14.5, lineHeight: 1.8, color: 'rgba(255,255,255,0.85)' }}>{J(`出発点よりやさしい言葉が ${below} 語ある。対戦のあとの「10連コンボ」で、絵を見ながら10枚ずつ片づけられる。`, `There are ${below} easier words below your starting point. Clear them ten at a time in the combo round after each duel.`)}</div>}
                             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 26 }}>
                                 <button data-act="sort-start" onClick={() => { setView('home'); setTimeout(start, 80); }} style={{ ...btn(true), fontSize: 18, padding: '14px 32px' }}>{J('最初の依頼へ', 'To the first job')}</button>
                                 <button data-act="sort-home" onClick={() => setView('home')} style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: '1px solid #D4AF37', fontSize: 15, padding: '13px 22px' }}>{J('街へ戻る', 'Back to town')}</button>
@@ -3360,7 +3420,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     playSfx(ok ? 'win' : 'end');
                     window.setTimeout(() => setExam(null), ok ? (exam.c.after ? 2600 : 1400) : 1900);
                 };
-                const close = () => { setPromo(false); setFlips([]); setExam(null); setExamRes({}); settleDeck(); };   // 空いた所には、次の言葉が自動で入る
+                const close = () => { setPromo(false); setFlips([]); setExam(null); setExamRes({}); settleDeck(); if (!DEEP && pool.some(c => !prog.words[c.id] && !owned(prog, c.id))) setComboOn(true); };   // 続けて10連コンボ   // 空いた所には、次の言葉が自動で入る
                 return (
                     <div data-promo style={{ position: 'absolute', inset: 0, zIndex: 87, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.55), rgba(8,6,2,0.97) 60%)', overflowY: 'auto', color: '#fff' }}>
                         <div style={{ maxWidth: 900, margin: '0 auto', padding: '20px 14px 120px', textAlign: 'center' }}>
@@ -3410,6 +3470,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 );
             })()}
 
+            {comboOn && pool && (
+                <Combo pool={pool} prog={prog} onClose={() => { setComboOn(false); settleDeck(); }}
+                    onKnow={c => updateProg(pr => ({ ...pr, words: { ...pr.words, [c.id]: { seen: 1, ok: ['c1'], miss: 0 } } }))}
+                    onDont={c => updateProg(pr => ({ ...pr, words: { ...pr.words, [c.id]: { seen: 1, ok: [], miss: 0 } }, loot: [...(pr.loot || []).filter(x => x !== c.id), c.id] }))} />
+            )}
             {/* その結果: 何問当たったか、殿堂入りした語 */}
             {verdict && (
                 <div data-verdict style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'rgba(8,6,2,0.95)', overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
