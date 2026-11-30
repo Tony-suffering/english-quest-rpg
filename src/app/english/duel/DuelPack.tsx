@@ -105,7 +105,7 @@ export function PackOpen({ count, tier, back, label, lang, onOpen, sfx, heading 
             {phase === 'pick' && (
                 <div style={{ textAlign: 'center', marginBottom: 26, padding: '0 16px', animation: 'dxp-rise .5s ease both' }}>
                     <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 6, color: '#F6C85F' }}>{J(`${count}枚入り`, `${count} CARDS`)}</div>
-                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(24px, 5.6vw, 40px)', marginTop: 4, color: '#FFF6C8', textShadow: '0 0 24px rgba(246,200,95,0.6)' }}>{heading ? heading[lang === 'ja' ? 0 : 1] : J('パックを1つ、選ぶ', 'Pick a pack')}</div>
+                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(24px, 5.6vw, 40px)', marginTop: 4, color: '#FFF6C8', textShadow: '0 0 24px rgba(246,200,95,0.6)' }}>{heading ? heading[lang === 'ja' ? 0 : 1] : J('パックを1つ選ぼう', 'Pick a pack')}</div>
                 </div>
             )}
             <div style={{ position: 'relative', display: 'flex', gap, alignItems: 'center', justifyContent: 'center', height: Math.round(pw * 1.55) + 40 }}>

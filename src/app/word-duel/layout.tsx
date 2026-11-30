@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 /** WORD DUEL の売り場の題と、SNS に貼ったときの絵 */
 export const metadata: Metadata = {
     title: 'WORD DUEL | 990の糸で紡ぐ物語',
-    description: 'TOEICの990語を、カードゲームで全部おぼえる。990枚、全部絵柄がちがう。登録なし、インストールなし、無料。',
+    description: 'TOEICの990語を、カードゲームで全部おぼえる。990枚、全部絵柄がちがう。登録なし・インストールなし・無料。',
     openGraph: {
         title: 'WORD DUEL | 990の糸で紡ぐ物語',
         description: 'TOEICの990語を、カードゲームで全部おぼえる。990枚、全部絵柄がちがう。',

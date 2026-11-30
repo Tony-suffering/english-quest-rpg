@@ -153,7 +153,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
                     <div style={{ padding: '26px 0 0', animation: 'dx-in .4s ease both' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, color: '#FFF6C8' }}>{J(`${okN} 本、締め直した。`, `${okN} tightened.`)}</div>
                         {cards.length - okN > 0 && <div style={{ fontSize: 15.5, color: '#FDA4AF', marginTop: 8 }}>{J(`${cards.length - okN} 本はほつれて、鞄に戻った。もう一度、戦いながら覚える。`, `${cards.length - okN} came undone and returned to your bag.`)}</div>}
-                        <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 10 }}>{J('締め直すたびに、次にゆるむまでの日がのびる。', 'Each time you tighten a thread, it holds longer.')}</div>
+                        <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 10 }}>{J('締め直すたびに、次にゆるむまでの日数がのびる。', 'Each time you tighten a thread, it holds longer.')}</div>
                         <button data-act="fray-go" onClick={onGo} style={{ ...btnMain, marginTop: 22 }}>{J('依頼へ', 'To the job')}</button>
                     </div>
                 )}
@@ -226,7 +226,7 @@ export function Zukan({ pool, hall, names, bands, mine, art, artBig, onBack, lan
                 <div style={{ marginLeft: 'auto', fontFamily: serif, fontWeight: 900, fontSize: 20, color: '#FFF6C8' }}>{total} <span style={{ fontSize: 13, color: '#BBA86A' }}>/ {pool.length}</span></div>
             </div>
             <div style={{ maxWidth: 1040, margin: '0 auto', padding: '8px 12px 80px' }}>
-                {fresh.size > 0 && <div style={{ textAlign: 'center', margin: '12px 0 0', fontSize: 15, fontWeight: 900, color: '#F6C85F', animation: 'dx-in .5s ease both' }}>{J(`新しく ${fresh.size} 枚、入った。`, `${fresh.size} new.`)}</div>}
+                {fresh.size > 0 && <div style={{ textAlign: 'center', margin: '12px 0 0', fontSize: 15, fontWeight: 900, color: '#F6C85F', animation: 'dx-in .5s ease both' }}>{J(`新しく ${fresh.size} 枚、増えた。`, `${fresh.size} new.`)}</div>}
                 {names.map((nm, ch) => {
                     const list = pool.filter(c => (c.band || 500) === bands[ch]);
                     const n = list.filter(c => hall.has(c.id)).length;
@@ -263,7 +263,7 @@ export function Zukan({ pool, hall, names, bands, mine, art, artBig, onBack, lan
                         <div style={{ fontSize: 13.5, lineHeight: 1.6, color: '#E8D9A8', marginTop: 4 }}>{sel.lineJa}</div>
                         {sel.after && <div style={{ fontSize: 13.5, lineHeight: 1.6, color: '#BBA86A', marginTop: 8, borderTop: '1px solid rgba(212,175,55,0.3)', paddingTop: 8 }}>{sel.after}</div>}
                         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 16 }}>
-                            {onTonio() && <button data-act="zukan-share" onClick={async () => { const r = await shareCard(sel); setNote(r === 'copied' ? J('リンクを写した。', 'Link copied.') : ''); }} style={{ ...btnMain, fontSize: 15, padding: '10px 22px' }}>{J('人に見せる', 'Share')}</button>}
+                            {onTonio() && <button data-act="zukan-share" onClick={async () => { const r = await shareCard(sel); setNote(r === 'copied' ? J('リンクをコピーした。', 'Link copied.') : ''); }} style={{ ...btnMain, fontSize: 15, padding: '10px 22px' }}>{J('人に見せる', 'Share')}</button>}
                             <button onClick={() => setSel(null)} style={{ ...btnSub, fontSize: 15, padding: '10px 22px' }}>{J('閉じる', 'Close')}</button>
                         </div>
                         {note && <div style={{ fontSize: 13, color: '#6EE7B7', marginTop: 8 }}>{note}</div>}
@@ -288,7 +288,7 @@ export function DistrictClear({ name, band, count, total, all, grand, sample, ar
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(22px, 4.6vw, 34px)', color: '#FFF6C8', marginTop: 10, animation: 'dx-in .6s ease .7s both' }}>{grand ? J('街は、もうほどけない。', 'The town will never come apart.') : `「${name}」`}</div>
                     <div style={{ fontSize: 16.5, lineHeight: 1.9, color: '#FFFDF2', marginTop: 12, animation: 'dx-in .6s ease 1s both' }}>
                         {grand ? J(`${total} 語、全部が糸になった。`, `All ${total} words are threads.`) : J(`この地区の ${count} 語、全部が糸になった。`, `All ${count} words of this district are threads.`)}<br />
-                        {!grand && J(`街ぜんたいでは ${all} / ${total} 本。`, `${all} / ${total} across the town.`)}
+                        {!grand && J(`街ぜんたいでは ${all} /${total} 本。`, `${all} / ${total} across the town.`)}
                     </div>
                     {next && (
                         <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 14, border: `1.5px solid ${GOLD}`, background: 'rgba(42,31,8,0.8)', animation: 'dx-in .6s ease 1.4s both' }}>

@@ -38,12 +38,12 @@ export default async function WordDuelCardPage({ params }: { params: Promise<{ i
             <div style={{ fontSize: 11, letterSpacing: 3, color: 'rgba(255,255,255,.55)' }}>No.{i + 1} / {CARDS.length}　{c.style}</div>
             <p style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 'clamp(17px, 4.4vw, 22px)', lineHeight: 1.6, maxWidth: 560, margin: '16px auto 0' }}>{c.line}</p>
             <details style={{ maxWidth: 560, margin: '16px auto 0' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 900, fontSize: 16, color: '#F6C85F', listStyle: 'none' }}>この言葉、知ってる? 押すと意味が出る</summary>
+                <summary style={{ cursor: 'pointer', fontWeight: 900, fontSize: 16, color: '#F6C85F', listStyle: 'none' }}>この言葉、知ってる？ 押すと意味が出る</summary>
                 <div style={{ marginTop: 10, fontSize: 20, fontWeight: 900, color: '#FFF6C8' }}>{c.ja}</div>
                 <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.8, color: '#E8D9A8' }}>{c.lineJa}</div>
             </details>
             <div style={{ marginTop: 28 }}><a href="/english/duel" style={cta}>この札で戦う(無料)</a></div>
-            <div style={{ marginTop: 12, fontSize: 13, color: '#D8CBA0' }}>990枚、全部絵柄がちがう。登録なし、インストールなし。</div>
+            <div style={{ marginTop: 12, fontSize: 13, color: '#D8CBA0' }}>990枚、全部絵柄がちがう。登録なし・インストールなし。</div>
             <div style={{ marginTop: 34, display: 'flex', gap: 22, justifyContent: 'center', fontSize: 14 }}>
                 <a href={`/word-duel/card/${prev.id}`} style={{ color: '#BBA86A' }}>‹ 前の札</a>
                 <a href="/word-duel" style={{ color: '#BBA86A' }}>WORD DUEL とは</a>

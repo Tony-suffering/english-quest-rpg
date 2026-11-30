@@ -18,7 +18,7 @@ const PLAY = '/english/duel';
 type Demo = { id: string; word: string; ja: string; line: string; lineJa: string; style: string };
 const DEMO: Demo[] = [
     { id: 'tw406', word: 'quality', ja: '品質', line: 'Feel the quality! Do not pull that part! Just feel the quality from a distance!', lineJa: '手に取って品質をお確かめください！ そこは引っぱらないで！ 品質は離れたところからお確かめください！', style: 'ART NOUVEAU' },
-    { id: 'tw316', word: 'manual', ja: '説明書、手引き', line: 'I read the manual. It said to turn it off and on again. So I turned the moon off.', lineJa: '説明書を読んだ。電源を切って入れ直せと書いてあった。だから月を消した。', style: 'MONOCHROME MANGA' },
+    { id: 'tw316', word: 'manual', ja: '説明書、手引き', line: 'I read the manual. It said to turn it off and on again. So I turned the moon off.', lineJa: '説明書を読んだ。電源を入れ直せと書いてあった。だから月を消した。', style: 'MONOCHROME MANGA' },
     { id: 'tw020', word: 'on behalf of', ja: '〜を代表して、〜の代わりに', line: 'On behalf of all the vegetables, I would like to say: please stop boiling us.', lineJa: '野菜一同を代表して申し上げます。私たちをゆでるのはやめてください。', style: 'CLAY STOP-MOTION' },
     { id: 'tw727', word: 'underlying', ja: '根本的な、背後にある', line: 'The underlying cause of the delay was simple. Nobody had started.', lineJa: '遅れの根本的な原因は単純だった。誰も始めていなかった。', style: 'MOSAIC' },
     { id: 'tw739', word: 'annul', ja: '無効にする、取り消す', line: 'My contract was annulled when I died. Nobody told me, so I kept coming in.', lineJa: '私の契約は死んだときに無効になった。誰も教えてくれなかったので、そのまま出勤していた。', style: 'FILM NOIR' },
@@ -155,7 +155,7 @@ function Combo() {
                         </div>
                     ) : (
                         <div style={{ marginTop: 14 }}>
-                            <div style={{ fontSize: 14, color: '#FFE9A6', marginBottom: 10 }}>本編では、この札があなたの鞄に入ります。使いながら覚える札です。</div>
+                            <div style={{ fontSize: 14, color: '#FFE9A6', marginBottom: 10 }}>本編では、この札があなたの鞄に入る。使いながら覚える札だ。</div>
                             <button onClick={() => { setRes(null); setI(x => x + 1); }} style={{ ...btn(true), flex: 'none', padding: '12px 40px' }}>次の札</button>
                         </div>
                     )}
@@ -176,7 +176,7 @@ function Combo() {
             {done && (
                 <div style={{ padding: '30px 0 8px', animation: 'wdl-rise .5s ease both' }}>
                     <div className="wdl-h" style={{ fontSize: 30, color: '#FFF6C8' }}>{threads} 本、糸になった。</div>
-                    <p style={{ fontSize: 15.5, lineHeight: 1.9, color: '#E8D9A8', margin: '12px 0 22px' }}>いまのが5枚。本編には990枚あります。<br />絵柄は1枚ずつ、全部ちがいます。</p>
+                    <p style={{ fontSize: 15.5, lineHeight: 1.9, color: '#E8D9A8', margin: '12px 0 22px' }}>いまのが5枚。本編には990枚ある。<br />絵柄は1枚ずつ、全部ちがう。</p>
                     <a href={PLAY} className="wdl-cta">残り {990 - threads} 枚を見にいく</a>
                     <div><button onClick={() => { setI(0); setRes(null); setThreads(0); setChain(0); }} style={{ marginTop: 16, border: 'none', background: 'transparent', color: '#BBA86A', textDecoration: 'underline', fontSize: 13, cursor: 'pointer' }}>もう一度やる</button></div>
                 </div>
@@ -247,7 +247,7 @@ export default function WordDuelLanding() {
                 <Rise style={{ textAlign: 'center', marginBottom: 34 }}>
                     <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>いま、ここで5枚だけ</div>
                     <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 44px)', marginTop: 8 }}>知ってる言葉は、一撃で消える。</h2>
-                    <p style={{ ...lead, color: '#D8CBA0' }}>札の英語を読んで、押すだけです。</p>
+                    <p style={{ ...lead, color: '#D8CBA0' }}>札の英語を読んで、押すだけ。</p>
                 </Rise>
                 <Rise><Combo /></Rise>
             </section>
@@ -257,16 +257,16 @@ export default function WordDuelLanding() {
                 <div style={wrap}>
                     <Rise style={{ textAlign: 'center' }}>
                         <div style={{ color: '#9A7A1E', fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>しくみ</div>
-                        <h2 className="wdl-h" style={{ fontSize: 'clamp(28px, 5vw, 50px)', marginTop: 8 }}>どうして、覚えられるのか。</h2>
-                        <p style={{ ...lead, maxWidth: 640, margin: '16px auto 0' }}>単語帳がつづかない理由は、だいたい2つです。<br />もう知っている言葉に時間を取られる。知らない言葉は、1回見て終わる。<br />このゲームは、その2つを逆にしました。</p>
+                        <h2 className="wdl-h" style={{ fontSize: 'clamp(28px, 5vw, 50px)', marginTop: 8 }}>どうして覚えられるのか。</h2>
+                        <p style={{ ...lead, maxWidth: 640, margin: '16px auto 0' }}>単語帳がつづかない理由は、だいたい2つ。<br />もう知っている言葉に時間を奪われ、知らない言葉は1回見て終わる。<br />このゲームは、その2つをひっくり返した。</p>
                     </Rise>
 
                     <div className="wdl-why">
-                        <Rise><img className="wdl-shot" src="/duel/lp/pc-know-0.webp" alt="相手の札に、知ってる・知らないを答える画面" loading="lazy" /></Rise>
+                        <Rise><img className="wdl-shot" src="/duel/lp/pc-know-0.webp" alt="相手の札に「知ってる・知らない」を答える画面" loading="lazy" /></Rise>
                         <Rise delay={0.1}>
                             <div className="wdl-num">1</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>知っている言葉には、1秒しか使わない。</h3>
-                            <p style={lead}>相手が札を出すたびに、「知ってる?」と聞かれます。知っていれば押すだけ。札は一撃で消えて、二度と出てきません。<br />残るのは、あなたが知らない言葉だけです。</p>
+                            <p style={lead}>相手が札を出すたびに「知ってる？」と聞かれる。知っていれば押すだけ。札は一撃で消えて、二度と出てこない。<br />残るのは、あなたが知らない言葉だけ。</p>
                         </Rise>
                     </div>
 
@@ -275,7 +275,7 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">2</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>知らない言葉は、自分の手札になる。</h3>
-                            <p style={lead}>あなたの鞄に入る20枚は、知らない言葉です。出す。殴る。やられる。札は出るたびに英語でしゃべります。<br />1回の対戦で、同じ言葉に何度も会います。眺めるのではなく、使います。</p>
+                            <p style={lead}>鞄に入る20枚は、知らない言葉だ。出す、殴る、やられる。札は出るたびに英語でしゃべる。<br />1回の対戦で、同じ言葉に何度も会う。眺めるのではなく、使う。</p>
                         </Rise>
                     </div>
 
@@ -288,7 +288,7 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">3</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>絵と台詞で、言葉に顔がつく。</h3>
-                            <p style={lead}>on behalf of は、「野菜一同を代表して申し上げます。私たちをゆでるのはやめてください」と言うニンジンです。<br />意味を思い出せなくても、「あの絵のやつ」で出てきます。</p>
+                            <p style={lead}>on behalf of は、「野菜一同を代表して申し上げます。私たちをゆでるのはやめてください」と言うニンジンだ。<br />意味を思い出せなくても、「あの絵のやつ」で出てくる。</p>
                         </Rise>
                     </div>
 
@@ -297,7 +297,7 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">4</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>最初の1分で、あなたの出発点が決まる。</h3>
-                            <p style={lead}>はじめに10枚だけ、知ってるか知らないかを答えます。それで鞄の中身が決まります。<br />400点の人にも900点の人にも、ちょうど知らない言葉が届きます。やさしすぎる札は、絵を見ながら10枚ずつ片づけられます。</p>
+                            <p style={lead}>はじめに10枚だけ、知ってるか知らないかを答える。それで鞄の中身が決まる。<br />400点の人にも900点の人にも、ちょうど知らない言葉が届く。やさしすぎる札は、絵を見ながら10枚ずつ片づけられる。</p>
                         </Rise>
                     </div>
 
@@ -306,7 +306,7 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">5</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>覚えたら試験。受かれば、糸が1本ふえる。</h3>
-                            <p style={lead}>覚えたと思った札を押すと、その場で4択の最終試験です。受かれば糸になり、鞄には次の知らない言葉が入ります。落ちたら、鞄に残ります。<br />ゴールは、あなたの地区の198語。全部が糸になると、物語は結末まで行きます。その先に、次の地区があります。</p>
+                            <p style={lead}>覚えたと思った札を押すと、その場で4択の最終試験。受かれば糸になり、鞄には次の知らない言葉が入る。落ちたら鞄に残る。<br />ゴールは、あなたの地区の198語。全部が糸になれば物語は結末まで進み、その先に次の地区が待つ。</p>
                         </Rise>
                     </div>
 
@@ -315,7 +315,7 @@ export default function WordDuelLanding() {
                         <Rise delay={0.1}>
                             <div className="wdl-num">6</div>
                             <h3 className="wdl-h" style={{ fontSize: 28 }}>忘れたころに、戻ってくる。</h3>
-                            <p style={lead}>糸にした言葉は、1日後、4日後、2週間後に「ゆるみ」ます。意味を当てれば締め直せて、次にゆるむまでの日がのびます。外すと糸はほどけて、鞄に戻ります。<br />覚えたつもりで終わらせない仕組みです。</p>
+                            <p style={lead}>糸にした言葉は、1日後、4日後、2週間後に「ゆるむ」。意味を当てれば締め直せて、次にゆるむまでの日数がのびる。外すと糸はほどけて鞄に戻る。<br />「覚えたつもり」で終わらせない仕組み。</p>
                         </Rise>
                     </div>
                 </div>
@@ -327,12 +327,12 @@ export default function WordDuelLanding() {
                     <Rise style={{ textAlign: 'center' }}>
                         <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>集める</div>
                         <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 46px)', marginTop: 8 }}>覚えた言葉が、絵になって残る。</h2>
-                        <p style={{ ...lead, color: '#D8CBA0' }}>札の絵が見られるのは、糸にした言葉だけです。</p>
+                        <p style={{ ...lead, color: '#D8CBA0' }}>札の絵が見られるのは、糸にした言葉だけ。</p>
                     </Rise>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 26, marginTop: 44 }}>
                         {[
-                            ['sp-zukan', '図鑑', '990枚の枠が、あなたの覚えた言葉で埋まっていきます。「あと3枚で、1段そろう」。'],
-                            ['sp-home', 'きょうの1枚', '毎日、1枚。きょうの札は、全員同じです。知っていれば、その場で糸になります。'],
+                            ['sp-zukan', '図鑑', '990枚の枠が、あなたの覚えた言葉で埋まっていく。「あと3枚で、1段そろう」。'],
+                            ['sp-home', 'きょうの1枚', '毎日1枚。きょうの札は全員同じ。知っていれば、その場で糸になる。'],
                             ['sp-clear', '地区クリア', '自分の地区を縫い終えたら、次の地区へ。5つの地区で、990本。'],
                         ].map(([img, h, p], k) => (
                             <Rise key={img} delay={k * 0.12}>
@@ -355,7 +355,7 @@ export default function WordDuelLanding() {
                     <Rise style={{ textAlign: 'center' }}>
                         <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>物語 ・ 全14話と、その後</div>
                         <p className="wdl-h" style={{ fontSize: 'clamp(22px, 3.8vw, 38px)', marginTop: 18, lineHeight: 1.9 }}>「まとまりがない。これでは読者に伝わらない。」<br />編集長は、原稿に一本の線を引いた。<br />その瞬間、ひとつの世界が消えた。</p>
-                        <p style={{ ...lead, color: '#E8D9A8', maxWidth: 640, margin: '24px auto 0' }}>画風のちがう世界が、ホチキスで留められた街。あなたはそこの新人の運び屋です。<br />言葉を1つ覚えるたびに、糸が1本ふえる。糸で縫った所は、もう消されません。</p>
+                        <p style={{ ...lead, color: '#E8D9A8', maxWidth: 640, margin: '24px auto 0' }}>画風のちがう世界が、ホチキスで留められた街。あなたはそこの新人の運び屋だ。<br />言葉を1つ覚えるたびに、糸が1本ふえる。糸で縫った所は、もう消されない。</p>
                     </Rise>
                     <Rise style={{ marginTop: 48 }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
@@ -367,7 +367,7 @@ export default function WordDuelLanding() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                             {CAST.map((c, k) => <div key={c} style={{ width: 'clamp(70px, 13vw, 104px)', aspectRatio: '3 / 4', borderRadius: 10, border: `2px solid ${GOLD}`, backgroundImage: `url(/duel/story/${c}.webp)`, backgroundSize: 'cover', backgroundPosition: '50% 12%', boxShadow: '0 10px 24px rgba(0,0,0,.6)', transform: `rotate(${((k * 5) % 7) - 3}deg)` }} />)}
                         </div>
-                        <p style={{ ...lead, color: '#D8CBA0' }}>相手は毎回ちがいます。白黒映画の探偵。プリンターを食べたドラゴン。契約が切れたのに出勤している幽霊。</p>
+                        <p style={{ ...lead, color: '#D8CBA0' }}>相手は毎回ちがう。白黒映画の探偵、プリンターを食べたドラゴン、契約が切れたのに出勤している幽霊。</p>
                     </Rise>
                 </div>
             </section>
@@ -376,13 +376,13 @@ export default function WordDuelLanding() {
             <section style={{ background: PAPER, color: INK, padding: '90px 0' }}>
                 <div style={wrap}>
                     <Rise style={{ textAlign: 'center' }}>
-                        <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 44px)' }}>はじめの5分で、ここまで進みます。</h2>
+                        <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 44px)' }}>はじめの5分で、ここまで進める。</h2>
                     </Rise>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 26, marginTop: 44 }}>
                         {[
-                            ['sp-bag-a', '1分', '10枚に答える', '知ってるか、知らないか。それだけで、あなたの鞄ができます。'],
-                            ['sp-practice-a', '1分', '練習を1回', '光っている所を押すだけ。街の住人が、横からうるさく教えてくれます。'],
-                            ['sp-slash-a', '3分', '第1話、最初の依頼', '相手はドラゴン。知っている言葉は一撃。知らない言葉とは、戦いながら仲よくなります。'],
+                            ['sp-bag-a', '1分', '10枚に答える', '知ってるか、知らないか。それだけで、あなたの鞄が決まる。'],
+                            ['sp-practice-a', '1分', '練習を1回', '光っている所を押すだけ。街の住人が、横からうるさく教えてくれる。'],
+                            ['sp-slash-a', '3分', '第1話、最初の依頼', '相手はドラゴン。知っている言葉は一撃。知らない言葉とは、戦いながら仲よくなろう。'],
                         ].map(([img, t, h, p], k) => (
                             <Rise key={img} delay={k * 0.12}>
                                 <div style={{ textAlign: 'center' }}>
@@ -397,13 +397,13 @@ export default function WordDuelLanding() {
 
                     <Rise style={{ maxWidth: 720, margin: '80px auto 0' }}>
                         <h2 className="wdl-h" style={{ fontSize: 26, textAlign: 'center', marginBottom: 14 }}>よくある質問</h2>
-                        <details><summary>お金はかかりますか。</summary><p>いまは全部、無料です。登録もいりません。</p></details>
-                        <details><summary>TOEIC何点くらいの人向けですか。</summary><p>何点でも遊べます。990語は、やさしい言葉から900点台の言葉まで、5つの地区(198語ずつ)に分かれています。最初の10枚であなたの地区が決まり、まずはその198語がゴールです。物語は全員同じで、自分の地区を縫い終えると結末まで行きます。その先は、次の地区へ。5つ全部で990語です。</p></details>
-                        <details><summary>スマホで遊べますか。</summary><p>遊べます。アプリを入れる必要はありません。ブラウザで開くだけです。</p></details>
-                        <details><summary>記録はどこに残りますか。</summary><p>あなたの端末の中にだけ残ります。メールアドレスも名前も聞きません。そのかわり、端末を変えると記録は引き継げません。</p></details>
-                        <details><summary>音は出ますか。</summary><p>出ます。札は出るたびに英語でしゃべります。右上のボタンで消せます。</p></details>
-                        <details><summary>覚えた言葉を、忘れませんか。</summary><p>忘れます。なので、糸にした言葉は日をおいて戻ってきます(1日後、4日後、2週間後、1か月半後)。意味を当てれば残り、外せばもう一度、鞄に戻ります。</p></details>
-                        <details><summary>これだけでTOEICの点は上がりますか。</summary><p>このゲームで身につくのは単語です。リスニングや長文を解く練習は入っていません。単語で止まっている人には効きます。</p></details>
+                        <details><summary>お金はかかりますか。</summary><p>いまは全部無料。登録もいらない。</p></details>
+                        <details><summary>TOEIC何点くらい向け？</summary><p>何点でも遊べます。990語は、やさしい言葉から900点台の言葉まで、5つの地区(198語ずつ)に分かれています。最初の10枚であなたの地区が決まり、まずはその198語がゴールです。物語は全員同じで、自分の地区を縫い終えると結末まで行きます。その先は、次の地区へ。5つ全部で990語です。</p></details>
+                        <details><summary>スマホで遊べますか。</summary><p>遊べる。アプリは不要で、ブラウザで開くだけ。</p></details>
+                        <details><summary>記録はどこに保存される？</summary><p>あなたの端末の中にだけ残る。メールも名前も聞かない。そのかわり、端末を変えると記録は引き継げない。</p></details>
+                        <details><summary>音は出る？</summary><p>出る。札は出るたびに英語でしゃべる。右上のボタンで消せる。</p></details>
+                        <details><summary>覚えた言葉は忘れない？</summary><p>忘れます。なので、糸にした言葉は日をおいて戻ってきます(1日後、4日後、2週間後、1か月半後)。意味を当てれば残り、外せばもう一度、鞄に戻ります。</p></details>
+                        <details><summary>これだけでTOEICの点は上がる？</summary><p>このゲームで身につくのは単語だ。リスニングや長文の練習は入っていない。単語で止まっている人には効く。</p></details>
                     </Rise>
                 </div>
             </section>
@@ -413,8 +413,8 @@ export default function WordDuelLanding() {
                 <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url(/duel/lp/pc-title.webp)', backgroundSize: 'cover', backgroundPosition: '50% 50%', filter: 'blur(2px)', transform: 'scale(1.05)' }} />
                 <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 50%, rgba(8,6,10,.62), rgba(8,6,10,.95) 80%)' }} />
                 <Rise style={{ position: 'relative' }}>
-                    <h2 className="wdl-h" style={{ fontSize: 'clamp(28px, 5.4vw, 54px)' }}>鞄は、まだ空です。</h2>
-                    <p style={{ ...lead, color: '#E8D9A8' }}>最初の10枚は、1分で終わります。</p>
+                    <h2 className="wdl-h" style={{ fontSize: 'clamp(28px, 5.4vw, 54px)' }}>鞄は、まだ空だ。</h2>
+                    <p style={{ ...lead, color: '#E8D9A8' }}>最初の10枚は、1分で終わる。</p>
                     <div style={{ marginTop: 30 }}><a href={PLAY} className="wdl-cta">無料ではじめる</a></div>
                     <div style={{ marginTop: 14, fontSize: 13.5, color: '#D8CBA0' }}>登録なし ・ インストールなし</div>
                 </Rise>
