@@ -971,6 +971,14 @@ function goalOf(pool: CardSpec[], prog: Progress): { g: number; G: number; ch: n
 const storyThreads = (g: number, G: number) => G <= 1 ? 990 : g >= G - 1 ? 989 + (g - (G - 1)) : Math.floor((g * 989) / (G - 1));
 /** 物語の中の「990」のうち、自分のゴールの数として言っている行。地区の数に置きかえて見せる */
 const GOAL_LINES: Record<string, number[]> = { ep5: [12], ep8: [10], 'ep14-after': [2] };
+/** 次に始まる話と、そこまであと何語か(自分の地区の言葉で数える)。left = 0 なら、次の依頼で始まる。もう話が残っていなければ null */
+function nextEpisode(g: number, G: number): { title: string; left: number } | null {
+    const seen = new Set(load<string[]>(STORY_SEEN_KEY, []));
+    const sc = STORY_SCENES.find(x => x.when === 'before' && !seen.has(x.id));
+    if (!sc) return null;
+    const need = sc.floor >= 989 ? G - 1 : Math.ceil((sc.floor * (G - 1)) / 989);
+    return { title: sc.title[0], left: Math.max(0, need - g) };
+}
 /** 続きの場面(まだ見ていなければ)。k = 縫い終えた地区の数 */
 function extScene(k: number, ph: 'start' | 'mid' | 'end'): StoryData | null {
     const id = `ext${k}-${ph}`;
@@ -1600,6 +1608,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [mounted, setMounted] = useState(false);   // 画面全体を覆う部品は body に出すので、ブラウザで開いてから描く
     useEffect(() => setMounted(true), []);
     const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'zukan'>('home');
+    const knowTurn = useRef({ turn: -1, n: 0 });   // 相手のこの番に、「知ってる」で倒した数(最初の2回は、相手がその場で出し直す)
     const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec } | null>(null);   // 覚醒の1問を出している札
     const [townDaily, setTownDaily] = useState(false);              // 街の印刷室で「きょうの1枚」を開いている
     const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
@@ -1961,6 +1970,22 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     const f = next.sides[1].field;
                     const k = f.findIndex(u => u.card.id === spec.id);
                     if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
+                    // かわりの言葉を、相手に1枚返す(同じ強さの枠に、まだ糸になっていない・この対戦でまだ出ていない言葉)
+                    {
+                        const rs = next.sides[1], inPlay = new Set<string>([...next.sides[0].deck, ...next.sides[0].hand, ...next.sides[0].field.map(u => u.card), ...rs.deck, ...rs.hand, ...rs.field.map(u => u.card), ...rs.grave, ...next.sides[0].grave].map(c => c.id));
+                        const cand = (poolRef.current || []).filter(c => c.id !== spec.id && !inPlay.has(c.id) && !seen.current.has(c.id) && !owned(prog, c.id));
+                        const near = cand.filter(c => c.band === spec.band);
+                        const from = near.length ? near : cand;
+                        if (from.length) {
+                            const nw = from[Math.floor(Math.random() * from.length)];
+                            const card: CardSpec = { ...nw, cost: spec.cost, atk: spec.atk, hp: spec.hp, ability: spec.ability };
+                            if (knowTurn.current.turn !== next.turn) knowTurn.current = { turn: next.turn, n: 0 };
+                            knowTurn.current.n += 1;
+                            if (knowTurn.current.n <= 2 && rs.hand.length < 8) { rs.hand.push(card); rs.energy = Math.min(rs.energyMax, rs.energy + spec.cost); }
+                            else rs.deck.push(card);
+                            preArt([card]);
+                        }
+                    }
                     updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
                     sfx('strike'); sfx('win');
                     chainRef.current += 1; knowsRef.current += 1; if (pack) missionAdd(pack.id, 'know');
@@ -2962,6 +2987,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                         <span style={{ marginLeft: 'auto', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 22, color: '#fff' }}>{gl.g} <span style={{ fontSize: 13, color: '#F6C85F' }}>/ {gl.G}</span></span>
                                     </div>
                                     <div style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.16)', overflow: 'hidden', marginTop: 6 }}><div style={{ width: `${(gl.g / gl.G) * 100}%`, height: '100%', background: 'linear-gradient(90deg, #F6C85F, #FFF6C8)' }} /></div>
+                                    {(() => { const ne = nextEpisode(gl.g, gl.G); return ne ? <div data-town-next style={{ fontSize: 13, fontWeight: 800, color: '#F6C85F', marginTop: 5 }}>{ne.left > 0 ? J(`あと ${ne.left} 語で、次の話「${ne.title.replace(/^第\d+話　/, '')}」`, `${ne.left} more words to the next episode`) : J(`次の依頼で、「${ne.title.replace(/^第\d+話　/, '')}」が始まる`, 'The next episode starts with your next job')}</div> : null; })()}
                                     <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>{J(`ぜんぶで ${allN} / ${pool.length} 語。${record.win} 勝 ${record.lose} 敗。`, `${allN} / ${pool.length} in total. ${record.win} wins, ${record.lose} losses.`)}</div>
                                 </div>
                             </div>
@@ -3588,6 +3614,18 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             {tile(b.tTurns, g.turn, '', 1.65)}
                             {tile(pack && win && streakOf(pack.id).cur >= 2 ? (lang === 'ja' ? `${streakOf(pack.id).cur} 連勝中` : `${streakOf(pack.id).cur}-WIN STREAK`) : b.tRecord, record.win, ` ${b.win} · ${record.lose} ${b.lose}`, 1.8)}
                         </div>
+                        {pack && pool && !DEEP && !tutor && (() => {
+                            const gl = goalOf(pool, prog), ne = nextEpisode(gl.g, gl.G), leftAll = gl.G - gl.g;
+                            return (
+                                <div data-next-goal style={{ position: 'relative', marginTop: 16, width: 'min(92%, 460px)', padding: '10px 14px', borderRadius: 12, border: `1px solid ${tone.b}`, background: 'rgba(0,0,0,0.35)', textAlign: 'center', animation: 'duel-fadeup .6s ease-out 2s both' }}>
+                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                                        <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 20, color: '#fff' }}>{gl.g} <span style={{ fontSize: 13, color: tone.b }}>/ {gl.G}</span></span>
+                                        <span style={{ fontSize: 13.5, fontWeight: 800, color: '#FFF6C8' }}>{ne ? (ne.left > 0 ? (lang === 'ja' ? `あと ${ne.left} 語で「${ne.title.replace(/^第\d+話　/, '')}」` : `${ne.left} more to the next episode`) : (lang === 'ja' ? `次の依頼で「${ne.title.replace(/^第\d+話　/, '')}」が始まる` : 'The next episode starts with your next job')) : (lang === 'ja' ? `この地区は、あと ${leftAll} 語` : `${leftAll} words left in this district`)}</span>
+                                    </div>
+                                    <div style={{ height: 7, borderRadius: 4, background: 'rgba(255,255,255,0.16)', overflow: 'hidden', marginTop: 6 }}><div style={{ width: `${(gl.g / gl.G) * 100}%`, height: '100%', background: 'linear-gradient(90deg, #F6C85F, #FFF6C8)' }} /></div>
+                                </div>
+                            );
+                        })()}
 
                         <div style={{ position: 'relative', marginTop: 26, display: 'flex', gap: 12, alignItems: 'center', animation: 'duel-fadeup .6s ease-out 2.2s both' }}>
                             {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}</span> : (
