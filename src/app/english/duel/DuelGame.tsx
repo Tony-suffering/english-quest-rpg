@@ -17,6 +17,7 @@ import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
+import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
@@ -1319,7 +1320,8 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
 function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog: Progress; onKnow: (c: CardSpec) => void; onDont: (c: CardSpec) => void; onClose: () => void }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const pick = () => pool.filter(c => !prog.words[c.id] && !owned(prog, c.id) && !prog.deck.includes(c.id)).map(c => ({ c, k: BANDS.indexOf(c.band || 500) * 10 + Math.random() * 6 })).sort((a, b) => a.k - b.k).slice(0, 10).map(x => x.c);
-    const [cards, setCards] = useState<CardSpec[]>(pick);
+    const [cards, setCards] = useState<CardSpec[]>(() => pick().sort((a, b) => (a.band || 500) - (b.band || 500)));   // いちばん上の札を、最後に
+    const [packOn, setPackOn] = useState(true);   // パックを開けている途中
     useEffect(() => { preArt(cards); }, [cards]);   // 10枚の絵を、先に読んでおく
     const [i, setI] = useState(0);
     const [combo, setCombo] = useState(0);
@@ -1327,23 +1329,25 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
     const [hit, setHit] = useState<null | boolean>(null);
     const [got, setGot] = useState(0);
     const cur = cards[i];
-    useEffect(() => { if (cur) speakWord(cur, 150); }, [cur]);
+    useEffect(() => { if (cur && !packOn) speakWord(cur, 350); }, [cur, packOn]);
     const answer = (ok: boolean) => {
         if (hit !== null || !cur) return;
         setHit(ok);
         if (ok) { onKnow(cur); setGot(g => g + 1); setCombo(c => { const n = c + 1; setBest(b => Math.max(b, n)); return n; }); playSfx('strike'); } else { onDont(cur); setCombo(0); playSfx('select'); }
-        window.setTimeout(() => { setHit(null); setI(i + 1); }, ok ? 520 : 1500);
+        window.setTimeout(() => { setHit(null); setI(i + 1); }, ok ? 720 : 1500);
     };
-    const again = () => { setCards(pick()); setI(0); setCombo(0); setHit(null); };
+    const again = () => { setCards(pick().sort((a, b) => (a.band || 500) - (b.band || 500))); setI(0); setCombo(0); setHit(null); setGot(0); setPackOn(true); };
+    const ch = Math.round(Math.min(250, window.innerHeight * 0.4 * CW / CH) * CH / CW);
     const cw = Math.round(Math.min(250, window.innerHeight * 0.4 * CW / CH));
     return (
-        <div data-combo style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'radial-gradient(ellipse at 50% 0%, rgba(140,30,50,0.55), rgba(8,6,2,1) 62%), #0A0608', overflowY: 'auto', color: '#fff' }}>
+        <div data-combo style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'radial-gradient(ellipse at 50% 0%, rgba(140,30,50,0.55), rgba(8,6,2,1) 62%), #0A0608', overflowY: 'auto', overflowX: 'hidden', color: '#fff' }}>
+            {packOn && cards.length > 0 && <PackOpen count={cards.length} tier={Math.max(...cards.map(c => BANDS.indexOf(c.band || 500)))} back={pic('card-back')} label={`TOEIC ${cards[0].band || 500}〜${cards[cards.length - 1].band || 500}`} lang={LANG} sfx={n => playSfx(n as Parameters<typeof playSfx>[0])} onOpen={() => setPackOn(false)} />}
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '14px 16px 40px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('10連コンボ', 'Ten-Card Combo')}</div>
                     <button onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid #D4AF37', background: 'transparent', color: '#FFF2A8', fontWeight: 800, fontSize: 12, borderRadius: 8, padding: '5px 12px', cursor: 'pointer' }}>{J('やめる', 'Quit')}</button>
                 </div>
-                {cur ? (
+                {packOn && cards.length > 0 ? null : cur ? (
                     <>
                         <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginTop: 10 }}>
                             {cards.map((_, k) => <span key={k} style={{ width: 22, height: 6, borderRadius: 3, background: k < i ? '#F6C85F' : k === i ? '#10B981' : 'rgba(255,255,255,0.16)' }} />)}
@@ -1351,8 +1355,9 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
                         <div style={{ height: 46, marginTop: 6 }}>
                             {combo >= 2 && <div key={combo} style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 34, lineHeight: 1, color: '#FFF6C8', textShadow: '0 0 20px rgba(246,200,95,0.9), 0 3px 0 #5B0F1F', animation: 'duel-crest .35s cubic-bezier(.2,1.6,.4,1) both' }}>{combo} <span style={{ fontSize: 16, letterSpacing: 4 }}>COMBO</span></div>}
                         </div>
-                        <div key={cur.id} style={{ display: 'block', width: cw, height: Math.round(cw * CH / CW), margin: '0 auto', lineHeight: 0, animation: hit === true ? 'duel-combo-out .5s ease-in forwards' : 'duel-win .22s ease-out both', filter: hit === true ? 'drop-shadow(0 0 30px rgba(246,200,95,1))' : undefined }}>
-                            <Card spec={{ ...cur, ja: hit === false ? cur.ja : '？？？' }} w={cw} noCost />
+                        <div key={cur.id} data-combo-card style={{ position: 'relative', display: 'block', width: cw, height: ch, margin: '0 auto', lineHeight: 0, animation: 'dxf-flip .5s cubic-bezier(.2,.9,.3,1.1) both' }}>
+                            <Reveal tier={BANDS.indexOf(cur.band || 500)} w={cw} h={ch} />
+                            <Cut on={hit === true} label={J('一撃', 'ONE HIT')}><Card spec={{ ...cur, ja: hit === false ? cur.ja : '？？？' }} w={cw} noCost /></Cut>
                         </div>
                         <div style={{ marginTop: 10, minHeight: 62, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
                             {cur.text}
@@ -1377,7 +1382,7 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
                         )}
                         <div style={{ marginTop: 6, fontSize: 16, lineHeight: 1.8, color: '#FFFDF2' }}>{cards.length ? J(`最高 ${best} コンボ。知らなかった ${cards.length - got} 語は、鞄の候補に入った。`, `Best combo ${best}. The ${cards.length - got} you did not know are waiting for your bag.`) : J('まだ見ていない札は、もう残っていない。', 'There are no unseen cards left.')}</div>
                         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 24 }}>
-                            {cards.length > 0 && <button data-act="combo-again" onClick={again} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 17, borderRadius: 12, padding: '13px 28px', cursor: 'pointer' }}>{J('もう10連', 'Ten more')}</button>}
+                            {cards.length > 0 && <button data-act="combo-again" onClick={again} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 17, borderRadius: 12, padding: '13px 28px', cursor: 'pointer' }}>{J('もう1パック', 'Another pack')}</button>}
                             <button data-act="combo-close" onClick={onClose} style={{ border: '1px solid #D4AF37', background: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 900, fontSize: 16, borderRadius: 12, padding: '13px 24px', cursor: 'pointer' }}>{J('終わる', 'Done')}</button>
                         </div>
                     </div>
@@ -1405,6 +1410,7 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
     const [i, setI] = useState(0);
     const [ans, setAns] = useState<boolean[]>([]);
     const [shown, setShown] = useState<null | boolean>(null);   // 答えたあと、意味を見せているあいだ
+    const [packOn, setPackOn] = useState(true);   // 最初の10枚のパックを開けている途中
     const cur = cards[i];
     const finish = (a: boolean[]) => {
         const known = cards.filter((_, k) => a[k] === true).map(c => c.id), unknown = cards.filter((_, k) => a[k] === false).map(c => c.id);
@@ -1412,7 +1418,7 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
         const lv = firstMiss < 0 ? BANDS.length - 1 : BANDS.indexOf(cards[firstMiss].band || 500);   // 最初に知らない言葉が出た帯が、出発点
         onDone(known, unknown, Math.max(0, lv));
     };
-    useEffect(() => { if (cur) speakWord(cur, 200); }, [cur]);
+    useEffect(() => { if (cur && !packOn) speakWord(cur, 350); }, [cur, packOn]);
     useEffect(() => { if (!cards.length) onDone([], [], 0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cards.length]);
     if (!cur) return null;
     const answer = (ok: boolean) => {
@@ -1426,8 +1432,9 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
         }, ok ? 600 : 1500);
     };
     const cw = Math.round(Math.min(230, window.innerHeight * 0.36 * CW / CH));
+    if (packOn) return <PackOpen count={cards.length} tier={4} back={pic('card-back')} label={LANG === 'ja' ? '最初の10枚' : 'FIRST TEN'} heading={['最初のパックを、開ける', 'Open your first pack']} lang={LANG} sfx={n => playSfx(n as Parameters<typeof playSfx>[0])} onOpen={() => setPackOn(false)} />;
     return (
-        <div data-sorter style={{ position: 'absolute', inset: 0, zIndex: 90, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.5), rgba(8,6,2,0.97) 62%)', overflowY: 'auto', color: '#fff' }}>
+        <div data-sorter style={{ position: 'absolute', inset: 0, zIndex: 90, background: 'radial-gradient(ellipse at 50% 0%, rgba(120,90,20,0.5), rgba(8,6,2,0.97) 62%)', overflowY: 'auto', overflowX: 'hidden', color: '#fff' }}>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '16px 16px 40px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('空の鞄', 'The Empty Bag')}</div>
@@ -1437,7 +1444,8 @@ function Sorter({ pool, prog, onDone, onClose }: { pool: CardSpec[]; prog: Progr
                     {cards.map((_, k) => <span key={k} style={{ width: 22, height: 6, borderRadius: 3, background: k < ans.length ? (ans[k] ? '#F6C85F' : 'rgba(255,255,255,0.55)') : k === i ? '#10B981' : 'rgba(255,255,255,0.16)' }} />)}
                 </div>
                 <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 800, letterSpacing: 2, color: 'rgba(255,255,255,0.75)' }}>{i + 1} / {cards.length}</div>
-                <div key={cur.id} style={{ display: 'block', width: cw, height: Math.round(cw * CH / CW), margin: '14px auto 0', lineHeight: 0, animation: 'duel-win .25s ease-out both', filter: shown === true ? 'drop-shadow(0 0 22px rgba(246,200,95,0.95))' : undefined }}>
+                <div key={cur.id} data-sort-card style={{ position: 'relative', display: 'block', width: cw, height: Math.round(cw * CH / CW), margin: '14px auto 0', lineHeight: 0, animation: 'dxf-flip .5s cubic-bezier(.2,.9,.3,1.1) both' }}>
+                    <Reveal tier={BANDS.indexOf(cur.band || 500)} w={cw} h={Math.round(cw * CH / CW)} />
                     <Card spec={{ ...cur, ja: shown === null ? '？？？' : cur.ja }} w={cw} noCost />
                 </div>
                 <div style={{ marginTop: 12, minHeight: 66, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 16, lineHeight: 1.5, color: '#FFFDF2' }}>
