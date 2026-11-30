@@ -19,7 +19,7 @@ import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の�
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
 import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Town, type TownSpot } from './DuelTown';
-import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf } from './DuelAwaken';
+import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
@@ -1609,7 +1609,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     useEffect(() => setMounted(true), []);
     const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'zukan'>('home');
     const knowTurn = useRef({ turn: -1, n: 0 });   // 相手のこの番に、「知ってる」で倒した数(最初の2回は、相手がその場で出し直す)
-    const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec } | null>(null);   // 覚醒の1問を出している札
+    const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec; cloze: Cloze | null } | null>(null);   // 覚醒の1問を出している札
     const [townDaily, setTownDaily] = useState(false);              // 街の印刷室で「きょうの1枚」を開いている
     const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
     const fraySkip = useRef(false);                                // ほつれ直しを終えた直後の対戦では、もう一度出さない
@@ -2438,7 +2438,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const g = gameRef.current, u = g?.sides[0].field.find(x => x.uid === uid);
         if (!g || !u || busy.current || g.active !== 0 || !canEvolve(g, u) || !u.card.word) return;
         setSel(null);
-        setAwakenQ({ uid, spec: u.card });
+        setAwakenQ({ uid, spec: u.card, cloze: Math.random() < 0.5 ? clozeOf(u.card, poolRef.current || []) : null });   // 2回に1回は、英文の空所に入る語を選ぶ形
         sfx('select');
     };
     const onAwaken = (ok: boolean) => {
@@ -3797,7 +3797,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     </div>
                 );
             })()}
-            {awakenQ && pool && <Awaken card={awakenQ.spec} choices={choicesFor(awakenQ.spec, pool)} art={artFor(awakenQ.spec)} lang={lang} sfx={n => sfx(n as Parameters<typeof sfx>[0])} onDone={onAwaken} />}
+            {awakenQ && pool && <Awaken card={awakenQ.spec} cloze={awakenQ.cloze} choices={choicesFor(awakenQ.spec, pool)} art={artFor(awakenQ.spec)} lang={lang} sfx={n => sfx(n as Parameters<typeof sfx>[0])} onDone={onAwaken} />}
             {/* 一撃: 知っている言葉を、金の線で斬る。続けて当てると数が上がる */}
             {slash && (
                 <div key={slash.k} data-act="slash" style={{ position: 'absolute', inset: 0, zIndex: 80, pointerEvents: 'none', overflow: 'hidden' }}>

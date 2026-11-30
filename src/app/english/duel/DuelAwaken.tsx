@@ -83,11 +83,29 @@ const AW_CSS = `
 @keyframes daw-up { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
 `;
 const LIMIT = 12;   // 秒
-export function Awaken({ card, choices, art, lang, onDone, sfx }: { card: ACard; choices: string[]; art?: string; lang: Lang; onDone: (ok: boolean) => void; sfx?: (n: string) => void }) {
+/** 空所の1問(TOEIC の Part 5 と同じ形)。札の英文の中の、その語の所を空所にして、同じ品詞の語から選ばせる。
+ *  英文の中でその語が形を変えている(annulled など)札では作らない(選択肢の形がそろわず、形だけで当たってしまう) */
+export type Cloze = { before: string; after: string; answer: string; choices: string[] };
+export function clozeOf(card: ACard & { element?: string; band?: number }, pool: (ACard & { element?: string; band?: number })[]): Cloze | null {
+    const wd = card.word;
+    if (!wd || !card.text) return null;
+    const esc = wd.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = card.text.match(new RegExp(`(^|[^A-Za-z])(${esc})(?![A-Za-z])`, 'i'));
+    if (!m || m.index === undefined) return null;
+    const at = m.index + m[1].length;
+    const cand = pool.filter(c => c.word && c.id !== card.id && c.word.toLowerCase() !== wd.toLowerCase() && c.word.includes(' ') === wd.includes(' '))
+        .map(c => ({ w: c.word as string, k: (c.element === card.element ? 0 : 6) + Math.abs((c.band || 500) - (card.band || 500)) / 100 + Math.random() * 1.6 })).sort((a, b) => a.k - b.k);
+    const others = [...new Set(cand.map(c => c.w))].slice(0, 3);
+    if (others.length < 3) return null;
+    const cap = /^[A-Z]/.test(card.text.slice(at, at + 1)) ? (x: string) => x[0].toUpperCase() + x.slice(1) : (x: string) => x;
+    return { before: card.text.slice(0, at), after: card.text.slice(at + wd.length), answer: cap(wd), choices: [...others.map(cap), cap(wd)].sort(() => Math.random() - 0.5) };
+}
+export function Awaken({ card, choices, art, lang, onDone, sfx, cloze }: { card: ACard; choices: string[]; art?: string; lang: Lang; onDone: (ok: boolean) => void; sfx?: (n: string) => void; cloze?: Cloze | null }) {
     const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
     const [pick, setPick] = useState<string | null>(null);
     const [res, setRes] = useState<null | boolean>(null);
-    const opts = useMemo(() => choices, [card.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const opts = useMemo(() => cloze ? cloze.choices : choices, [card.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const right = cloze ? cloze.answer : card.ja;
     const fin = useRef(false);
     const timers = useRef<number[]>([]);
     const settle = (ok: boolean, x: string | null) => {
@@ -102,13 +120,13 @@ export function Awaken({ card, choices, art, lang, onDone, sfx }: { card: ACard;
             <style>{AW_CSS}</style>
             <div style={{ width: '100%', maxWidth: 520, textAlign: 'center', animation: 'daw-in .3s ease both' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 8, background: 'linear-gradient(180deg, #FFF6C8, #F6C85F 50%, #B8941E)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 0 14px rgba(246,200,95,0.7))' }}>{J('覚醒', 'AWAKEN')}</div>
-                <div style={{ fontSize: 13.5, color: '#E8D9A8', marginTop: 2 }}>{J('意味を当てれば +2 / +2。出したばかりでも、相手の札を殴れる。', 'Name the meaning for +2 / +2 and an immediate strike.')}</div>
+                <div style={{ fontSize: 13.5, color: '#E8D9A8', marginTop: 2 }}>{cloze ? J('空所に入る語を当てれば +2 / +2。出したばかりでも、相手の札を殴れる。', 'Fill the blank for +2 / +2 and an immediate strike.') : J('意味を当てれば +2 / +2。出したばかりでも、相手の札を殴れる。', 'Name the meaning for +2 / +2 and an immediate strike.')}</div>
                 <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.16)', overflow: 'hidden', margin: '10px auto 12px', maxWidth: 360 }}>
                     <div style={{ height: '100%', background: 'linear-gradient(90deg, #F6C85F, #FFF6C8)', transformOrigin: '0 50%', animation: res === null ? `daw-time ${LIMIT}s linear forwards` : undefined, transform: res === null ? undefined : 'scaleX(0)' }} />
                 </div>
                 <div style={{ position: 'relative', width: cw, height: Math.round(cw * 1.39), margin: '0 auto', borderRadius: 12, border: '3px solid #F6C85F', background: art ? `#1B1408 center 30% / cover no-repeat url(${art})` : 'linear-gradient(160deg, #2A2110, #120E07)', boxShadow: '0 14px 34px rgba(0,0,0,0.7), 0 0 30px rgba(246,200,95,0.45)', animation: res === false ? 'daw-shake .5s ease' : undefined }}>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '24px 6px 8px', borderRadius: '0 0 9px 9px', background: 'linear-gradient(180deg, transparent, rgba(8,6,3,0.95) 55%)' }}>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, color: '#FFF6C8' }}>{card.word}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, color: '#FFF6C8' }}>{cloze && res === null ? '？？？' : card.word}</div>
                     </div>
                     {res === true && (
                         <>
@@ -117,10 +135,14 @@ export function Awaken({ card, choices, art, lang, onDone, sfx }: { card: ACard;
                         </>
                     )}
                 </div>
-                <div style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 15, lineHeight: 1.55, margin: '10px auto 12px', maxWidth: 440, color: '#FFFDF2' }}>{card.text}</div>
+                <div data-awaken-line style={{ fontFamily: serif, fontStyle: 'italic', fontSize: cloze ? 17 : 15, lineHeight: 1.6, margin: '10px auto 12px', maxWidth: 460, color: '#FFFDF2' }}>
+                    {cloze && res === null
+                        ? <>{cloze.before}<span style={{ display: 'inline-block', minWidth: 74, borderBottom: '2px solid #F6C85F', margin: '0 4px', color: '#F6C85F', fontStyle: 'normal', fontWeight: 900 }}>&nbsp;</span>{cloze.after}</>
+                        : cloze ? <>{cloze.before}<b style={{ color: '#F6C85F', fontStyle: 'normal' }}>{cloze.answer}</b>{cloze.after}</> : card.text}
+                </div>
                 {res === null && (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-                        {opts.map(x => <button key={x} data-awaken-choice={x === card.ja ? 'right' : 'wrong'} onClick={() => settle(x === card.ja, x)} style={{ border: '1.5px solid rgba(255,255,255,0.55)', background: 'rgba(30,24,14,0.9)', color: '#FFF8E2', fontWeight: 900, fontSize: 15, lineHeight: 1.4, borderRadius: 12, padding: '13px 8px', cursor: 'pointer' }}>{x}</button>)}
+                        {opts.map(x => <button key={x} data-awaken-choice={x === right ? 'right' : 'wrong'} onClick={() => settle(x === right, x)} style={{ border: '1.5px solid rgba(255,255,255,0.55)', background: 'rgba(30,24,14,0.9)', color: '#FFF8E2', fontWeight: 900, fontSize: 15, lineHeight: 1.4, borderRadius: 12, padding: '13px 8px', cursor: 'pointer' }}>{x}</button>)}
                     </div>
                 )}
                 {res === true && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 44, color: '#FFF6C8', textShadow: '0 4px 0 #5B0F1F, 0 0 34px rgba(246,200,95,0.95)', animation: 'daw-word 1.2s cubic-bezier(.2,.8,.2,1) both' }}>+2 / +2</div>}
