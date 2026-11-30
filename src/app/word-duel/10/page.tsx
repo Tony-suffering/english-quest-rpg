@@ -41,7 +41,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
     const vs = vsOf(sp.v);
     const title = vs ? `友だちは10問中${vs.s}問、${vs.t}秒。超えられる？ | WORD DUEL` : 'きょうの10問 | WORD DUEL';
     const description = 'きょうは全員、同じ10問。英単語の意味を選ぶだけ、1分で終わる。登録なし・無料。';
-    const img = `${SITE}/duel/lp/og.jpg`;
+    const img = `${SITE}/word-duel/10/og?d=${dayOf(sp.d)}${vs ? `&v=${vs.s}-${vs.t}` : ''}`;   // 点と時間が入った絵
     return { title, description, openGraph: { title, description, images: [{ url: img, width: 1200, height: 630 }] }, twitter: { card: 'summary_large_image', title, description, images: [img] } };
 }
 
