@@ -74,7 +74,44 @@ export interface CardSpec {
     tone?: string;      // 英文の型(日本語の呼び名)
     style?: string;     // 絵の画風の名前
     band?: number;      // TOEIC の点数帯(500〜900)。章になる
+    fx?: Fx;            // 型の対戦(duel-classes.ts)の枠が持つ効果。能力(ability)とは別に1つ
+    token?: boolean;    // 効果で呼ばれた駒(山札から来たカードではない)
+    slot?: boolean;     // 型の枠に座ったカード(seatDeck)。このデッキの対戦には超越が付く
 }
+
+// ── 型の効果(2026-11-29)──
+// 本人「シャドバみたいに速攻とかドラゴンとか、デッキの型ごとに違う。特殊効果や一発逆転の型もあらかじめ用意できるよね」。
+// 数値と効果はカードではなく、型の20の枠が持つ(src/lib/duel-classes.ts)。カードはそこに座るだけ。
+export type FxKind = 'BLAST' | 'AOE' | 'RALLY' | 'SWARM' | 'RAMP' | 'GROW' | 'DRAIN' | 'LASTWORD' | 'BACKWATER' | 'REVENGE'
+    // 2026-11-29 追加(本人「もっとひりひりする戦略性のあるように。つまんない」): 答えないと負ける脅威と、殴り合いの計算を崩す効果
+    | 'OMEN' | 'BANE' | 'STEALTH' | 'FREEZE' | 'BOUNCE' | 'SHIELD' | 'TWIN';
+export interface Fx { kind: FxKind; n?: number }
+export const ENERGY_CAP = 10;          // 竜脈の「エナジーの上限を伸ばす」で届く天井
+export const BACKWATER_HP = 10;        // 背水: 自分のリーダーの体力がこれ以下で発動
+export const FX_TEXT: Record<FxKind, (n: number) => [string, string]> = {
+    BLAST: n => [`出したとき、相手のリーダーに ${n} ダメージ`, `When played: deal ${n} to the rival leader.`],
+    AOE: n => [`出したとき、相手のユニット全部に ${n} ダメージ`, `When played: deal ${n} to every rival unit.`],
+    RALLY: n => [`出したとき、ほかの味方全部 +${n}/+${n}`, `When played: your other units get +${n}/+${n}.`],
+    SWARM: n => [`出したとき、1/1 の援軍を ${n} 体呼ぶ`, `When played: summon ${n} 1/1 ally${n > 1 ? 'ies' : ''}.`],
+    RAMP: () => ['出したとき、エナジーの最大が 1 増える(10 まで)', 'When played: +1 max energy (up to 10).'],
+    GROW: n => [`自分のターンのはじめに +${n}/+${n}`, `At the start of your turn: +${n}/+${n}.`],
+    DRAIN: () => ['攻撃したとき、与えた分だけ自分のリーダーが回復', 'When it attacks: heal your leader by its attack.'],
+    LASTWORD: n => [`倒されたとき、相手のリーダーに ${n} ダメージ`, `When destroyed: deal ${n} to the rival leader.`],
+    BACKWATER: n => [`出したとき、自分の体力が ${BACKWATER_HP} 以下なら +${n}/+${n}`, `When played with your leader at ${BACKWATER_HP} or less: +${n}/+${n}.`],
+    REVENGE: () => [`出したとき、自分の体力が ${BACKWATER_HP} 以下なら、相手のユニットを全部倒す`, `When played with your leader at ${BACKWATER_HP} or less: destroy every rival unit.`],
+    OMEN: n => [`予告: 生き残っているあいだ、自分のターンのはじめに相手のリーダーへ ${n} ダメージ`, `Omen: while it lives, deal ${n} to the rival leader at the start of your turn.`],
+    BANE: () => ['毒: このユニットがダメージを与えたユニットは倒れる', 'Bane: any unit it damages is destroyed.'],
+    STEALTH: () => ['潜伏: 攻撃するまで、相手に狙われない', 'Stealth: cannot be targeted until it attacks.'],
+    FREEZE: () => ['出したとき、相手のいちばん攻撃の高いユニットを凍らせる(次のターン攻撃できない)', 'When played: freeze the strongest rival unit (it cannot attack next turn).'],
+    BOUNCE: () => ['出したとき、相手のいちばん重いユニットを手札に戻す', 'When played: return the heaviest rival unit to its hand.'],
+    SHIELD: () => ['聖盾: 最初に受けるダメージを1回だけ打ち消す', 'Shield: ignore the first damage it takes.'],
+    TWIN: () => ['連撃: 1ターンに2回攻撃できる', 'Twin strike: can attack twice each turn.'],
+};
+export const FX_NAME: Record<FxKind, [string, string]> = {
+    BLAST: ['疾風撃', 'BLAST'], AOE: ['竜の息', 'BREATH'], RALLY: ['号令', 'RALLY'], SWARM: ['援軍', 'SUMMON'], RAMP: ['竜脈', 'RAMP'],
+    GROW: ['成長', 'GROW'], DRAIN: ['吸命', 'DRAIN'], LASTWORD: ['遺志', 'LAST WORD'], BACKWATER: ['背水', 'LAST STAND'], REVENGE: ['逆転', 'REVERSAL'],
+    OMEN: ['予告', 'OMEN'], BANE: ['毒', 'BANE'], STEALTH: ['潜伏', 'STEALTH'], FREEZE: ['凍結', 'FREEZE'], BOUNCE: ['送還', 'BANISH'], SHIELD: ['聖盾', 'SHIELD'], TWIN: ['連撃', 'TWIN'],
+};
 
 /** 単語パックの1枚(src/data/english/duel-words-*.json の cards) */
 export interface WordCard {
@@ -166,7 +203,12 @@ export interface Unit {
     hp: number;
     attacked: boolean;
     summonedTurn: number;
-    evolved?: boolean;      // 読解モード: Part 6 で進化した(+2/+2)
+    evolved?: boolean;      // 読解モード: Part 6 で進化した / 型の対戦: 超越した(+2/+2)
+    shield?: boolean;       // 聖盾が残っている
+    stealth?: boolean;      // 潜伏中(攻撃するまで狙われない)
+    frozenUntil?: number;   // このターン番号まで攻撃できない(凍結)
+    omen?: { left: number; n: number };   // 予告: left が 0 になる自分のターンのはじめに、相手のリーダーへ n
+    twinUsed?: boolean;     // 連撃の1回目を使った
 }
 
 // ── 読解モード(TOEIC Reading。2026-11-28)──
@@ -211,10 +253,22 @@ export function canRead5(g: Game): boolean {
     return !!g.reading && g.winner === null && g.active === 0 && g.reading.read5 !== g.turn;
 }
 export function canEvolve(g: Game, u: Unit): boolean {
-    const r = g.reading, p = g.active;
-    return !!r && g.winner === null && !u.evolved && r.evo[p] > 0 && g.turn >= EVO_FROM_TURN[p] && r.evoTurn[p] !== g.turn
+    const r = evoOf(g), p = g.active;
+    return !!r && g.winner === null && !u.evolved && r.evo[p] > 0 && g.turn >= EVO_FROM_TURN[p] && r.turn[p] !== g.turn
         && g.sides[p].field.some(x => x.uid === u.uid);
 }
+// ── 超越(型の対戦。2026-11-29)──
+// シャドバの進化と同じ考え: いつ使うかを選ぶ切り札。先攻 2 回・後攻 3 回、自分の3ターン目から、1ターンに1回。+2/+2、出したばかりでもユニットは殴れる。
+// 型の枠に座ったカード(slot)のデッキで始めると自動で付く(newGame)。通信対戦でも両方の端末で同じになる。
+export const SURGE_POINTS: [number, number] = [2, 3];
+export interface Surge { pts: [number, number]; turn: [number, number] }
+/** 進化(読解モード)か超越(型の対戦)の残りと、最後に使ったターン。どちらも無ければ null */
+function evoOf(g: Game): { evo: [number, number]; turn: [number, number] } | null {
+    if (g.reading) return { evo: g.reading.evo, turn: g.reading.evoTurn };
+    if (g.surge) return { evo: g.surge.pts, turn: g.surge.turn };
+    return null;
+}
+export const evoLeft = (g: Game, p: 0 | 1) => evoOf(g)?.evo[p] ?? 0;
 export interface Side {
     hp: number;
     deck: CardSpec[];
@@ -223,6 +277,7 @@ export interface Side {
     energyMax: number;
     field: Unit[];
     grave: CardSpec[];
+    cap?: number;          // エナジーの天井(竜脈で ENERGY_CAP まで上がる。無ければ ENERGY_MAX)
 }
 export interface Game {
     seed: number;
@@ -233,6 +288,7 @@ export interface Game {
     log: string[];
     nextUid: number;
     reading?: Reading;
+    surge?: Surge;
 }
 
 export type Action =
@@ -260,9 +316,18 @@ function draw(g: Game, p: 0 | 1, n = 1) {
 
 function startTurn(g: Game) {
     const s = g.sides[g.active];
-    s.energyMax = Math.min(ENERGY_MAX, s.energyMax + 1);
+    s.energyMax = Math.min(s.cap ?? ENERGY_MAX, s.energyMax + 1);
     s.energy = s.energyMax;
-    s.field.forEach(u => { u.attacked = false; });
+    s.field.forEach(u => { u.attacked = false; u.twinUsed = false; });
+    s.field.forEach(u => { if (u.card.fx?.kind === 'GROW') { const n = u.card.fx.n ?? 1; u.atk += n; u.hp += n; } });
+    // 予告: 生き残った予告の駒が、相手のリーダーを撃つ
+    for (const u of s.field) {
+        if (!u.omen) continue;
+        // 生きているあいだ、自分のターンのはじめに毎回撃つ(2026-11-29: 1回きりだと弱すぎた。CPU 同士で勝率18%)
+        g.sides[1 - g.active].hp -= u.omen.n; g.log.push(`OMEN: ${u.omen.n} to the leader.`);
+    }
+    bury(g);
+    if (g.winner !== null) return;
     draw(g, g.active);
     if (g.reading && g.active === 1 && g.winner === null) docsTick(g);
 }
@@ -291,6 +356,7 @@ export function newGame(deckA: CardSpec[], deckB: CardSpec[], seed: number): Gam
     const rng = makeRng(seed);
     const side = (deck: CardSpec[]): Side => ({ hp: START_HP, deck: shuffle(deck, rng), hand: [], energy: 0, energyMax: 0, field: [], grave: [] });
     const g: Game = { seed, turn: 1, active: 0, sides: [side(deckA), side(deckB)], winner: null, log: ['Duel start.'], nextUid: 1 };
+    if (deckA.some(c => c.slot)) g.surge = { pts: [...SURGE_POINTS], turn: [0, 0] };
     draw(g, 0, START_HAND);
     draw(g, 1, START_HAND + 1);   // 後攻は1枚多い
     startTurn(g);
@@ -305,12 +371,13 @@ export function canPlay(g: Game, idx: number): boolean {
 const freshEvolved = (g: Game, u: Unit) => !!u.evolved && u.summonedTurn >= g.turn && u.card.ability !== 'RUSH';
 export function canAttack(g: Game, u: Unit): boolean {
     if (g.winner !== null || u.attacked) return false;
+    if (u.frozenUntil !== undefined && g.turn <= u.frozenUntil) return false;
     if (u.summonedTurn < g.turn || u.card.ability === 'RUSH') return true;
     return freshEvolved(g, u) && g.sides[1 - g.active].field.length > 0;
 }
 /** いまの番の側が殴れる相手。WARD がいればそれだけ。attacker を渡すと、出したばかりの進化ユニットはリーダーを外す */
 export function targetsFor(g: Game, attacker?: Unit): { units: number[]; leader: boolean } {
-    const foe = g.sides[1 - g.active].field;
+    const foe = g.sides[1 - g.active].field.filter(u => !u.stealth);   // 潜伏中は狙えない
     const wards = foe.filter(u => u.card.ability === 'WARD');
     const leaderOk = !(attacker && freshEvolved(g, attacker));
     if (wards.length) return { units: wards.map(u => u.uid), leader: false };
@@ -318,14 +385,62 @@ export function targetsFor(g: Game, attacker?: Unit): { units: number[]; leader:
 }
 
 function bury(g: Game) {
-    for (const s of g.sides) {
+    for (const p of [0, 1] as const) {
+        const s = g.sides[p];
         const dead = s.field.filter(u => u.hp <= 0);
         if (!dead.length) continue;
-        dead.forEach(u => { s.grave.push(u.card); g.log.push(`${short(u.card)} is destroyed.`); });
+        dead.forEach(u => {
+            if (!u.card.token) s.grave.push(u.card);
+            g.log.push(`${short(u.card)} is destroyed.`);
+            if (u.card.fx?.kind === 'LASTWORD') { const n = u.card.fx.n ?? 1; g.sides[1 - p].hp -= n; g.log.push(`LAST WORD: ${n} to the leader.`); }
+        });
         s.field = s.field.filter(u => u.hp > 0);
     }
     for (const p of [0, 1] as const) {
         if (g.winner === null && g.sides[p].hp <= 0) { g.sides[p].hp = 0; g.winner = (1 - p) as 0 | 1; }
+    }
+}
+
+/** ダメージを与える。聖盾があれば1回だけ打ち消す。実際に通ったダメージを返す(毒の判定に使う) */
+function hurt(u: Unit, n: number): number {
+    if (n <= 0) return 0;
+    if (u.shield) { u.shield = false; return 0; }
+    u.hp -= n;
+    return n;
+}
+
+/** 型の効果: 出したとき(GROW・DRAIN・LASTWORD は別の場面で動く) */
+function playFx(g: Game, p: 0 | 1, me: Unit, fx: Fx) {
+    const s = g.sides[p], foe = g.sides[1 - p], n = fx.n ?? 1;
+    const low = s.hp <= BACKWATER_HP;
+    switch (fx.kind) {
+        case 'BLAST': foe.hp -= n; g.log.push(`BLAST: ${n} to the leader.`); break;
+        case 'AOE': foe.field.forEach(u => { hurt(u, n); }); g.log.push(`BREATH: ${n} to every unit.`); break;
+        case 'FREEZE': {
+            const t = foe.field.filter(u => !u.stealth).sort((x, y) => y.atk - x.atk)[0];
+            if (t) { t.frozenUntil = g.turn + 1; g.log.push(`FREEZE: ${short(t.card)}.`); }
+            break;
+        }
+        case 'BOUNCE': {
+            const t = foe.field.filter(u => !u.stealth).sort((x, y) => (y.card.cost - x.card.cost) || (y.atk + y.hp - x.atk - x.hp))[0];
+            if (t) {
+                foe.field = foe.field.filter(u => u !== t);
+                if (!t.card.token) { if (foe.hand.length < HAND_MAX) foe.hand.push(t.card); else foe.grave.push(t.card); }
+                g.log.push(`BANISH: ${short(t.card)} returns to the hand.`);
+            }
+            break;
+        }
+        case 'RALLY': s.field.forEach(u => { if (u !== me) { u.atk += n; u.hp += n; } }); break;
+        case 'SWARM':
+            for (let i = 0; i < n && s.field.length < FIELD_SIZE; i++) {
+                const tok: CardSpec = { id: `tok-${g.nextUid}`, text: 'Backup', element: me.card.element, cost: 1, atk: 1, hp: 1, ability: 'NONE', rank: 0, tier: 'F', no: null, gp: 0, token: true };
+                s.field.push({ uid: g.nextUid++, card: tok, atk: 1, hp: 1, attacked: false, summonedTurn: g.turn });
+            }
+            break;
+        case 'RAMP': s.cap = ENERGY_CAP; s.energyMax = Math.min(ENERGY_CAP, s.energyMax + 1); break;
+        case 'BACKWATER': if (low) { me.atk += n; me.hp += n; g.log.push('LAST STAND!'); } break;
+        case 'REVENGE': if (low) { foe.field.forEach(u => { u.hp = 0; }); g.log.push('REVERSAL: every rival unit falls.'); } break;
+        default: break;
     }
 }
 
@@ -339,13 +454,19 @@ export function apply(g0: Game, a: Action): Game {
         const g = structuredClone(g0), s = g.sides[p], foe = g.sides[q];
         const [c] = s.hand.splice(a.idx, 1);
         s.energy -= c.cost;
-        s.field.push({ uid: g.nextUid++, card: c, atk: c.atk, hp: c.hp, attacked: false, summonedTurn: g.turn });
+        const me: Unit = { uid: g.nextUid++, card: c, atk: c.atk, hp: c.hp, attacked: false, summonedTurn: g.turn };
+        if (c.fx?.kind === 'SHIELD') me.shield = true;
+        if (c.fx?.kind === 'STEALTH') me.stealth = true;
+        if (c.fx?.kind === 'OMEN') me.omen = { left: 1, n: c.fx.n ?? 3 };
+        s.field.push(me);
         g.log.push(`${NAMES[p]} played ${short(c)}.`);
+        if (c.fx) playFx(g, p, me, c.fx);
         if (c.ability === 'HEAL') s.hp = Math.max(s.hp, Math.min(START_HP, s.hp + 2));   // 体力が 20 より多いボスを削らない
         if (c.ability === 'INSIGHT') draw(g, p);
-        if (c.ability === 'STRIKE' && foe.field.length) {
-            const t = foe.field.reduce((m, u) => u.atk > m.atk ? u : m);
-            t.hp -= 2;
+        const seen = foe.field.filter(u => !u.stealth);
+        if (c.ability === 'STRIKE' && seen.length) {
+            const t = seen.reduce((m, u) => u.atk > m.atk ? u : m);
+            hurt(t, 2);
             g.log.push(`STRIKE hits ${short(t.card)} for 2.`);
         }
         bury(g);
@@ -360,15 +481,19 @@ export function apply(g0: Game, a: Action): Game {
         const g = structuredClone(g0), me = g.sides[p], foe = g.sides[q];
         const au = me.field.find(u => u.uid === a.a)!;
         au.attacked = true;
+        au.stealth = false;   // 攻撃したら潜伏は解ける
+        if (au.card.fx?.kind === 'TWIN' && !au.twinUsed) { au.twinUsed = true; au.attacked = false; }   // 連撃: もう1回
         if (a.t === null) {
             foe.hp -= au.atk;
             g.log.push(`${short(au.card)} hits the ${p === 0 ? 'rival' : 'your'} leader for ${au.atk}.`);
         } else {
             const tu = foe.field.find(u => u.uid === a.t)!;
-            tu.hp -= au.atk;
-            au.hp -= tu.atk;
+            const toT = hurt(tu, au.atk), toA = hurt(au, tu.atk);
+            if (toT > 0 && au.card.fx?.kind === 'BANE') tu.hp = Math.min(tu.hp, 0);
+            if (toA > 0 && tu.card.fx?.kind === 'BANE') au.hp = Math.min(au.hp, 0);
             g.log.push(`${short(au.card)} attacks ${short(tu.card)}.`);
         }
+        if (au.card.fx?.kind === 'DRAIN') me.hp = Math.max(me.hp, Math.min(START_HP, me.hp + au.atk));
         bury(g);
         return g;
     }
@@ -386,9 +511,9 @@ export function apply(g0: Game, a: Action): Game {
     if (a.type === 'evolve') {
         const u0 = g0.sides[p].field.find(u => u.uid === a.uid);
         if (!u0 || !canEvolve(g0, u0)) return g0;
-        const g = structuredClone(g0), r = g.reading!;
+        const g = structuredClone(g0), r = evoOf(g)!;
         r.evo[p] -= 1;
-        r.evoTurn[p] = g.turn;
+        r.turn[p] = g.turn;
         if (a.ok) {
             const u = g.sides[p].field.find(x => x.uid === a.uid)!;
             u.evolved = true; u.atk += EVO_BONUS; u.hp += EVO_BONUS;
@@ -431,11 +556,15 @@ export function aiAction(g: Game): Action {
 
     // 1. 払える中でいちばん重いカードを出す
     let idx = -1;
-    s.hand.forEach((c, i) => { if (canPlay(g, i) && (idx < 0 || c.cost > s.hand[idx].cost)) idx = i; });
+    // 「逆転」は追い込まれるまで取っておく(元気なうちに出しても何も起きない)
+    const targets = foe.field.filter(u => !u.stealth).length;
+    const hold = (c: CardSpec) => (c.fx?.kind === 'REVENGE' && s.hp > BACKWATER_HP)
+        || ((c.fx?.kind === 'FREEZE' || c.fx?.kind === 'BOUNCE' || c.fx?.kind === 'AOE') && !targets && s.hand.some((x, i) => x !== c && canPlay(g, i)));
+    s.hand.forEach((c, i) => { if (canPlay(g, i) && !hold(c) && (idx < 0 || c.cost > s.hand[idx].cost)) idx = i; });
     if (idx >= 0) return { type: 'play', idx };
 
-    // 1.5 読解モード: 進化できるなら、いちばん強いユニットを進化させる(相手は Part 6 を解かないので、必ず成功)
-    if (g.reading) {
+    // 1.5 進化(読解モード)・超越(型の対戦): できるなら、いちばん強いユニットに使う(相手は Part 6 を解かないので、必ず成功)
+    if (evoOf(g)) {
         const ev = s.field.filter(u => canEvolve(g, u)).sort((a, b) => (b.atk + b.hp) - (a.atk + a.hp))[0];
         if (ev) return { type: 'evolve', uid: ev.uid, ok: true };
     }
@@ -455,9 +584,12 @@ export function aiAction(g: Game): Action {
         let best: { t: number; score: number } | null = null;
         for (const tid of legal.units) {
             const t = foe.field.find(x => x.uid === tid)!;
-            if (u.atk < t.hp) continue;
-            const survive = t.atk < u.hp;
-            const score = survive ? 10 + t.atk * 2 + t.card.cost : t.card.cost - u.card.cost + (t.atk >= u.atk ? 1 : 0);
+            const bane = u.card.fx?.kind === 'BANE';
+            const threat = t.omen ? 20 + t.omen.n : 0;   // 予告の駒は、放っておくと撃たれる。最優先で倒す
+            if (t.shield) { if (u.atk <= 2 || threat) { const sc = 3 - u.card.cost + threat / 2; if (sc > 0 && (!best || sc > best.score)) best = { t: tid, score: sc }; } continue; }
+            if (u.atk < t.hp && !bane) continue;
+            const survive = t.atk < u.hp && t.card.fx?.kind !== 'BANE';
+            const score = threat + (survive ? 10 + t.atk * 2 + t.card.cost : t.card.cost - u.card.cost + (t.atk >= u.atk ? 1 : 0));
             if (score > 0 && (!best || score > best.score)) best = { t: tid, score };
         }
         if (best) return { type: 'attack', a: u.uid, t: best.t };

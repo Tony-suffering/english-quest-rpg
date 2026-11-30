@@ -19,6 +19,7 @@ import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の�
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
 import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Town, type TownSpot } from './DuelTown';
+import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
@@ -1599,6 +1600,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [mounted, setMounted] = useState(false);   // 画面全体を覆う部品は body に出すので、ブラウザで開いてから描く
     useEffect(() => setMounted(true), []);
     const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'zukan'>('home');
+    const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec } | null>(null);   // 覚醒の1問を出している札
     const [townDaily, setTownDaily] = useState(false);              // 街の印刷室で「きょうの1枚」を開いている
     const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
     const fraySkip = useRef(false);                                // ほつれ直しを終えた直後の対戦では、もう一度出さない
@@ -1871,6 +1873,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             rival = autoDeck(shuffle(pool.filter(c => !ids.has(c.id)), makeRng(seed)).slice(0, 70));
         }
         let g = newGame(deck, rival, seed);
+        if (pack && !DEEP && !tutorRef.current) g = { ...g, surge: { pts: [2 + (takeBonus(pack.id) ? 1 : 0), 2], turn: [0, 0] } };
         if (reading && bank) {
             // 読解モード: この対戦で相手が置く文書を、先に8枚決めておく(足りなくなることはまず無い)
             picker.current = makePicker(bank);
@@ -1960,7 +1963,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
                     updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
                     sfx('strike'); sfx('win');
-                    chainRef.current += 1; knowsRef.current += 1;
+                    chainRef.current += 1; knowsRef.current += 1; if (pack) missionAdd(pack.id, 'know');
                     setSlash({ word: spec.word || '', chain: chainRef.current, k: Date.now() });
                     window.setTimeout(() => setSlash(null), 1300);
                     await sleep(spec.after ? 2400 : 1300);
@@ -2093,7 +2096,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 updateProg(pr => ({ ...pr, loot: [...got.filter(id => !owned(pr, id) && !pr.deck.includes(id)), ...(pr.loot || []).filter(id => !got.includes(id))].slice(0, 40) }));
             }
             if (next.winner === 0 && bossRef.current !== null) { const ch = bossRef.current; updateProg(pr => pr.bosses.includes(ch) ? pr : { ...pr, bosses: [...pr.bosses, ch] }); }
-            if (pack) countStep(next.winner === 0 ? 'win' : 'lose');
+            if (pack) { countStep(next.winner === 0 ? 'win' : 'lose'); noteMatch(pack.id, next.winner === 0); if (next.winner === 0) missionAdd(pack.id, 'win'); }
             setRecord(r => { const n = { win: r.win + (next.winner === 0 ? 1 : 0), lose: r.lose + (next.winner === 1 ? 1 : 0) }; save(RECORD_KEY, n); return n; });
         } else if (a.type === 'end') {
             sfx(next.active === 0 ? 'turn' : 'end');
@@ -2405,6 +2408,19 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         readLog.current.push({ part: 5, key: q.k, qi: 0, ok: r.ok, sec: r.sec, tag: q.tag });
         setRite(null);
         perform({ type: 'read5', gain: r.gain });
+    };
+    const openAwaken = (uid: number) => {
+        const g = gameRef.current, u = g?.sides[0].field.find(x => x.uid === uid);
+        if (!g || !u || busy.current || g.active !== 0 || !canEvolve(g, u) || !u.card.word) return;
+        setSel(null);
+        setAwakenQ({ uid, spec: u.card });
+        sfx('select');
+    };
+    const onAwaken = (ok: boolean) => {
+        const q = awakenQ; setAwakenQ(null);
+        if (!q) return;
+        if (pack) { countStep(ok ? 'awaken_ok' : 'awaken_miss'); if (ok) missionAdd(pack.id, 'awaken'); }
+        perform({ type: 'evolve', uid: q.uid, ok });
     };
     const openEvolve = (uid: number) => {
         const g = gameRef.current, u = g?.sides[0].field.find(x => x.uid === uid);
@@ -2960,6 +2976,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     </span>
                                     <span style={{ fontSize: 24, color: '#2A1F08' }}>›</span>
                                 </button>
+                                <Missions pack={pack.id} lang={lang} narrow={narrow} />
                                 {voice && STORY_CAST[voice.w] && (
                                     <div data-town-voice style={{ ...plate, marginTop: 10, padding: '8px 12px', display: 'flex', gap: 10, alignItems: 'center' }}>
                                         <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, border: '2px solid #D4AF37', background: `#1B1408 center 14% / cover no-repeat url(/duel/story/${STORY_CAST[voice.w].art}.webp)` }} />
@@ -3161,7 +3178,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         {/* 読解モード: 進化できる駒の上に金の札。押すと Part 6 の1問 */}
                         {mine && myTurn && g.reading && canEvolve(g, u) && !busy.current && (
                             // 覚醒の紋章: 駒の右肩に、金の菱形。押すと試練(Part 6)
-                            <button data-evolve={u.uid} onClick={e => { e.stopPropagation(); openEvolve(u.uid); }} title={b.evolve} style={{ position: 'absolute', left: Math.round(tokenW * 0.74), top: -Math.round(tokenW * 0.12), zIndex: 3, width: Math.round(tokenW * 0.46), height: Math.round(tokenW * 0.46), padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', animation: 'duel-pulse 1.2s ease-in-out infinite' }}>
+                            <button data-evolve={u.uid} onClick={e => { e.stopPropagation(); if (g.reading) openEvolve(u.uid); else if (pack) openAwaken(u.uid); else perform({ type: 'evolve', uid: u.uid, ok: true }); }} title={b.evolve} style={{ position: 'absolute', left: Math.round(tokenW * 0.74), top: -Math.round(tokenW * 0.12), zIndex: 3, width: Math.round(tokenW * 0.46), height: Math.round(tokenW * 0.46), padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', animation: 'duel-pulse 1.2s ease-in-out infinite' }}>
                                 <span style={{ position: 'absolute', inset: '14%', transform: 'rotate(45deg)', borderRadius: 4, border: '2px solid #FFF6C8', background: 'radial-gradient(circle at 35% 30%, #FFFBEB 0%, #F6C85F 40%, #8C6D0F 100%)', boxShadow: '0 0 16px 4px rgba(246,200,95,0.95), 0 3px 6px rgba(0,0,0,0.6)' }} />
                                 <span style={{ position: 'relative', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.max(10, Math.round(tokenW * (lang === 'ja' ? 0.14 : 0.09))), color: '#2A1F08', letterSpacing: lang === 'ja' ? 0 : 0.5, lineHeight: 1 }}>{b.evolve}</span>
                             </button>
@@ -3357,6 +3374,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div>{b.turn} <b style={{ color: '#fff' }}>{g.turn}</b></div>
                     <div><b style={{ color: '#fff' }}>{record.win}</b> {b.win} · <b style={{ color: '#fff' }}>{record.lose}</b> {b.lose}</div>
                     {pack && pool && (() => { const gl = goalOf(pool, prog); const all = pool.filter(c => inHall(prog, c.id)).length; const done = gl.g >= gl.G; const n = done ? all : gl.g; return <div data-threads style={{ color: '#F6C85F' }}>{lang === 'ja' ? '糸' : 'Threads'} <b key={n} style={{ color: '#fff', display: 'inline-block', animation: 'duel-crest .5s cubic-bezier(.2,1.6,.4,1) both' }}>{n}</b> / {done ? pool.length : gl.G}</div>; })()}
+                    {pack && g.surge && !tutor && (
+                        <div data-awaken-left style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#F6C85F' }}>{lang === 'ja' ? '覚醒' : 'Awaken'} {Array.from({ length: Math.max(2, g.surge.pts[0]) }).map((_, i) => <span key={i} style={{ width: 10, height: 10, transform: 'rotate(45deg)', border: '1.5px solid #FFF6C8', background: i < g.surge!.pts[0] ? '#F6C85F' : 'transparent', display: 'inline-block', marginLeft: 3 }} />)}</div>
+                    )}
                 </Plaque>
             </div>
 
@@ -3527,7 +3547,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 const tile = (label: string, value: number, suffix: string, delay: number) => (
                     <div style={{ minWidth: Math.min(170, SW / 3.6), padding: '10px 18px', textAlign: 'center', borderTop: `1px solid ${tone.b}`, borderBottom: `1px solid ${tone.b}`, background: 'linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))', animation: `duel-fadeup .6s ease-out ${delay}s both` }}>
                         <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 4, color: tone.b }}>{label}</div>
-                        <div style={{ fontSize: Math.min(40, SW / 14), fontWeight: 900, fontFamily: 'Georgia, serif', color: '#fff', lineHeight: 1.15 }}><CountUp to={value} delay={delay * 1000 + 200} />{suffix}</div>
+                        <div style={{ fontSize: Math.min(40, SW / (suffix.length > 3 ? 22 : 14)), fontWeight: 900, fontFamily: 'Georgia, serif', color: '#fff', lineHeight: 1.15, whiteSpace: 'nowrap' }}><CountUp to={value} delay={delay * 1000 + 200} />{suffix}</div>
                     </div>
                 );
                 return (
@@ -3566,7 +3586,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div style={{ position: 'relative', display: 'flex', gap: Math.min(26, SW / 40), marginTop: 22 }}>
                             {tile(b.tLeader, me.hp, lang === 'ja' ? '' : ' HP', 1.5)}
                             {tile(b.tTurns, g.turn, '', 1.65)}
-                            {tile(b.tRecord, record.win, ` ${b.win} · ${record.lose} ${b.lose}`, 1.8)}
+                            {tile(pack && win && streakOf(pack.id).cur >= 2 ? (lang === 'ja' ? `${streakOf(pack.id).cur} 連勝中` : `${streakOf(pack.id).cur}-WIN STREAK`) : b.tRecord, record.win, ` ${b.win} · ${record.lose} ${b.lose}`, 1.8)}
                         </div>
 
                         <div style={{ position: 'relative', marginTop: 26, display: 'flex', gap: 12, alignItems: 'center', animation: 'duel-fadeup .6s ease-out 2.2s both' }}>
@@ -3728,6 +3748,18 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 );
             })()}
 
+            {pack && !tutor && myTurn && g.winner === null && !awakenQ && (() => {
+                const lethal = !foe.field.some(u => u.card.ability === 'WARD') && me.field.filter(u => canAttack(g, u)).reduce((a, u) => a + u.atk, 0) >= foe.hp;
+                const canAw = !!g.surge && me.field.some(u => canEvolve(g, u));
+                if (!lethal && !canAw) return null;
+                return (
+                    <div data-battle-banner style={{ position: 'absolute', left: '50%', top: midY, transform: 'translate(-50%, -50%)', zIndex: 30, pointerEvents: 'none', display: 'flex', gap: 8, alignItems: 'center', whiteSpace: 'nowrap' }}>
+                        {lethal && <div data-lethal style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.05, 24)), letterSpacing: 3, color: '#fff', background: 'linear-gradient(180deg, #E11D48, #9F1239)', border: '2px solid #FFF6C8', borderRadius: 999, padding: '3px 16px', boxShadow: '0 0 22px 4px rgba(225,29,72,0.8)', animation: 'duel-chev .7s ease-in-out infinite' }}>{lang === 'ja' ? 'とどめを刺せる' : 'LETHAL'}</div>}
+                        {!lethal && canAw && <div data-awaken-hint style={{ fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.036, 16)), color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #2A1F08', borderRadius: 999, padding: '2px 14px', boxShadow: '0 0 18px 3px rgba(246,200,95,0.8)', animation: 'duel-chev 1.1s ease-in-out infinite' }}>{lang === 'ja' ? `◆ を押すと覚醒(あと ${g.surge!.pts[0]} 回)` : `Tap ◆ to awaken (${g.surge!.pts[0]} left)`}</div>}
+                    </div>
+                );
+            })()}
+            {awakenQ && pool && <Awaken card={awakenQ.spec} choices={choicesFor(awakenQ.spec, pool)} art={artFor(awakenQ.spec)} lang={lang} sfx={n => sfx(n as Parameters<typeof sfx>[0])} onDone={onAwaken} />}
             {/* 一撃: 知っている言葉を、金の線で斬る。続けて当てると数が上がる */}
             {slash && (
                 <div key={slash.k} data-act="slash" style={{ position: 'absolute', inset: 0, zIndex: 80, pointerEvents: 'none', overflow: 'hidden' }}>
