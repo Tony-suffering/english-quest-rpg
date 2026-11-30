@@ -1929,7 +1929,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (!remote && g.active !== 0) return;          // 通信対戦で、相手の番に自分が動かすことはない
             const n = applied.current++;
             if (!remote) {
-                fetch('/api/duel/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'act', code: netRef.current.code, n, action: a }) })
+                fetch('/duel-net/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'act', code: netRef.current.code, n, action: a }) })
                     .then(r => { if (!r.ok) setNet(x => x && { ...x, status: 'error', msg: 'Lost sync with the other player. Start a new room.' }); })
                     .catch(() => setNet(x => x && { ...x, status: 'error', msg: 'Connection problem.' }));
             }
@@ -2312,12 +2312,32 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pool]);
 
+    const createPackRoom = async () => {
+        if (!pack || !pool || !prog.placed || DEEP) return;
+        const seed = Math.floor(Math.random() * 1e9);
+        const d0 = dealDecks(seed, null, floorOf(prog));
+        const fair = (c: CardSpec) => { const sl = FRAME.find(x => x[0] === c.cost && x[3] === c.ability); return sl ? seat(c, sl) : c; };   // 相手の山札も、自分と同じ強さの枠に
+        const deck = d0.mine.map(fair), guestDeck = d0.rival.map(fair);
+        if (deck.length !== 20 || guestDeck.length !== 20) { setNet({ code: '', role: 'host', status: 'error', msg: LANG === 'ja' ? '札が20枚そろわなかった。' : 'Could not build two decks.' }); return; }
+        try {
+            const d = await (await fetch('/duel-net/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed, hostDeck: deck, guestDeck }) })).json();
+            if (!d.success) throw new Error();
+            countStep('friend_room');
+            pending.current = { seed, guestDeck };
+            applied.current = 0;
+            hostDeckRef.current = deck;
+            save(ROOM_KEY, { code: d.code, seed, hostDeck: deck, guestDeck, at: Date.now() });
+            setResume(null);
+            setNet({ code: d.code, role: 'host', status: 'waiting' });
+        } catch { setNet({ code: '', role: 'host', status: 'error', msg: LANG === 'ja' ? '部屋を作れなかった。少しおいて、もう一度。' : 'Could not create a room.' }); }
+    };
     const createRoom = async () => {
+        if (pack) { await createPackRoom(); return; }
         if (pack || !pool || pool.length < 40) return;
         const seed = Math.floor(Math.random() * 1e9);
         const { mine: deck, rival: guestDeck } = dealDecks(seed);
         try {
-            const d = await (await fetch('/api/duel/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed, hostDeck: deck, guestDeck }) })).json();
+            const d = await (await fetch('/duel-net/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed, hostDeck: deck, guestDeck }) })).json();
             if (!d.success) throw new Error();
             pending.current = { seed, guestDeck };
             applied.current = 0;
@@ -2335,7 +2355,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!r || Date.now() - r.at > 3 * 3600_000) return;
         // 勝手には戻らない。最初の画面に「対戦の続きに戻る」を出して、本人が押したら戻る
         // (終わらせずに閉じた部屋が残っていると、開くたびに最初の画面を飛ばして対戦が始まってしまっていた)
-        fetch(`/api/duel/room?code=${r.code}`, { cache: 'no-store' }).then(x => x.json()).then(d => {
+        fetch(`/duel-net/room?code=${r.code}`, { cache: 'no-store' }).then(x => x.json()).then(d => {
             if (!d.success || netRef.current || gameRef.current) return;
             let g: Game | null = null;
             if (d.joined) {
@@ -2364,7 +2384,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!net || net.role !== 'host' || net.status !== 'waiting') return;
         const t = setInterval(async () => {
             try {
-                const d = await (await fetch(`/api/duel/room?code=${net.code}`, { cache: 'no-store' })).json();
+                const d = await (await fetch(`/duel-net/room?code=${net.code}`, { cache: 'no-store' })).json();
                 if (d.success && d.joined && pending.current) {
                     clearInterval(t);
                     beginNet(newGame(hostDeckRef.current || deck, pending.current.guestDeck, pending.current.seed), net.code, 'host');
@@ -2380,7 +2400,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!guestRoom) return;
         const code = guestRoom.toUpperCase();
         setNet({ code, role: 'guest', status: 'waiting' });
-        fetch('/api/duel/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'join', code }) })
+        fetch('/duel-net/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'join', code }) })
             .then(r => r.json())
             .then(d => {
                 if (!d.success) throw new Error();
@@ -2402,7 +2422,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (stop || running || busy.current || !g || g.winner !== null || g.active !== 1) return;
             running = true;
             try {
-                const d = await (await fetch(`/api/duel/room?code=${net.code}&from=${applied.current}`, { cache: 'no-store' })).json();
+                const d = await (await fetch(`/duel-net/room?code=${net.code}&from=${applied.current}`, { cache: 'no-store' })).json();
                 for (const a of (d.actions || []) as Action[]) {
                     if (stop) break;
                     await perform(a, true);
@@ -2951,7 +2971,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         }
 
         // ── 単語パックの入口は、2Dの街。建物が行き先(本人 2026-11-30「なにをすればいいのかよくわからない。導線が命。2Dの昔のRPGみたいな町を」)──
-        if (pack && pool && prog.placed && !DEEP) {
+        if (pack && pool && prog.placed && !DEEP && !(net && net.role === 'host' && net.status !== 'playing')) {
             const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
             const gl = goalOf(pool, prog);
             const allN = pool.filter(c => inHall(prog, c.id)).length;
@@ -3042,6 +3062,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                         <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(42,31,8,0.85)' }}>{tutDone ? J(`相手は Lv ${floorOf(prog)}。知ってる言葉は一撃。知らない言葉は、戦いながらおぼえる。`, `Rival Lv ${floorOf(prog)}. Words you know fall in one hit.`) : J('光っている所を押すだけ。', 'Just press what glows.')}</span>
                                     </span>
                                     <span style={{ fontSize: 24, color: '#2A1F08' }}>›</span>
+                                </button>
+                                <button data-act="friend" onClick={createRoom} style={{ ...plate, display: 'flex', width: '100%', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px' }}>
+                                    <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('2人で', 'VS')}</span>
+                                    <span style={{ flex: 1 }}>
+                                        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('友だちと対戦', 'Play a friend')}</span>
+                                        <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('リンクを送るだけ。相手は登録も準備もいらない。あなたの鞄の20枚で戦う。', 'Just send a link. Your friend needs no sign-up.')}</span>
+                                    </span>
+                                    <span style={{ fontSize: 22, color: '#D4AF37' }}>›</span>
                                 </button>
                                 <Missions pack={pack.id} lang={lang} narrow={narrow} />
                                 {voice && STORY_CAST[voice.w] && (
@@ -3684,7 +3712,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         })()}
 
                         <div style={{ position: 'relative', marginTop: 26, display: 'flex', gap: 12, alignItems: 'center', animation: 'duel-fadeup .6s ease-out 2.2s both' }}>
-                            {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}</span> : (
+                            {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}{pack && typeof window !== 'undefined' && /toniolab\.com$/.test(window.location.hostname) && <a data-act="guest-start" href="/english/duel" style={{ display: 'inline-block', marginLeft: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '8px 18px', textDecoration: 'none' }}>{LANG === 'ja' ? '自分でも始める(無料)' : 'Start your own (free)'}</a>}</span> : (
                                 <>
                                     <button style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => { leaveNet(); gameRef.current = null; setGame(null); }}>{b.home}</button>
                                     {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks([]); setFlips([]); setPromo(true); }}>{lang === 'ja' ? '最終試験へ' : 'ASCENSION'}</button>}
