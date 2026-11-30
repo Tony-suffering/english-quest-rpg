@@ -100,7 +100,7 @@ export function clozeOf(card: ACard & { element?: string; band?: number }, pool:
     const cap = /^[A-Z]/.test(card.text.slice(at, at + 1)) ? (x: string) => x[0].toUpperCase() + x.slice(1) : (x: string) => x;
     return { before: card.text.slice(0, at), after: card.text.slice(at + wd.length), answer: cap(wd), choices: [...others.map(cap), cap(wd)].sort(() => Math.random() - 0.5) };
 }
-export function Awaken({ card, choices, art, lang, onDone, sfx, cloze }: { card: ACard; choices: string[]; art?: string; lang: Lang; onDone: (ok: boolean) => void; sfx?: (n: string) => void; cloze?: Cloze | null }) {
+export function Awaken({ card, choices, art, lang, onDone, sfx, cloze, auto }: { card: ACard; choices: string[]; art?: string; lang: Lang; onDone: (ok: boolean) => void; sfx?: (n: string) => void; cloze?: Cloze | null; auto?: boolean }) {
     const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
     const [pick, setPick] = useState<string | null>(null);
     const [res, setRes] = useState<null | boolean>(null);
@@ -113,7 +113,11 @@ export function Awaken({ card, choices, art, lang, onDone, sfx, cloze }: { card:
         setPick(x); setRes(ok); sfx?.(ok ? 'win' : 'end');
         timers.current.push(window.setTimeout(() => onDone(ok), ok ? 1350 : 2300));
     };
-    useEffect(() => { timers.current.push(window.setTimeout(() => settle(false, null), LIMIT * 1000)); return () => timers.current.forEach(t => window.clearTimeout(t)); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        timers.current.push(window.setTimeout(() => settle(false, null), LIMIT * 1000));
+        if (auto) timers.current.push(window.setTimeout(() => settle(true, right || null), 1500));   // 見せるだけの対戦(幕開け)では、正しい答えが自動で選ばれる
+        return () => timers.current.forEach(t => window.clearTimeout(t));
+    }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     const cw = typeof window !== 'undefined' ? Math.min(170, Math.round(window.innerHeight * 0.24)) : 160;
     return (
         <div data-act="awaken" style={{ position: 'absolute', inset: 0, zIndex: 92, background: 'radial-gradient(ellipse at 50% 34%, rgba(70,52,10,0.94), rgba(8,6,2,0.97) 70%)', color: '#FFF8E2', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, overflow: 'hidden' }}>

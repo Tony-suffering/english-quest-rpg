@@ -17,6 +17,7 @@ import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
+import type { Unit } from '@/lib/duel';
 import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Town, type TownSpot, type TownRooms } from './DuelTown';
 import { TownPanel, type PanelKind } from './DuelTownRooms';
@@ -286,7 +287,9 @@ function load<T>(key: string, fallback: T): T {
 function save(key: string, value: unknown) {
     try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* 残せなくても遊べる */ }
 }
-const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/** 待ち時間の倍率。幕開けの「見せる対戦」のあいだだけ縮める(ふだんは 1) */
+let PACE = 1;
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms * PACE));
 
 function Sigil({ el, size, color = '#fff' }: { el: string; size: number; color?: string }) {
     const p: Record<string, React.ReactNode> = {
@@ -585,6 +588,24 @@ interface Burst { id: number; x: number; y: number; color: string }
 // 本人(2026-11-27)「ページ開いてルールとか説明するデモを作って」。初めて開いたとき自動で流れ、HOW TO PLAY で見直せる。
 // 中身は本物のカード(山の先頭から)に、説明用の数字と能力をかぶせたもの。行動は本番と同じ apply() を通る。
 const DEMO_SEEN_KEY = 'duel:demo:seen:v1';
+/** 幕開けで見せる対戦の盤面。追いつめられた終盤から始まる */
+function trailerGame(pool: CardSpec[]): Game {
+    const mk = (id: string, i: number, o: Partial<CardSpec>): CardSpec => ({ ...(pool.find(c => c.id === id) || pool[i % pool.length]), ...o });
+    const unit = (uid: number, card: CardSpec): Unit => ({ uid, card, atk: card.atk, hp: card.hp, attacked: false, summonedTurn: 5 });
+    const me: Side = {
+        hp: 5, energy: 0, energyMax: 5, grave: [],
+        field: [unit(1, mk('tw005', 4, { cost: 3, atk: 5, hp: 3, ability: 'NONE' })), unit(2, mk('tw316', 15, { cost: 3, atk: 4, hp: 4, ability: 'NONE' }))],
+        hand: [mk('tw002', 1, { cost: 3, atk: 4, hp: 3, ability: 'RUSH' }), mk('tw536', 35, { cost: 2, atk: 2, hp: 3, ability: 'NONE' })],
+        deck: [mk('tw727', 26, { cost: 3, atk: 3, hp: 3, ability: 'NONE' }), mk('tw651', 50, { cost: 2, atk: 2, hp: 2, ability: 'NONE' }), mk('tw001', 0, { cost: 2, atk: 2, hp: 2, ability: 'NONE' })],
+    };
+    const foe: Side = {
+        hp: 9, energy: 4, energyMax: 6, grave: [],
+        field: [unit(3, mk('tw739', 38, { cost: 4, atk: 4, hp: 5, ability: 'WARD' })), unit(4, mk('tw406', 5, { cost: 3, atk: 3, hp: 4, ability: 'NONE' }))],
+        hand: [mk('tw020', 19, { cost: 2, atk: 2, hp: 2, ability: 'NONE' }), mk('tw009', 8, { cost: 2, atk: 2, hp: 3, ability: 'NONE' })],
+        deck: [mk('tw012', 11, { cost: 3, atk: 3, hp: 3, ability: 'NONE' }), mk('tw013', 12, { cost: 2, atk: 2, hp: 2, ability: 'NONE' }), mk('tw014', 13, { cost: 3, atk: 2, hp: 4, ability: 'NONE' }), mk('tw015', 14, { cost: 2, atk: 2, hp: 2, ability: 'NONE' })],
+    };
+    return { seed: 7, turn: 8, active: 1, sides: [me, foe], winner: null, log: ['Trailer.'], nextUid: 10, surge: { pts: [1, 0], turn: [0, 0] } };
+}
 function demoGame(pool: CardSpec[]): Game {
     const pick = (i: number, o: Partial<CardSpec>): CardSpec => ({ ...pool[i % pool.length], ...o });
     const me: Side = {
@@ -1015,7 +1036,7 @@ const CINE: { img: string; narr: string; origin: string; from: number; to: numbe
 // 第2版(2026-11-29): 物語を、現実と関係のない冒険ものに書き直した。語りの文言は duel-story.json の opening にある(OpenAI の文章モデルが書いた)。
 const OP = (STORY as unknown as { opening?: { beats: { lines: [string, string][] }[]; hush: [string, string]; touch: [string, string]; got: [string, string] } }).opening;
 if (OP) { CINE.forEach((c, i) => { const b = OP.beats[i] as unknown as { img?: string; lines: [string, string][] }; if (b) { c.lines = b.lines; if (b.img) c.img = b.img; c.origin = '50% 50%'; } }); CINE[3].hush = OP.hush; }
-function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
+function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: () => void; onTrailer?: () => void; auto?: boolean }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const [phase, setPhase] = useState<'tap' | 'play' | 'grab' | 'got' | 'title'>('tap');
     const [beat, setBeat] = useState(0);
@@ -1044,6 +1065,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
         for (const c of CINE) { const im = new Image(); im.src = `/duel/opening/${c.img}.webp`; }   // 先に読んでおく
         return () => { alive.current = false; timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
     }, []);
+    useEffect(() => { if (!auto) return; const t = window.setTimeout(() => begin(), 80); return () => window.clearTimeout(t); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     /** 語りを流して、長さに合わせて行を出す。鳴らせないときは、時間で送る */
     const say = (key: string, lens: number[], done: () => void) => {
         void key;   // 声は無い。文字を読む速さで行を送る(1行 = 0.75秒 + 1文字 0.06秒)
@@ -1069,6 +1091,7 @@ function Opening({ pool, onDone }: { pool: CardSpec[]; onDone: () => void }) {
     };
     const begin = () => {
         if (phase !== 'tap') return;
+        if (onTrailer && !auto) { onTrailer(); return; }   // 先に、熱い対戦を見せる。終わると auto 付きで戻ってくる
         try { const b = new Audio('/duel/opening/bed.mp3'); b.loop = true; b.volume = 0; bed.current = b; b.play().then(() => fade(b, 0.3, 2500)).catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
         setPhase('play'); countStep('begin');
         const mont = pool.filter(c => ART[`card-${c.id}`]).map(c => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 18).map(x => x.c);
@@ -1610,7 +1633,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     useEffect(() => setMounted(true), []);
     const [view, setView] = useState<'home' | 'cards' | 'guide' | 'story' | 'test' | 'opening' | 'zukan'>('home');
     const knowTurn = useRef({ turn: -1, n: 0 });   // 相手のこの番に、「知ってる」で倒した数(最初の2回は、相手がその場で出し直す)
-    const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec; cloze: Cloze | null } | null>(null);   // 覚醒の1問を出している札
+    const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec; cloze: Cloze | null } | null>(null);
+    const [trailerOn, setTrailerOn] = useState(false);       // 幕開けの「見せる対戦」を流している
+    const [trailerDone, setTrailerDone] = useState(false);   // 見せ終わった(幕開けは、物語から自動で始まる)
+    const trailerSnap = useRef<{ prog: Progress; record: { win: number; lose: number } } | null>(null);   // 覚醒の1問を出している札
     const [townDaily, setTownDaily] = useState(false);              // 街の印刷室で「きょうの1枚」を開いている
     const [townPanel, setTownPanel] = useState<{ kind: PanelKind; title: string; note?: string } | null>(null);   // 街の建物の中で開いている画面
     const frayHome = useRef(false);   // ほつれ直しを、図鑑の館から開いた(終わったら対戦に行かず、部屋に戻る)
@@ -1991,7 +2017,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     }
                     updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { seen: (pr.words[spec.id]?.seen || 0) + 1, ok: ['k1', 'k2', 'k3'], miss: pr.words[spec.id]?.miss || 0 } } }));
                     sfx('strike'); sfx('win');
-                    chainRef.current += 1; knowsRef.current += 1; if (pack) missionAdd(pack.id, 'know');
+                    chainRef.current += 1; knowsRef.current += 1; if (pack && !demoOn.current) missionAdd(pack.id, 'know');
                     setSlash({ word: spec.word || '', chain: chainRef.current, k: Date.now() });
                     window.setTimeout(() => setSlash(null), 1300);
                     await sleep(spec.after ? 2400 : 1300);
@@ -2124,7 +2150,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 updateProg(pr => ({ ...pr, loot: [...got.filter(id => !owned(pr, id) && !pr.deck.includes(id)), ...(pr.loot || []).filter(id => !got.includes(id))].slice(0, 40) }));
             }
             if (next.winner === 0 && bossRef.current !== null) { const ch = bossRef.current; updateProg(pr => pr.bosses.includes(ch) ? pr : { ...pr, bosses: [...pr.bosses, ch] }); }
-            if (pack) { countStep(next.winner === 0 ? 'win' : 'lose'); noteMatch(pack.id, next.winner === 0); if (next.winner === 0) missionAdd(pack.id, 'win'); }
+            if (pack && !demoOn.current) { countStep(next.winner === 0 ? 'win' : 'lose'); noteMatch(pack.id, next.winner === 0); if (next.winner === 0) missionAdd(pack.id, 'win'); }
             setRecord(r => { const n = { win: r.win + (next.winner === 0 ? 1 : 0), lose: r.lose + (next.winner === 1 ? 1 : 0) }; save(RECORD_KEY, n); return n; });
         } else if (a.type === 'end') {
             sfx(next.active === 0 ? 'turn' : 'end');
@@ -2205,6 +2231,84 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     };
 
     /** デモを最初から流す。途中で stopDemo されたら、次の一手の前でやめる */
+    const stopTrailer = () => {
+        if (!demoOn.current && !trailerOn) return;
+        demoToken.current++;
+        PACE = 1;
+        parryRes.current?.(false);
+        demoOn.current = false; busy.current = false;
+        setPtr(null); setAim(null); setSel(null); setAwakenQ(null); setParry(null); setSlash(null);
+        gameRef.current = null; setGame(null);
+        const snap = trailerSnap.current; trailerSnap.current = null;
+        if (snap) { updateProg(() => snap.prog); setRecord(snap.record); save(RECORD_KEY, snap.record); }   // 見せただけ。糸も戦績も、元に戻す
+        setTrailerOn(false); setTrailerDone(true);
+        countStep('trailer_done');
+    };
+    const runTrailer = async () => {
+        if (!pool || pool.length < 40 || gameRef.current) { setTrailerDone(true); return; }
+        const token = ++demoToken.current;
+        const alive = () => demoToken.current === token;
+        trailerSnap.current = { prog, record };
+        PACE = 0.55;
+        demoOn.current = true; busy.current = false;
+        const g0 = trailerGame(pool);
+        preArt([...g0.sides[0].field.map(u => u.card), ...g0.sides[1].field.map(u => u.card), ...g0.sides[0].hand, ...g0.sides[1].hand]);
+        gameRef.current = g0;
+        setSel(null); setPops([]); setGhosts([]); setBursts([]);
+        setTrailerOn(true); setGame(g0);
+        countStep('trailer');
+        const point = async (sel: string, ms = 600) => { setPtr(center(sel)); await sleep(ms); };
+        // 相手が札を出す → 「知ってる」で一撃(2回つづけて)
+        const rivalPlayKnown = async () => {
+            const done = perform({ type: 'play', idx: 0 });
+            for (let i = 0; i < 40 && alive() && !parryRes.current; i++) await sleep(100);
+            await sleep(900);
+            if (!alive()) return;
+            await point('[data-parry-choice="right"]', 450);
+            parryRes.current?.(true);
+            setPtr(null);
+            await done;
+        };
+        const myAttack = async (a: number, t: number | null) => {
+            await point(`[data-u="${a}"]`, 450);
+            setSel(a);
+            const to = center(t === null ? '[data-leader="1"]' : `[data-u="${t}"]`);
+            setAim(to); setPtr(to);
+            await sleep(520);
+            await perform({ type: 'attack', a, t });
+            setPtr(null); setAim(null); setSel(null);
+        };
+        try {
+            await sleep(1300);
+            if (!alive()) return; await rivalPlayKnown();
+            if (!alive()) return; await sleep(250); await rivalPlayKnown();
+            if (!alive()) return; await sleep(350);
+            await perform({ type: 'attack', a: 4, t: null });          // 殴られて、体力が2に
+            if (!alive()) return; await sleep(900);
+            await perform({ type: 'end' });
+            if (!alive()) return; await sleep(1500);
+            await point('[data-hand="0"]', 600);
+            await perform({ type: 'play', idx: 0 });                   // 速攻の札
+            setPtr(null);
+            if (!alive()) return; await sleep(700);
+            const mine = gameRef.current?.sides[0].field || [];
+            const nu = mine[mine.length - 1];
+            if (nu) {
+                await point(`[data-evolve="${nu.uid}"]`, 650);
+                setPtr(null);
+                openAwaken(nu.uid);                                    // 覚醒(正しい答えが自動で選ばれる)
+                await sleep(3400 / PACE);                              // 覚醒の画面は、縮めない(1.5秒で答えが選ばれて、光る)
+                if (!alive()) return;
+                await myAttack(nu.uid, 3);                             // 守護を倒す
+                if (!alive()) return; await sleep(1100);               // 「とどめを刺せる」
+            }
+            await myAttack(1, null);
+            if (!alive()) return; await sleep(350);
+            await myAttack(2, null);                                   // 勝ち
+            if (!alive()) return; await sleep(2600);
+        } catch { /* 途中で崩れても、物語へ進む */ }
+        if (alive()) stopTrailer();
+    };
     const runDemo = async () => {
         if (!pool || pool.length < 12) return;
         const token = ++demoToken.current;
@@ -2467,7 +2571,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const onAwaken = (ok: boolean) => {
         const q = awakenQ; setAwakenQ(null);
         if (!q) return;
-        if (pack) { countStep(ok ? 'awaken_ok' : 'awaken_miss'); if (ok) missionAdd(pack.id, 'awaken'); }
+        if (pack && !demoOn.current) { countStep(ok ? 'awaken_ok' : 'awaken_miss'); if (ok) missionAdd(pack.id, 'awaken'); }
         perform({ type: 'evolve', uid: q.uid, ok });
     };
     const openEvolve = (uid: number) => {
@@ -2633,7 +2737,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // ── 幕開け: 初めて開いた人に、物語の序。読み終えたら中庭(3D)へ ──
         if (view === 'opening' && pack && pool) {
             return shell(
-                <Opening pool={pool} onDone={() => { countStep('opening_done'); save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); openSort(); }} />,
+                <Opening pool={pool} auto={trailerDone} onTrailer={runTrailer} onDone={() => { countStep('opening_done'); save(OPENING_KEY, 1); save(DEMO_SEEN_KEY, 1); setView('home'); openSort(); }} />,
             );
         }
 
@@ -3698,7 +3802,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             {tile(b.tTurns, g.turn, '', 1.65)}
                             {tile(pack && win && streakOf(pack.id).cur >= 2 ? (lang === 'ja' ? `${streakOf(pack.id).cur} 連勝中` : `${streakOf(pack.id).cur}-WIN STREAK`) : b.tRecord, record.win, ` ${b.win} · ${record.lose} ${b.lose}`, 1.8)}
                         </div>
-                        {pack && pool && !DEEP && !tutor && (() => {
+                        {pack && pool && !DEEP && !tutor && !trailerOn && (() => {
                             const gl = goalOf(pool, prog), ne = nextEpisode(gl.g, gl.G), leftAll = gl.G - gl.g;
                             return (
                                 <div data-next-goal style={{ position: 'relative', marginTop: 16, width: 'min(92%, 460px)', padding: '10px 14px', borderRadius: 12, border: `1px solid ${tone.b}`, background: 'rgba(0,0,0,0.35)', textAlign: 'center', animation: 'duel-fadeup .6s ease-out 2s both' }}>
@@ -3881,7 +3985,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     </div>
                 );
             })()}
-            {awakenQ && pool && <Awaken card={awakenQ.spec} cloze={awakenQ.cloze} choices={choicesFor(awakenQ.spec, pool)} art={artFor(awakenQ.spec)} lang={lang} sfx={n => sfx(n as Parameters<typeof sfx>[0])} onDone={onAwaken} />}
+            {trailerOn && (
+                <div data-act="trailer" style={{ position: 'absolute', inset: 0, zIndex: 300 }}>
+                    <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '7%', background: 'linear-gradient(180deg, #000, rgba(0,0,0,0))', pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '7%', background: 'linear-gradient(0deg, #000, rgba(0,0,0,0))', pointerEvents: 'none' }} />
+                    <button data-act="trailer-skip" onClick={stopTrailer} style={{ position: 'absolute', right: 12, top: 10, border: '1px solid rgba(255,255,255,0.6)', background: 'rgba(0,0,0,0.55)', color: '#fff', fontWeight: 800, fontSize: 12, borderRadius: 999, padding: '6px 14px', cursor: 'pointer' }}>{lang === 'ja' ? '飛ばす' : 'Skip'}</button>
+                </div>
+            )}
+            {awakenQ && pool && <Awaken auto={trailerOn} card={awakenQ.spec} cloze={trailerOn ? null : awakenQ.cloze} choices={choicesFor(awakenQ.spec, pool)} art={artFor(awakenQ.spec)} lang={lang} sfx={n => sfx(n as Parameters<typeof sfx>[0])} onDone={onAwaken} />}
             {/* 一撃: 知っている言葉を、金の線で斬る。続けて当てると数が上がる */}
             {slash && (
                 <div key={slash.k} data-act="slash" style={{ position: 'absolute', inset: 0, zIndex: 80, pointerEvents: 'none', overflow: 'hidden' }}>
