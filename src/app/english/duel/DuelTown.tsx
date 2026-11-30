@@ -3,45 +3,31 @@
 /**
  * カード対戦(単語パック)のホーム = 上から見た2Dの街。建物が、そのまま行き先になる。
  * 本人(2026-11-30)「ホーム画面がまだしょぼい。なにをすればいいのかよくわからない。導線がとにかく命。2Dの昔のRPGみたいな町とか作ってほしい」
- *   - 街の絵は、ここでドット絵として描く(1マス16ドット、20×13マス)。よその絵は使わない。1度だけ描いて、あとは止まった絵(端末を熱くしない)
+ * 本人(同日)「ドットアートを作るなら最高品質に。超精密に。あと PC 画面にカスタマイズされてない」
+ *   - 街の絵は DuelTownArt.ts が1ドットずつ描く(1マス32ドット、20×13マス、動きは8コマ)。よその絵は使わない
  *   - 次に行く建物が光って、矢印が出る。建物を押すと、運び屋が道を歩いて入る。矢印キー・WASD でも歩ける
- *   - 急ぐ人のために、街の下に「次にやること」の大きいボタンを置く(歩かずに入る)
+ *   - 急ぐ人のために「次にやること」の大きいボタンを置く(歩かずに入る)
+ *   - 横長の画面(PC)は、街を左に大きく、右に目標とボタン。縦長(スマホ)は上から順に積む
+ *   - 触っていないとき(body.duel-rest)と、裏のタブでは、描き直さない(端末を熱くしない)
  * iwasaki とトニオラボで同じファイルを置く。
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { buildTown, walk, COLS, ROWS, TILE, TW, TH, FRAMES, HERO_W, HERO_H, type TownArt } from './DuelTownArt';
 
 type Lang = 'ja' | 'en';
 export type TownSpot = { key: string; label: [string, string]; note?: string; badge?: string; on: () => void };
 
-const COLS = 20, ROWS = 13, T = 16;
-// 街の地図。T=木 g=草 p=道 w=池 #=建物(通れない)
-const MAP = [
-    'TTTTTTTTTTTTTTTTTTTT',
-    'Tgggggg######ggggggT',
-    'Tg###gg######gg###gT',
-    'Tg###gg######gg###gT',
-    'Tg###gg######gg###gT',
-    'TggpgggggppgggggpggT',
-    'TppppppppppppppppppT',
-    'TggggggggppggggggggT',
-    'Tg###gwwgppgwwg###gT',
-    'Tg###gwwgppgwwg###gT',
-    'TggpgggggppgggggpggT',
-    'TppppppppppppppppppT',
-    'TTTTTTTTTTTTTTTTTTTT',
-];
-/** 行き先ごとの、運び屋が立つマスと、建物の範囲(押せる所) */
+/** 行き先ごとの、運び屋が立つマスと、建物の範囲(押せる所)、名札の位置 */
 const PLACE: Record<string, { at: [number, number]; box: [number, number, number, number]; tag: [number, number] }> = {
-    duel: { at: [9, 5], box: [7, 1, 6, 4], tag: [10, 1.5] },
-    zukan: { at: [3, 5], box: [2, 2, 3, 3], tag: [3.5, 1.55] },
-    daily: { at: [16, 5], box: [15, 2, 3, 3], tag: [16.5, 1.55] },
-    practice: { at: [3, 10], box: [2, 8, 3, 2], tag: [3.5, 7.5] },
-    record: { at: [16, 10], box: [15, 8, 3, 2], tag: [16.5, 7.5] },
-    guide: { at: [12, 11], box: [11, 9, 3, 2], tag: [12.5, 9.2] },
+    duel: { at: [9, 5], box: [7, 1, 6, 4], tag: [10, 0.5] },
+    zukan: { at: [3, 5], box: [2, 2, 3, 3], tag: [3.5, 1.3] },
+    daily: { at: [16, 5], box: [15, 2, 3, 3], tag: [16.5, 1.3] },
+    practice: { at: [3, 10], box: [2, 8, 3, 2], tag: [3.5, 7.2] },
+    record: { at: [16, 10], box: [15, 8, 3, 2], tag: [16.5, 7.3] },
+    guide: { at: [12, 11], box: [11.4, 9.6, 2.2, 1.4], tag: [12.5, 9.2] },
 };
 const START: [number, number] = [9, 6];
-const walk = (x: number, y: number) => y >= 0 && y < ROWS && x >= 0 && x < COLS && MAP[y][x] === 'p';
 
 /** 最短の道(幅優先) */
 function route(from: [number, number], to: [number, number]): [number, number][] {
@@ -60,193 +46,187 @@ function route(from: [number, number], to: [number, number]): [number, number][]
     return out;
 }
 
-// ── ドット絵 ──
-function rng(seed: number) { let s = seed; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-const OUT = '#2A1F14';
-type C2 = CanvasRenderingContext2D;
-const R = (c: C2, col: string, x: number, y: number, w: number, h: number) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-
-function tree(c: C2, x: number, y: number) {
-    const X = x * T, Y = y * T;
-    R(c, '#5C3B1E', X + 6, Y + 10, 4, 6); R(c, '#3F2912', X + 6, Y + 10, 1, 6);
-    R(c, '#1F5A32', X + 2, Y + 3, 12, 9); R(c, '#1F5A32', X + 4, Y + 1, 8, 12);
-    R(c, '#2F7D45', X + 3, Y + 3, 10, 7); R(c, '#2F7D45', X + 5, Y + 2, 6, 9);
-    R(c, '#4FA35E', X + 4, Y + 3, 5, 3); R(c, '#4FA35E', X + 6, Y + 2, 3, 2); R(c, '#7CC97F', X + 5, Y + 3, 2, 1);
-}
-function icon(c: C2, x: number, y: number, rows: string[], col: string) {
-    R(c, OUT, x - 1, y - 1, 11, 11); R(c, '#F6EEDB', x, y, 9, 9);
-    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') R(c, ch === 'o' ? '#D9B24A' : col, x + 1 + i, y + 1 + j, 1, 1); }));
-}
-const ICON: Record<string, string[]> = {
-    duel: ['x.....x', '.x...x.', '..x.x..', '...x...', '..x.x..', '.o...o.', 'o.....o'],
-    zukan: ['xxxxxxx', 'x.....x', 'x.ooo.x', 'x.....x', 'x.ooo.x', 'x.....x', 'xxxxxxx'],
-    daily: ['...o...', '..ooo..', 'ooooooo', '.ooooo.', '.oo.oo.', 'oo...oo', '.......'],
-    record: ['.xxxxx.', 'x.....x', '.xxxxx.', '.x...x.', '.x...x.', '.xxxxx.', 'x.....x'],
-    guide: ['.xxxxx.', 'x.....x', '....xx.', '...x...', '...x...', '.......', '...x...'],
-    practice: ['..xxx..', '.x...x.', 'x..o..x', 'x.ooo.x', 'x..o..x', '.x...x.', '..xxx..'],
-};
-/** 家。roof = [影, 地, 光]、wall = [地, 目地] */
-function house(c: C2, x: number, y: number, w: number, h: number, roof: string[], wall: string[], kind: string, wideDoor = false) {
-    const X = x * T, Y = y * T, W = w * T, H = h * T, rh = Math.round(H * 0.56);
-    R(c, 'rgba(0,0,0,0.22)', X + 2, Y + H - 2, W + 2, 5);                       // 地面の影
-    R(c, OUT, X - 3, Y - 1, W + 6, rh + 2);
-    R(c, roof[1], X - 2, Y, W + 4, rh);
-    for (let r = 3; r < rh; r += 5) { R(c, roof[0], X - 2, Y + r, W + 4, 1); for (let k = ((r / 5) % 2) * 4; k < W + 4; k += 8) R(c, roof[0], X - 2 + k, Y + r - 3, 1, 3); }
-    R(c, roof[2], X - 2, Y, W + 4, 2);
-    R(c, OUT, X - 1, Y + rh, W + 2, H - rh + 1);
-    R(c, wall[0], X, Y + rh, W, H - rh);
-    for (let r = rh + 4; r < H; r += 5) R(c, wall[1], X, Y + r, W, 1);
-    R(c, 'rgba(0,0,0,0.25)', X, Y + rh, W, 2);                                  // のきの影
-    const dw = wideDoor ? 20 : 10, dh = Math.min(15, H - rh - 2), dx = X + Math.round((W - dw) / 2), dy = Y + H - dh;
-    R(c, OUT, dx - 1, dy - 1, dw + 2, dh + 1); R(c, '#7A4A22', dx, dy, dw, dh); R(c, '#9A6332', dx + 1, dy + 1, dw - 2, 2);
-    if (wideDoor) R(c, OUT, dx + dw / 2 - 0.5, dy, 1, dh);
-    R(c, '#F6C85F', dx + dw - 3, dy + Math.round(dh / 2), 1, 2);
-    const wy = Y + rh + 4, ws = Math.min(8, H - rh - 8);
-    for (const wx of [X + 4, X + W - 12]) { if (wx + 8 < dx - 1 || wx > dx + dw + 1) { R(c, OUT, wx - 1, wy - 1, 10, ws + 2); R(c, '#8FD3F4', wx, wy, 8, ws); R(c, '#D6F1FF', wx, wy, 3, 2); R(c, OUT, wx + 3.5, wy, 1, ws); } }
-    icon(c, X + Math.round(W / 2) - 4, Y + rh - 11, ICON[kind], '#3A2A1A');
-}
-
-function drawTown(): string {
-    const cv = document.createElement('canvas'); cv.width = COLS * T; cv.height = ROWS * T;
-    const c = cv.getContext('2d')!; const rnd = rng(990);
-    // 草
-    R(c, '#62AB5C', 0, 0, cv.width, cv.height);
-    for (let i = 0; i < 900; i++) { const x = Math.floor(rnd() * cv.width), y = Math.floor(rnd() * cv.height); R(c, rnd() < 0.5 ? '#74BE6B' : '#519A4E', x, y, rnd() < 0.3 ? 2 : 1, 1); }
-    // 道
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (MAP[y][x] === 'p') {
-        R(c, '#E6CF95', x * T, y * T, T, T);
-        for (let k = 0; k < 5; k++) R(c, rnd() < 0.5 ? '#D6BC7C' : '#F1DFAE', x * T + Math.floor(rnd() * 15), y * T + Math.floor(rnd() * 15), 2, 1);
-        if (!walk(x, y - 1)) R(c, '#C4A768', x * T, y * T, T, 1);
-        if (!walk(x, y + 1)) R(c, '#B99B5B', x * T, y * T + 15, T, 1);
-        if (!walk(x - 1, y)) R(c, '#C4A768', x * T, y * T, 1, T);
-        if (!walk(x + 1, y)) R(c, '#B99B5B', x * T + 15, y * T, 1, T);
-    }
-    // 池
-    for (const [px, py] of [[6, 8], [12, 8]]) {
-        const X = px * T, Y = py * T;
-        R(c, '#2F6FA3', X - 1, Y - 1, 34, 34); R(c, '#4FA3D9', X, Y, 32, 32);
-        for (let k = 0; k < 7; k++) R(c, '#8CCBEE', X + 3 + Math.floor(rnd() * 22), Y + 3 + Math.floor(rnd() * 26), 5, 1);
-        R(c, '#3F8A4A', X + 22, Y + 20, 5, 3); R(c, '#F4A6C0', X + 24, Y + 19, 2, 2);          // 蓮
-    }
-    // 花
-    for (let i = 0; i < 46; i++) { const x = 1 + Math.floor(rnd() * 18), y = 1 + Math.floor(rnd() * 11); if (MAP[y][x] !== 'g') continue; const fx = x * T + 3 + Math.floor(rnd() * 9), fy = y * T + 3 + Math.floor(rnd() * 9); R(c, ['#F87171', '#FDE047', '#FFFFFF', '#F0ABFC'][i % 4], fx, fy, 2, 2); R(c, '#3F8A4A', fx, fy + 2, 1, 2); }
-    // 木(ふち)
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (MAP[y][x] === 'T') tree(c, x, y);
-    for (const [x, y] of [[6, 1], [13, 1], [5, 3], [14, 3], [5, 7], [14, 7], [1, 7], [18, 7]]) tree(c, x, y);
-    // 建物
-    house(c, 7, 1, 6, 4, ['#7A1F2B', '#A62B3A', '#D2485A'], ['#EADBB8', '#CDBB93'], 'duel', true);            // 依頼所(赤い屋根、いちばん大きい)
-    for (const bx of [7 * T + 6, 13 * T - 14]) { R(c, OUT, bx - 1, 1 * T + 30, 8, 22); R(c, '#D9B24A', bx, 1 * T + 31, 6, 20); R(c, '#A62B3A', bx + 1, 1 * T + 33, 4, 14); R(c, '#FFF6C8', bx + 2, 1 * T + 38, 2, 4); }   // 旗
-    house(c, 2, 2, 3, 3, ['#274B7A', '#3566A8', '#5C8FD6'], ['#F1ECE0', '#D8D0BC'], 'zukan');                 // 図鑑(青い屋根)
-    house(c, 15, 2, 3, 3, ['#8A5A12', '#C4862A', '#E9B45A'], ['#EADBB8', '#CDBB93'], 'daily');                // 印刷室(黄色い屋根)
-    R(c, OUT, 17 * T + 3, 2 * T - 9, 7, 11); R(c, '#8B7355', 17 * T + 4, 2 * T - 8, 5, 10); R(c, 'rgba(255,255,255,0.7)', 17 * T + 5, 2 * T - 14, 3, 3); R(c, 'rgba(255,255,255,0.5)', 17 * T + 8, 2 * T - 19, 3, 3);   // 煙突
-    house(c, 15, 8, 3, 2, ['#3E2A5E', '#5B3F8A', '#8B6CC0'], ['#F1ECE0', '#D8D0BC'], 'record');               // 記録(紫の屋根)
-    // 練習場(柵で囲んだ土の庭と、的)
-    { const X = 2 * T, Y = 8 * T; R(c, '#C9A46A', X, Y, 48, 32); for (let k = 0; k < 20; k++) R(c, '#B58E55', X + Math.floor(rnd() * 46), Y + Math.floor(rnd() * 30), 2, 1);
-      for (let k = 0; k <= 48; k += 6) { R(c, OUT, X + k - 1, Y - 3, 3, 7); R(c, '#F1E3C0', X + k, Y - 2, 1, 5); if (k < 18 || k > 30) { R(c, OUT, X + k - 1, Y + 28, 3, 7); R(c, '#F1E3C0', X + k, Y + 29, 1, 5); } }
-      R(c, '#F1E3C0', X, Y, 48, 1); R(c, '#F1E3C0', X, Y + 31, 18, 1); R(c, '#F1E3C0', X + 31, Y + 31, 17, 1);
-      R(c, OUT, X + 20, Y + 5, 9, 9); R(c, '#FFFFFF', X + 21, Y + 6, 7, 7); R(c, '#D7263D', X + 22, Y + 7, 5, 5); R(c, '#FFFFFF', X + 23, Y + 8, 3, 3); R(c, '#D7263D', X + 24, Y + 9, 1, 1); R(c, '#5C3B1E', X + 24, Y + 14, 1, 8);
-      icon(c, X + 36, Y + 4, ICON.practice, '#3A2A1A'); }
-    // 立て札(ルール)
-    { const X = 12 * T, Y = 10 * T; R(c, '#5C3B1E', X + 3, Y + 6, 2, 10); R(c, '#5C3B1E', X + 11, Y + 6, 2, 10); R(c, OUT, X - 1, Y - 6, 18, 14); R(c, '#C99A5B', X, Y - 5, 16, 12); R(c, '#E3BC80', X, Y - 5, 16, 2); icon(c, X + 3, Y - 4, ICON.guide, '#3A2A1A'); }
-    return cv.toDataURL('image/png');
-}
-/** 運び屋(16×16)。絵柄のない人なので、白い上着に赤いマフラーだけ */
-function drawHero(): string {
-    const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16; const c = cv.getContext('2d')!;
-    const P: Record<string, string> = { h: '#3A2A1A', s: '#F2C9A0', e: '#2A1F14', r: '#D7263D', c: '#F4F1E8', d: '#CFC9B8', b: '#8B5A2B', p: '#4A5568', k: '#2A1F14' };
-    ['....hhhhhhhh....', '...hhhhhhhhhh...', '...hhsssssshh...', '...hsessssesh...', '...ssssssssss...', '..rrrrrrrrrrrr..', '...ccccccccc.rr.', '..cccccccccccr..', '..sccccbbcccs...', '...dcccbbccd....', '...pppppppppp...', '...ppp....ppp...', '...kkk....kkk...']
-        .forEach((row, y) => [...row].forEach((ch, x) => { if (P[ch]) R(c, P[ch], x, y + 2, 1, 1); }));
-    return cv.toDataURL('image/png');
-}
-
 const TOWN_CSS = `
 @keyframes dt-arrow { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -7px); } }
 @keyframes dt-ring { 0% { opacity: .9; transform: scale(.94); } 100% { opacity: 0; transform: scale(1.12); } }
-@keyframes dt-hop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14%); } }
-@keyframes dt-in { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
 .dt-tag { transition: transform .12s ease; }
-.dt-hit:hover .dt-tag { transform: translate(-50%, -3px) scale(1.06); }
+.dt-hit:hover + .dt-lab .dt-tag, .dt-lab.on .dt-tag { transform: translate(-50%, -3px) scale(1.06); }
 `;
+const useIso = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+const STEP = 100;   // 1マス進む時間(ms)
+
+type Walk = { pos: [number, number]; hx: number; hy: number; dir: number; flip: boolean; wf: number; f: number; path: [number, number][] | null; from: [number, number]; t0: number; done: (() => void) | null };
 
 export function Town({ spots, next, lang, top, under }: { spots: TownSpot[]; next: string; lang: Lang; top?: React.ReactNode; under?: React.ReactNode }) {
     const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
-    const [map, setMap] = useState('');
-    const [hero, setHero] = useState('');
-    const [pos, setPos] = useState<[number, number]>(START);
-    const [moving, setMoving] = useState(false);
-    const [face, setFace] = useState(1);
+    const wrap = useRef<HTMLDivElement>(null);
+    const cvRef = useRef<HTMLCanvasElement>(null);
+    const art = useRef<TownArt | null>(null);
+    const [ready, setReady] = useState(false);
+    const [box, setBox] = useState({ cw: 0, vh: 0, dpr: 1 });
+    const [hover, setHover] = useState('');
+    const st = useRef<Walk>({ pos: START, hx: START[0] * TILE + 6, hy: START[1] * TILE - 2, dir: 0, flip: false, wf: 0, f: 0, path: null, from: START, t0: 0, done: null });
+    const raf = useRef(0);
     const timers = useRef<number[]>([]);
-    const posRef = useRef(pos); posRef.current = pos;
-    const busy = useRef(false);
-    useEffect(() => { setMap(drawTown()); setHero(drawHero()); return () => timers.current.forEach(t => window.clearTimeout(t)); }, []);
     const byKey = useMemo(() => Object.fromEntries(spots.map(s => [s.key, s])), [spots]);
-    const STEP = 85;   // 1マス進む時間(ms)
+
+    const paint = useCallback(() => {
+        const cv = cvRef.current, a = art.current; if (!cv || !a) return;
+        const c = cv.getContext('2d'); if (!c) return;
+        const s = st.current, k = cv.width / TW, hx = Math.round(s.hx), hy = Math.round(s.hy);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(a.frames[s.f % FRAMES], 0, 0, cv.width, cv.height);
+        c.fillStyle = 'rgba(18,48,31,0.32)'; c.fillRect((hx + 4) * k, (hy + 26) * k, 12 * k, 2 * k); c.fillRect((hx + 6) * k, (hy + 25) * k, 8 * k, 4 * k);
+        const sx = s.wf * HERO_W, sy = s.dir * HERO_H;
+        if (s.flip) { c.save(); c.translate((hx + HERO_W) * k, hy * k); c.scale(-1, 1); c.drawImage(a.hero, sx, sy, HERO_W, HERO_H, 0, 0, HERO_W * k, HERO_H * k); c.restore(); }
+        else c.drawImage(a.hero, sx, sy, HERO_W, HERO_H, hx * k, hy * k, HERO_W * k, HERO_H * k);
+        c.drawImage(a.fg, 0, 0, cv.width, cv.height);
+    }, []);
+
+    // 絵を描く(1度だけ)。動くコマは、触っていないときと裏のタブでは進めない
+    useEffect(() => {
+        art.current = buildTown(); setReady(true);
+        const iv = window.setInterval(() => {
+            if (document.hidden || document.body.classList.contains('duel-rest') || st.current.path) return;
+            st.current.f = (st.current.f + 1) % FRAMES; paint();
+        }, 170);
+        const tm = timers.current;
+        return () => { window.clearInterval(iv); cancelAnimationFrame(raf.current); tm.forEach(t => window.clearTimeout(t)); };
+    }, [paint]);
+
+    // 画面の大きさ
+    useEffect(() => {
+        const read = () => setBox({ cw: wrap.current?.clientWidth || 0, vh: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+        read();
+        const ro = new ResizeObserver(read); if (wrap.current) ro.observe(wrap.current);
+        window.addEventListener('resize', read);
+        return () => { ro.disconnect(); window.removeEventListener('resize', read); };
+    }, []);
+    const { cw, vh, dpr } = box;
+    const wide = cw >= 720 && cw / Math.max(1, vh) >= 1.3;
+    let mapW = 0, sideW = 0;
+    if (cw) {
+        if (wide) {
+            sideW = Math.max(270, Math.min(400, Math.round(cw * 0.3)));
+            mapW = Math.min(cw - sideW - 18, (vh - 70) * TW / TH);
+            const kInt = Math.floor(mapW * dpr / TW);                      // ドットがちょうど整数倍になる幅が近ければ、そこに合わせる(にじまない)
+            if (kInt >= 1 && kInt * TW / (mapW * dpr) >= 0.9) mapW = kInt * TW / dpr;
+            sideW = Math.max(270, Math.min(440, cw - mapW - 18));
+        } else mapW = Math.min(cw, 860, Math.max(320, (vh - 330) * TW / TH));
+    }
+    const mapH = mapW * TH / TW;
+    // 画面より細かく描いてから縮める(半端な倍率でもドットの大きさがそろう)
+    const scale = mapW ? Math.max(1, Math.min(4, Math.ceil(mapW * dpr / TW - 0.01))) : 1;
+    const exact = Math.abs(scale * TW - mapW * dpr) < 1;
+    useEffect(() => {
+        const cv = cvRef.current; if (!cv || !ready) return;
+        if (cv.width !== TW * scale) { cv.width = TW * scale; cv.height = TH * scale; }
+        paint();
+    }, [scale, ready, wide, paint]);
+
+    // 横長で背の低い画面では、右の欄を縮めて1画面に収める(スクロールさせない)
+    const sideRef = useRef<HTMLDivElement>(null), holdRef = useRef<HTMLDivElement>(null);
+    const avail = Math.max(mapH, vh - 70);
+    useIso(() => {
+        const el = sideRef.current, hold = holdRef.current; if (!el || !hold || !wide) return;
+        const fits = (v: number) => { el.style.width = `${sideW / v}px`; return el.offsetHeight * v <= avail; };
+        let z = 1;
+        if (!fits(1)) { let lo = 0.5, hi = 1; for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; } z = lo; }   // 収まるいちばん大きい倍率
+        el.style.width = `${sideW / z}px`; el.style.transform = `scale(${z})`; hold.style.height = `${el.offsetHeight * z}px`;
+    });
+
+    const loop = useCallback((now: number) => {
+        const s = st.current; if (!s.path) return;
+        const p = (now - s.t0) / STEP, i = Math.floor(p);
+        if (i >= s.path.length) {
+            const last = s.path[s.path.length - 1], d = s.done;
+            s.pos = last; s.hx = last[0] * TILE + 6; s.hy = last[1] * TILE - 2; s.path = null; s.done = null; s.wf = 0;
+            if (d) { s.dir = 1; s.flip = false; }                          // 戸口に着いたら、建物のほうを向く
+            paint();
+            if (d) timers.current.push(window.setTimeout(d, 180));
+            return;
+        }
+        const a = i === 0 ? s.from : s.path[i - 1], b = s.path[i], fr = p - i;
+        if (b[1] > a[1]) { s.dir = 0; s.flip = false; } else if (b[1] < a[1]) { s.dir = 1; s.flip = false; } else { s.dir = 2; s.flip = b[0] < a[0]; }
+        s.pos = fr > 0.5 ? b : a;
+        s.hx = (a[0] + (b[0] - a[0]) * fr) * TILE + 6; s.hy = (a[1] + (b[1] - a[1]) * fr) * TILE - 2;
+        s.wf = Math.floor(p * 2) % 4;
+        paint();
+        raf.current = requestAnimationFrame(loop);
+    }, [paint]);
+    const walkTo = useCallback((path: [number, number][], done: (() => void) | null) => {
+        const s = st.current; cancelAnimationFrame(raf.current);
+        s.from = s.pos; s.path = path; s.t0 = performance.now(); s.done = done;
+        raf.current = requestAnimationFrame(loop);
+    }, [loop]);
+
     const go = (key: string) => {
-        const s = byKey[key], pl = PLACE[key];
-        if (!s || !pl) return;
-        if (busy.current) { timers.current.forEach(t => window.clearTimeout(t)); timers.current = []; busy.current = false; s.on(); return; }   // 歩いている途中でもう1回押したら、すぐ入る
-        const path = route(posRef.current, pl.at);
-        if (!path.length) { s.on(); return; }
-        busy.current = true; setMoving(true);
-        path.forEach((p, i) => timers.current.push(window.setTimeout(() => { if (p[0] !== posRef.current[0]) setFace(p[0] > posRef.current[0] ? 1 : -1); setPos(p); }, i * STEP)));
-        timers.current.push(window.setTimeout(() => { busy.current = false; setMoving(false); s.on(); }, path.length * STEP + 160));
+        const sp = byKey[key], pl = PLACE[key], s = st.current;
+        if (!sp || !pl) return;
+        if (s.path && s.done) { cancelAnimationFrame(raf.current); s.path = null; s.done = null; sp.on(); return; }   // 歩いている途中でもう1回押したら、すぐ入る
+        const path = route(s.pos, pl.at);
+        if (!path.length) { s.dir = 1; paint(); sp.on(); return; }
+        walkTo(path, sp.on);
     };
-    // 矢印キー・WASD で歩く。行き先のマスに乗ったら入る
+    // 矢印キー・WASD で歩く。戸口のマスに乗ったら入る
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             const d = ({ ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] } as Record<string, [number, number]>)[e.key];
-            if (!d || busy.current) return;
-            const [x, y] = posRef.current, nx = x + d[0], ny = y + d[1];
-            // 立て札(ルール)は道の上にあるので、その前で上を押したら読む
-            if (x === PLACE.guide.at[0] && y === PLACE.guide.at[1] && d[1] === -1 && byKey.guide) { e.preventDefault(); byKey.guide.on(); return; }
-            if (!walk(nx, ny)) return;
+            const s = st.current;
+            if (!d || s.path) return;
+            const [x, y] = s.pos, nx = x + d[0], ny = y + d[1];
+            // 立て札(ルール)は道のわきにあるので、その前で上を押したら読む
+            if (x === PLACE.guide.at[0] && y === PLACE.guide.at[1] && d[1] === -1 && byKey.guide) { e.preventDefault(); s.dir = 1; s.flip = false; paint(); byKey.guide.on(); return; }
+            if (!walk(nx, ny)) { if (d[1] > 0) { s.dir = 0; s.flip = false; } else if (d[1] < 0) { s.dir = 1; s.flip = false; } else { s.dir = 2; s.flip = d[0] < 0; } paint(); return; }
             e.preventDefault();
-            if (d[0]) setFace(d[0]);
-            setPos([nx, ny]);
-            const hit = Object.entries(PLACE).find(([k, p]) => k !== 'guide' && p.at[0] === nx && p.at[1] === ny);   // 戸口のマスに乗ったら入る
-            if (hit && byKey[hit[0]]) { busy.current = true; timers.current.push(window.setTimeout(() => { busy.current = false; byKey[hit[0]].on(); }, 220)); }
+            const hit = Object.entries(PLACE).find(([k, p]) => k !== 'guide' && p.at[0] === nx && p.at[1] === ny);
+            walkTo([[nx, ny]], hit && byKey[hit[0]] ? byKey[hit[0]].on : null);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [byKey]);
+    }, [byKey, paint, walkTo]);
+
     const pct = (v: number, n: number) => `${(v / n) * 100}%`;
-    return (
-        <div data-act="town" style={{ width: '100%', maxWidth: 'min(860px, max(320px, calc((100dvh - 330px) * 1.538)))', margin: '0 auto' }}>
-            <style>{TOWN_CSS}</style>
-            {top}
-            <div style={{ position: 'relative', width: '100%', aspectRatio: `${COLS * T} / ${ROWS * T}`, borderRadius: 14, overflow: 'hidden', border: '3px solid #D4AF37', boxShadow: '0 16px 40px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,246,200,0.3)', background: '#62AB5C' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {map && <img src={map} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated' }} />}
-                {/* 押せる建物と、名札 */}
-                {spots.filter(s => PLACE[s.key]).map(s => {
-                    const pl = PLACE[s.key], isNext = s.key === next;
-                    return (
-                        <button key={s.key} data-town={s.key} className="dt-hit" onClick={() => go(s.key)} style={{ position: 'absolute', left: pct(pl.box[0] - 0.4, COLS), top: pct(pl.box[1] - 0.9, ROWS), width: pct(pl.box[2] + 0.8, COLS), height: pct(pl.box[3] + 1.9, ROWS), border: 'none', background: 'transparent', padding: 0, cursor: 'pointer' }}>
+    const fs = Math.max(9.5, Math.min(19, (mapW || 360) * 0.0215));
+    const shown = spots.filter(s => PLACE[s.key]);
+    const mapEl = (
+        <div style={{ position: 'relative', width: '100%', aspectRatio: `${TW} / ${TH}`, borderRadius: 14, overflow: 'hidden', border: '3px solid #D4AF37', boxShadow: '0 16px 40px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,246,200,0.3)', background: '#55a34f' }}>
+            <canvas ref={cvRef} width={TW} height={TH} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: exact ? 'pixelated' : 'auto', opacity: ready ? 1 : 0, transition: 'opacity .35s ease' }} />
+            {/* 押せる建物と、名札 */}
+            {shown.map(s => {
+                const pl = PLACE[s.key], isNext = s.key === next;
+                return (
+                    <div key={s.key}>
+                        <button data-town={s.key} className="dt-hit" aria-label={s.label[lang === 'ja' ? 0 : 1]} onClick={() => go(s.key)} onMouseEnter={() => setHover(s.key)} onMouseLeave={() => setHover(h => h === s.key ? '' : h)}
+                            style={{ position: 'absolute', left: pct(pl.box[0] - 0.4, COLS), top: pct(pl.box[1] - 0.9, ROWS), width: pct(pl.box[2] + 0.8, COLS), height: pct(pl.box[3] + 1.9, ROWS), border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', zIndex: 2 }}>
                             {isNext && <span style={{ position: 'absolute', inset: '14% 4% 20%', borderRadius: 12, border: '3px solid #FFF6C8', boxShadow: '0 0 18px 4px rgba(246,200,95,0.9)', animation: 'dt-ring 1.3s ease-out infinite', pointerEvents: 'none' }} />}
                         </button>
-                    );
-                })}
-                {spots.filter(s => PLACE[s.key]).map(s => {
-                    const pl = PLACE[s.key], isNext = s.key === next;
-                    return (
-                        <div key={s.key} style={{ position: 'absolute', left: pct(pl.tag[0], COLS), top: pct(pl.tag[1], ROWS), pointerEvents: 'none', zIndex: 3 }}>
-                            {isNext && <div style={{ position: 'absolute', left: 0, bottom: '100%', marginBottom: 2, transform: 'translate(-50%, 0)', animation: 'dt-arrow .9s ease-in-out infinite', whiteSpace: 'nowrap', fontSize: 'clamp(9px, 1.7vw, 13px)', fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #2A1F08', borderRadius: 999, padding: '1px 9px' }}>{J('つぎはここ ▼', 'GO HERE ▼')}</div>}
-                            <div className="dt-tag" style={{ transform: 'translate(-50%, 0)', whiteSpace: 'nowrap', fontSize: 'clamp(9px, 1.9vw, 14px)', fontWeight: 900, letterSpacing: 1, color: '#FFF6C8', background: 'rgba(20,14,4,0.86)', border: `1.5px solid ${isNext ? '#FFF6C8' : '#D4AF37'}`, borderRadius: 7, padding: '1px 8px', boxShadow: '0 3px 8px rgba(0,0,0,0.5)' }}>
+                        <div className={`dt-lab${hover === s.key ? ' on' : ''}`} style={{ position: 'absolute', left: pct(pl.tag[0], COLS), top: pct(pl.tag[1], ROWS), pointerEvents: 'none', zIndex: 3 }}>
+                            {isNext && <div style={{ position: 'absolute', left: 0, bottom: '100%', marginBottom: 2, transform: 'translate(-50%, 0)', animation: 'dt-arrow .9s ease-in-out infinite', whiteSpace: 'nowrap', fontSize: fs * 0.9, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #2A1F08', borderRadius: 999, padding: '1px 9px' }}>{J('つぎはここ ▼', 'GO HERE ▼')}</div>}
+                            <div className="dt-tag" style={{ transform: 'translate(-50%, 0)', whiteSpace: 'nowrap', fontSize: fs, fontWeight: 900, letterSpacing: 1, color: '#FFF6C8', background: 'rgba(20,14,4,0.86)', border: `1.5px solid ${isNext ? '#FFF6C8' : '#D4AF37'}`, borderRadius: 7, padding: `${fs > 14 ? 3 : 1}px ${fs > 14 ? 12 : 8}px`, boxShadow: '0 3px 8px rgba(0,0,0,0.5)' }}>
                                 {s.label[lang === 'ja' ? 0 : 1]}{s.badge && <span style={{ marginLeft: 5, fontSize: '0.78em', color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '0 5px' }}>{s.badge}</span>}
                             </div>
                         </div>
-                    );
-                })}
-                {/* 運び屋 */}
-                {hero && (
-                    <div data-town-hero style={{ position: 'absolute', left: 0, top: 0, width: pct(1, COLS), height: pct(1, ROWS), transform: `translate(${pos[0] * 100}%, ${pos[1] * 100 - 18}%)`, transition: `transform ${STEP}ms linear`, zIndex: 2, pointerEvents: 'none' }}>
-                        <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: '-6%', height: '22%', borderRadius: '50%', background: 'rgba(0,0,0,0.3)' }} />
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <div style={{ position: 'absolute', inset: 0, animation: moving ? 'dt-hop .17s linear infinite' : undefined }}><img src={hero} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated', transform: `scaleX(${face})` }} /></div>
                     </div>
-                )}
-            </div>
-            {under}
+                );
+            })}
+        </div>
+    );
+    return (
+        <div ref={wrap} data-act="town" data-town-layout={wide ? 'wide' : 'tall'} style={{ width: '100%' }}>
+            <style>{TOWN_CSS}</style>
+            {wide ? (
+                <div style={{ display: 'flex', gap: 18, justifyContent: 'center', alignItems: 'center', minHeight: avail }}>
+                    <div style={{ width: mapW, flexShrink: 0 }}>{mapEl}</div>
+                    <div ref={holdRef} className="dt-side" style={{ width: sideW, flexShrink: 0, overflow: 'hidden' }}>
+                        <div ref={sideRef} style={{ width: sideW, transformOrigin: '0 0' }}>{top}{under}</div>
+                    </div>
+                </div>
+            ) : (
+                <div style={{ width: '100%', maxWidth: mapW || 'min(860px, max(320px, calc((100dvh - 330px) * 1.538)))', margin: '0 auto' }}>
+                    {top}{mapEl}{under}
+                </div>
+            )}
         </div>
     );
 }
