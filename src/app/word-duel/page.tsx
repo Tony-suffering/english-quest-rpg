@@ -224,6 +224,7 @@ export default function WordDuelLanding() {
                     <div style={{ marginTop: 34, animation: 'wdl-rise 1s ease 1.5s both' }}>
                         <a href={PLAY} className="wdl-cta">無料ではじめる</a>
                         <div style={{ marginTop: 14, fontSize: 13.5, color: '#D8CBA0', letterSpacing: 1 }}>登録なし ・ インストールなし ・ スマホでもPCでも</div>
+                        <div style={{ marginTop: 18 }}><a href="/word-duel/10" style={{ color: '#FFF6C8', fontWeight: 800, fontSize: 15.5, borderBottom: `1px solid ${GOLD}`, paddingBottom: 3, textDecoration: 'none' }}>先に、きょうの10問だけ解く(1分) ›</a></div>
                     </div>
                 </div>
                 <div style={{ position: 'absolute', bottom: 22, left: 0, right: 0, fontSize: 12, letterSpacing: 4, color: '#BBA86A', animation: 'wdl-bob 2s ease-in-out infinite' }}>▼ 下へ</div>
@@ -372,6 +373,34 @@ export default function WordDuelLanding() {
                 </div>
             </section>
 
+            {/* ── 友だちと ── */}
+            <section style={{ padding: '96px 0 100px', background: 'linear-gradient(180deg, #0B0907, #1A130A 50%, #0B0907)' }}>
+                <div style={wrap}>
+                    <Rise style={{ textAlign: 'center' }}>
+                        <div style={{ color: GOLD, fontWeight: 900, letterSpacing: 4, fontSize: 13 }}>友だちと</div>
+                        <h2 className="wdl-h" style={{ fontSize: 'clamp(26px, 4.6vw, 46px)', marginTop: 8 }}>1人でやるより、<br />負けたくない相手がいるほうが覚える。</h2>
+                    </Rise>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 20, marginTop: 44 }}>
+                        {[
+                            ['1分', 'きょうの10問', 'きょうは全員、同じ10問。解いたら、点と時間が入ったリンクをLINEで送る。相手が同じ10問を解くと、勝ち負けがつく。', '/word-duel/10', 'きょうの10問を解く'],
+                            ['10分', 'カードで対戦', '招待リンクを送るだけ。相手は開いた瞬間に対戦が始まる。となりにいるなら、QRを読ませればいい。', PLAY, 'ゲームをはじめる'],
+                        ].map(([t, h, p, href, label], k) => (
+                            <Rise key={h} delay={k * 0.12}>
+                                <div style={{ height: '100%', boxSizing: 'border-box', border: `2px solid ${GOLD}`, borderRadius: 18, padding: '26px 22px', background: 'rgba(246,200,95,.06)', textAlign: 'center' }}>
+                                    <div style={{ display: 'inline-block', fontSize: 12, fontWeight: 900, color: '#2A1F08', background: GOLD, borderRadius: 999, padding: '3px 14px', letterSpacing: 2 }}>{t}</div>
+                                    <h3 className="wdl-h" style={{ fontSize: 26, marginTop: 10, color: '#FFF6C8' }}>{h}</h3>
+                                    <p style={{ fontSize: 15.5, lineHeight: 1.9, margin: '10px 0 0', color: '#E8D9A8' }}>{p}</p>
+                                    <div style={{ marginTop: 18 }}><a href={href} className="wdl-cta" style={{ fontSize: 16, padding: '12px 26px' }}>{label}</a></div>
+                                </div>
+                            </Rise>
+                        ))}
+                    </div>
+                    <Rise style={{ marginTop: 40, textAlign: 'center' }}>
+                        <p style={{ ...lead, color: '#D8CBA0', maxWidth: 680, margin: '0 auto' }}>相手も、登録はいらない。名前もメールも聞かない。広告も出ない。<br />学校で配られた端末でも、ブラウザを開けば動く。</p>
+                    </Rise>
+                </div>
+            </section>
+
             {/* ── 遊び方 ── */}
             <section style={{ background: PAPER, color: INK, padding: '90px 0' }}>
                 <div style={wrap}>
@@ -399,6 +428,8 @@ export default function WordDuelLanding() {
                         <h2 className="wdl-h" style={{ fontSize: 26, textAlign: 'center', marginBottom: 14 }}>よくある質問</h2>
                         <details><summary>お金はかかりますか。</summary><p>いまは全部無料。登録もいらない。</p></details>
                         <details><summary>TOEIC何点くらい向け？</summary><p>何点でも遊べます。990語は、やさしい言葉から900点台の言葉まで、5つの地区(198語ずつ)に分かれています。最初の10枚であなたの地区が決まり、まずはその198語がゴールです。物語は全員同じで、自分の地区を縫い終えると結末まで行きます。その先は、次の地区へ。5つ全部で990語です。</p></details>
+                        <details><summary>友だちと遊べますか。</summary><p>遊べる。きょうの10問は、点をリンクで送って勝ち負けをつける。カードの対戦は、招待リンクを送るだけで始まる。どちらも、相手は登録がいらない。</p></details>
+                        <details><summary>学校の端末で使えますか。</summary><p>ブラウザが開けば使える。インストールはいらない。名前もメールも集めない。記録は、その端末の中にだけ残る。</p></details>
                         <details><summary>スマホで遊べますか。</summary><p>遊べる。アプリは不要で、ブラウザで開くだけ。</p></details>
                         <details><summary>記録はどこに保存される？</summary><p>あなたの端末の中にだけ残る。メールも名前も聞かない。そのかわり、端末を変えると記録は引き継げない。</p></details>
                         <details><summary>音は出る？</summary><p>出る。札は出るたびに英語でしゃべる。右上のボタンで消せる。</p></details>

@@ -13,6 +13,7 @@
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
@@ -3167,6 +3168,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     </span>
                                     <span style={{ fontSize: 24, color: '#2A1F08' }}>›</span>
                                 </button>
+                                <a data-act="ten" href="/word-duel/10" onClick={() => countStep('town_ten')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
+                                    <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('1分', '1 MIN')}</span>
+                                    <span style={{ flex: 1 }}>
+                                        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('きょうの10問', "Today's 10")}</span>
+                                        <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('きょうは全員、同じ10問。点を友だちに送って、勝ち負けをつける。', 'Everyone gets the same 10 today. Send your score to a friend.')}</span>
+                                    </span>
+                                    <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                                </a>
                                 <button data-act="friend" onClick={createRoom} style={{ ...plate, display: 'flex', width: '100%', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('2人で', 'VS')}</span>
                                     <span style={{ flex: 1 }}>
@@ -3324,10 +3333,16 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 52, letterSpacing: 10, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{net.code}</div>
                                     <div style={{ fontSize: 13, lineHeight: 1.7, color: '#fff', margin: '4px 0 10px' }}>{t.roomHelp}</div>
                                     <div data-link style={{ fontFamily: 'monospace', fontSize: 13, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(212,175,55,0.6)', borderRadius: 8, padding: '9px 10px', wordBreak: 'break-all', userSelect: 'all', color: '#FFF6C8' }}>{link}</div>
+                                    <div data-invite-qr style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                                        <div style={{ background: '#fff', padding: 8, borderRadius: 10, lineHeight: 0 }}><QRCodeSVG value={link} size={narrow ? 104 : 128} /></div>
+                                        <div style={{ textAlign: 'left', fontSize: 13, lineHeight: 1.7, color: '#FFF6C8' }}>{LANG === 'ja' ? <>となりにいるなら、<br />相手のスマホで読ませる。</> : <>Sitting together?<br />Let them scan this.</>}</div>
+                                    </div>
                                     <div style={{ marginTop: 12, fontSize: 14, fontWeight: 800, color: '#6EE7B7', animation: 'duel-chev 1.4s ease-in-out infinite' }}>{t.waiting}</div>
                                 </>
                             )}
-                            <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center' }}>
+                            <div style={{ marginTop: 14, display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                                {net.status !== 'error' && <a data-act="invite-line" href={`https://line.me/R/share?text=${encodeURIComponent((LANG === 'ja' ? 'WORD DUEL で対戦しよう。開くだけで始まる(登録なし)' : 'Play me at WORD DUEL. Just open the link.') + '\n' + link)}`} target="_blank" rel="noopener noreferrer" onClick={() => countStep('friend_line')} style={{ ...btn(true), background: '#06C755', color: '#fff', textDecoration: 'none', border: '2px solid rgba(255,255,255,0.4)' }}>{LANG === 'ja' ? 'LINEで送る' : 'Send on LINE'}</a>}
+                                {net.status !== 'error' && typeof navigator !== 'undefined' && !!navigator.share && <button data-act="invite-sheet" style={btn(false)} onClick={() => { navigator.share({ text: LANG === 'ja' ? 'WORD DUEL で対戦しよう。開くだけで始まる(登録なし)' : 'Play me at WORD DUEL. Just open the link.', url: link }).then(() => countStep('friend_sheet')).catch(() => { /* やめた */ }); }}>{LANG === 'ja' ? 'ほかで送る' : 'Share'}</button>}
                                 {net.status !== 'error' && <button style={btn(true)} onClick={() => { navigator.clipboard?.writeText(link).catch(() => { /* 写せない端末 */ }); }}>{t.copy}</button>}
                                 <button style={btn(false)} onClick={leaveNet}>{t.cancel}</button>
                             </div>
