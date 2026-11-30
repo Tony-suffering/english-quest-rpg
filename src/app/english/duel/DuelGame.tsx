@@ -18,7 +18,8 @@ import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
 import { PackOpen, Reveal, Cut } from './DuelPack';
-import { Town, type TownSpot } from './DuelTown';
+import { Town, type TownSpot, type TownRooms } from './DuelTown';
+import { TownPanel, type PanelKind } from './DuelTownRooms';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
@@ -1611,6 +1612,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const knowTurn = useRef({ turn: -1, n: 0 });   // 相手のこの番に、「知ってる」で倒した数(最初の2回は、相手がその場で出し直す)
     const [awakenQ, setAwakenQ] = useState<{ uid: number; spec: CardSpec; cloze: Cloze | null } | null>(null);   // 覚醒の1問を出している札
     const [townDaily, setTownDaily] = useState(false);              // 街の印刷室で「きょうの1枚」を開いている
+    const [townPanel, setTownPanel] = useState<{ kind: PanelKind; title: string; note?: string } | null>(null);   // 街の建物の中で開いている画面
+    const frayHome = useRef(false);   // ほつれ直しを、図鑑の館から開いた(終わったら対戦に行かず、部屋に戻る)
     const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
     const fraySkip = useRef(false);                                // ほつれ直しを終えた直後の対戦では、もう一度出さない
     const [clearCh, setClearCh] = useState<number | null>(null);    // 地区クリアを出している地区
@@ -2533,7 +2536,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 {storyEl}
                 {frayQ && pack && pool && <Fray cards={frayQ} lang={lang} art={c => artFor(c as CardSpec)} choices={c => choicesFor(c as CardSpec, pool)}
                     onResult={(id, ok) => { frayMark(pack.id, id, ok); if (!ok) updateProg(pr => ({ ...pr, words: { ...pr.words, [id]: { seen: (pr.words[id]?.seen || 0) + 1, ok: [], miss: (pr.words[id]?.miss || 0) + 1 } }, loot: [...(pr.loot || []).filter(x => x !== id), id] })); }}
-                    onGo={() => { fraySkip.current = true; setFrayQ(null); start(); }} />}
+                    onGo={() => { if (frayHome.current) { frayHome.current = false; setFrayQ(null); return; } fraySkip.current = true; setFrayQ(null); start(); }} />}
                 {clearCh !== null && pack && pool && (() => {
                     const key = `duel:cleared:v1:${pack.id}`;
                     const chs = CHAPTERS.map((_, i) => i).filter(i => pool.some(c => chapterOf(c) === i));
@@ -2967,9 +2970,47 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             ];
             const banterN = STORY_BANTER.length ? ((prog.matches || 0) * 3 + allN) % STORY_BANTER.length : -1;
             const voice = banterN >= 0 ? STORY_BANTER[banterN] : null;
+            // 建物の中。家具3つ(左・中・右)が、それぞれ機能の入口(本人 2026-11-30「建物の中も。ちゃんと本格的な機能がないと、はりぼて」)
+            const PLACE_NAME: Record<string, [string, string]> = { duel: ['依頼所', 'The Guild'], zukan: ['図鑑の館', 'The Library'], daily: ['印刷室', 'The Print Room'], record: ['物語と鞄の家', 'The Story House'], practice: ['練習場', 'The Yard'] };
+            spots.forEach(sp => { sp.place = PLACE_NAME[sp.key]; });
+            const bagCards = fillDeck(prog, pool).map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
+            const hallIdsT = pool.filter(c => inHall(prog, c.id)).map(c => c.id);
+            const frayIds = frayDue(pack.id, hallIdsT, 5);
+            const freshN = pool.filter(c => !prog.words[c.id] && !owned(prog, c.id)).length;
+            const openP = (kind: PanelKind, ja: string, en: string, note?: string) => setTownPanel({ kind, title: J(ja, en), note });
+            const rooms: TownRooms = {
+                duel: [
+                    { key: 'board', label: ['きょうの依頼', "Today's jobs"], on: () => openP('board', 'きょうの依頼', "Today's jobs") },
+                    { key: 'duel', label: ['依頼を受ける', 'Take a job'], badge: `Lv ${floorOf(prog)}`, on: start },
+                    { key: 'ledger', label: ['戦績', 'Record'], on: () => openP('ledger', '戦績', 'Record') },
+                ],
+                zukan: [
+                    { key: 'zukan', label: ['図鑑', 'Collection'], badge: String(allN), on: () => setView('zukan') },
+                    { key: 'cards', label: ['カードの一覧', 'All cards'], on: () => setView('cards') },
+                    { key: 'fray', label: ['ほつれ直し', 'Mending'], badge: frayIds.length ? String(frayIds.length) : undefined, on: () => {
+                        const due = frayIds.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
+                        if (due.length) { frayHome.current = true; setFrayQ(due); } else openP('note', 'ほつれ直し', 'Mending', J('いま、ほつれている言葉はない。おぼえた言葉は、日がたつとここに出てくる。', 'Nothing to mend right now. Learned words come back here as days pass.'));
+                    } },
+                ],
+                daily: [
+                    { key: 'days', label: ['来た日', 'Days'], on: () => openP('calendar', '来た日', 'Days played') },
+                    { key: 'daily', label: ['きょうの1枚', "Today's card"], badge: dailyNew ? 'NEW' : undefined, on: () => setTownDaily(true) },
+                    { key: 'pack', label: ['10連パック', '10-pack'], on: () => { if (freshN) setComboOn(true); else openP('note', '10連パック', '10-pack', J('まだ見ていない言葉は、もう残っていない。', 'No unseen words are left.')); } },
+                ],
+                record: [
+                    { key: 'story', label: ['物語を読む', 'Read the story'], on: () => setView('story') },
+                    { key: 'bag', label: ['鞄の中', 'Your bag'], badge: String(bagCards.length), on: () => openP('bag', '鞄の中', 'Your bag') },
+                    { key: 'talk', label: ['話す', 'Talk'], on: () => openP('talk', '街の声', 'Word around town') },
+                ],
+                practice: [
+                    { key: 'drill', label: ['意味当て', 'Meanings'], on: () => openP('drill', '意味当て', 'Meanings') },
+                    { key: 'practice', label: ['練習の対戦', 'Practice duel'], on: startTutor },
+                    { key: 'ear', label: ['聞き取り', 'Listening'], on: () => openP('ear', '聞き取り', 'Listening') },
+                ],
+            };
             return shell(
                 <div style={{ minHeight: '100%', padding: narrow ? '10px 10px 40px' : '16px 20px 50px' }}>
-                    <Town spots={spots} next={nextKey} lang={lang}
+                    <Town spots={spots} rooms={rooms} next={nextKey} lang={lang}
                         top={(
                             <div style={{ marginBottom: 10 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -3019,6 +3060,21 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 </div>
                             </div>
                         )} />
+                    {townPanel && (
+                        <TownPanel kind={townPanel.kind} title={townPanel.title} note={townPanel.note} lang={lang} packId={pack.id} onClose={() => setTownPanel(null)}
+                            stats={{ win: record.win, lose: record.lose, streak: streakOf(pack.id).cur, best: streakOf(pack.id).best, matches: prog.matches || 0, lv: floorOf(prog), hall: allN, total: pool.length }}
+                            words={bagCards.map(c => ({ id: c.id, word: c.word || '', ja: c.ja || '', text: c.text, lineJa: c.lineJa }))}
+                            choices={id => { const c = pool.find(x => x.id === id); return c ? choicesFor(c, pool) : []; }}
+                            say={id => { const c = pool.find(x => x.id === id); if (c) speakWord(c); }}
+                            talk={voice && STORY_CAST[voice.w] ? { name: lang === 'ja' ? STORY_CAST[voice.w].ja : (STORY_CAST[voice.w] as { en?: string }).en || STORY_CAST[voice.w].ja, art: `/duel/story/${STORY_CAST[voice.w].art}.webp`, text: lang === 'ja' ? voice.ja : voice.en || voice.ja } : undefined}>
+                            <Missions pack={pack.id} lang={lang} narrow={narrow} />
+                        </TownPanel>
+                    )}
+                    {comboOn && !game && (
+                        <Combo pool={pool} prog={prog} onClose={() => { setComboOn(false); settleDeck(); }}
+                            onKnow={c => updateProg(pr => ({ ...pr, words: { ...pr.words, [c.id]: { seen: 1, ok: ['c1'], miss: 0 } } }))}
+                            onDont={c => updateProg(pr => ({ ...pr, words: { ...pr.words, [c.id]: { seen: 1, ok: [], miss: 0 } }, loot: [...(pr.loot || []).filter(x => x !== c.id), c.id] }))} />
+                    )}
                     {townDaily && dc && (
                         <div data-act="town-daily" onClick={() => setTownDaily(false)} style={{ position: 'fixed', inset: 0, zIndex: 30, background: 'rgba(6,4,2,0.86)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
                             <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560 }}>

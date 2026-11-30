@@ -31,22 +31,22 @@ export const walk = (x: number, y: number) => y >= 0 && y < ROWS && x >= 0 && x 
 // ── 色と点 ──
 type RGB = [number, number, number];
 const cache = new Map<string, RGB>();
-const rgb = (h: string): RGB => { let c = cache.get(h); if (!c) { const n = parseInt(h.slice(1), 16); c = [n >> 16, (n >> 8) & 255, n & 255]; cache.set(h, c); } return c; };
-const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
+export const rgb = (h: string): RGB => { let c = cache.get(h); if (!c) { const n = parseInt(h.slice(1), 16); c = [n >> 16, (n >> 8) & 255, n & 255]; cache.set(h, c); } return c; };
+export const clamp = (v: number, a: number, b: number) => v < a ? a : v > b ? b : v;
 /** 0〜1 の、位置で決まる乱数 */
-const h2 = (x: number, y: number, s = 0) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+export const h2 = (x: number, y: number, s = 0) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 /** なめらかな乱数(大きな むら に使う) */
-const vnoise = (x: number, y: number, sc: number, s = 0) => {
+export const vnoise = (x: number, y: number, sc: number, s = 0) => {
     const fx = x / sc, fy = y / sc, xi = Math.floor(fx), yi = Math.floor(fy);
     const u = fx - xi, v = fy - yi, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
     const a = h2(xi, yi, s), b = h2(xi + 1, yi, s), c = h2(xi, yi + 1, s), d = h2(xi + 1, yi + 1, s);
     return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const bay = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+export const bay = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 /** 段の中から1色。境目は網点でつなぐ */
-const tone = (ramp: string[], v: number, x: number, y: number, spread = 0.6) => ramp[clamp(Math.floor(v + (bay(x, y) - 0.5) * spread), 0, ramp.length - 1)];
-function rng(seed: number) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+export const tone = (ramp: string[], v: number, x: number, y: number, spread = 0.6) => ramp[clamp(Math.floor(v + (bay(x, y) - 0.5) * spread), 0, ramp.length - 1)];
+export function rng(seed: number) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 
 export class Layer {
     d: Uint8ClampedArray;
@@ -92,26 +92,26 @@ export class Layer {
 }
 
 // ── 色の段(暗 → 明) ──
-const OUT = '#231a26';
-const GRASS = ['#479447', '#55a34f', '#64b158', '#76c063', '#8bcf70'];
-const DEEP = ['#225a38', '#2a6a3f', '#337a47', '#3d8a4f'];
-const LEAF = ['#1c4b36', '#27693f', '#38894a', '#5aab55', '#8fd06a'];
+export const OUT = '#231a26';
+export const GRASS = ['#479447', '#55a34f', '#64b158', '#76c063', '#8bcf70'];
+export const DEEP = ['#225a38', '#2a6a3f', '#337a47', '#3d8a4f'];
+export const LEAF = ['#1c4b36', '#27693f', '#38894a', '#5aab55', '#8fd06a'];
 const LEAF2 = ['#2b5a2c', '#3f7a34', '#5c9b3c', '#84bb4a', '#b8dc6a'];
 const PINE = ['#143c36', '#1d5544', '#2a7152', '#3f8f5e', '#62ad6c'];
 const BLOSSOM = ['#8a3a5e', '#b8527a', '#dd7fa0', '#f3a9c0', '#fbd7e2'];
-const WOOD = ['#3f2718', '#5e3c22', '#80552f', '#a97841', '#cfa35e'];
-const STONE = ['#4c4a5a', '#6b6979', '#8e8c99', '#b3b1ba', '#d8d6da'];
+export const WOOD = ['#3f2718', '#5e3c22', '#80552f', '#a97841', '#cfa35e'];
+export const STONE = ['#4c4a5a', '#6b6979', '#8e8c99', '#b3b1ba', '#d8d6da'];
 const COBBLE = ['#bda477', '#ccb588', '#d9c699', '#e5d5ab'];
 const WATER = ['#2b74ad', '#3a8fc6', '#52aadb', '#7cc9ea', '#b4e6f5'];
-const PLASTER = ['#b39c7e', '#d3bf9c', '#eadab9', '#f8eed5'];
-const DIRT = ['#a9844f', '#bd9a63', '#cfae78', '#dcc08d'];
-const R_RED = ['#5a1422', '#861e2e', '#b02f3c', '#d4544e', '#ee8a6c'];
-const R_BLUE = ['#1b2c5a', '#264485', '#3665b0', '#5a8ed6', '#93bff0'];
-const R_GOLD = ['#6a3d10', '#955e1b', '#c1852b', '#e3b04e', '#f6da8a'];
-const R_PURPLE = ['#2b1b4c', '#443078', '#6548a6', '#8b6ece', '#b8a2e8'];
-const CLOTH = ['#7a1626', '#a8243a', '#cf3d4c', '#ea6a66'];
-const GOLD = ['#8a5a12', '#c4882a', '#e9b84e', '#fbe08c'];
-const IRON = ['#2c2733', '#453f50', '#6a6377'];
+export const PLASTER = ['#b39c7e', '#d3bf9c', '#eadab9', '#f8eed5'];
+export const DIRT = ['#a9844f', '#bd9a63', '#cfae78', '#dcc08d'];
+export const R_RED = ['#5a1422', '#861e2e', '#b02f3c', '#d4544e', '#ee8a6c'];
+export const R_BLUE = ['#1b2c5a', '#264485', '#3665b0', '#5a8ed6', '#93bff0'];
+export const R_GOLD = ['#6a3d10', '#955e1b', '#c1852b', '#e3b04e', '#f6da8a'];
+export const R_PURPLE = ['#2b1b4c', '#443078', '#6548a6', '#8b6ece', '#b8a2e8'];
+export const CLOTH = ['#7a1626', '#a8243a', '#cf3d4c', '#ea6a66'];
+export const GOLD = ['#8a5a12', '#c4882a', '#e9b84e', '#fbe08c'];
+export const IRON = ['#2c2733', '#453f50', '#6a6377'];
 
 // ── 地面 ──
 function pathMask(): Uint8Array {
@@ -245,7 +245,7 @@ function pondAnim(l: Layer, cx: number, cy: number, s: number, f: number) {
 
 // ── 木・やぶ ──
 const treeCache = new Map<string, Layer>();
-function treeSprite(kind: number, seed: number): Layer {
+export function treeSprite(kind: number, seed: number): Layer {
     const key = `${kind}:${seed}`; const hit = treeCache.get(key); if (hit) return hit;
     const l = new Layer(48, 58), r = rng(seed * 97 + 13);
     // 幹
@@ -278,7 +278,7 @@ function treeSprite(kind: number, seed: number): Layer {
     if (kind === 1) for (let i = 0; i < 6; i++) { const x = 10 + Math.floor(r() * 28), y = 12 + Math.floor(r() * 22); if (l.has(x, y) && l.has(x + 1, y + 1)) { l.px(x, y, '#e0452f'); l.px(x + 1, y, '#b82f2a'); l.px(x, y - 1, '#f58a6c'); } }   // 実
     l.outline(OUT); treeCache.set(key, l); return l;
 }
-function bush(seed: number, flower?: string): Layer {
+export function bush(seed: number, flower?: string): Layer {
     const l = new Layer(22, 16), r = rng(seed * 31 + 5);
     const cl: [number, number, number][] = [[7, 9, 5.5], [14, 9, 5.5], [10.5, 6.5, 5.5]];
     for (let y = 0; y < 15; y++) for (let x = 0; x < 22; x++) {
@@ -309,7 +309,7 @@ const ICONS: Record<string, string[]> = {
 };
 const ICON_PAL = { g: GOLD[2], w: '#fbf6e6', r: '#c92f3a', k: '#3a2a22', b: '#3665b0' };
 
-function windowAt(l: Layer, x: number, y: number, w: number, h: number, lit: boolean, box: boolean, seed: number, shut?: string[]) {
+export function windowAt(l: Layer, x: number, y: number, w: number, h: number, lit: boolean, box: boolean, seed: number, shut?: string[]) {
     if (shut) for (const sx of [x - 7, x + w + 2]) { l.rect(sx, y - 2, 5, h + 4, shut[0]); l.rect(sx + 1, y - 1, 3, h + 2, shut[1]); for (let j = 1; j < h + 1; j += 3) l.rect(sx + 1, y - 1 + j, 3, 1, shut[2]); l.px(sx + (sx < x ? 3 : 1), y + (h >> 1), GOLD[3]); }
     l.rect(x - 2, y - 2, w + 4, h + 4, WOOD[0]); l.rect(x - 1, y - 1, w + 2, h + 2, WOOD[2]); l.rect(x - 1, y - 1, w + 2, 1, WOOD[3]);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -342,7 +342,7 @@ function doorAt(l: Layer, x: number, y: number, w: number, h: number, dbl: boole
     if (dbl) { l.rect(x + w / 2 - 1, y + 1, 2, h - 1, D[0]); for (const kx of [x + w / 2 - 4, x + w / 2 + 2]) { l.rect(kx, y + Math.round(h * 0.48), 2, 3, GOLD[2]); l.px(kx, y + Math.round(h * 0.48), GOLD[3]); l.px(kx + 1, y + Math.round(h * 0.48) + 2, GOLD[0]); } }
     else { l.rect(x + w - 5, y + Math.round(h * 0.5), 2, 2, GOLD[2]); l.px(x + w - 5, y + Math.round(h * 0.5), GOLD[3]); l.rect(x + 3, y + 5, w - 7, 4, '#f8d264'); l.rect(x + 3, y + 5, w - 7, 1, '#e9a63f'); l.px(x + Math.floor(w / 2) - 1, y + 5, D[0]); l.px(x + Math.floor(w / 2) - 1, y + 6, D[0]); l.px(x + Math.floor(w / 2) - 1, y + 7, D[0]); l.px(x + Math.floor(w / 2) - 1, y + 8, D[0]); }
 }
-function lantern(l: Layer, x: number, y: number) {
+export function lantern(l: Layer, x: number, y: number) {
     l.rect(x - 3, y, 4, 1, IRON[0]); l.px(x - 3, y + 1, IRON[0]);
     l.rect(x - 5, y + 2, 5, 1, IRON[0]); l.rect(x - 5, y + 3, 5, 5, '#ffd76a'); l.rect(x - 4, y + 4, 3, 3, '#fff6cf'); l.px(x - 5, y + 3, IRON[1]); l.px(x - 1, y + 3, IRON[1]); l.px(x - 5, y + 7, IRON[1]); l.px(x - 1, y + 7, IRON[1]); l.rect(x - 5, y + 8, 5, 1, IRON[0]); l.px(x - 3, y + 9, IRON[0]);
 }
@@ -429,28 +429,28 @@ function house(o: HouseOpt): Layer {
 }
 
 // ── 小物 ──
-function lampPost(): Layer {
+export function lampPost(): Layer {
     const l = new Layer(14, 38);
     l.rect(6, 12, 2, 22, IRON[0]); l.rect(6, 12, 1, 22, IRON[2]); l.rect(4, 33, 6, 2, IRON[1]); l.rect(3, 35, 8, 2, IRON[0]); l.rect(5, 20, 4, 1, IRON[1]);
     l.rect(3, 3, 8, 1, IRON[0]); l.rect(4, 1, 6, 2, IRON[1]); l.rect(6, 0, 2, 1, IRON[0]);
     l.rect(3, 4, 8, 7, '#ffd76a'); l.rect(5, 5, 4, 5, '#fff6cf'); l.rect(3, 4, 1, 7, IRON[1]); l.rect(10, 4, 1, 7, IRON[1]); l.rect(3, 11, 8, 1, IRON[0]);
     return l.outline(OUT);
 }
-function bench(): Layer {
+export function bench(): Layer {
     const l = new Layer(28, 16);
     l.rect(2, 1, 24, 5, WOOD[3]); l.rect(2, 1, 24, 1, WOOD[4]); l.rect(2, 3, 24, 1, WOOD[1]); l.rect(2, 5, 24, 1, WOOD[1]);
     l.rect(1, 7, 26, 4, WOOD[3]); l.rect(1, 7, 26, 1, WOOD[4]); l.rect(1, 10, 26, 1, WOOD[1]);
     for (const x of [3, 23]) { l.rect(x, 0, 2, 14, IRON[0]); l.rect(x, 0, 1, 14, IRON[1]); }
     return l.outline(OUT);
 }
-function barrel(): Layer {
+export function barrel(): Layer {
     const l = new Layer(14, 17);
     for (let y = 2; y < 16; y++) for (let x = 1; x < 13; x++) { const bulge = (y < 4 || y > 13) ? 1 : 0; if (x < 1 + bulge || x > 12 - bulge) continue; l.px(x, y, x < 4 ? WOOD[4] : x < 8 ? WOOD[3] : x < 11 ? WOOD[2] : WOOD[1]); if (x % 3 === 0) l.px(x, y, WOOD[1]); }
     l.ell(6.5, 2.5, 5, 2, WOOD[4]); l.ell(6.5, 2.5, 4, 1.2, WOOD[2]);
     for (const y of [5, 12]) { l.rect(1, y, 12, 2, IRON[0]); l.rect(2, y, 4, 1, IRON[2]); }
     return l.outline(OUT);
 }
-function crate(): Layer {
+export function crate(): Layer {
     const l = new Layer(14, 14);
     l.rect(1, 1, 12, 12, WOOD[3]); l.rect(1, 1, 12, 2, WOOD[4]); l.rect(1, 11, 12, 2, WOOD[1]); l.rect(1, 1, 2, 12, WOOD[2]); l.rect(11, 1, 2, 12, WOOD[1]);
     for (let i = 0; i < 8; i++) l.px(3 + i, 3 + i, WOOD[1]); for (let i = 0; i < 8; i++) l.px(3 + i, 4 + i > 10 ? 10 : 4 + i, WOOD[4]);
@@ -468,7 +468,7 @@ function stall(): Layer {
     for (let y = 0; y < 13; y++) for (let x = 0; x < 50; x++) { const st = Math.floor((x + 1) / 6) & 1; if (y > 10 && (x % 6 === 5 || (y === 12 && (x % 6 === 0 || x % 6 === 4)))) continue; let c = st ? (y < 3 ? '#fffaf0' : y > 9 ? '#d9cfc0' : '#f4ecdc') : (y < 3 ? CLOTH[3] : y > 9 ? CLOTH[1] : CLOTH[2]); if (y === 10) c = st ? '#c9bfae' : CLOTH[0]; l.px(x, y, c); }
     return l.outline(OUT);
 }
-function flowerbed(seed: number): Layer {
+export function flowerbed(seed: number): Layer {
     const l = new Layer(30, 14);
     l.rect(1, 5, 28, 8, '#6b4a2e'); for (let x = 1; x < 29; x++) for (let y = 5; y < 12; y++) if (h2(x, y, seed) < 0.3) l.px(x, y, '#8a6238');
     for (let x = 0; x < 30; x += 5) { l.rect(x, 10, 5, 4, STONE[2 + ((x / 5) & 1)]); l.rect(x, 10, 5, 1, STONE[4]); l.px(x, 11, STONE[0]); l.px(x, 12, STONE[0]); l.rect(x, 13, 5, 1, STONE[0]); }
@@ -506,14 +506,14 @@ function mailbox(): Layer {
     l.rect(5, 9, 2, 10, WOOD[1]); l.rect(5, 9, 1, 10, WOOD[3]); l.rect(1, 2, 10, 8, CLOTH[2]); l.rect(1, 2, 10, 2, CLOTH[3]); l.rect(1, 8, 10, 2, CLOTH[1]); l.rect(2, 1, 8, 1, CLOTH[3]); l.rect(3, 5, 6, 1, '#2c2733'); l.px(9, 3, GOLD[3]); l.rect(10, 4, 1, 3, GOLD[2]);
     return l.outline(OUT);
 }
-function target(): Layer {
+export function target(): Layer {
     const l = new Layer(20, 28);
     l.line(4, 26, 9, 12, WOOD[1]); l.line(15, 26, 10, 12, WOOD[1]); l.line(9, 27, 9, 14, WOOD[2]);
     l.ell(9.5, 9.5, 8.4, 8.4, '#e9dcc0'); l.ell(9.5, 9.5, 7.4, 7.4, '#fbf6e6'); l.ell(9.5, 9.5, 5.9, 5.9, '#c92f3a'); l.ell(9.5, 9.5, 4.3, 4.3, '#fbf6e6'); l.ell(9.5, 9.5, 2.8, 2.8, '#c92f3a'); l.ell(9.5, 9.5, 1.2, 1.2, GOLD[3]);
     l.line(11, 8, 17, 2, WOOD[4]); l.px(17, 1, '#fbf6e6'); l.px(18, 2, '#fbf6e6'); l.px(18, 1, '#c92f3a'); l.px(11, 8, IRON[0]);
     return l.outline(OUT);
 }
-function dummy(): Layer {
+export function dummy(): Layer {
     const l = new Layer(20, 30);
     l.rect(9, 8, 2, 20, WOOD[1]); l.rect(5, 27, 10, 2, WOOD[2]); l.rect(2, 11, 16, 2, WOOD[2]); l.rect(2, 11, 16, 1, WOOD[4]);
     const S = ['#b08a3a', '#d4b04e', '#ecd277', '#f8e9a6'];
@@ -523,13 +523,13 @@ function dummy(): Layer {
     l.px(1, 10, S[2]); l.px(1, 13, S[2]); l.px(18, 10, S[2]); l.px(18, 13, S[2]);
     return l.outline(OUT);
 }
-function fenceH(x0: number, x1: number): Layer {
+export function fenceH(x0: number, x1: number): Layer {
     const l = new Layer(x1 - x0 + 4, 16), F = ['#8a6a45', '#b8946a', '#d9bd8e', '#f0dfba'];
     for (const y of [5, 10]) { l.rect(2, y, x1 - x0, 2, F[2]); l.rect(2, y, x1 - x0, 1, F[3]); l.rect(2, y + 2, x1 - x0, 1, F[0]); }
     for (let x = 2; x <= x1 - x0 - 1; x += 11) { l.rect(x, 2, 4, 13, F[2]); l.rect(x, 2, 1, 13, F[3]); l.rect(x + 3, 2, 1, 13, F[0]); l.rect(x + 1, 1, 2, 1, F[3]); l.rect(x, 14, 4, 1, F[0]); }
     return l.outline(OUT);
 }
-function fenceV(len: number): Layer {
+export function fenceV(len: number): Layer {
     const l = new Layer(8, len + 6), F = ['#8a6a45', '#b8946a', '#d9bd8e', '#f0dfba'];
     l.rect(3, 4, 2, len - 2, F[2]); l.rect(3, 4, 1, len - 2, F[3]);
     for (let y = 0; y <= len - 12; y += 13) { l.rect(2, y + 2, 4, 11, F[2]); l.rect(2, y + 2, 1, 11, F[3]); l.rect(5, y + 2, 1, 11, F[0]); l.rect(3, y + 1, 2, 1, F[3]); l.rect(2, y + 12, 4, 1, F[0]); }
@@ -545,10 +545,10 @@ function mushroom(): Layer {
     l.rect(3, 4, 3, 4, '#f4ecdc'); l.px(5, 5, '#d9cfc0'); l.px(5, 6, '#d9cfc0'); l.ell(4, 3, 3.6, 2.4, '#c92f3a'); l.px(2, 2, '#ffffff'); l.px(5, 3, '#ffffff'); l.px(4, 1, '#ee8a6c');
     return l.outline(OUT);
 }
-const CAT = ['..k....k....', '.kok..kok...', '.kooookok...', '.kowoowok...', '.kooppook...', '..koooook.kk', '.koowwooookk', '.koowwooook.', '.kooooooook.', '.kkokkkokk..'];
+export const CAT = ['..k....k....', '.kok..kok...', '.kooookok...', '.kowoowok...', '.kooppook...', '..koooook.kk', '.koowwooookk', '.koowwooook.', '.kooooooook.', '.kkokkkokk..'];
 
 // ── 人 ──
-type CharPal = { hair: string[]; skin: string[]; coat: string[]; legs: string[]; scarf?: string[]; bag?: boolean; long?: boolean; skirt?: boolean; hat?: string[] };
+export type CharPal = { hair: string[]; skin: string[]; coat: string[]; legs: string[]; scarf?: string[]; bag?: boolean; long?: boolean; skirt?: boolean; hat?: string[] };
 const HERO_PAL: CharPal = { hair: ['#2e1e16', '#4a3020', '#6e4a2e'], skin: ['#d99a78', '#f4c9a4', '#fde0c4'], coat: ['#bcb6a6', '#f1eee4', '#ffffff'], legs: ['#2f3848', '#48556b'], scarf: ['#8f1a2c', '#d7263d', '#f2606a'], bag: true };
 /** 1コマ(20×28)。dir: 0=手前向き 1=奥向き 2=右向き。fr: 0,2=立ち 1,3=踏み出し */
 export function charSprite(p: CharPal, dir: number, fr: number): Layer {
@@ -620,7 +620,7 @@ const NPCS: { at: [number, number]; pal: CharPal; dir: number; flip?: boolean }[
 
 // ── 街をまるごと ──
 type Obj = { y: number; draw: (l: Layer) => void };
-const shadow = (l: Layer, cx: number, cy: number, rx: number, ry: number, a = 0.26) => l.ell(cx, cy, rx, ry, '#12301f', a);
+export const shadow = (l: Layer, cx: number, cy: number, rx: number, ry: number, a = 0.26) => l.ell(cx, cy, rx, ry, '#12301f', a);
 
 export type TownArt = { frames: HTMLCanvasElement[]; fg: HTMLCanvasElement; hero: HTMLCanvasElement };
 
