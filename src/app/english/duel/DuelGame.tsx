@@ -1038,6 +1038,8 @@ const CINE: { img: string; narr: string; origin: string; from: number; to: numbe
 // 第2版(2026-11-29): 物語を、現実と関係のない冒険ものに書き直した。語りの文言は duel-story.json の opening にある(OpenAI の文章モデルが書いた)。
 const OP = (STORY as unknown as { opening?: { beats: { lines: [string, string][] }[]; hush: [string, string]; touch: [string, string]; got: [string, string] } }).opening;
 if (OP) { CINE.forEach((c, i) => { const b = OP.beats[i] as unknown as { img?: string; lines: [string, string][] }; if (b) { c.lines = b.lines; if (b.img) c.img = b.img; c.origin = '50% 50%'; } }); CINE[3].hush = OP.hush; }
+/** 主題歌の映像を流すか。2026-12-01 本人「アニメーションの質が低すぎてわらった」。作り直すまで止める(部品と曲は残す) */
+const ANTHEM_ON = false;
 function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: () => void; onTrailer?: () => void; auto?: boolean }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const [phase, setPhase] = useState<'tap' | 'play' | 'grab' | 'got' | 'title'>('tap');
@@ -1076,7 +1078,7 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     useEffect(() => {
         alive.current = true;
         for (const c of CINE) { const im = new Image(); im.src = `/duel/opening/${c.img}.webp`; }   // 先に読んでおく
-        if (onTrailer && !auto) {
+        if (ANTHEM_ON && onTrailer && !auto) {
             // 主題歌の曲と絵も、押される前に読んでおく(大きい絵は、画面いっぱいに出す分だけ)
             try { const a = new Audio(ANTHEM_SONG); a.preload = 'auto'; song.current = a; } catch { /* 無い端末 */ }
             for (const src of ANTHEM_IMAGES) { const im = new Image(); im.src = src; }
@@ -1110,6 +1112,7 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     };
     const begin = () => {
         if (phase !== 'tap' || anthem) return;
+        if (onTrailer && !auto && !ANTHEM_ON) { onTrailer(); return; }   // 先に、熱い対戦を見せる
         if (onTrailer && !auto) {
             // 先に主題歌(押した手で鳴らす。あとから鳴らすと、止められる端末がある)。そのあと、熱い対戦を見せる。終わると auto 付きで戻ってくる
             try { const a = song.current || new Audio(ANTHEM_SONG); song.current = a; a.currentTime = 0; a.volume = 0.9; a.play().catch(() => { /* 鳴らせない端末は、映像だけ流す */ }); } catch { /* 無い端末 */ }
