@@ -9,6 +9,7 @@
  *   - 運び屋は「絵がつく前に消された登場人物」なので、色がない(紙の白と鉛筆の線、赤いマフラーだけ)。歩くコマは public/duel/town/hero.webp(scripts/duel-town-hero.mjs)。
  *     絵の上の道(下の SCENES の点と線)に沿って歩く
  *   - 絵を作り直したら、SCENES の座標(絵のドット)を絵に合わせて書き直す
+ *   - 建物も家具も、押したらすぐ開く(歩き終わるのを待たない)。矢印キーで道の上を歩くこともできるが、歩かなくても全部使える
  *   - 横長の画面(PC)は、街を左に大きく、右に目標とボタン。縦長(スマホ)は上から順に積む
  *   - 触っていないとき(body.duel-rest)と、裏のタブでは、描き直さない(端末を熱くしない)
  * iwasaki とトニオラボで同じファイルを置く。
@@ -234,15 +235,13 @@ export function Town({ spots, rooms, next, lang, top, under }: { spots: TownSpot
             act: rooms?.[s.key]?.length && SCENES[s.key as SceneKey] ? () => jump(s.key as SceneKey, SCENES[s.key as SceneKey].start, 1) : s.on }));
     const hotsRef = useRef(hots); hotsRef.current = hots;
     const leave = useCallback(() => { if (sceneKey !== 'town') jump('town', SCENES.town.places[sceneKey].at, 0); }, [sceneKey, jump]);
+    // 押したら、歩き終わるのを待たずにすぐ開く(本人 2026-12-01「歩く必要がない。クリックすればいい」)。運び屋は、そこへ歩いていくだけ
     const go = (h: Hot) => {
-        const s = st.current;
-        if (s.path && s.done) { cancelAnimationFrame(raf.current); s.path = null; s.done = null; h.act(); return; }   // 歩いている途中でもう1回押したら、すぐ入る
-        if (s.path) return;
-        const path = route(sc, s.at, h.pl.at);
-        if (!path.length) { s.dir = 1; s.flip = false; paint(); h.act(); return; }
-        walkTo(path, h.act);
+        const s = st.current, path = route(sc, s.at, h.pl.at);
+        if (path.length) walkTo(path, null); else { s.dir = 1; s.flip = false; paint(); }
+        h.act();
     };
-    const goExit = () => { const s = st.current; if (s.path) { if (s.done) leave(); return; } const path = route(sc, s.at, sc.exit); if (!path.length) { leave(); return; } walkTo(path, leave); };
+    const goExit = () => leave();
     // 矢印キー・WASD で、道の次の点へ歩く。建物や家具の前で上(か Enter)を押すと使う。部屋の出口では下で出る
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {

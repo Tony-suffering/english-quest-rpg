@@ -3225,7 +3225,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 12, fontSize: 12.5 }}>
                                     <button data-act="cards" onClick={() => setView('cards')} style={{ border: 'none', background: 'transparent', color: '#D8CBA0', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{J('カードの一覧', 'All cards')}</button>
                                     {worldHref && <button onClick={() => { window.location.href = worldHref; }} style={{ border: 'none', background: 'transparent', color: '#D8CBA0', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{J('はじまりの中庭(3D)', 'The First Court (3D)')}</button>}
-                                    {!narrow && <span style={{ marginLeft: 'auto', color: 'rgba(255,255,255,0.5)' }}>{J('矢印キーでも歩ける', 'Arrow keys also walk')}</span>}
+                                    {!narrow && <span style={{ marginLeft: 'auto', color: 'rgba(255,255,255,0.5)' }}>{J('建物を押すと、中に入れる', 'Tap a building to go inside')}</span>}
                                 </div>
                             </div>
                         )} />
