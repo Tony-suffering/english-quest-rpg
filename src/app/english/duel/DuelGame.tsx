@@ -13,6 +13,7 @@
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
 import { QRCodeSVG } from 'qrcode.react';
 import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
@@ -555,6 +556,8 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
 
 /** 動く絵があるプレイヤー(public/duel/live。動画AIで、元の絵と同じ構図のまま動かした数秒の繰り返し)。無い人は止め絵のまま */
 const LIVE: Record<string, string> = { you: '/duel/live/you.mp4', gray: '/duel/live/gray.mp4' };
+/** 3Dのフィギュア(勝った瞬間の決めポーズに使う)。three.js ごと、要るときにだけ読み込む */
+const Figure3D = dynamic(() => import('./DuelFigure'), { ssr: false });
 /** リーダー。金の輪の中に絵(無ければ紋章)。右下に体力、下に名前の札。live があれば、絵の上で動画を繰り返し流す(データ節約のときは流さない) */
 function Leader({ side, hp, size, hit, target, onClick, art, label, live }: { side: 0 | 1; hp: number; size: number; hit: boolean; target: boolean; onClick?: () => void; art?: string; label?: string; live?: string }) {
     const c = side === 0 ? ['#A7F3D0', '#059669', '#064E3B'] : ['#FECDD3', '#E11D48', '#881337'];
@@ -3873,8 +3876,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: SH * 0.1, background: '#07060C', animation: 'duel-bar-top .7s cubic-bezier(.2,.8,.2,1) both' }} />
                         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SH * 0.1, background: '#07060C', animation: 'duel-bar-bottom .7s cubic-bezier(.2,.8,.2,1) both' }} />
 
-                        {/* 勝った側の顔 */}
-                        <div style={{ position: 'relative', width: Math.min(120, SH * 0.14), height: Math.min(120, SH * 0.14), borderRadius: '50%', padding: 4, background: `conic-gradient(${tone.c}, ${tone.a}, ${tone.b}, ${tone.c}, ${tone.a}, ${tone.b}, ${tone.c})`, boxShadow: `0 0 40px 6px ${tone.glow}`, animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .25s both' }}>
+                        {/* 勝った瞬間の決めポーズ(3D)。読み込めるまでは、下の顔の輪だけ */}
+                        {win && pack && !LITE && (
+                            <Figure3D file="/duel/3d/you.glb" pose="Victory_Cheer" spin={false} drag={false} stand={false} zoom={1.1}
+                                style={{ width: Math.min(300, SW * 0.7), height: Math.min(330, SH * 0.36), marginBottom: -Math.min(10, SH * 0.012), pointerEvents: 'none', animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .1s both' }} />
+                        )}
+                        {/* 勝った側の顔(3Dの像が出たら、こちらは引っこめる) */}
+                        <style>{'[data-figure="ready"] ~ [data-crest] { display: none !important; }'}</style>
+                        <div data-crest style={{ position: 'relative', width: Math.min(120, SH * 0.14), height: Math.min(120, SH * 0.14), borderRadius: '50%', padding: 4, background: `conic-gradient(${tone.c}, ${tone.a}, ${tone.b}, ${tone.c}, ${tone.a}, ${tone.b}, ${tone.c})`, boxShadow: `0 0 40px 6px ${tone.glow}`, animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .25s both' }}>
                             <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: '#14101F' }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 {ART[win ? 'leader-you' : 'leader-rival'] && <img src={pic(win ? 'leader-you' : 'leader-rival')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: win ? undefined : 'saturate(0.6)' }} />}
