@@ -3269,6 +3269,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 )}
                                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 12, fontSize: 12.5 }}>
                                     <button data-act="cards" onClick={() => setView('cards')} style={{ border: 'none', background: 'transparent', color: '#D8CBA0', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{J('カードの一覧', 'All cards')}</button>
+                                    <a data-act="catch" href="/english/duel/catch" style={{ color: '#F6C85F', fontWeight: 900, textDecoration: 'underline' }}>{J('つかまえる(試作)', 'Catch words (beta)')}</a>
                                     <a data-act="story-all" href="/english/duel/story" style={{ color: '#D8CBA0', textDecoration: 'underline' }}>{J('物語を通しで見る', 'Watch the whole story')}</a>
                                     <a data-act="rush" href="/english/duel/rush" style={{ color: '#F6C85F', fontWeight: 900, textDecoration: 'underline' }}>{J('1分勝負(試作)', '60-second rush (beta)')}</a>
                                     {worldHref && <button onClick={() => { window.location.href = worldHref; }} style={{ border: 'none', background: 'transparent', color: '#D8CBA0', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>{J('はじまりの中庭(3D)', 'The First Court (3D)')}</button>}
