@@ -10,6 +10,10 @@
  *   - 入れ替わりは1時間ごと。待てないときは「もっと探す」(1日3回)
  *   - 図鑑: 990枚。会っていない言葉は裏向きの札。つかまえた言葉は表で、押すと英文と訳
  *   - 記録: つかまえた言葉は duel:progress:v1:<箱> の words に書く(本体の図鑑・対戦と同じ)。この画面だけの記録は duel:catch:v1:<箱>
+ *   - solo(1本のアプリとして出すとき。本人 2026-12-01「英単語GO みたいなテーマで、すごくシンプルにカードを獲得するアプリはいいと思う」):
+ *     対戦や物語への入口を出さない。開いたらすぐ札。最初の1枚をつかまえるまで「光っている札を押す」と出す
+ *   - 場所: 「場所で札を変える」を押して許すと、いる場所(約700m四方のます)で出る札が変わる。別の場所で開けば別の札が出る。
+ *     場所は端末の中で、札を決める種に使うだけ(どこにも送らない・緯度経度は保存しない。保存するのは、ますの番号から作った数だけ)
  *   - 動くのは transform と opacity だけ(端末を熱くしない)。動きが止まる環境でも、札は見える(透明から始めない)
  */
 
@@ -19,7 +23,7 @@ import { createPortal } from 'react-dom';
 export type CatchWord = { id: string; w: string; ja: string; b: number; p: string; l: string; lj: string };
 type Stat = { seen: number; ok: string[]; miss: number; k?: boolean };
 type Prog = { words: Record<string, Stat>; [k: string]: unknown };
-type Side = { fled: string[]; day: string; more: number; done: string[]; slot: string; key: string; ids: string[] };   // key・ids = いま出ている6つ(つかまえても、残りが入れ替わらないように覚えておく)
+type Side = { fled: string[]; day: string; more: number; done: string[]; slot: string; key: string; ids: string[]; geo?: boolean; cell?: number };   // geo = 場所を使う / cell = いまいる「ます」から作った数(緯度経度そのものは持たない)   // key・ids = いま出ている6つ(つかまえても、残りが入れ替わらないように覚えておく)
 type Phase = 'intro' | 'ask' | 'throw' | 'shake' | 'caught' | 'fled' | 'fly';
 
 const BANDS = [500, 600, 700, 800, 900];
@@ -42,6 +46,8 @@ const serif = 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif';
 const gold = 'linear-gradient(180deg, #FFF6C8 0%, #F6C85F 45%, #B8941E 55%, #F6C85F 100%)';
 const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(42,31,8,0.92), rgba(20,14,4,0.96))', border: '1.5px solid #D4AF37', borderRadius: 14 };
 const CARD = '240 / 340';
+// 縦長の画面では、街の絵のまん中だけを 4:5 で映す。映る横の範囲(絵のドット)
+const TALL_W = 1024 * 4 / 5, TALL_X0 = (1536 - TALL_W) / 2;
 
 const rngOf = (seed: number) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -108,7 +114,7 @@ const Back = ({ bi, dim }: { bi: number; dim?: boolean }) => (
     </div>
 );
 
-export default function Catch({ pack, words }: { pack: string; words: CatchWord[] }) {
+export default function Catch({ pack, words, solo }: { pack: string; words: CatchWord[]; solo?: boolean }) {
     const [on, setOn] = useState(false);
     const [prog, setProg] = useState<Prog>({ words: {} });
     const [side, setSide] = useState<Side>({ fled: [], day: '', more: 0, done: [], slot: '', key: '', ids: [] });
@@ -122,6 +128,9 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
     const [band, setBand] = useState(0);
     const [detail, setDetail] = useState<CatchWord | null>(null);
     const [sound, setSound] = useState(true);
+    const [geoMsg, setGeoMsg] = useState('');
+    const [tall, setTall] = useState(false);
+    useEffect(() => { const read = () => setTall(window.innerWidth < 640); read(); window.addEventListener('resize', read); return () => window.removeEventListener('resize', read); }, []);
     const voice = useRef<HTMLAudioElement | null>(null);
     const timers = useRef<number[]>([]);
     const cardRef = useRef<HTMLDivElement>(null), bookRef = useRef<HTMLButtonElement>(null);
@@ -138,6 +147,21 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
         return () => { window.clearInterval(iv); tm.forEach(t => window.clearTimeout(t)); voice.current?.pause(); };
     }, [pk, sk]);
 
+    /** いる場所を「ます」にして、札を決める種にする。緯度経度は保存しない */
+    const locate = useCallback((quiet = false) => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) { if (!quiet) setGeoMsg('この端末では、場所を使えない。'); return; }
+        if (!quiet) setGeoMsg('場所を確かめている…');
+        navigator.geolocation.getCurrentPosition(pos => {
+            const a = Math.round(pos.coords.latitude * 150), b = Math.round(pos.coords.longitude * 150);
+            let h = 7; for (const ch of `${a}:${b}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            const cell = (h % 90000) + 1;
+            setSide(s0 => { if (s0.geo && s0.cell === cell) return s0; const n0 = { ...s0, geo: true, cell }; writeJson(sk, n0); return n0; });
+            setGeoMsg(quiet ? '' : 'この場所の札に変わった。');
+        }, () => { if (!quiet) setGeoMsg('場所が取れなかった。端末の設定で、場所を許してから押す。'); }, { maximumAge: 120000, timeout: 9000 });
+    }, [sk]);
+    // 場所を使うと決めた人は、開くたびに確かめ直す(移動していたら札が変わる)
+    useEffect(() => { if (on && side.geo) locate(true); }, [on, side.geo, locate]);
+
     const has = useCallback((id: string) => { const s = prog.words?.[id]; return !!s && ((s.ok?.length || 0) >= 1 || !!s.k); }, [prog]);
     const gotN = useMemo(() => words.filter(w => has(w.id)).length, [words, has]);
     const slot = slotOf(now), day = dayOf(now);
@@ -146,10 +170,11 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
     const bandIdx = (w: CatchWord) => Math.max(0, BANDS.indexOf(w.b));
 
     // いま出ている言葉。入れ替わり(日付・時刻・探した回数)ごとに1回だけ決めて、覚えておく。逃げた言葉が先、あとは点数帯の出やすさで引く
-    const key = `${slot}-${more}`;
+    const cell = side.geo ? side.cell || 0 : 0;
+    const key = `${slot}-${more}-${cell}`;
     useEffect(() => {
         if (!on || side.key === key) return;
-        const r = rngOf(Number(slot) * 7 + more * 131);
+        const r = rngOf(Number(slot) * 7 + more * 131 + cell * 3);
         const free = words.filter(w => !has(w.id));
         const out: CatchWord[] = [];
         for (const id of side.fled) { const w = byId.get(id); if (w && !has(id) && out.length < 2) out.push(w); }
@@ -166,12 +191,13 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
     }, [on, key]);
     const spawns = useMemo(() => {
         if (side.key !== key) return [] as { w: CatchWord; at: [number, number] }[];
-        const r = rngOf(Number(slot) * 13 + more * 17);
+        const r = rngOf(Number(slot) * 13 + more * 17 + cell);
         // 札どうしが重ならないように、近すぎる場所は使わない
         const spots: [number, number][] = [];
-        for (const sp of [...SPOTS].map(q => ({ q, k: r() })).sort((x, y) => x.k - y.k).map(x => x.q)) if (spots.every(o => Math.hypot(o[0] - sp[0], o[1] - sp[1]) > 215)) spots.push(sp);
+        const usable = tall ? SPOTS.filter(q => q[0] > TALL_X0 + 70 && q[0] < TALL_X0 + TALL_W - 70) : SPOTS;
+        for (const sp of [...usable].map(q => ({ q, k: r() })).sort((x, y) => x.k - y.k).map(x => x.q)) if (spots.every(o => Math.hypot(o[0] - sp[0], o[1] - sp[1]) > (tall ? 170 : 215))) spots.push(sp);
         return side.ids.map(id => byId.get(id)).filter((w): w is CatchWord => !!w).map((w, i) => ({ w, at: spots[i % spots.length] })).sort((a, b) => a.at[1] - b.at[1]);
-    }, [side.key, side.ids, key, slot, more, byId]);
+    }, [side.key, side.ids, key, slot, more, cell, byId, tall]);
     const live = spawns.filter(s => !doneNow.includes(s.w.id) && !has(s.w.id) && meet?.w.id !== s.w.id);
 
     const sfx = (name: string, vol = 0.5) => { if (!sound) return; try { const a = new Audio(`/duel/sfx/${name}.mp3`); a.volume = vol; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
@@ -234,20 +260,26 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
             <style>{CSS}</style>
             <div style={{ maxWidth: 1040, margin: '0 auto', padding: '10px 12px 60px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <a href="/english/duel" style={{ ...plate, color: '#FFF2A8', fontWeight: 800, fontSize: 12, padding: '6px 12px', textDecoration: 'none' }}>‹ WORD DUEL</a>
-                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>つかまえる</div>
-                    <span style={{ fontSize: 10, fontWeight: 900, color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '1px 8px' }}>試作</span>
+                    {solo ? (
+                        <div data-catch-brand style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, lineHeight: 1, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 2px 0 rgba(0,0,0,0.5))' }}>英単語GO</div>
+                    ) : (
+                        <>
+                            <a href="/english/duel" style={{ ...plate, color: '#FFF2A8', fontWeight: 800, fontSize: 12, padding: '6px 12px', textDecoration: 'none' }}>‹ WORD DUEL</a>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>つかまえる</div>
+                            <span style={{ fontSize: 10, fontWeight: 900, color: '#2A1F08', background: '#F6C85F', borderRadius: 999, padding: '1px 8px' }}>試作</span>
+                        </>
+                    )}
                     <button onClick={toggleSound} style={{ ...plate, marginLeft: 'auto', color: sound ? '#A7F3D0' : 'rgba(255,242,168,0.7)', fontWeight: 800, fontSize: 12, padding: '6px 12px', cursor: 'pointer' }}>{sound ? '音 入' : '音 切'}</button>
                     <button ref={bookRef} key={`b${bump}`} data-catch-zukan onClick={() => setZukan(true)} style={{ ...plate, color: '#FFF6C8', fontWeight: 900, fontSize: 13, padding: '6px 14px', cursor: 'pointer', animation: bump ? 'ct-bump .45s ease-out' : undefined }}>図鑑 <b style={{ fontFamily: serif, fontSize: 17 }}>{gotN}</b> / {words.length}</button>
                 </div>
 
                 {/* 街。言葉が出ている */}
-                <div data-catch-map style={{ position: 'relative', marginTop: 10, width: '100%', aspectRatio: '1536 / 1024', borderRadius: 14, overflow: 'hidden', border: '3px solid #D4AF37', boxShadow: '0 16px 40px rgba(0,0,0,0.6)', background: '#17110d center / cover no-repeat url(/duel/town/town.webp)' }}>
+                <div data-catch-map style={{ position: 'relative', marginTop: 10, width: '100%', aspectRatio: tall ? '4 / 5' : '1536 / 1024', borderRadius: 14, overflow: 'hidden', border: '3px solid #D4AF37', boxShadow: '0 16px 40px rgba(0,0,0,0.6)', background: '#17110d center / cover no-repeat url(/duel/town/town.webp)' }}>
                     <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(8,6,2,0.5) 100%)', pointerEvents: 'none' }} />
                     {live.map((s, i) => { const bi = bandIdx(s.w), g = GLOW[bi], rare = bi >= 3;
                         return (
                             <button key={`${key}-${s.w.id}`} className="ct-spawn" data-catch-spawn={s.w.id} data-band={s.w.b} onClick={() => open(s.w)} aria-label="言葉の札"
-                                style={{ position: 'absolute', left: `${(s.at[0] / 1536) * 100}%`, top: `${(s.at[1] / 1024) * 100}%`, width: 'clamp(46px, 7.6%, 86px)', aspectRatio: CARD, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', transform: 'translate(-50%, -100%)', zIndex: 2 }}>
+                                style={{ position: 'absolute', left: tall ? `${((s.at[0] - TALL_X0) / TALL_W) * 100}%` : `${(s.at[0] / 1536) * 100}%`, top: `${(s.at[1] / 1024) * 100}%`, width: tall ? 'clamp(52px, 15.5%, 92px)' : 'clamp(46px, 7.6%, 86px)', aspectRatio: CARD, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', transform: 'translate(-50%, -100%)', zIndex: 2 }}>
                                 {/* 足元の影と輪 */}
                                 <span style={{ position: 'absolute', left: '-10%', right: '-10%', bottom: '-9%', height: '16%', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', filter: 'blur(3px)' }} />
                                 <span style={{ position: 'absolute', left: '-35%', right: '-35%', bottom: '-16%', height: '30%', borderRadius: '50%', border: `2px solid ${g}`, animation: `ct-ground ${rare ? 1.3 : 2}s ease-out ${i * 0.3}s infinite` }} />
@@ -269,6 +301,9 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
                                 </span>}
                             </button>
                         ); })}
+                    {solo && gotN === 0 && live.length > 0 && !meet && (
+                        <div data-catch-hint style={{ position: 'absolute', left: '50%', top: '4%', transform: 'translateX(-50%)', zIndex: 3, pointerEvents: 'none', whiteSpace: 'nowrap', fontWeight: 900, fontSize: 'clamp(13px, 2.4vw, 18px)', color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '2px solid #2A1F08', borderRadius: 999, padding: '4px 16px', boxShadow: '0 6px 16px rgba(0,0,0,0.5)' }}>光っている札を押す</div>
+                    )}
                     {!live.length && !meet && (
                         <div data-catch-empty style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8,6,2,0.55)' }}>
                             <div style={{ ...plate, padding: '14px 22px', textAlign: 'center' }}>
@@ -279,10 +314,15 @@ export default function Catch({ pack, words }: { pack: string; words: CatchWord[
                     )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-                    <div style={{ fontSize: 13, color: '#D8CBA0' }}>街に <b style={{ color: '#FFF6C8' }}>{live.length}</b> 枚出ている。押して、意味が分かればつかまる。入れ替わりまで {pad(Math.floor(left / 60))}:{pad(left % 60)}。</div>
+                    <div style={{ fontSize: 13, color: '#D8CBA0' }}>{solo ? <>いま <b style={{ color: '#FFF6C8' }}>{live.length}</b> 枚。次の札まで {pad(Math.floor(left / 60))}:{pad(left % 60)}</> : <>街に <b style={{ color: '#FFF6C8' }}>{live.length}</b> 枚出ている。押して、意味が分かればつかまる。入れ替わりまで {pad(Math.floor(left / 60))}:{pad(left % 60)}。</>}</div>
                     <button data-catch-more disabled={more >= MORE_MAX} onClick={() => { saveSide(s => ({ ...s, more: s.more + 1 })); sfx('draw', 0.5); }} style={{ ...plate, marginLeft: 'auto', color: more >= MORE_MAX ? 'rgba(255,255,255,0.35)' : '#FFF2A8', fontWeight: 900, fontSize: 14, padding: '8px 16px', cursor: more >= MORE_MAX ? 'default' : 'pointer' }}>もっと探す（きょう あと {MORE_MAX - more} 回）</button>
                 </div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                {/* 場所で札が変わる(選んだ人だけ) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                    <button data-catch-geo onClick={() => locate(false)} style={{ ...plate, color: side.geo ? '#A7F3D0' : '#FFF2A8', borderColor: side.geo ? '#34D399' : '#D4AF37', fontWeight: 900, fontSize: 13, padding: '7px 14px', cursor: 'pointer' }}>{side.geo ? 'この場所の札が出ている（確かめ直す）' : '場所で札を変える'}</button>
+                    <span data-catch-geo-msg style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>{geoMsg || (side.geo ? '別の場所で開くと、別の札が出る。' : 'いる場所で、出る札が変わる。場所は端末の中で使うだけで、送らない。')}</span>
+                </div>
+                <div style={{ display: solo ? 'none' : 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8, fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
                     {BANDS.map((b, i) => <span key={b}><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 3, background: EDGE[i], marginRight: 4, verticalAlign: 'middle' }} />{b}{RARE[i] ? `（${RARE[i]}）` : ''}</span>)}
                 </div>
             </div>
