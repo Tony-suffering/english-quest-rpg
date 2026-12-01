@@ -3039,7 +3039,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 [J('ユニットで攻撃する', 'Attack'), J('場のユニットを選び、攻撃する相手を押す。1体につき、1ターンに1回。', 'Tap one of your units, then tap a target. Each unit attacks once per turn.')],
                                 [J('ターンを終える', 'End your turn'), J('「ターン終了」を押すと、相手の番になる。', 'Press End Turn and the rival takes a turn.')],
                             ] as [string, string][]).map(([a, b2], i) => row(String(i + 1), a, b2))}
-                            <p style={{ ...para, marginTop: 10, color: 'rgba(255,255,255,0.78)' }}>{J('最初はあなたが先攻で、手札は4枚。相手は後攻のかわりに5枚持って始まる。', 'You go first with 4 cards. The rival goes second and starts with 5.')}</p>
+                            <p style={{ ...para, marginTop: 10, color: 'rgba(255,255,255,0.78)' }}>{J('最初はあなたが先攻で、手札は4枚。相手は後攻のかわりに5枚持って始まり、最初のターンだけエナジーが2多い(先に動くほうが有利なので、その分の埋め合わせ)。', 'You go first with 4 cards. The rival goes second, starts with 5, and has 2 extra energy on its first turn only (to make up for moving second).')}</p>
                         </div>
 
                         <div style={sec}>

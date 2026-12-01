@@ -312,6 +312,7 @@ export interface Game {
     nextUid: number;
     reading?: Reading;
     surge?: Surge;
+    kick?: { n: number; turns: number };   // 後攻のおまけのエナジー(newGame が RULES から入れる。練習や説明の盤面には付かない)
 }
 
 export type Action =
@@ -337,10 +338,23 @@ function draw(g: Game, p: 0 | 1, n = 1) {
     }
 }
 
+// ── 先攻と後攻の釣り合い(2026-12-01)──
+// CPU 同士で測ったら、先に動いた側が勝ちすぎていた(呪文なし 91%、呪文あり 70%)。後攻は手札が1枚多いだけだった。
+// いまの値(後攻は最初のターンだけエナジー+2)で、3000戦: 呪文あり 52.0%、呪文なし 59.6%。
+// 効き方は scripts/duel-order-sim.mts で測る(先攻の勝率が 50% 前後になる組み合わせを選ぶ)。値を変えたら、必ず回し直す。
+export const RULES = {
+    secondHand: 1,       // 後攻が最初に多く持つ枚数
+    firstNoDraw: false,  // 先攻は、最初のターンに引かない
+    secondEnergy: 2,     // 後攻の、最初のターンだけのおまけのエナジー
+    secondEnergyTurns: 1, // おまけのエナジーが付くターン数(後攻の最初の何ターンか)
+    secondHp: 0,         // 後攻のリーダーの体力のおまけ
+};
+
 function startTurn(g: Game) {
     const s = g.sides[g.active];
     s.energyMax = Math.min(s.cap ?? ENERGY_MAX, s.energyMax + 1);
     s.energy = s.energyMax;
+    if (g.active === 1 && g.kick && g.turn <= g.kick.turns * 2) s.energy += g.kick.n;   // 後攻のおまけ(最大値は増えない。そのターンだけ)
     s.field.forEach(u => { u.attacked = false; u.twinUsed = false; });
     s.field.forEach(u => { if (u.card.fx?.kind === 'GROW') { const n = u.card.fx.n ?? 1; u.atk += n; u.hp += n; } });
     // 予告: 生き残った予告の駒が、相手のリーダーを撃つ
@@ -351,7 +365,7 @@ function startTurn(g: Game) {
     }
     bury(g);
     if (g.winner !== null) return;
-    draw(g, g.active);
+    if (!(g.turn === 1 && RULES.firstNoDraw)) draw(g, g.active);
     if (g.reading && g.active === 1 && g.winner === null) docsTick(g);
 }
 
@@ -381,7 +395,10 @@ export function newGame(deckA: CardSpec[], deckB: CardSpec[], seed: number): Gam
     const g: Game = { seed, turn: 1, active: 0, sides: [side(deckA), side(deckB)], winner: null, log: ['Duel start.'], nextUid: 1 };
     if (deckA.some(c => c.slot)) g.surge = { pts: [...SURGE_POINTS], turn: [0, 0] };
     draw(g, 0, START_HAND);
-    draw(g, 1, START_HAND + 1);   // 後攻は1枚多い
+    draw(g, 1, START_HAND + RULES.secondHand);   // 後攻は多く持って始まる
+    g.sides[1].hp += RULES.secondHp;
+    // 型の対戦(枠に座ったデッキ)には付けない。あちらは超越の回数(後攻が1回多い)で釣り合わせてあり、おまけを足すと竜脈が強くなりすぎる(全体 55% → 59%)
+    if (RULES.secondEnergy && !g.surge) g.kick = { n: RULES.secondEnergy, turns: RULES.secondEnergyTurns };
     startTurn(g);
     return g;
 }
