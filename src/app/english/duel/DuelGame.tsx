@@ -27,7 +27,7 @@ import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, 
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
-    aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec,
+    aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec, SPELL_NAME, spellText,
     canEvolve, canRead5, withReading,
     type Action, type CardSpec, type Game, type PoolCard, type Side, type WordPack,
 } from '@/lib/duel';
@@ -478,7 +478,12 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                                 </div>
                             )}
                             <div style={{ height: 1, background: 'linear-gradient(90deg, transparent, #FFF2A8, transparent)', marginTop: 6 }} />
-                            {spec.ability !== 'NONE' && (
+                            {spec.spell && (
+                                <div data-spell={spec.spell} style={{ marginTop: 4, fontSize: 9, lineHeight: 1.3, color: 'rgba(237,233,254,0.96)', textShadow: '0 1px 2px #000' }}>
+                                    <b style={{ letterSpacing: 1, color: '#C4B5FD' }}>{LANG === 'ja' ? '呪文' : 'SPELL'} · {SPELL_NAME[spec.spell][LANG === 'ja' ? 0 : 1]}</b>{!noCost && <> {spellText(spec.spell, spec.cost)[LANG === 'ja' ? 0 : 1]}</>}
+                                </div>
+                            )}
+                            {!spec.spell && spec.ability !== 'NONE' && (
                                 <div style={{ marginTop: 4, fontSize: 9, lineHeight: 1.3, color: 'rgba(255,242,168,0.92)', textShadow: '0 1px 2px #000' }}>
                                     <b style={{ letterSpacing: 1, color: c1 }}>{abilityName(spec.ability)}</b> {LANG === 'ja' ? ABILITY_JA[spec.ability] : ABILITY_TEXT[spec.ability]}
                                 </div>
@@ -487,6 +492,7 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
                         {/* 上: コスト … 属性と枠 */}
                         <div style={{ position: 'absolute', right: 6, top: 7, display: 'flex', gap: 4, alignItems: 'center' }}>
                             {rankLabel(spec) && <span style={{ fontSize: 8, fontWeight: 900, letterSpacing: 1.5, color: R.label, background: 'rgba(10,8,30,0.6)', borderRadius: 4, padding: '1px 5px' }}>{rankLabel(spec)}</span>}
+                            {spec.spell && <span style={{ fontSize: 9, fontWeight: 900, letterSpacing: 1, color: '#1E1B4B', background: 'linear-gradient(180deg, #EDE9FE, #A78BFA)', borderRadius: 4, padding: '1px 6px' }}>{LANG === 'ja' ? '呪文' : 'SPELL'}</span>}
                             <span style={{ fontSize: 9, fontWeight: 900, letterSpacing: 1, color: '#fff', background: 'rgba(10,8,30,0.6)', border: `1px solid ${c1}`, borderRadius: 4, padding: '1px 6px' }}>{elementLabel(spec)}</span>
                         </div>
                         {/* 下: ATK … 画風・番号 … HP */}
@@ -507,8 +513,8 @@ function Card({ spec, w, back, chant, noCost, fx, onClick, onHover, attrs, style
             {!back && (
                 <>
                     {!noCost && <div style={{ position: 'absolute', left: -w * 0.06, top: -w * 0.06 }}><Gem value={spec.cost} color={['#6EE7B7', '#047857']} size={Math.round(w * 0.22)} /></div>}
-                    {!noCost && <div style={{ position: 'absolute', left: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.atk} color={['#93C5FD', '#1D4ED8']} size={Math.round(w * 0.22)} /></div>}
-                    {!noCost && <div style={{ position: 'absolute', right: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.hp} color={['#FCA5A5', '#B91C1C']} size={Math.round(w * 0.22)} /></div>}
+                    {!noCost && !spec.spell && <div style={{ position: 'absolute', left: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.atk} color={['#93C5FD', '#1D4ED8']} size={Math.round(w * 0.22)} /></div>}
+                    {!noCost && !spec.spell && <div style={{ position: 'absolute', right: -w * 0.06, bottom: -w * 0.06 }}><Gem value={spec.hp} color={['#FCA5A5', '#B91C1C']} size={Math.round(w * 0.22)} /></div>}
                 </>
             )}
         </div>
@@ -612,7 +618,7 @@ function trailerGame(pool: CardSpec[]): Game {
     return { seed: 7, turn: 8, active: 1, sides: [me, foe], winner: null, log: ['Trailer.'], nextUid: 10, surge: { pts: [1, 0], turn: [0, 0] } };
 }
 function demoGame(pool: CardSpec[]): Game {
-    const pick = (i: number, o: Partial<CardSpec>): CardSpec => ({ ...pool[i % pool.length], ...o });
+    const pick = (i: number, o: Partial<CardSpec>): CardSpec => ({ ...pool[i % pool.length], ...o, spell: undefined });
     const me: Side = {
         hp: START_HP, energy: 1, energyMax: 1, field: [], grave: [],
         hand: [pick(0, { cost: 1, atk: 2, hp: 3, ability: 'NONE' }), pick(1, { cost: 2, atk: 2, hp: 2, ability: 'RUSH' }), pick(2, { cost: 3, atk: 3, hp: 4, ability: 'INSIGHT' })],
@@ -809,7 +815,7 @@ const TUTOR: TStep[] = [
 ];
 const sameAct = (x: Action, y: Action) => x.type === y.type && (x.type === 'play' ? x.idx === (y as { idx: number }).idx : x.type === 'attack' ? x.a === (y as { a: number }).a && x.t === (y as { t: number | null }).t : true);
 function tutorGame(pool: CardSpec[]): Game {
-    const pick = (i: number, o: Partial<CardSpec>): CardSpec => ({ ...pool[i % pool.length], ...o });
+    const pick = (i: number, o: Partial<CardSpec>): CardSpec => ({ ...pool[i % pool.length], ...o, spell: undefined });
     const me: Side = {
         hp: START_HP, energy: 1, energyMax: 1, field: [], grave: [],
         hand: [pick(0, { cost: 1, atk: 2, hp: 3, ability: 'NONE' }), pick(1, { cost: 2, atk: 2, hp: 2, ability: 'RUSH' }), pick(2, { cost: 3, atk: 3, hp: 4, ability: 'INSIGHT' })],
@@ -1729,7 +1735,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         LITE = l; setLite(l);
         if (guestRoom) { setPool([]); return () => window.removeEventListener('resize', onResize); }
         if (pack) {
-            const specs = pack.cards.filter(c => !c.extra).map((c, i) => { const sp: CardSpec = { ...wordSpec(c, i), after: c.after }; return pack.id === 'c2' ? { ...sp, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
+            const specs = pack.cards.filter(c => !c.extra).map((c, i) => { const sp: CardSpec = { ...wordSpec(c, i), after: c.after }; return pack.id === 'c2' ? { ...sp, spell: undefined, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
             setPool(specs);
             const p0 = { ...emptyProg(), ...load<Partial<Progress>>(progKey(pack.id), {}) };
             setProg({ ...p0, deck: fillDeck(p0, specs) });
@@ -1960,7 +1966,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const g = gameRef.current;
         if (!g || busy.current || g.winner !== null) return;
         if (canRead5(g) && a.type !== 'read5') return;   // 読解モード: ターンの頭の Part 5 を答えるまでは、ほかの手を受け付けない
-        const next = apply(g, a);
+        let next = apply(g, a);
         if (next === g) return;
         const tu = tutorRef.current;
         if (tu) {
@@ -2012,9 +2018,12 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 setReveal({ id, spec, side: p, ms: 4000 });
                 setParry(x => x && { ...x, done: got });
                 if (got) {
-                    const f = next.sides[1].field;
-                    const k = f.findIndex(u => u.card.id === spec.id);
-                    if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
+                    if (spec.spell) next = apply(g, { ...a, fizzle: true });   // 知っている呪文は、打ち消される(何も起きない)
+                    else {
+                        const f = next.sides[1].field;
+                        const k = f.findIndex(u => u.card.id === spec.id);
+                        if (k >= 0) f.splice(k, 1);   // 知っている言葉は、一撃で倒れる
+                    }
                     // かわりの言葉を、相手に1枚返す(同じ強さの枠に、まだ糸になっていない・この対戦でまだ出ていない言葉)
                     {
                         const rs = next.sides[1], inPlay = new Set<string>([...next.sides[0].deck, ...next.sides[0].hand, ...next.sides[0].field.map(u => u.card), ...rs.deck, ...rs.hand, ...rs.field.map(u => u.card), ...rs.grave, ...next.sides[0].grave].map(c => c.id));
@@ -2057,7 +2066,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 setParry(null);
             } else await sleep(hold);
             setTimeout(() => setReveal(r => r && r.id === id ? null : r), 300);
-            if (spec.ability === 'STRIKE') sfx('strike'); else if (spec.ability === 'WARD') sfx('ward'); else if (spec.ability === 'INSIGHT') sfx('draw'); else if (spec.ability === 'RUSH') sfx('swing');
+            if (spec.spell) sfx(spec.spell === 'MEND' ? 'heal' : spec.spell === 'DRAW' ? 'draw' : spec.spell === 'RALLY' ? 'ward' : 'strike');
+            else if (spec.ability === 'STRIKE') sfx('strike'); else if (spec.ability === 'WARD') sfx('ward'); else if (spec.ability === 'INSIGHT') sfx('draw'); else if (spec.ability === 'RUSH') sfx('swing');
         }
         if (a.type === 'attack') {
             const from = center(`[data-u="${a.a}"]`);
@@ -3030,7 +3040,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 [J('ユニットで攻撃する', 'Attack'), J('場のユニットを選び、攻撃する相手を押す。1体につき、1ターンに1回。', 'Tap one of your units, then tap a target. Each unit attacks once per turn.')],
                                 [J('ターンを終える', 'End your turn'), J('「ターン終了」を押すと、相手の番になる。', 'Press End Turn and the rival takes a turn.')],
                             ] as [string, string][]).map(([a, b2], i) => row(String(i + 1), a, b2))}
-                            <p style={{ ...para, marginTop: 10, color: 'rgba(255,255,255,0.78)' }}>{J('最初はあなたが先攻で、手札は4枚。相手は後攻のかわりに5枚持って始まる。', 'You go first with 4 cards. The rival goes second and starts with 5.')}</p>
+                            <p style={{ ...para, marginTop: 10, color: 'rgba(255,255,255,0.78)' }}>{J('最初はあなたが先攻で、手札は4枚。相手は後攻のかわりに5枚持って始まり、最初のターンだけエナジーが2多い(先に動くほうが有利なので、その分の埋め合わせ)。', 'You go first with 4 cards. The rival goes second, starts with 5, and has 2 extra energy on its first turn only (to make up for moving second).')}</p>
                         </div>
 
                         <div style={sec}>
@@ -3065,6 +3075,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                 {h2(7, J('単語カードの決まり', 'How word cards are built'))}
                                 <p style={para}>{J('1枚のカードが1つの単語。出すと、その語の英文が声で流れる。対戦するたびに耳に入る。', 'One card is one word. Playing it speaks a line that uses the word, so you hear it again and again as you play.')}</p>
                                 <p style={para}><b style={{ color: '#F6C85F' }}>{J('カードの右上に、TOEICの点数帯が書いてある。', 'The top right shows the TOEIC score band.')}</b> {J('500から900まで。章はこの点数帯で分かれ、最初のテストで始める章が決まる。', 'From 500 to 900. Chapters follow these bands, and the placement test picks where you start.')}</p>
+                                <p style={para}><b style={{ color: '#C4B5FD' }}>{J('動詞のカードは「呪文」。', 'Verb cards are spells.')}</b> {J('出しても場に残らない。その場で効いて消える。場がいっぱいでも使える。攻撃と体力の数字は無く、効果がカードの下に書いてある。', 'They do not stay on the field: they take effect at once and are gone. You can cast them even with a full field. They have no attack or health; the effect is written at the bottom.')}</p>
+                                <p style={para}>{J('呪文は6種類: 撃つ(ユニット1体にダメージ)、なぎ払う(相手のユニット全部にダメージ)、治す(自分のリーダーを回復)、引く(カードを引く)、励ます(味方全部を強くする)、止める(相手のユニットを凍らせるか、手札に戻す)。コストが重いほど強い。', 'Six kinds: Bolt (damage one unit), Sweep (damage every rival unit), Mend (heal your leader), Draw (draw cards), Rally (strengthen your units), Stall (freeze a rival unit or send it back). Heavier cost, stronger effect.')}</p>
+                                <p style={para}>{J('相手が呪文を出したとき「知ってる」と答えれば、その呪文は打ち消される。', 'When the rival casts a spell, answering that you know the word cancels it.')}</p>
                                 <p style={para}>{J('カードの色は品詞で決まる。炎=動詞、土=名詞、風=形容詞、雷=副詞、水=熟語。', 'The colour shows the part of speech: flame = verb, earth = noun, wind = adjective, thunder = adverb, water = phrase.')}</p>
                                 <p style={para}>{J('対戦が終わると「出た単語」で、その対戦に出た語を見直せる。意味は隠してあるので、思い出してから押す。', 'After a duel, open the word list to review the words that appeared. Meanings are hidden until you tap.')}</p>
                             </div>
