@@ -3405,7 +3405,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 return (
                     <div key={u.uid} style={{ position: 'relative', zIndex: lg ? 25 : 1, transform: lg ? `translate(${lg.dx}px, ${lg.dy}px) scale(1.15)` : 'none', transition: lg ? 'transform .2s cubic-bezier(.5,-0.3,.8,.6)' : 'transform .3s ease-out' }}>
                         {/* 読解モード: 進化できる駒の上に金の札。押すと Part 6 の1問 */}
-                        {mine && myTurn && g.reading && canEvolve(g, u) && !busy.current && (
+                        {mine && myTurn && canEvolve(g, u) && !busy.current && (
                             // 覚醒の紋章: 駒の右肩に、金の菱形。押すと試練(Part 6)
                             <button data-evolve={u.uid} onClick={e => { e.stopPropagation(); if (g.reading) openEvolve(u.uid); else if (pack) openAwaken(u.uid); else perform({ type: 'evolve', uid: u.uid, ok: true }); }} title={b.evolve} style={{ position: 'absolute', left: Math.round(tokenW * 0.74), top: -Math.round(tokenW * 0.12), zIndex: 3, width: Math.round(tokenW * 0.46), height: Math.round(tokenW * 0.46), padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', animation: 'duel-pulse 1.2s ease-in-out infinite' }}>
                                 <span style={{ position: 'absolute', inset: '14%', transform: 'rotate(45deg)', borderRadius: 4, border: '2px solid #FFF6C8', background: 'radial-gradient(circle at 35% 30%, #FFFBEB 0%, #F6C85F 40%, #8C6D0F 100%)', boxShadow: '0 0 16px 4px rgba(246,200,95,0.95), 0 3px 6px rgba(0,0,0,0.6)' }} />
