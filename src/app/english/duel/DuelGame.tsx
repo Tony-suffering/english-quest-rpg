@@ -290,7 +290,9 @@ function save(key: string, value: unknown) {
     try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* 残せなくても遊べる */ }
 }
 /** 待ち時間の倍率。幕開けの「見せる対戦」のあいだだけ縮める(ふだんは 1) */
-let PACE = 1;
+/** 進行の待ち時間の倍率。小さいほど速い。本人(2026-12-01)「サクサクできてテンポがいい感じ、1試合3分以内」で 1 → 0.75 */
+const PACE_PLAY = 0.75;
+let PACE = PACE_PLAY;
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms * PACE));
 
 function Sigil({ el, size, color = '#fff' }: { el: string; size: number; color?: string }) {
@@ -632,7 +634,7 @@ function demoGame(pool: CardSpec[]): Game {
     return { seed: 1, turn: 1, active: 0, sides: [me, foe], winner: null, log: ['Demo.'], nextUid: 1 };
 }
 const DEMO_STEPS: { cap: string; act?: Action; read?: number }[] = [
-    { cap: 'Each leader has 20 HP. Bring the rival leader to 0 and you win.', read: 3800 },
+    { cap: `Each leader has ${START_HP} HP. Bring the rival leader to 0 and you win.`, read: 3800 },
     { cap: 'You get 1 more energy every turn. The green gem on a card is its cost.', read: 3800 },
     { cap: 'You have 1 energy. Tap a glowing card to play it.', act: { type: 'play', idx: 0 }, read: 2600 },
     { cap: 'A unit cannot attack on the turn it is played. End your turn.', act: { type: 'end' }, read: 3000 },
@@ -762,7 +764,7 @@ const ABILITY_JA: Record<string, string> = {
     RUSH: '出したターンに攻撃できる。',
 };
 const DEMO_JA = [
-    'リーダーの体力は20。相手のリーダーを0にしたら勝ち。',
+    `リーダーの体力は${START_HP}。相手のリーダーを0にしたら勝ち。`,
     'エナジーは毎ターン1増える。カードの緑の宝石がコスト。',
     'いまエナジーは1。光っているカードを押して出そう。',
     '出したターンは攻撃できない。ターンを終えよう。',
@@ -789,7 +791,7 @@ type TStep = { lesson: number; kind: 'say' | 'do' | 'rival' | 'finish'; ja: stri
 const TUTOR_LESSONS: [string, string][] = [['札を出す', 'Play a card'], ['殴る', 'Attack'], ['速攻', 'Rush'], ['守護', 'Ward'], ['本番の前に', 'Before the real thing']];
 const TUTOR: TStep[] = [
     { lesson: 0, kind: 'say', who: 'midori', ja: '練習を1回だけやります。光っている所を押すだけ。1分で終わるはず。', en: 'One practice round. Just press whatever is glowing. It takes a minute. Probably.' },
-    { lesson: 0, kind: 'say', who: 'gray', spot: '[data-leader="1"]', ja: '上にいるのが相手だ。赤い数字が体力（20）。0にすれば勝ちだ。', en: 'That is the rival up there. The red number is health. Twenty. Take it to zero and we win.' },
+    { lesson: 0, kind: 'say', who: 'gray', spot: '[data-leader="1"]', ja: `上にいるのが相手だ。赤い数字が体力（${START_HP}）。0にすれば勝ちだ。`, en: `That is the rival up there. The red number is health. It starts at ${START_HP}. Take it to zero and we win.` },
     { lesson: 0, kind: 'say', who: 'midori', spot: '[data-hand="0"]', ja: '下が自分の手札。左上の緑の数字がコスト、右の珠がエナジー。足りていれば出せる。経費とちがい、毎ターン1ずつ増える。', en: 'These are your cards. The green number is the cost. The orbs on the right are energy. If you have enough, you can play it. Unlike our budget, it grows by one every turn.' },
     { lesson: 0, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: '光っている札を押して、場に出してみよう。', jaPhone: '光っている札を押そう。大きく出たら「場に出す」を押す。', en: 'Press the glowing card to play it.' },
     { lesson: 0, kind: 'say', who: 'gray', spot: '[data-u="1"]', ja: '札は出すと英語でしゃべる。左下の青が攻撃力、右下の赤が体力。出したばかりの札は、次の番まで殴れない。新人と同じだ。', en: 'A card speaks English when it lands. Blue is attack, red is health. A card that just arrived cannot hit yet. Same as a new hire.' },
@@ -802,7 +804,7 @@ const TUTOR: TStep[] = [
 
     { lesson: 2, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: 'この札の能力は「速攻」。出したその番にすぐ殴れる。押して出してみよう。', jaPhone: 'この札の能力は「速攻」。出したその番にすぐ殴れる。札を押して「場に出す」。', en: 'This card has Rush. It can hit on the turn it arrives. Play it.' },
     { lesson: 2, kind: 'do', who: 'gray', act: { type: 'attack', a: 3, t: null }, ja: '相手の場は空だ。邪魔がいなければ、本人を殴れる。いま出した札を押し、上の相手を押そう。', en: 'Their side is empty. With nobody in the way, you hit the rival directly. Press the card you just played, then the rival.' },
-    { lesson: 2, kind: 'do', who: 'midori', act: { type: 'end' }, ja: '相手の体力が20から18に減った。番を終えよう。', en: 'The rival went from twenty to eighteen. End your turn.' },
+    { lesson: 2, kind: 'do', who: 'midori', act: { type: 'end' }, ja: `相手の体力が${START_HP}から${START_HP - 2}に減った。番を終えよう。`, en: 'The rival went from twenty to eighteen. End your turn.' },
 
     { lesson: 3, kind: 'rival', who: 'ink', act: { type: 'play', idx: 0 }, ja: '「守護」が出た！ こいつがいるあいだ、ほかは殴れん。先にこいつだ。わしも昔、門番をやった。すぐ寝ておったが。', en: 'A Ward! While it stands you cannot hit anything else. It goes first. I was a guard once. I slept through it.' },
     { lesson: 3, kind: 'rival', who: 'gray', act: { type: 'end' }, ja: '相手は番を終えた。', en: 'The rival ended the turn.' },
@@ -2269,7 +2271,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const stopTrailer = () => {
         if (!demoOn.current && !trailerOn) return;
         demoToken.current++;
-        PACE = 1;
+        PACE = PACE_PLAY;
         parryRes.current?.(false);
         demoOn.current = false; busy.current = false;
         setPtr(null); setAim(null); setSel(null); setAwakenQ(null); setParry(null); setSlash(null);
@@ -3006,7 +3008,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div data-guide style={{ maxWidth: 860, margin: '0 auto', padding: '4px 16px 70px' }}>
                         <div style={sec}>
                             {h2(1, J('勝ち方', 'How to win'))}
-                            <p style={para}>{J('自分と相手に、それぞれ「リーダー」がいる。リーダーの体力は20。', 'Each side has a leader with 20 health.')}</p>
+                            <p style={para}>{J(`自分と相手に、それぞれ「リーダー」がいる。リーダーの体力は${START_HP}。`, `Each side has a leader with ${START_HP} health.`)}</p>
                             <p style={para}><b style={{ color: '#F6C85F' }}>{J('相手のリーダーの体力を0にしたら勝ち。', 'Bring the rival leader to 0 and you win.')}</b> {J('自分のリーダーが0になったら負け。', 'If your leader reaches 0, you lose.')}</p>
                             <p style={para}>{J('山札が尽きて、カードを引けなくなったときも負け。', 'You also lose if your deck runs out and you cannot draw.')}</p>
                         </div>

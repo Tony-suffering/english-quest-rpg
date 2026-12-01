@@ -41,7 +41,7 @@ export const ABILITY_TEXT: Record<Ability, string> = {
 };
 
 export const DECK_SIZE = 20;
-export const START_HP = 20;
+export const START_HP = 10;   // リーダーの体力(RULES.hp の既定)。前は 20。CPU 同士で 1人 9.8 ターンかかっていた。10 + 最初のエナジー1 で 5.7 ターン、先攻の勝率 50%(scripts/duel-short-sim.mts)
 export const START_HAND = 4;
 export const HAND_MAX = 8;
 export const FIELD_SIZE = 5;
@@ -301,6 +301,7 @@ export interface Side {
     field: Unit[];
     grave: CardSpec[];
     cap?: number;          // エナジーの天井(竜脈で ENERGY_CAP まで上がる。無ければ ENERGY_MAX)
+    burn?: number;         // 山札が切れてから、引けなかった回数(その回数ぶんの痛手を受ける)
 }
 export interface Game {
     seed: number;
@@ -330,8 +331,12 @@ function draw(g: Game, p: 0 | 1, n = 1) {
     const s = g.sides[p];
     for (let i = 0; i < n; i++) {
         if (!s.deck.length) {
-            if (g.winner === null) { g.winner = (1 - p) as 0 | 1; g.log.push(`${NAMES[p]} ran out of cards.`); }
-            return;
+            if (!RULES.burn) { if (g.winner === null) { g.winner = (1 - p) as 0 | 1; g.log.push(`${NAMES[p]} ran out of cards.`); } return; }
+            // 山札切れ: 負けにはしない。引けなかった回数ぶんの痛手を受ける
+            s.burn = (s.burn || 0) + 1; s.hp -= s.burn;
+            g.log.push(`${NAMES[p]} has no cards left: ${s.burn} damage.`);
+            if (s.hp <= 0 && g.winner === null) { s.hp = 0; g.winner = (1 - p) as 0 | 1; }
+            continue;
         }
         const c = s.deck.shift()!;
         if (s.hand.length >= HAND_MAX) s.grave.push(c); else s.hand.push(c);
@@ -348,6 +353,10 @@ export const RULES = {
     secondEnergy: 2,     // 後攻の、最初のターンだけのおまけのエナジー
     secondEnergyTurns: 1, // おまけのエナジーが付くターン数(後攻の最初の何ターンか)
     secondHp: 0,         // 後攻のリーダーの体力のおまけ
+    // ── 1試合を短くするつまみ(2026-12-01 本人「サクサクできてテンポがいい感じ、1試合3分以内」)──
+    hp: START_HP,        // リーダーの体力
+    startEnergy: 1,      // 最初から使えるエナジー。1ターン目に 2 使える(何もできないターンを無くす)
+    burn: true,          // 山札が切れても負けにしない。引けなかった回数ぶんの痛手(1, 2, 3…)を受ける。前は、切れた瞬間に負けだった(CPU 同士で 27% がそれで終わっていた)
 };
 
 function startTurn(g: Game) {
@@ -391,7 +400,7 @@ function docsTick(g: Game) {
 
 export function newGame(deckA: CardSpec[], deckB: CardSpec[], seed: number): Game {
     const rng = makeRng(seed);
-    const side = (deck: CardSpec[]): Side => ({ hp: START_HP, deck: shuffle(deck, rng), hand: [], energy: 0, energyMax: 0, field: [], grave: [] });
+    const side = (deck: CardSpec[]): Side => ({ hp: RULES.hp, deck: shuffle(deck, rng), hand: [], energy: 0, energyMax: RULES.startEnergy, field: [], grave: [] });
     const g: Game = { seed, turn: 1, active: 0, sides: [side(deckA), side(deckB)], winner: null, log: ['Duel start.'], nextUid: 1 };
     if (deckA.some(c => c.slot)) g.surge = { pts: [...SURGE_POINTS], turn: [0, 0] };
     draw(g, 0, START_HAND);
@@ -495,7 +504,7 @@ function castSpell(g: Game, p: 0 | 1, c: CardSpec) {
             break;
         }
         case 'SWEEP': foe.field.forEach(u => { hurt(u, Math.ceil(cost / 2)); }); g.log.push(`SWEEP: ${Math.ceil(cost / 2)} to every unit.`); break;
-        case 'MEND': s.hp = Math.max(s.hp, Math.min(START_HP, s.hp + cost + 2)); g.log.push(`MEND: +${cost + 2}.`); break;
+        case 'MEND': s.hp = Math.max(s.hp, Math.min(RULES.hp, s.hp + cost + 2)); g.log.push(`MEND: +${cost + 2}.`); break;
         case 'DRAW': draw(g, p, spellDraw(cost)); break;
         case 'RALLY': { const n = Math.ceil(cost / 3); s.field.forEach(u => { u.atk += n; u.hp += n; }); break; }
         default:
@@ -531,7 +540,7 @@ export function apply(g0: Game, a: Action): Game {
         s.field.push(me);
         g.log.push(`${NAMES[p]} played ${short(c)}.`);
         if (c.fx) playFx(g, p, me, c.fx);
-        if (c.ability === 'HEAL') s.hp = Math.max(s.hp, Math.min(START_HP, s.hp + 2));   // 体力が 20 より多いボスを削らない
+        if (c.ability === 'HEAL') s.hp = Math.max(s.hp, Math.min(RULES.hp, s.hp + 2));   // 体力が 20 より多いボスを削らない
         if (c.ability === 'INSIGHT') draw(g, p);
         const seen = foe.field.filter(u => !u.stealth);
         if (c.ability === 'STRIKE' && seen.length) {
@@ -563,7 +572,7 @@ export function apply(g0: Game, a: Action): Game {
             if (toA > 0 && tu.card.fx?.kind === 'BANE') au.hp = Math.min(au.hp, 0);
             g.log.push(`${short(au.card)} attacks ${short(tu.card)}.`);
         }
-        if (au.card.fx?.kind === 'DRAIN') me.hp = Math.max(me.hp, Math.min(START_HP, me.hp + au.atk));
+        if (au.card.fx?.kind === 'DRAIN') me.hp = Math.max(me.hp, Math.min(RULES.hp, me.hp + au.atk));
         bury(g);
         return g;
     }
@@ -632,7 +641,7 @@ export function aiAction(g: Game): Action {
         || ((c.fx?.kind === 'FREEZE' || c.fx?.kind === 'BOUNCE' || c.fx?.kind === 'AOE') && !targets && s.hand.some((x, i) => x !== c && canPlay(g, i)));
     const waste = (c: CardSpec) => !!c.spell && (
         ((c.spell === 'SWEEP' || c.spell === 'STALL') && !targets)
-        || (c.spell === 'MEND' && s.hp > START_HP - 3)
+        || (c.spell === 'MEND' && s.hp > RULES.hp - 3)
         || (c.spell === 'RALLY' && s.field.length < 2)
         || (c.spell === 'DRAW' && s.hand.length >= HAND_MAX - 1)
         || (c.spell === 'BOLT' && !targets && s.hand.some((x, i) => x !== c && !x.spell && canPlay(g, i))));

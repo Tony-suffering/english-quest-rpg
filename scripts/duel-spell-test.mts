@@ -1,5 +1,5 @@
 // 呪文(単語パックの動詞)のテスト。 npx tsx scripts/duel-spell-test.mts
-import { apply, canPlay, newGame, aiAction, type CardSpec, type Game, type SpellKind } from '../src/lib/duel';
+import { apply, canPlay, newGame, aiAction, RULES, type CardSpec, type Game, type SpellKind } from '../src/lib/duel';
 
 let fail = 0;
 const ok = (name: string, cond: boolean) => { console.log(cond ? 'ok  ' : 'NG  ', name); if (!cond) fail++; };
@@ -20,11 +20,11 @@ const play = (g: Game, fizzle = false) => apply(g, { type: 'play', idx: 0, fizzl
 { const g = play(board([spell('bolt', 2, 'BOLT')], [], [[1, 9], [5, 6]]));
   ok('撃つ: いちばん攻撃の高いユニットに コスト+2', g.sides[1].field.find(u => u.uid === 201)!.hp === 2 && g.sides[1].field.find(u => u.uid === 200)!.hp === 9);
   ok('呪文は場に残らない・墓地に行く・エナジーを払う', g.sides[0].field.length === 0 && g.sides[0].grave.some(c => c.id === 'bolt') && g.sides[0].energy === 8); }
-{ const g = play(board([spell('bolt', 3, 'BOLT')], [], [])); ok('撃つ: ユニットがいなければリーダーにコスト分', g.sides[1].hp === 17); }
+{ const g = play(board([spell('bolt', 3, 'BOLT')], [], [])); ok('撃つ: ユニットがいなければリーダーにコスト分', g.sides[1].hp === RULES.hp - 3); }
 { const g = play(board([spell('bolt', 2, 'BOLT')], [], [[3, 4]])); ok('撃つ: 体力を削りきったユニットは倒れる', g.sides[1].field.length === 0); }
 { const g = play(board([spell('sw', 4, 'SWEEP')], [], [[1, 2], [2, 3], [3, 5]])); ok('なぎ払う: 全部に コスト÷2(切り上げ)', g.sides[1].field.length === 2 && g.sides[1].field[0].hp === 1 && g.sides[1].field[1].hp === 3); }
-{ const b = board([spell('mend', 3, 'MEND')], [], []); b.sides[0].hp = 9; const g = play(b); ok('治す: コスト+2 回復', g.sides[0].hp === 14);
-  const b2 = board([spell('mend', 6, 'MEND')], [], []); b2.sides[0].hp = 18; ok('治す: 20 を越えない', play(b2).sides[0].hp === 20); }
+{ const b = board([spell('mend', 3, 'MEND')], [], []); b.sides[0].hp = RULES.hp - 8; const g = play(b); ok('治す: コスト+2 回復', g.sides[0].hp === RULES.hp - 3);
+  const b2 = board([spell('mend', 6, 'MEND')], [], []); b2.sides[0].hp = RULES.hp - 2; ok('治す: 最初の体力を越えない', play(b2).sides[0].hp === RULES.hp); }
 { const b = board([spell('dr', 2, 'DRAW')], [], []); const g = play(b); ok('引く: コスト2で2枚', g.sides[0].hand.length === 2 && g.sides[0].deck.length === b.sides[0].deck.length - 2); }
 { const g = play(board([spell('ra', 4, 'RALLY')], [[1, 1], [2, 3]], [])); ok('励ます: 味方全部 +2/+2(コスト4)', g.sides[0].field[0].atk === 3 && g.sides[0].field[0].hp === 3 && g.sides[0].field[1].atk === 4); }
 { const g = play(board([spell('st', 2, 'STALL')], [], [[1, 1], [4, 4]])); ok('止める(軽い): いちばん攻撃の高いユニットが凍る', g.sides[1].field.find(u => u.uid === 201)!.frozenUntil === g.turn + 1 && g.sides[1].field.length === 2); }
