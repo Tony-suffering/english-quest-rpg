@@ -3238,6 +3238,24 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                         </button>
                                     );
                                 })()}
+                                {(() => {
+                                    // 新しい像が棚に並んだときだけ出る知らせ。押すと棚へ行き、次からは出ない
+                                    const FIG: [string, number, string, string][] = [['you', 0, 'あなたの像', 'Your figure'], ['gray', 10, 'グレイの像', 'Gray'], ['ink', 30, 'インクの像', 'Ink']];
+                                    const n = pool.filter(c => inHall(prog, c.id)).length, got = FIG.filter(x => n >= x[1]).length, seen = load<number>('duel:figures:seen:v1', 0);
+                                    if (got <= seen || LITE) return null;
+                                    const fig = FIG[got - 1];
+                                    return (
+                                        <a data-act="town-figure" href="/english/duel/figures" onClick={() => { save('duel:figures:seen:v1', got); countStep('town_figure'); }} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '9px 16px' : '11px 22px', textDecoration: 'none', border: '2px solid #F6C85F', boxShadow: '0 0 18px rgba(246,200,95,0.45)' }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={`/duel/3d/thumb-${fig[0]}.webp`} alt="" style={{ width: 38, height: 57, objectFit: 'cover', borderRadius: 7, flexShrink: 0, border: '1px solid rgba(255,255,255,0.4)' }} />
+                                            <span style={{ flex: 1 }}>
+                                                <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 17 : 20, color: '#FFF6C8' }}>{J(`${fig[2]}が、棚に並んだ`, `${fig[3]} is on the shelf`)}</span>
+                                                <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('3Dの像。指で回して眺められる。', 'A 3D figure you can turn around.')}</span>
+                                            </span>
+                                            <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                                        </a>
+                                    );
+                                })()}
                                 <a data-act="ten" href="/word-duel/10" onClick={() => countStep('town_ten')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('1分', '1 MIN')}</span>
                                     <span style={{ flex: 1 }}>

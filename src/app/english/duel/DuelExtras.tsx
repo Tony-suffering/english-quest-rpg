@@ -324,6 +324,26 @@ export function Zukan({ pool, hall, names, bands, mine, art, artBig, onBack, lan
             </div>
             <div style={{ maxWidth: 1040, margin: '0 auto', padding: '8px 12px 80px' }}>
                 {fresh.size > 0 && <div style={{ textAlign: 'center', margin: '12px 0 0', fontSize: 15, fontWeight: 900, color: '#F6C85F', animation: 'dx-in .5s ease both' }}>{J(`新しく ${fresh.size} 枚、増えた。`, `${fresh.size} new.`)}</div>}
+                {/* フィギュアの棚への入口。糸の数で、3Dの像が並ぶ(数は figures/Figures.tsx の NEED と同じ) */}
+                {(() => {
+                    const FIG: [string, number][] = [['you', 0], ['gray', 10], ['ink', 30]];
+                    const got = FIG.filter(([, n]) => total >= n).length, next = FIG.find(([, n]) => total < n);
+                    return (
+                        <a data-act="zukan-figures" href="/english/duel/figures" onClick={() => countStep('zukan_figures')} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px auto 0', maxWidth: 560, padding: '10px 14px', borderRadius: 16, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(246,200,95,0.14), rgba(246,200,95,0.04))', textDecoration: 'none', color: '#fff' }}>
+                            <span style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                                {FIG.map(([k, n]) => total >= n
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    ? <img key={k} src={`/duel/3d/thumb-${k}.webp`} alt="" style={{ width: 34, height: 51, objectFit: 'cover', borderRadius: 6, border: '1px solid rgba(255,255,255,0.35)' }} />
+                                    : <span key={k} style={{ width: 34, height: 51, borderRadius: 6, border: '1px dashed rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: serif, fontSize: 20 }}>？</span>)}
+                            </span>
+                            <span style={{ flex: 1, textAlign: 'left' }}>
+                                <span style={{ display: 'block', fontFamily: serif, fontWeight: 900, fontSize: 18, color: '#FFF6C8' }}>{J('フィギュアの棚', 'Figure shelf')}</span>
+                                <span style={{ display: 'block', fontSize: 12.5, color: '#D8CBA0' }}>{next ? J(`${got} 体が並んでいる。あと ${next[1] - total} 本で、次の像。`, `${got} on the shelf. ${next[1] - total} more threads for the next.`) : J(`${got} 体、ぜんぶ並んだ。指で回して眺められる。`, `All ${got} are on the shelf.`)}</span>
+                            </span>
+                            <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                        </a>
+                    );
+                })()}
                 {names.map((nm, ch) => {
                     const list = pool.filter(c => (c.band || 500) === bands[ch]);
                     const n = list.filter(c => hall.has(c.id)).length;
