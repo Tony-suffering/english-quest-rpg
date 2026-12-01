@@ -22,7 +22,7 @@ import type { Unit } from '@/lib/duel';
 import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Town, type TownSpot, type TownRooms } from './DuelTown';
 import { TownPanel, type PanelKind } from './DuelTownRooms';
-import { Anthem, ANTHEM_SONG, ANTHEM_IMAGES, type AnthemCard } from './DuelAnthem';
+import { AnthemVideo, ANTHEM_VIDEO, ANTHEM_POSTER } from './DuelAnthem';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
@@ -545,8 +545,10 @@ function Token({ spec, w, atk, hp, fx, attrs, onClick, onHover }: {
     );
 }
 
-/** リーダー。金の輪の中に絵(無ければ紋章)。右下に体力、下に名前の札 */
-function Leader({ side, hp, size, hit, target, onClick, art, label }: { side: 0 | 1; hp: number; size: number; hit: boolean; target: boolean; onClick?: () => void; art?: string; label?: string }) {
+/** 動く絵があるプレイヤー(public/duel/live。動画AIで、元の絵と同じ構図のまま動かした数秒の繰り返し)。無い人は止め絵のまま */
+const LIVE: Record<string, string> = { you: '/duel/live/you.mp4', gray: '/duel/live/gray.mp4' };
+/** リーダー。金の輪の中に絵(無ければ紋章)。右下に体力、下に名前の札。live があれば、絵の上で動画を繰り返し流す(データ節約のときは流さない) */
+function Leader({ side, hp, size, hit, target, onClick, art, label, live }: { side: 0 | 1; hp: number; size: number; hit: boolean; target: boolean; onClick?: () => void; art?: string; label?: string; live?: string }) {
     const c = side === 0 ? ['#A7F3D0', '#059669', '#064E3B'] : ['#FECDD3', '#E11D48', '#881337'];
     const img = art || ART[side === 0 ? 'leader-you' : 'leader-rival'];   // ボス戦では、相手の顔がそのボスになる
     const gem = Math.round(size * 0.46);
@@ -561,6 +563,7 @@ function Leader({ side, hp, size, hit, target, onClick, art, label }: { side: 0 
                 animation: target ? 'duel-target 0.9s ease-in-out infinite' : undefined,
             }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
+                {img && live && !LITE && <video data-live src={live} poster={img} autoPlay loop muted playsInline preload="auto" style={{ position: 'absolute', inset: 0, zIndex: 1, width: '100%', height: '100%', objectFit: 'cover', objectPosition: art ? '50% 16%' : undefined, transform: art ? 'scale(1.5)' : undefined, transformOrigin: '50% 22%', pointerEvents: 'none' }} />}
                 {img ? <img src={img} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: art ? '50% 16%' : undefined, transform: art ? 'scale(1.5)' : undefined, transformOrigin: '50% 22%' }} /> : (
                     <svg viewBox="0 0 64 64" width={size * 0.62} height={size * 0.62}>
                         <path d="M8 44l4-24 12 12 8-18 8 18 12-12 4 24z" fill="#fff" opacity="0.95" />
@@ -1038,8 +1041,8 @@ const CINE: { img: string; narr: string; origin: string; from: number; to: numbe
 // 第2版(2026-11-29): 物語を、現実と関係のない冒険ものに書き直した。語りの文言は duel-story.json の opening にある(OpenAI の文章モデルが書いた)。
 const OP = (STORY as unknown as { opening?: { beats: { lines: [string, string][] }[]; hush: [string, string]; touch: [string, string]; got: [string, string] } }).opening;
 if (OP) { CINE.forEach((c, i) => { const b = OP.beats[i] as unknown as { img?: string; lines: [string, string][] }; if (b) { c.lines = b.lines; if (b.img) c.img = b.img; c.origin = '50% 50%'; } }); CINE[3].hush = OP.hush; }
-/** 主題歌の映像を流すか。2026-12-01 本人「アニメーションの質が低すぎてわらった」。作り直すまで止める(部品と曲は残す) */
-const ANTHEM_ON = false;
+/** 主題歌の映像を流すか。2026-12-01 止め絵を動かした第1版は「質が低すぎてわらった」で止めた。同日、動画AIで作り直した版(題字は C 金の糸)に差し替えて戻した */
+const ANTHEM_ON = true;
 function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: () => void; onTrailer?: () => void; auto?: boolean }) {
     const J = (ja: string, en: string) => LANG === 'ja' ? ja : en;
     const [phase, setPhase] = useState<'tap' | 'play' | 'grab' | 'got' | 'title'>('tap');
@@ -1059,15 +1062,6 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     const [mi, setMi] = useState(-1);
     // 主題歌の映像(約40秒)。押した直後に流す。終わるか飛ばすと、見せる対戦へ進む
     const [anthem, setAnthem] = useState(false);
-    const song = useRef<HTMLAudioElement | null>(null);
-    // 絵の一覧(ART)は、あとから読み込まれる。並びは、使う直前に作る
-    const [anthemCards, setAnthemCards] = useState<AnthemCard[]>([]);
-    const anthemPick = (): AnthemCard[] => {
-        const own = pool.filter(c => c.word && (ART[`card-${c.id}`] || THUMB[`card-${c.id}`]));
-        const pick = own.map((c, i) => ({ c, r: Math.sin(i * 12.9898) * 43758.5453 % 1 })).sort((a, b) => a.r - b.r).slice(0, 96).map(x => x.c);
-        return pick.map(c => ({ word: c.word || '', ja: c.ja || '', art: pic(`card-${c.id}`) || '', big: LITE ? undefined : pic(`card-${c.id}`, true), atk: c.atk, hp: c.hp }));
-    };
-    const anthemLoad = (cs: AnthemCard[]) => cs.forEach((c, i) => { const im = new Image(); im.src = c.art; if (c.big && ((i >= 40 && i < 56) || (i >= 60 && i < 72))) { const b = new Image(); b.src = c.big; } });
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(() => { if (alive.current) fn(); }, ms)); };
     const fade = (el: HTMLAudioElement | null, to: number, ms: number) => {
         if (!el) return;
@@ -1078,13 +1072,11 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     useEffect(() => {
         alive.current = true;
         for (const c of CINE) { const im = new Image(); im.src = `/duel/opening/${c.img}.webp`; }   // 先に読んでおく
-        if (ANTHEM_ON && onTrailer && !auto) {
-            // 主題歌の曲と絵も、押される前に読んでおく(大きい絵は、画面いっぱいに出す分だけ)
-            try { const a = new Audio(ANTHEM_SONG); a.preload = 'auto'; song.current = a; } catch { /* 無い端末 */ }
-            for (const src of ANTHEM_IMAGES) { const im = new Image(); im.src = src; }
-            anthemLoad(anthemPick());   // 絵の一覧がもう届いていれば、札の絵も
+        if (ANTHEM_ON && !LITE && onTrailer && !auto) {
+            // 主題歌の動画を、押される前に読みはじめておく(データ節約のときは流さない)
+            try { const im = new Image(); im.src = ANTHEM_POSTER; const v = document.createElement('video'); v.preload = 'auto'; v.muted = true; v.src = ANTHEM_VIDEO; v.load(); } catch { /* 無い端末 */ }
         }
-        return () => { alive.current = false; try { song.current?.pause(); } catch { /* 無い端末 */ } timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
+        return () => { alive.current = false; timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
     }, []);
     useEffect(() => { if (!auto) return; const t = window.setTimeout(() => begin(), 80); return () => window.clearTimeout(t); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     /** 語りを流して、長さに合わせて行を出す。鳴らせないときは、時間で送る */
@@ -1112,14 +1104,8 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     };
     const begin = () => {
         if (phase !== 'tap' || anthem) return;
-        if (onTrailer && !auto && !ANTHEM_ON) { onTrailer(); return; }   // 先に、熱い対戦を見せる
-        if (onTrailer && !auto) {
-            // 先に主題歌(押した手で鳴らす。あとから鳴らすと、止められる端末がある)。そのあと、熱い対戦を見せる。終わると auto 付きで戻ってくる
-            try { const a = song.current || new Audio(ANTHEM_SONG); song.current = a; a.currentTime = 0; a.volume = 0.9; a.play().catch(() => { /* 鳴らせない端末は、映像だけ流す */ }); } catch { /* 無い端末 */ }
-            const cs = anthemPick(); anthemLoad(cs); setAnthemCards(cs);
-            setAnthem(true); countStep('anthem_start');
-            return;
-        }
+        if (onTrailer && !auto && (!ANTHEM_ON || LITE)) { onTrailer(); return; }   // 先に、熱い対戦を見せる
+        if (onTrailer && !auto) { setAnthem(true); countStep('anthem_start'); return; }   // 先に主題歌。そのあと、熱い対戦を見せる。終わると auto 付きで戻ってくる
         try { const b = new Audio('/duel/opening/bed.mp3'); b.loop = true; b.volume = 0; bed.current = b; b.play().then(() => fade(b, 0.3, 2500)).catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
         setPhase('play'); countStep('begin');
         const mont = pool.filter(c => ART[`card-${c.id}`]).map(c => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 18).map(x => x.c);
@@ -1157,7 +1143,7 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
                         transformOrigin: x.origin, transform: `scale(${phase !== 'tap' && i <= beat ? x.to : x.from})`, transitionProperty: 'opacity, transform', transitionDuration: '1.6s, 16s', transitionTimingFunction: 'ease, cubic-bezier(.2,.5,.3,1)' }} />
                 ))}
             </div>
-            {anthem && <Anthem cards={anthemCards} song={song.current} ja={LANG === 'ja'} onStep={countStep} onDone={() => { setAnthem(false); onTrailer?.(); }} />}
+            {anthem && <AnthemVideo ja={LANG === 'ja'} onStep={countStep} onDone={() => { setAnthem(false); onTrailer?.(); }} />}
             {/* 見せ場: 札の絵が次々に切りかわる */}
             {mi >= 0 && mont[mi] && (
                 <div style={{ position: 'absolute', inset: 0, zIndex: 2, background: '#05040A' }}>
@@ -3539,7 +3525,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div style={{ fontSize: 9, letterSpacing: 2, color: '#6EE7B7' }}>{b.energy}</div>
                     <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {foe.energyMax}</span></div>
                 </Plaque>
-                <Leader side={1} art={pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
+                <Leader side={1} live={pack && !DEEP && rivalRef.current ? LIVE[rivalRef.current] : undefined} art={pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
                     onClick={legal.leader && selUnit ? () => perform({ type: 'attack', a: selUnit.uid, t: null }) : undefined} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
@@ -3627,7 +3613,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div>{b.hand} <b style={{ color: '#fff' }}>{me.hand.length}</b></div>
                     {g.reading && <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{b.evoLeft} {Array.from({ length: 2 }).map((_, i) => <span key={i} style={{ width: 10, height: 10, transform: 'rotate(45deg)', border: '1.5px solid #FFF2A8', background: i < g.reading!.evo[0] ? 'linear-gradient(135deg, #FFF6C8, #D4AF37)' : '#3B2F16', boxShadow: i < g.reading!.evo[0] ? '0 0 6px rgba(246,200,95,0.9)' : undefined }} />)}</div>}
                 </Plaque>
-                <Leader side={0} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
+                <Leader side={0} live={LIVE.you} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit', visibility: portrait ? 'hidden' : undefined }}>
                     <div>{b.turn} <b style={{ color: '#fff' }}>{g.turn}</b></div>
                     <div><b style={{ color: '#fff' }}>{record.win}</b> {b.win} · <b style={{ color: '#fff' }}>{record.lose}</b> {b.lose}</div>
