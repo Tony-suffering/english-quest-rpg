@@ -22,6 +22,7 @@ import type { Unit } from '@/lib/duel';
 import { PackOpen, Reveal, Cut } from './DuelPack';
 import { Town, type TownSpot, type TownRooms } from './DuelTown';
 import { TownPanel, type PanelKind } from './DuelTownRooms';
+import { Anthem, ANTHEM_SONG, ANTHEM_IMAGES, type AnthemCard } from './DuelAnthem';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
@@ -1054,6 +1055,17 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     // 見せ場: この遊びのいちばんの売りは、990枚の絵柄が全部ちがうこと。最初の3秒で、それを目に入れる
     const [mont, setMont] = useState<CardSpec[]>([]);
     const [mi, setMi] = useState(-1);
+    // 主題歌の映像(約40秒)。押した直後に流す。終わるか飛ばすと、見せる対戦へ進む
+    const [anthem, setAnthem] = useState(false);
+    const song = useRef<HTMLAudioElement | null>(null);
+    // 絵の一覧(ART)は、あとから読み込まれる。並びは、使う直前に作る
+    const [anthemCards, setAnthemCards] = useState<AnthemCard[]>([]);
+    const anthemPick = (): AnthemCard[] => {
+        const own = pool.filter(c => c.word && (ART[`card-${c.id}`] || THUMB[`card-${c.id}`]));
+        const pick = own.map((c, i) => ({ c, r: Math.sin(i * 12.9898) * 43758.5453 % 1 })).sort((a, b) => a.r - b.r).slice(0, 96).map(x => x.c);
+        return pick.map(c => ({ word: c.word || '', ja: c.ja || '', art: pic(`card-${c.id}`) || '', big: LITE ? undefined : pic(`card-${c.id}`, true), atk: c.atk, hp: c.hp }));
+    };
+    const anthemLoad = (cs: AnthemCard[]) => cs.forEach((c, i) => { const im = new Image(); im.src = c.art; if (c.big && ((i >= 40 && i < 56) || (i >= 60 && i < 72))) { const b = new Image(); b.src = c.big; } });
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(() => { if (alive.current) fn(); }, ms)); };
     const fade = (el: HTMLAudioElement | null, to: number, ms: number) => {
         if (!el) return;
@@ -1064,7 +1076,13 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
     useEffect(() => {
         alive.current = true;
         for (const c of CINE) { const im = new Image(); im.src = `/duel/opening/${c.img}.webp`; }   // 先に読んでおく
-        return () => { alive.current = false; timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
+        if (onTrailer && !auto) {
+            // 主題歌の曲と絵も、押される前に読んでおく(大きい絵は、画面いっぱいに出す分だけ)
+            try { const a = new Audio(ANTHEM_SONG); a.preload = 'auto'; song.current = a; } catch { /* 無い端末 */ }
+            for (const src of ANTHEM_IMAGES) { const im = new Image(); im.src = src; }
+            anthemLoad(anthemPick());   // 絵の一覧がもう届いていれば、札の絵も
+        }
+        return () => { alive.current = false; try { song.current?.pause(); } catch { /* 無い端末 */ } timers.current.forEach(t => { window.clearTimeout(t); window.clearInterval(t); }); [bed.current, rise.current, voice.current].forEach(a => a?.pause()); };
     }, []);
     useEffect(() => { if (!auto) return; const t = window.setTimeout(() => begin(), 80); return () => window.clearTimeout(t); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     /** 語りを流して、長さに合わせて行を出す。鳴らせないときは、時間で送る */
@@ -1091,8 +1109,14 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
         });
     };
     const begin = () => {
-        if (phase !== 'tap') return;
-        if (onTrailer && !auto) { onTrailer(); return; }   // 先に、熱い対戦を見せる。終わると auto 付きで戻ってくる
+        if (phase !== 'tap' || anthem) return;
+        if (onTrailer && !auto) {
+            // 先に主題歌(押した手で鳴らす。あとから鳴らすと、止められる端末がある)。そのあと、熱い対戦を見せる。終わると auto 付きで戻ってくる
+            try { const a = song.current || new Audio(ANTHEM_SONG); song.current = a; a.currentTime = 0; a.volume = 0.9; a.play().catch(() => { /* 鳴らせない端末は、映像だけ流す */ }); } catch { /* 無い端末 */ }
+            const cs = anthemPick(); anthemLoad(cs); setAnthemCards(cs);
+            setAnthem(true); countStep('anthem_start');
+            return;
+        }
         try { const b = new Audio('/duel/opening/bed.mp3'); b.loop = true; b.volume = 0; bed.current = b; b.play().then(() => fade(b, 0.3, 2500)).catch(() => { /* 鳴らせない端末 */ }); } catch { /* 無い端末 */ }
         setPhase('play'); countStep('begin');
         const mont = pool.filter(c => ART[`card-${c.id}`]).map(c => ({ c, r: Math.random() })).sort((a, b) => a.r - b.r).slice(0, 18).map(x => x.c);
@@ -1130,6 +1154,7 @@ function Opening({ pool, onDone, onTrailer, auto }: { pool: CardSpec[]; onDone: 
                         transformOrigin: x.origin, transform: `scale(${phase !== 'tap' && i <= beat ? x.to : x.from})`, transitionProperty: 'opacity, transform', transitionDuration: '1.6s, 16s', transitionTimingFunction: 'ease, cubic-bezier(.2,.5,.3,1)' }} />
                 ))}
             </div>
+            {anthem && <Anthem cards={anthemCards} song={song.current} ja={LANG === 'ja'} onStep={countStep} onDone={() => { setAnthem(false); onTrailer?.(); }} />}
             {/* 見せ場: 札の絵が次々に切りかわる */}
             {mi >= 0 && mont[mi] && (
                 <div style={{ position: 'absolute', inset: 0, zIndex: 2, background: '#05040A' }}>
