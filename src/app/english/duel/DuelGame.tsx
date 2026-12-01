@@ -1935,8 +1935,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             g = withReading(g, sets.map(s => ({ key: s.k, total: s.q.length })));
             readLog.current = []; setReport(false); setRite(null);
         }
-        if (floor) g.sides[1].hp = START_HP + Math.floor(floor / 5) + (boss !== null ? 4 : 0);   // 塔: 上の階ほど体力が多い。ボスの階はさらに多い
-        else if (boss !== null) g.sides[1].hp = START_HP + 4 + boss * 2;   // ボスは体力が多い(上の章ほど多い)
+        // 相手の体力は、階(Lv)で増やさない。2026-12-01 本人「ドラゴンのHPが高すぎ。一試合がなるべく短く終わるようにしないと飽きる」(Lv 81 で 36 あった)。
+        // 上の階の手ごわさは、相手の山札と打ち方で出す。ボスだけ少し多い
+        if (boss !== null) g.sides[1].hp = START_HP + 3;
         const fxp = new URLSearchParams(window.location.search).get('fx');   // 結果の画面を見るための入口(?fx=victory / ?fx=defeat)
         if (fxp === 'victory' || fxp === 'defeat') { g.winner = fxp === 'victory' ? 0 : 1; g.sides[fxp === 'victory' ? 1 : 0].hp = 0; g.turn = 17; }
         gameRef.current = g;
