@@ -11,7 +11,7 @@
  * 記録は全部、端末の中(localStorage)。このファイルは iwasaki とトニオラボで同じものを置く。
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 
 export type XCard = { id: string; word?: string; ja?: string; text: string; lineJa?: string; after?: string; band?: number; no: number | null; style?: string };
 type Lang = 'ja' | 'en';
@@ -65,33 +65,55 @@ export async function shareCard(c: XCard): Promise<'shared' | 'copied' | 'none'>
 }
 
 // ── ほつれ: 糸にした言葉が、日をおいて戻ってくる ──
-type FrayRec = { n: number; due: number };
-const FRAY_DAYS = [1, 4, 14, 45, 120];   // 締め直すたびに、次に戻ってくるまでの日数がのびる
+// 目的は「990語を片づける」こと。一生くり返す道具(Anki)とちがって、覚えた語は卒業して、もう出ない。
+// 本人(2026-12-01)「もう知っているのがなんどもでてもうざい。簡単すぎるのもある」。前は、どの語も 1・4・14・45・120日 と5回戻ってきていた。
+//   ・自分で「知ってる」と言っただけの語(claim): 1回だけ確かめる。4秒以内に当てたら卒業。迷って当てたら、14日後にもう1回だけ
+//   ・対戦で覚えた語: 1日後 → 4日後 → 14日後。4秒以内に当てたら1つ飛ばす。14日あけた確認に通ったら卒業(最短2回)
+//   ・外したら、鞄に戻る(前と同じ)
+type FrayRec = { n: number; due: number; done?: boolean; claim?: boolean };
+const FRAY_DAYS = [1, 4, 14];
+const FAST_SEC = 4;   // 札が出てから答えるまで。4択を読む時間をふくむ
 const DAY = 86400000;
 const frayKey = (pack: string) => `duel:fray:v1:${pack}`;
-/** 糸になっている言葉と台帳をそろえる。新しく糸になった言葉は、あした戻ってくる。前から糸だった言葉は、1〜4日にばらす(初日にまとめて来ないように) */
-export function fraySync(pack: string, hallIds: string[], now = Date.now()) {
+/** 糸になっている言葉と台帳をそろえる。新しく糸になった言葉は、あした戻ってくる。「知ってる」と言っただけの言葉は、きょうから4日のあいだにばらして確かめる */
+export function fraySync(pack: string, hallIds: string[], claimIds: string[] = [], now = Date.now()) {
     const cur = load<Record<string, FrayRec>>(frayKey(pack), {});
     const first = Object.keys(cur).length === 0 && hallIds.length > 12;
+    const claim = new Set(claimIds);
     const next: Record<string, FrayRec> = {};
-    hallIds.forEach((id, i) => { next[id] = cur[id] || { n: 0, due: now + DAY * (first ? 1 + (i % 4) : 1) }; });
+    hallIds.forEach((id, i) => { next[id] = cur[id] || (claim.has(id) ? { n: 0, due: now + DAY * (i % 4), claim: true } : { n: 0, due: now + DAY * (first ? 1 + (i % 4) : 1) }); });
     save(frayKey(pack), next);
     return next;
 }
 export function frayDue(pack: string, hallIds: string[], max = 5, now = Date.now()): string[] {
     const cur = load<Record<string, FrayRec>>(frayKey(pack), {});
-    return hallIds.filter(id => cur[id] && cur[id].due <= now).sort((a, b) => cur[a].due - cur[b].due).slice(0, max);
+    return hallIds.filter(id => cur[id] && !cur[id].done && cur[id].due <= now).sort((a, b) => cur[a].due - cur[b].due).slice(0, max);
 }
-export function frayMark(pack: string, id: string, ok: boolean, now = Date.now()) {
+/** 確かめた結果を書く。返すのは、その語がどうなったか('out' = 鞄に戻る / 'done' = 卒業 / 'again' = また後で) */
+export function frayMark(pack: string, id: string, ok: boolean, sec = 99, now = Date.now()): 'out' | 'done' | 'again' {
     const cur = load<Record<string, FrayRec>>(frayKey(pack), {});
-    if (!ok) { delete cur[id]; save(frayKey(pack), cur); return; }
-    const n = (cur[id]?.n || 0) + 1;
-    cur[id] = { n, due: now + DAY * FRAY_DAYS[Math.min(n, FRAY_DAYS.length - 1)] };
+    if (!ok) { delete cur[id]; save(frayKey(pack), cur); return 'out'; }
+    const r = cur[id] || { n: 0, due: now };
+    const fast = sec <= FAST_SEC;
+    const n = r.claim ? (fast ? FRAY_DAYS.length : FRAY_DAYS.length - 1) : r.n + (fast ? 2 : 1);
+    const done = n >= FRAY_DAYS.length;
+    cur[id] = done ? { n, due: 0, done: true } : { n, due: now + DAY * FRAY_DAYS[n] };
     save(frayKey(pack), cur);
+    return done ? 'done' : 'again';
+}
+/** まとめて卒業にする(飛び級に通った帯の語) */
+export function frayGraduate(pack: string, ids: string[]) {
+    const cur = load<Record<string, FrayRec>>(frayKey(pack), {});
+    ids.forEach(id => { cur[id] = { n: FRAY_DAYS.length, due: 0, done: true }; });
+    save(frayKey(pack), cur);
+}
+/** 卒業した語の数 */
+export function frayDoneCount(pack: string): number {
+    return Object.values(load<Record<string, FrayRec>>(frayKey(pack), {})).filter(x => x.done).length;
 }
 /** いちばん近いほつれまでの日数(無ければ null) */
 export function frayNext(pack: string, now = Date.now()): number | null {
-    const v = Object.values(load<Record<string, FrayRec>>(frayKey(pack), {}));
+    const v = Object.values(load<Record<string, FrayRec>>(frayKey(pack), {})).filter(x => !x.done);
     if (!v.length) return null;
     return Math.max(0, Math.ceil((Math.min(...v.map(x => x.due)) - now) / DAY));
 }
@@ -104,11 +126,15 @@ function ArtBox({ src, w, children, dim }: { src?: string; w: number; children?:
     );
 }
 
-export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCard[]; choices: (c: XCard) => string[]; art: (c: XCard) => string | undefined; onResult: (id: string, ok: boolean) => void; onGo: () => void; lang: Lang }) {
+export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCard[]; choices: (c: XCard) => string[]; art: (c: XCard) => string | undefined; onResult: (id: string, ok: boolean, sec: number) => 'out' | 'done' | 'again' | void; onGo: () => void; lang: Lang }) {
     const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
     const [i, setI] = useState(0);
     const [pick, setPick] = useState<string | null>(null);
     const [okN, setOkN] = useState(0);
+    const [gradN, setGradN] = useState(0);            // この回で卒業した数
+    const [last, setLast] = useState<'out' | 'done' | 'again'>('again');
+    const shown = useRef(0);                          // いまの札が出た時刻(答えるまでの秒数を測る)
+    useEffect(() => { shown.current = performance.now(); }, [i]);
     const cur = cards[i];
     const opts = useMemo(() => cur ? choices(cur) : [], [cur?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
     const done = i >= cards.length;
@@ -116,7 +142,8 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
         if (pick || !cur) return;
         const ok = x === cur.ja;
         setPick(x); if (ok) setOkN(n => n + 1);
-        onResult(cur.id, ok);
+        const res = onResult(cur.id, ok, (performance.now() - shown.current) / 1000) || (ok ? 'again' : 'out');
+        setLast(res); if (res === 'done') setGradN(n => n + 1);
         window.setTimeout(() => { setPick(null); setI(v => v + 1); }, ok ? 1100 : 2600);
     };
     const cw = typeof window !== 'undefined' ? Math.min(190, Math.round(window.innerHeight * 0.26)) : 180;
@@ -124,7 +151,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
         <div data-act="fray" style={overlay}>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '22px 16px 40px', textAlign: 'center' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J('ほつれ直し', 'MENDING')}</div>
-                <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 4 }}>{J('前に糸にした言葉が、ゆるんできた。意味を当てれば、締め直せる。', 'Threads you sewed earlier have come loose. Name the meaning to tighten them.')}</div>
+                <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 4 }}>{J('前に糸にした言葉を、確かめる。すぐ当てた言葉は卒業して、もう出ない。', 'A check on threads you sewed earlier. Answer fast and the word graduates for good.')}</div>
                 <div style={{ display: 'flex', gap: 5, justifyContent: 'center', margin: '14px 0 16px' }}>{cards.map((c, k) => <div key={c.id} style={{ width: 34, height: 5, borderRadius: 3, background: k < i ? GOLD : k === i ? '#FFF6C8' : 'rgba(255,255,255,0.2)' }} />)}</div>
                 {!done && cur && (
                     <div key={cur.id} style={{ animation: 'dx-in .35s ease both' }}>
@@ -144,7 +171,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
                         </div>
                         <div style={{ minHeight: 44, marginTop: 12, fontSize: 15, fontWeight: 800 }}>
                             {pick && (pick === cur.ja
-                                ? <span style={{ color: '#6EE7B7' }}>{J('締め直した。', 'Tightened.')}</span>
+                                ? <span data-fray-res={last} style={{ color: last === 'done' ? '#FDE68A' : '#6EE7B7' }}>{last === 'done' ? J('卒業。この言葉は、もう出ない。', 'Graduated. This word will not come back.') : J('締め直した。', 'Tightened.')}</span>
                                 : <span style={{ color: '#FDA4AF' }}>{J(`ほつれた。「${cur.ja}」。この札は、鞄に戻る。`, `It came undone: "${cur.ja}". This card goes back in your bag.`)}</span>)}
                         </div>
                     </div>
@@ -153,8 +180,78 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
                     <div style={{ padding: '26px 0 0', animation: 'dx-in .4s ease both' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, color: '#FFF6C8' }}>{J(`${okN} 本、締め直した。`, `${okN} tightened.`)}</div>
                         {cards.length - okN > 0 && <div style={{ fontSize: 15.5, color: '#FDA4AF', marginTop: 8 }}>{J(`${cards.length - okN} 本はほつれて、鞄に戻った。もう一度、戦いながら覚える。`, `${cards.length - okN} came undone and returned to your bag.`)}</div>}
-                        <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 10 }}>{J('締め直すたびに、次にゆるむまでの日数がのびる。', 'Each time you tighten a thread, it holds longer.')}</div>
+                        {gradN > 0 && <div data-fray-grad={gradN} style={{ fontSize: 16, fontWeight: 900, color: '#FDE68A', marginTop: 10 }}>{J(`${gradN} 語が卒業した。もう出ない。`, `${gradN} graduated for good.`)}</div>}
+                        <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 10 }}>{J('すぐ当てた言葉ほど、早く卒業する。', 'The faster you answer, the sooner a word graduates.')}</div>
                         <button data-act="fray-go" onClick={onGo} style={{ ...btnMain, marginTop: 22 }}>{J('依頼へ', 'To the job')}</button>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// ── 飛び級: 下の点数帯を、10問でまとめて片づける ──
+/** 10問出して、need 問以上当てたら、その帯の残りを丸ごと卒業にする。外した語は鞄に入る */
+export function Leap({ cards, band, rest, need, choices, art, onDone, onClose, lang }: { cards: XCard[]; band: number; rest: number; need: number; choices: (c: XCard) => string[]; art: (c: XCard) => string | undefined; onDone: (okIds: string[], missIds: string[], pass: boolean) => void; onClose: () => void; lang: Lang }) {
+    const J = (ja: string, en: string) => lang === 'ja' ? ja : en;
+    const [view, setView] = useState<'intro' | 'q' | 'done'>('intro');
+    const [i, setI] = useState(0);
+    const [pick, setPick] = useState<string | null>(null);
+    const res = useRef<Record<string, boolean>>({});
+    const cur = cards[i];
+    const opts = useMemo(() => cur ? choices(cur) : [], [cur?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const okIds = () => cards.filter(c => res.current[c.id]).map(c => c.id);
+    const missIds = () => cards.filter(c => res.current[c.id] === false).map(c => c.id);
+    const answer = (x: string) => {
+        if (pick || !cur) return;
+        const ok = x === cur.ja;
+        res.current[cur.id] = ok; setPick(x);
+        window.setTimeout(() => {
+            setPick(null);
+            if (i + 1 >= cards.length) { const pass = okIds().length >= need; onDone(okIds(), missIds(), pass); setView('done'); }
+            else setI(v => v + 1);
+        }, ok ? 700 : 2000);
+    };
+    const okN = okIds().length, pass = okN >= need;
+    const cw = typeof window !== 'undefined' ? Math.min(170, Math.round(window.innerHeight * 0.23)) : 160;
+    return (
+        <div data-act="leap" data-leap={view} style={overlay}>
+            <div style={{ maxWidth: 560, margin: '0 auto', padding: '22px 16px 40px', textAlign: 'center' }}>
+                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J('飛び級', 'SKIP AHEAD')}</div>
+                {view === 'intro' && (
+                    <div style={{ animation: 'dx-in .35s ease both' }}>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, color: '#FFF6C8', marginTop: 18 }}>{J(`${band}点の言葉が、あと ${rest} 語ある。`, `${rest} words left in the ${band} band.`)}</div>
+                        <p style={{ fontSize: 15, lineHeight: 1.9, color: '#E8D9A8', margin: '14px auto 0', maxWidth: 440 }}>{J(`ここから${cards.length}問だけ出す。${need}問以上当てたら、残りはまとめて卒業。1語ずつやらなくていい。外した言葉は、鞄に入る。`, `${cards.length} questions. Get ${need} right and the rest of the band graduates at once. Misses go to your bag.`)}</p>
+                        <button data-act="leap-start" onClick={() => setView('q')} style={{ ...btnMain, marginTop: 24 }}>{J('受ける', 'Start')}</button>
+                        <div><button data-act="leap-close" onClick={onClose} style={{ ...btnSub, marginTop: 12 }}>{J('やめておく', 'Not now')}</button></div>
+                    </div>
+                )}
+                {view === 'q' && cur && (
+                    <div key={cur.id} style={{ animation: 'dx-in .3s ease both' }}>
+                        <div style={{ display: 'flex', gap: 5, justifyContent: 'center', margin: '14px 0 16px' }}>{cards.map((c, k) => <div key={c.id} style={{ width: 22, height: 5, borderRadius: 3, background: k < i ? (res.current[c.id] ? '#6EE7B7' : '#FDA4AF') : k === i ? '#FFF6C8' : 'rgba(255,255,255,0.2)' }} />)}</div>
+                        <div style={{ display: 'flex', justifyContent: 'center', animation: pick && pick !== cur.ja ? 'dx-shake .5s ease' : undefined }}>
+                            <ArtBox src={art(cur)} w={cw}>
+                                <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '26px 6px 9px', background: 'linear-gradient(180deg, transparent, rgba(8,6,3,0.95) 55%)' }}>
+                                    <div data-leap-word style={{ fontFamily: serif, fontWeight: 900, fontSize: 23, color: '#FFF6C8' }}>{cur.word}</div>
+                                </div>
+                            </ArtBox>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9, marginTop: 16 }}>
+                            {opts.map(x => {
+                                const right = !!pick && x === cur.ja, wrong = pick === x && x !== cur.ja;
+                                return <button key={x} data-leap-choice={x === cur.ja ? 'right' : 'wrong'} onClick={() => answer(x)} style={{ ...btnSub, fontSize: 15, padding: '13px 8px', lineHeight: 1.4, border: right ? '2px solid #6EE7B7' : wrong ? '2px solid #FDA4AF' : btnSub.border, background: right ? 'rgba(16,185,129,0.35)' : wrong ? 'rgba(225,29,72,0.35)' : btnSub.background }}>{x}</button>;
+                            })}
+                        </div>
+                    </div>
+                )}
+                {view === 'done' && (
+                    <div data-leap-pass={pass ? '1' : '0'} style={{ padding: '26px 0 0', animation: 'dx-in .4s ease both' }}>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, color: '#FFF6C8' }}>{J(`${cards.length}問中、${okN}問。`, `${okN} of ${cards.length}.`)}</div>
+                        {pass
+                            ? <div style={{ fontSize: 18, fontWeight: 900, color: '#FDE68A', marginTop: 12, lineHeight: 1.7 }}>{J(`${band}点の言葉 ${rest - (cards.length - okN)} 語が、まとめて卒業した。もう出ない。`, `${rest - (cards.length - okN)} words in the ${band} band graduated at once.`)}</div>
+                            : <div style={{ fontSize: 16, color: '#FDA4AF', marginTop: 12, lineHeight: 1.7 }}>{J(`${need}問に届かなかった。この帯は、対戦で1語ずつ片づける。`, `Short of ${need}. This band gets cleared word by word.`)}</div>}
+                        {cards.length - okN > 0 && <div style={{ fontSize: 14, color: '#D8CBA0', marginTop: 8 }}>{J(`外した ${cards.length - okN} 語は、鞄に入った。`, `${cards.length - okN} misses went to your bag.`)}</div>}
+                        <button data-act="leap-go" onClick={onClose} style={{ ...btnMain, marginTop: 22 }}>{J('街へ', 'Back to town')}</button>
                     </div>
                 )}
             </div>

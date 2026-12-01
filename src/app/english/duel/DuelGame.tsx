@@ -24,7 +24,7 @@ import { Town, type TownSpot, type TownRooms } from './DuelTown';
 import { TownPanel, type PanelKind } from './DuelTownRooms';
 import { AnthemVideo, ANTHEM_VIDEO, ANTHEM_POSTER } from './DuelAnthem';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
-import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
+import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, frayGraduate, Leap, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec, SPELL_NAME, spellText,
@@ -887,6 +887,9 @@ let HALL_NEED = 1;        // 殿堂入りに要る正解の回数(別の対戦�
 const BOSS_NEED = 0.8;      // ボスに挑むのに要る、その章の殿堂の割合
 const okCount = (p: Progress, id: string) => p.words[id]?.ok.length || 0;
 const inHall = (p: Progress, id: string) => okCount(p, id) >= HALL_NEED;
+/** 自分で「知ってる」と言っただけの語か(対戦で当てて糸にした印 m… が1つも無い)。こういう語は、1回だけ確かめて卒業させる */
+const isClaim = (p: Progress, id: string) => (p.words[id]?.ok || []).every(t => !/^m\d/.test(t));
+const LEAP_Q = 10, LEAP_NEED = 9;
 // 言葉の4つの状態(本人 2026-11-28「知ってるとか微妙とか、そんなしょぼい日本語じゃだめ。常にビジュアルとワードセンス重視」):
 //   未踏 = まだ手にしていない / 修練 = いまデッキで鍛えている / 掌握 = 最初から手の内にあった(入門の儀で示した) / 殿堂 = 修練を終えた
 /** その言葉は、もう手の内か(掌握か殿堂) */
@@ -939,6 +942,11 @@ function speakWord(spec: CardSpec, delay = 0) {
 }
 const BANDS = [500, 600, 700, 800, 900];
 const chapterOf = (c: CardSpec) => Math.max(0, BANDS.indexOf(c.band || 500));   // 点数帯が章
+/** 飛び級を受けられる帯(自分の出発点より下で、まだ手にしていない語が10語以上残っている、いちばん下の帯)。無ければ null */
+const leapBandOf = (p: Progress, pool: CardSpec[]): number | null => {
+    for (let ch = 0; ch < Math.min(p.start || 0, BANDS.length); ch++) if (pool.filter(c => chapterOf(c) === ch && !owned(p, c.id)).length >= LEAP_Q) return ch;
+    return null;
+};
 const CHAPTERS: { name: [string, string]; boss: [string, string]; intro: [string, string]; arena: number }[] = [
     { name: ['白黒の路地', 'The Noir Alley'], boss: ['探偵グレイ', 'Detective Gray'], intro: ['雨の止まない路地。よく使う言葉が行き交う。', 'An alley where the rain never stops and the most common words pass by.'], arena: 0 },
     { name: ['雲の検問', 'The Cloud Checkpoint'], boss: ['キャプテン・インク', 'Captain Ink'], intro: ['海賊船と宇宙船が雲を奪い合う空。値段や条件の言葉。', 'A sky where a pirate ship and a saucer share one cloud.'], arena: 5 },
@@ -1662,6 +1670,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [townPanel, setTownPanel] = useState<{ kind: PanelKind; title: string; note?: string } | null>(null);   // 街の建物の中で開いている画面
     const frayHome = useRef(false);   // ほつれ直しを、図鑑の館から開いた(終わったら対戦に行かず、部屋に戻る)
     const [frayQ, setFrayQ] = useState<CardSpec[] | null>(null);   // ほつれ直しに出ている札
+    const [leap, setLeap] = useState<{ ch: number; cards: CardSpec[]; rest: CardSpec[] } | null>(null);   // 飛び級を受けている帯
     const fraySkip = useRef(false);                                // ほつれ直しを終えた直後の対戦では、もう一度出さない
     const [clearCh, setClearCh] = useState<number | null>(null);    // 地区クリアを出している地区
     const clearShown = useRef(false);                              // 「あとで」を押したら、開いているあいだは出さない
@@ -1832,7 +1841,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!DEEP && !prog.placed) { openSort(); return; }   // 最初の仕分けがまだなら、先にそれ
         if (!DEEP && !fraySkip.current && !gameRef.current && poolRef.current) {
             const hallIds = poolRef.current.filter(c => inHall(prog, c.id)).map(c => c.id);
-            fraySync(pack.id, hallIds);
+            fraySync(pack.id, hallIds, hallIds.filter(id => isClaim(prog, id)));
             const due = frayDue(pack.id, hallIds, 5).map(id => poolRef.current!.find(c => c.id === id)).filter(Boolean) as CardSpec[];
             if (due.length) { setFrayQ(due); return; }
         }
@@ -2685,8 +2694,22 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 {children}
                 {storyEl}
                 {frayQ && pack && pool && <Fray cards={frayQ} lang={lang} art={c => artFor(c as CardSpec)} choices={c => choicesFor(c as CardSpec, pool)}
-                    onResult={(id, ok) => { frayMark(pack.id, id, ok); if (!ok) updateProg(pr => ({ ...pr, words: { ...pr.words, [id]: { seen: (pr.words[id]?.seen || 0) + 1, ok: [], miss: (pr.words[id]?.miss || 0) + 1 } }, loot: [...(pr.loot || []).filter(x => x !== id), id] })); }}
+                    onResult={(id, ok, sec) => { const res = frayMark(pack.id, id, ok, sec); countStep(res === 'done' ? 'grad' : ok ? 'fray_ok' : 'fray_miss'); if (!ok) updateProg(pr => ({ ...pr, words: { ...pr.words, [id]: { seen: (pr.words[id]?.seen || 0) + 1, ok: [], miss: (pr.words[id]?.miss || 0) + 1 } }, loot: [...(pr.loot || []).filter(x => x !== id), id] })); return res; }}
                     onGo={() => { if (frayHome.current) { frayHome.current = false; setFrayQ(null); return; } fraySkip.current = true; setFrayQ(null); start(); }} />}
+                {leap && pack && pool && <Leap cards={leap.cards} band={BANDS[leap.ch]} rest={leap.rest.length} need={LEAP_NEED} lang={lang} art={c => artFor(c as CardSpec)} choices={c => choicesFor(c as CardSpec, pool)}
+                    onClose={() => setLeap(null)}
+                    onDone={(okIds, missIds, pass) => {
+                        // 通ったら、その帯の残りを丸ごと卒業(外した語だけ鞄へ)。届かなければ、当てた語は「知ってる」扱い(あとで1回だけ確かめる)、外した語は鞄へ
+                        countStep(pass ? 'leap_pass' : 'leap_fail');
+                        const grad = pass ? leap.rest.map(c => c.id).filter(id => !missIds.includes(id)) : [];
+                        if (grad.length) frayGraduate(pack.id, grad);
+                        updateProg(pr => {
+                            const words = { ...pr.words };
+                            for (const id of pass ? grad : okIds) words[id] = { seen: (words[id]?.seen || 0) + 1, ok: [pass ? 'j1' : 'c1'], miss: words[id]?.miss || 0 };
+                            for (const id of missIds) words[id] = { seen: (words[id]?.seen || 0) + 1, ok: [], miss: (words[id]?.miss || 0) + 1 };
+                            return { ...pr, words, loot: [...(pr.loot || []).filter(x => !missIds.includes(x)), ...missIds] };
+                        });
+                    }} />}
                 {clearCh !== null && pack && pool && (() => {
                     const key = `duel:cleared:v1:${pack.id}`;
                     const chs = CHAPTERS.map((_, i) => i).filter(i => pool.some(c => chapterOf(c) === i));
@@ -3196,11 +3219,33 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     </span>
                                     <span style={{ fontSize: 24, color: '#2A1F08' }}>›</span>
                                 </button>
+                                {(() => {
+                                    const ch = leapBandOf(prog, pool); if (ch === null) return null;
+                                    const rest = pool.filter(c => chapterOf(c) === ch && !owned(prog, c.id));
+                                    return (
+                                        <button data-act="leap-open" onClick={() => { countStep('leap_open'); const sh = [...rest].map(c => ({ c, r: Math.random() })).sort((x, y) => x.r - y.r).map(x => x.c); setLeap({ ch, cards: sh.slice(0, LEAP_Q), rest }); }} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px' }}>
+                                            <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('10問', '10 Q')}</span>
+                                            <span style={{ flex: 1 }}>
+                                                <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('飛び級', 'Skip ahead')}</span>
+                                                <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J(`${BANDS[ch]}点の言葉が ${rest.length} 語残っている。10問中9問当てたら、まとめて卒業。`, `${rest.length} words left in the ${BANDS[ch]} band. Get 9 of 10 and they all graduate.`)}</span>
+                                            </span>
+                                            <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                                        </button>
+                                    );
+                                })()}
                                 <a data-act="ten" href="/word-duel/10" onClick={() => countStep('town_ten')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('1分', '1 MIN')}</span>
                                     <span style={{ flex: 1 }}>
                                         <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('きょうの10問', "Today's 10")}</span>
                                         <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('きょうは全員、同じ10問。点を友だちに送って、勝ち負けをつける。', 'Everyone gets the same 10 today. Send your score to a friend.')}</span>
+                                    </span>
+                                    <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                                </a>
+                                <a data-act="town-listen" href="/word-duel/listen" onClick={() => countStep('town_listen')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
+                                    <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('耳', 'EAR')}</span>
+                                    <span style={{ flex: 1 }}>
+                                        <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('聞き流し', 'Listen')}</span>
+                                        <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('いま鍛えている語だけを、流しっぱなしにする。10分・30分・60分。', 'Only the words you are training, on a loop. 10, 30 or 60 minutes.')}</span>
                                     </span>
                                     <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
                                 </a>
