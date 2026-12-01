@@ -77,6 +77,7 @@ export interface CardSpec {
     fx?: Fx;            // 型の対戦(duel-classes.ts)の枠が持つ効果。能力(ability)とは別に1つ
     token?: boolean;    // 効果で呼ばれた駒(山札から来たカードではない)
     slot?: boolean;     // 型の枠に座ったカード(seatDeck)。このデッキの対戦には超越が付く
+    spell?: SpellKind;  // 呪文(単語パックの動詞)。出すと場に残らず、その場で効いて消える。強さはコストで決まる(spellText)
 }
 
 // ── 型の効果(2026-11-29)──
@@ -113,6 +114,27 @@ export const FX_NAME: Record<FxKind, [string, string]> = {
     OMEN: ['予告', 'OMEN'], BANE: ['毒', 'BANE'], STEALTH: ['潜伏', 'STEALTH'], FREEZE: ['凍結', 'FREEZE'], BOUNCE: ['送還', 'BANISH'], SHIELD: ['聖盾', 'SHIELD'], TWIN: ['連撃', 'TWIN'],
 };
 
+// ── 呪文(2026-12-01)──
+// 本人「モンスターだけでスペルがないよね？ゲーム自体に」。単語パックでは、動詞の札が呪文になる(名詞・形容詞ほかはユニット)。
+// 呪文は場に残らない。出したらその場で効いて、墓地へ行く。場がいっぱいでも使える。狙う相手は選ばない(自動で決まる)。
+// 効果の強さは、座った枠のコスト c で決まる(数値は札ではなく枠が持つ、という決まりのまま)。
+export type SpellKind = 'BOLT' | 'SWEEP' | 'MEND' | 'DRAW' | 'RALLY' | 'STALL';
+const SPELL_ROLL: SpellKind[] = ['BOLT', 'BOLT', 'SWEEP', 'MEND', 'DRAW', 'RALLY', 'STALL'];
+/** その言葉がどの呪文になるか(id で1つに決まる) */
+export function spellOf(id: string): SpellKind { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return SPELL_ROLL[h % SPELL_ROLL.length]; }
+export const SPELL_NAME: Record<SpellKind, [string, string]> = { BOLT: ['撃つ', 'BOLT'], SWEEP: ['なぎ払う', 'SWEEP'], MEND: ['治す', 'MEND'], DRAW: ['引く', 'DRAW'], RALLY: ['励ます', 'RALLY'], STALL: ['止める', 'STALL'] };
+const spellDraw = (c: number) => c <= 1 ? 1 : c <= 3 ? 2 : 3;
+export function spellText(kind: SpellKind, c: number): [string, string] {
+    switch (kind) {
+        case 'BOLT': return [`相手のいちばん攻撃の高いユニットに ${c + 2} ダメージ。いなければ、リーダーに ${c}`, `Deal ${c + 2} to the strongest rival unit. If there is none, ${c} to the leader.`];
+        case 'SWEEP': return [`相手のユニット全部に ${Math.ceil(c / 2)} ダメージ`, `Deal ${Math.ceil(c / 2)} to every rival unit.`];
+        case 'MEND': return [`自分のリーダーを ${c + 2} 回復`, `Heal your leader by ${c + 2}.`];
+        case 'DRAW': return [`カードを ${spellDraw(c)} 枚引く`, `Draw ${spellDraw(c)} card${spellDraw(c) > 1 ? 's' : ''}.`];
+        case 'RALLY': return [`味方のユニット全部 +${Math.ceil(c / 3)}/+${Math.ceil(c / 3)}`, `Your units get +${Math.ceil(c / 3)}/+${Math.ceil(c / 3)}.`];
+        default: return c <= 3 ? ['相手のいちばん攻撃の高いユニットを凍らせる(次のターン攻撃できない)', 'Freeze the strongest rival unit (it cannot attack next turn).'] : ['相手のいちばん重いユニットを手札に戻す', 'Return the heaviest rival unit to its hand.'];
+    }
+}
+
 /** 単語パックの1枚(src/data/english/duel-words-*.json の cards) */
 export interface WordCard {
     id: string; word: string; pos: string; ja: string; level: number; ability: string; band?: number; cost?: number;
@@ -139,6 +161,7 @@ export function wordSpec(c: WordCard, i: number): CardSpec {
         id: c.id, text: c.line, element: POS_ELEMENT[c.pos] || 'earth', cost, atk, hp: budget - atk, ability,
         rank: Math.max(2, Math.min(5, band / 100 - 3)), tier: TIER_BY_COST[cost], no: i + 1, gp: 0, band,
         word: c.word, ja: c.ja, lineJa: c.lineJa, tone: c.toneJa, style: c.style,
+        ...(c.pos === 'verb' ? { spell: spellOf(c.id) } : {}),   // 動詞は呪文
     };
 }
 
@@ -292,7 +315,7 @@ export interface Game {
 }
 
 export type Action =
-    | { type: 'play'; idx: number }
+    | { type: 'play'; idx: number; fizzle?: boolean }   // fizzle = 呪文が打ち消された(札とエナジーは使うが、何も起きない)
     | { type: 'attack'; a: number; t: number | null }   // t = null はリーダーへ
     | { type: 'end' }
     | { type: 'read5'; gain: number }                    // Part 5 の結果(0 / 1 / 2)
@@ -365,7 +388,7 @@ export function newGame(deckA: CardSpec[], deckB: CardSpec[], seed: number): Gam
 
 export function canPlay(g: Game, idx: number): boolean {
     const s = g.sides[g.active], c = s.hand[idx];
-    return g.winner === null && !!c && c.cost <= s.energy && s.field.length < FIELD_SIZE;
+    return g.winner === null && !!c && c.cost <= s.energy && (!!c.spell || s.field.length < FIELD_SIZE);   // 呪文は場がいっぱいでも使える
 }
 /** 出したターンに進化したユニットは、ユニットだけを殴れる(リーダーは殴れない) */
 const freshEvolved = (g: Game, u: Unit) => !!u.evolved && u.summonedTurn >= g.turn && u.card.ability !== 'RUSH';
@@ -444,6 +467,29 @@ function playFx(g: Game, p: 0 | 1, me: Unit, fx: Fx) {
     }
 }
 
+/** 呪文を唱える。狙いは自動 */
+function castSpell(g: Game, p: 0 | 1, c: CardSpec) {
+    const s = g.sides[p], foe = g.sides[1 - p], k = c.spell!, cost = c.cost;
+    const seen = foe.field.filter(u => !u.stealth);
+    switch (k) {
+        case 'BOLT': {
+            const t = [...seen].sort((x, y) => (y.atk - x.atk) || (y.hp - x.hp))[0];
+            if (t) { hurt(t, cost + 2); g.log.push(`BOLT hits ${short(t.card)} for ${cost + 2}.`); } else { foe.hp -= cost; g.log.push(`BOLT: ${cost} to the leader.`); }
+            break;
+        }
+        case 'SWEEP': foe.field.forEach(u => { hurt(u, Math.ceil(cost / 2)); }); g.log.push(`SWEEP: ${Math.ceil(cost / 2)} to every unit.`); break;
+        case 'MEND': s.hp = Math.max(s.hp, Math.min(START_HP, s.hp + cost + 2)); g.log.push(`MEND: +${cost + 2}.`); break;
+        case 'DRAW': draw(g, p, spellDraw(cost)); break;
+        case 'RALLY': { const n = Math.ceil(cost / 3); s.field.forEach(u => { u.atk += n; u.hp += n; }); break; }
+        default:
+            if (cost <= 3) { const t = [...seen].sort((x, y) => y.atk - x.atk)[0]; if (t) { t.frozenUntil = g.turn + 1; g.log.push(`STALL: ${short(t.card)} is frozen.`); } }
+            else {
+                const t = [...seen].sort((x, y) => (y.card.cost - x.card.cost) || (y.atk + y.hp - x.atk - x.hp))[0];
+                if (t) { foe.field = foe.field.filter(u => u !== t); if (!t.card.token) { if (foe.hand.length < HAND_MAX) foe.hand.push(t.card); else foe.grave.push(t.card); } g.log.push(`STALL: ${short(t.card)} returns to the hand.`); }
+            }
+    }
+}
+
 /** 行動を1つ当てて、新しい盤面を返す。できない行動なら元の盤面をそのまま返す */
 export function apply(g0: Game, a: Action): Game {
     if (g0.winner !== null) return g0;
@@ -454,6 +500,13 @@ export function apply(g0: Game, a: Action): Game {
         const g = structuredClone(g0), s = g.sides[p], foe = g.sides[q];
         const [c] = s.hand.splice(a.idx, 1);
         s.energy -= c.cost;
+        if (c.spell) {   // 呪文: 場に残らない
+            s.grave.push(c);
+            g.log.push(`${NAMES[p]} cast ${short(c)}.`);
+            if (a.fizzle) g.log.push('The spell fizzled.'); else castSpell(g, p, c);
+            bury(g);
+            return g;
+        }
         const me: Unit = { uid: g.nextUid++, card: c, atk: c.atk, hp: c.hp, attacked: false, summonedTurn: g.turn };
         if (c.fx?.kind === 'SHIELD') me.shield = true;
         if (c.fx?.kind === 'STEALTH') me.stealth = true;
@@ -560,7 +613,13 @@ export function aiAction(g: Game): Action {
     const targets = foe.field.filter(u => !u.stealth).length;
     const hold = (c: CardSpec) => (c.fx?.kind === 'REVENGE' && s.hp > BACKWATER_HP)
         || ((c.fx?.kind === 'FREEZE' || c.fx?.kind === 'BOUNCE' || c.fx?.kind === 'AOE') && !targets && s.hand.some((x, i) => x !== c && canPlay(g, i)));
-    s.hand.forEach((c, i) => { if (canPlay(g, i) && !hold(c) && (idx < 0 || c.cost > s.hand[idx].cost)) idx = i; });
+    const waste = (c: CardSpec) => !!c.spell && (
+        ((c.spell === 'SWEEP' || c.spell === 'STALL') && !targets)
+        || (c.spell === 'MEND' && s.hp > START_HP - 3)
+        || (c.spell === 'RALLY' && s.field.length < 2)
+        || (c.spell === 'DRAW' && s.hand.length >= HAND_MAX - 1)
+        || (c.spell === 'BOLT' && !targets && s.hand.some((x, i) => x !== c && !x.spell && canPlay(g, i))));
+    s.hand.forEach((c, i) => { if (canPlay(g, i) && !hold(c) && !waste(c) && (idx < 0 || c.cost > s.hand[idx].cost)) idx = i; });
     if (idx >= 0) return { type: 'play', idx };
 
     // 1.5 進化(読解モード)・超越(型の対戦): できるなら、いちばん強いユニットに使う(相手は Part 6 を解かないので、必ず成功)
