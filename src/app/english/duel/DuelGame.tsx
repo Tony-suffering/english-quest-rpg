@@ -3153,7 +3153,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 record: [
                     { key: 'story', label: ['物語を読む', 'Read the story'], on: () => setView('story') },
                     { key: 'bag', label: ['鞄の中', 'Your bag'], badge: String(bagCards.length), on: () => openP('bag', '鞄の中', 'Your bag') },
-                    { key: 'talk', label: ['話す', 'Talk'], on: () => openP('talk', '街の声', 'Word around town') },
+                    { key: 'talk', label: ['ラジオ', 'Radio'], on: () => openP('talk', '街の声', 'Word around town') },
                 ],
                 practice: [
                     { key: 'drill', label: ['意味当て', 'Meanings'], on: () => openP('drill', '意味当て', 'Meanings') },
