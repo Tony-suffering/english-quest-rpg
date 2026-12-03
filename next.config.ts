@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   // 端末には1日、Cloudflare には30日、保存させる。ファイルを差し替えたら、古い版が少しのあいだ出てもいい(stale-while-revalidate)。manifest.json は対象外(いつも最新を取る)
   async headers() {
     return [
+      // SCOREPASS 模試の音声と写真 (public/toeic)。差し替えるときはファイル名を変えるか、Cloudflare の古い版が消えるのを待つ
+      { source: '/toeic/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
       { source: '/duel/:dir(art|art-s|voice|bgm|sfx|opening|story|lp)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
     ];
   },

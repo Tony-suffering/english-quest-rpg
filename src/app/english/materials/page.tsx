@@ -16,6 +16,7 @@ import { DECKS, readMyPhrases, type DeckDef } from '@/lib/english/practice/decks
 import { PageShell, Kicker, H1, H2, Card, Button, LinkRow, Footnote, Skeleton, C, FOCUS } from '@/components/english/public/ui';
 
 const EXAM = [
+    { href: '/english/scorepass/10', title: 'SCOREPASS 模試(TOEIC L&R 形式・200問)', desc: '本番の形式どおりの紙面・音声・白黒写真で、200問を通しで解く非公式のオリジナル模試。リスニングは約43分の通し再生、全問の解説、A4で印刷できる。' },
     { href: '/english/toeic', title: '居酒屋TOEIC', desc: '30日の物語を読みながらTOEICの語彙と文法を入れる。300例文と310単語。' },
     { href: '/english/writepass', title: 'ライトパス(英検1級 英作文)', desc: '意見論述と要約の模範解答を1日1本写す30日。全文を型に分解した表つき。' },
     { href: '/english/write', title: '英作文の型', desc: '意見の論点10個と要約の型5つ。埋めるのは名詞と動詞だけ。' },
