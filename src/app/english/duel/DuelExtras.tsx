@@ -36,6 +36,10 @@ export const X_CSS = `
 
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : d; } catch { return d; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 保存できない端末 */ } };
+/** 段の呼び名。TOEIC の箱は「TOEIC 500」、子ども向けの箱は「1段」。DuelGame が、開いている箱から入れる */
+export const bandLabel: { names: Record<string, string> | null } = { names: null };
+export const bandText = (b: number) => bandLabel.names?.[b] ?? `TOEIC ${b}`;
+export const bandWords = (b: number) => bandLabel.names?.[b] ? `${bandLabel.names[b]}の言葉` : `${b}点の言葉`;
 export const dayStr = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const onTonio = () => typeof window !== 'undefined' && /toniolab\.com$/.test(window.location.hostname);
 
@@ -220,7 +224,7 @@ export function Leap({ cards, band, rest, need, choices, art, onDone, onClose, l
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J('飛び級', 'SKIP AHEAD')}</div>
                 {view === 'intro' && (
                     <div style={{ animation: 'dx-in .35s ease both' }}>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, color: '#FFF6C8', marginTop: 18 }}>{J(`${band}点の言葉が、あと ${rest} 語ある。`, `${rest} words left in the ${band} band.`)}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, color: '#FFF6C8', marginTop: 18 }}>{J(`${bandWords(band)}が、あと ${rest} 語ある。`, `${rest} words left in the ${band} band.`)}</div>
                         <p style={{ fontSize: 15, lineHeight: 1.9, color: '#E8D9A8', margin: '14px auto 0', maxWidth: 440 }}>{J(`ここから${cards.length}問だけ出す。${need}問以上当てたら、残りはまとめて卒業。1語ずつやらなくていい。外した言葉は、鞄に入る。`, `${cards.length} questions. Get ${need} right and the rest of the band graduates at once. Misses go to your bag.`)}</p>
                         <button data-act="leap-start" onClick={() => setView('q')} style={{ ...btnMain, marginTop: 24 }}>{J('受ける', 'Start')}</button>
                         <div><button data-act="leap-close" onClick={onClose} style={{ ...btnSub, marginTop: 12 }}>{J('やめておく', 'Not now')}</button></div>
@@ -248,7 +252,7 @@ export function Leap({ cards, band, rest, need, choices, art, onDone, onClose, l
                     <div data-leap-pass={pass ? '1' : '0'} style={{ padding: '26px 0 0', animation: 'dx-in .4s ease both' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, color: '#FFF6C8' }}>{J(`${cards.length}問中、${okN}問。`, `${okN} of ${cards.length}.`)}</div>
                         {pass
-                            ? <div style={{ fontSize: 18, fontWeight: 900, color: '#FDE68A', marginTop: 12, lineHeight: 1.7 }}>{J(`${band}点の言葉 ${rest - (cards.length - okN)} 語が、まとめて卒業した。もう出ない。`, `${rest - (cards.length - okN)} words in the ${band} band graduated at once.`)}</div>
+                            ? <div style={{ fontSize: 18, fontWeight: 900, color: '#FDE68A', marginTop: 12, lineHeight: 1.7 }}>{J(`${bandWords(band)} ${rest - (cards.length - okN)} 語が、まとめて卒業した。もう出ない。`, `${rest - (cards.length - okN)} words in the ${band} band graduated at once.`)}</div>
                             : <div style={{ fontSize: 16, color: '#FDA4AF', marginTop: 12, lineHeight: 1.7 }}>{J(`${need}問に届かなかった。この帯は、対戦で1語ずつ片づける。`, `Short of ${need}. This band gets cleared word by word.`)}</div>}
                         {cards.length - okN > 0 && <div style={{ fontSize: 14, color: '#D8CBA0', marginTop: 8 }}>{J(`外した ${cards.length - okN} 語は、鞄に入った。`, `${cards.length - okN} misses went to your bag.`)}</div>}
                         <button data-act="leap-go" onClick={onClose} style={{ ...btnMain, marginTop: 22 }}>{J('街へ', 'Back to town')}</button>
@@ -352,7 +356,7 @@ export function Zukan({ pool, hall, names, bands, mine, art, artBig, onBack, lan
                         <div key={ch} data-zukan-ch={ch} style={{ marginTop: 22 }}>
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                                 <span style={{ fontFamily: serif, fontWeight: 900, fontSize: narrow ? 19 : 23, color: '#FFF6C8' }}>{nm}</span>
-                                <span style={{ fontSize: 12, fontWeight: 800, color: '#F6C85F' }}>TOEIC {bands[ch]}</span>
+                                <span style={{ fontSize: 12, fontWeight: 800, color: '#F6C85F' }}>{bandText(bands[ch])}</span>
                                 {ch === mine && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#047857', borderRadius: 4, padding: '1px 8px' }}>{J('いまの地区', 'YOURS')}</span>}
                                 <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 900, color: n >= list.length ? '#6EE7B7' : '#fff' }}>{n} / {list.length}</span>
                             </div>
@@ -400,7 +404,7 @@ export function DistrictClear({ name, band, count, total, all, grand, sample, ar
             {rain.map((r, i) => r.c && <div key={i} style={{ position: 'absolute', left: `${r.l}%`, top: 0, width: 54, height: 75, borderRadius: 5, border: `1.5px solid ${GOLD}`, background: `#1B1408 center 30% / cover no-repeat url(${art(r.c)})`, opacity: 0, animation: `dx-rain ${r.d}s linear ${r.w}s infinite`, pointerEvents: 'none' }} />)}
             <div style={{ position: 'relative', minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '30px 18px' }}>
                 <div style={{ maxWidth: 560, textAlign: 'center', background: 'radial-gradient(ellipse at 50% 50%, rgba(10,8,4,0.92), rgba(10,8,4,0.6) 70%, transparent)', padding: '30px 14px', borderRadius: 30 }}>
-                    <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', animation: 'dx-in .6s ease both' }}>{grand ? J('全地区', 'ALL DISTRICTS') : `TOEIC ${band}`}</div>
+                    <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', animation: 'dx-in .6s ease both' }}>{grand ? J('全地区', 'ALL DISTRICTS') : bandText(band)}</div>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(34px, 8vw, 62px)', lineHeight: 1.2, marginTop: 6, ...goldText, filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 26px rgba(246,200,95,0.6))', animation: 'dx-pop .9s cubic-bezier(.2,1.4,.4,1) .2s both' }}>{grand ? J('990本、全部縫えた', 'ALL 990 SEWN') : J('地区クリア', 'DISTRICT CLEAR')}</div>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(22px, 4.6vw, 34px)', color: '#FFF6C8', marginTop: 10, animation: 'dx-in .6s ease .7s both' }}>{grand ? J('街は、もうほどけない。', 'The town will never come apart.') : `「${name}」`}</div>
                     <div style={{ fontSize: 16.5, lineHeight: 1.9, color: '#FFFDF2', marginTop: 12, animation: 'dx-in .6s ease 1s both' }}>
@@ -410,7 +414,7 @@ export function DistrictClear({ name, band, count, total, all, grand, sample, ar
                     {next && (
                         <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 14, border: `1.5px solid ${GOLD}`, background: 'rgba(42,31,8,0.8)', animation: 'dx-in .6s ease 1.4s both' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 3, color: '#F6C85F' }}>{J('次の地区', 'NEXT DISTRICT')}</div>
-                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, color: '#FFF6C8', marginTop: 2 }}>「{next.name}」 <span style={{ fontSize: 14, color: '#F6C85F' }}>TOEIC {next.band}</span></div>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, color: '#FFF6C8', marginTop: 2 }}>「{next.name}」 <span style={{ fontSize: 14, color: '#F6C85F' }}>{bandText(next.band)}</span></div>
                             <div style={{ fontSize: 14.5, color: '#E8D9A8', marginTop: 2 }}>{J(`まだ糸になっていない言葉が ${next.left} 語。`, `${next.left} words still to sew.`)}</div>
                             <button data-act="district-next" onClick={onNext} style={{ ...btnMain, marginTop: 12 }}>{J('次の地区へ', 'On to the next')}</button>
                         </div>
