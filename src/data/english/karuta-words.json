@@ -1,0 +1,39 @@
+{
+  "id": "karuta-1",
+  "note": "親子の英語かるた(試作)。絵1枚で迷わない語だけ。ja はひらがな・カタカナ。scene は絵を作るときの指示(scripts/karuta-generate.mjs)",
+  "topics": [
+    { "id": "animal", "ja": "どうぶつ" },
+    { "id": "food", "ja": "たべもの" }
+  ],
+  "words": [
+    { "id": "ka01", "word": "dog", "ja": "いぬ", "topic": "animal", "scene": "one happy brown puppy dog sitting, tongue out" },
+    { "id": "ka02", "word": "cat", "ja": "ねこ", "topic": "animal", "scene": "one orange tabby cat sitting with a curled tail" },
+    { "id": "ka03", "word": "bird", "ja": "とり", "topic": "animal", "scene": "one small blue songbird standing, wings folded" },
+    { "id": "ka04", "word": "fish", "ja": "さかな", "topic": "animal", "scene": "one simple red fish swimming, side view, a few bubbles" },
+    { "id": "ka05", "word": "rabbit", "ja": "うさぎ", "topic": "animal", "scene": "one white rabbit with long ears sitting upright" },
+    { "id": "ka06", "word": "bear", "ja": "くま", "topic": "animal", "scene": "one friendly brown bear standing and waving" },
+    { "id": "ka07", "word": "lion", "ja": "ライオン", "topic": "animal", "scene": "one friendly male lion with a big golden mane, sitting" },
+    { "id": "ka08", "word": "elephant", "ja": "ぞう", "topic": "animal", "scene": "one gray elephant with a raised trunk, side view" },
+    { "id": "ka09", "word": "monkey", "ja": "さる", "topic": "animal", "scene": "one brown monkey with a long curled tail, sitting, empty hands" },
+    { "id": "ka10", "word": "pig", "ja": "ぶた", "topic": "animal", "scene": "one pink pig with a curly tail, standing, side view" },
+    { "id": "ka11", "word": "horse", "ja": "うま", "topic": "animal", "scene": "one brown horse with a dark mane, standing, side view" },
+    { "id": "ka12", "word": "frog", "ja": "かえる", "topic": "animal", "scene": "one green frog sitting on a small lily pad" },
+    { "id": "ka13", "word": "apple", "ja": "りんご", "topic": "food", "scene": "one shiny red apple with a small green leaf" },
+    { "id": "ka14", "word": "banana", "ja": "バナナ", "topic": "food", "scene": "one single yellow banana, unpeeled" },
+    { "id": "ka15", "word": "orange", "ja": "オレンジ", "topic": "food", "scene": "one whole orange fruit and one cut half showing the segments" },
+    { "id": "ka16", "word": "grapes", "ja": "ぶどう", "topic": "food", "scene": "one bunch of purple grapes with a green leaf" },
+    { "id": "ka17", "word": "strawberry", "ja": "いちご", "topic": "food", "scene": "one big red strawberry with green leaves on top" },
+    { "id": "ka18", "word": "bread", "ja": "パン", "topic": "food", "scene": "one loaf of sliced bread, golden brown crust" },
+    { "id": "ka19", "word": "egg", "ja": "たまご", "topic": "food", "scene": "one sunny-side-up fried egg on a small plate" },
+    { "id": "ka20", "word": "milk", "ja": "ぎゅうにゅう", "topic": "food", "scene": "one tall glass of white milk next to a small milk bottle" },
+    { "id": "ka21", "word": "rice", "ja": "ごはん", "topic": "food", "scene": "one bowl of steaming white rice in a blue Japanese rice bowl" },
+    { "id": "ka22", "word": "cake", "ja": "ケーキ", "topic": "food", "scene": "one slice of white cream cake with a cherry on top, on a plate" },
+    { "id": "ka23", "word": "pizza", "ja": "ピザ", "topic": "food", "scene": "one triangular slice of cheese pizza with stretchy cheese" },
+    { "id": "ka24", "word": "tomato", "ja": "トマト", "topic": "food", "scene": "one round red tomato with a green stem" }
+  ],
+  "friends": [
+    { "id": "kf01", "name": "ドラゴン", "scene": "one small chubby friendly green baby dragon with tiny wings, smiling, standing" },
+    { "id": "kf02", "name": "ロボット", "scene": "one small round friendly yellow robot with big eyes, waving" },
+    { "id": "kf03", "name": "おばけ", "scene": "one small friendly white ghost with rosy cheeks, smiling, floating" }
+  ]
+}
