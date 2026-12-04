@@ -106,7 +106,7 @@ STEPS.forEach((W, s) => W.forEach(([word, pos, ja, tone, line, lineJa, scene], i
     if (line.split(/[.?!]/).some(x => x.trim().split(/\s+/).length > 11)) throw new Error('文が長い ' + word);
     const [toneJa, voice, who, direction] = TONES[tone];
     const n = cards.length + 1;
-    cards.push({ id: 'kw' + String(n).padStart(3, '0'), word, pos, ja, level: s + 1, band: 500 + s * 100, cost: COSTS[i % COSTS.length], ability: 'NONE', tone, toneJa,
+    cards.push({ id: 'kw' + String(n === 60 ? 61 : n).padStart(3, '0'), word, pos, ja, level: s + 1, band: 500 + s * 100, cost: COSTS[i % COSTS.length], ability: 'NONE', tone, toneJa,
         style: STYLES[(n * 7) % STYLES.length], line, lineJa, scene, voice: { voice, who, direction: `${direction} Speak slowly and clearly for a child learning English. Stress '${word}'.` } });
 }));
 if (new Set(cards.map(c => c.word)).size !== cards.length) throw new Error('語が重なっている');
