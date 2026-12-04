@@ -109,10 +109,11 @@ const FAQ: { q: string; a: string }[] = [
     { q: '画面を閉じてしまった', a: '消えていない。AI を開き直すと、左(スマホは左上の三本線)に、これまでの会話が並んでいる。いちばん上を押せば、続きから話せる。' },
     { q: '30分も続けて取れない', a: '途中で「続きはあとで」と打てば、そこまでのシートが出る。あとで同じ画面に戻って「続きを」と打てば、続きから聞いてくる。' },
     { q: '答えにくいことを聞かれたら', a: '「わからない」「言いたくない」でいい。そのまま次へ進む。本名、住所、勤め先の名前は聞かれない。' },
-    { q: 'お金はかかるか', a: 'かからない。5人ぶんは、俺が自分で作って渡す。' },
-    { q: '送った記録は、どう使われるか', a: 'あなたのアプリを作るためだけに使う。外には出さない。30日の結果を書くときも、名前は出さない。' },
+    { q: 'お金はかかるか', a: 'かからない。あとから何かを売ることもしない。お試しなので、俺のほうも何も保証しない。お互い、気楽に。' },
+    { q: '顔を出したり、通話したりするか', a: 'しない。顔も声も出さなくていい。俺と直接話すこともない。やりとりは、note のメッセージだけ。' },
+    { q: '送った記録は、どう使われるか', a: 'あなたのアプリを作るためだけに使う。外には出さない。note に何か書くときも、名前は出さない。' },
     { q: 'アプリはどこで使うか', a: '送られてきた住所を開くだけ。入れる物も、登録も無い。スマホでもパソコンでも開く。' },
-    { q: '途中でやめたくなったら', a: 'やめていい。やめた、と一言だけ教えてほしい。' },
+    { q: '途中でやめたくなったら', a: 'やめていい。連絡も要らない。' },
 ];
 
 export default function StartGuide() {
@@ -179,6 +180,15 @@ export default function StartGuide() {
                 <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
                     上から順に、6歩。あなたがやるのは、見る、一言書く、AI としゃべる、送る。むずかしい所は無い。迷いそうな所は、全部ここに書いた。
                 </p>
+                <div style={{ marginTop: 18, padding: '14px 16px', background: C.white, border: "1px solid #DDD2BC", borderRadius: 14 }}>
+                    <div style={{ fontSize: 13, color: C.red, fontWeight: 800, letterSpacing: '0.14em', marginBottom: 6 }}>気楽にどうぞ</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {['無料', '顔出しなし', '通話なし', '勧誘なし', '期限なし', 'いつやめてもいい'].map(t => (
+                            <span key={t} style={{ padding: '4px 12px', borderRadius: 999, background: C.paper, border: "1px solid #DDD2BC", fontSize: 14, fontWeight: 700 }}>{t}</span>
+                        ))}
+                    </div>
+                    <div style={{ marginTop: 8, fontSize: 14, lineHeight: 1.9, color: C.sub }}>お試しで作っているものなので、俺のほうも何も保証しない。やりとりは note のメッセージだけ。合わなかったら、黙ってやめていい。</div>
+                </div>
                 <nav aria-label="6歩の一覧" style={{ marginTop: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     {[['見本を触る', '3分'], ['手を挙げる', '1分'], ['AI を開く', '1分'], ['文を貼る', '1分'], ['しゃべる', '30分'], ['送る', '1分']].map(([t, m], i) => (
                         <a key={t} href={`#step-${i + 1}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: C.white, border: `1px solid ${done.includes(i + 1) ? C.gold : C.line}`, borderRadius: 12, textDecoration: 'none', color: C.ink }}>
@@ -195,6 +205,7 @@ export default function StartGuide() {
                     何ができあがるのかを、先に見てほしい。架空の寿司屋の大将のために作ったアプリを置いてある。カードを押すと声が出る。ゲームもできる。
                     <div style={{ marginTop: 14 }}><Link href="/mine/taisho" style={btn(true)}>大将のアプリを開く</Link></div>
                     <Note>下に並んだ「聞き取り」を押すと、大将が AI と話した記録が読める。あなたが5歩目でやるのは、あれと同じこと。</Note>
+                    <Note>大将のは、この募集のために作った見本。俺が11か月、毎日使ってきた本物のほうは <a href="/english/home" style={{ color: C.red, fontWeight: 800 }}>ここに並べてある</a>。カレンダー、英会話の直し、映画の声。画面は200以上ある。</Note>
                 </Step>
                 <Arrow />
 
@@ -317,8 +328,8 @@ export default function StartGuide() {
                         {[
                             ['俺が作る', 'シートを読んで、カードの中身、絵、声、ゲームの形を決めて、作る。あなたは待つだけ。'],
                             ['アプリが届く', 'できたら、アプリの住所を送る。押せば開く。入れる物も、登録も無い。'],
-                            ['30日、使う', '毎日でなくていい。すきまに開いて、押して、聞いて、まねる。'],
-                            ['一言、教える', '30日たったら、よかった所とだめだった所を、そのまま教えてほしい。だめだった所のほうが欲しい。'],
+                            ['好きに使う', '毎日でなくていい。気が向いたときに開く。合わなかったら、そのまま閉じていい。'],
+                            ['気が向いたら、一言', 'ここが良い、ここが変、これが欲しい。思ったときに、note のメッセージで一言くれたら嬉しい。その都度、直す。期限は無い。'],
                         ].map(([t, d], i) => (
                             <div key={t} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', background: C.white, border: `1px solid ${C.line}`, borderRadius: 14, padding: '14px 16px' }}>
                                 <span style={{ flex: '0 0 auto', fontFamily: EN, fontSize: 22, fontWeight: 700, color: C.gold, lineHeight: 1.3 }}>{i + 7}</span>
