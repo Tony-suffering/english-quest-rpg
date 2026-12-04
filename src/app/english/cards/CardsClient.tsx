@@ -118,6 +118,8 @@ export default function CardsClient() {
                 .tonio-cards a[href="/english/training/topics"],
                 .tonio-cards a[href="/english/training/dmm365"],
                 .tonio-cards a[href^="/english/phrases/"] { display: none !important; }
+                /* 左下の R / F / G は作者の試験用のボタン。スマホでは下のタブに重なるので出さない */
+                .tonio-cards div[style*="position: fixed"][style*="z-index: 9999"][style*="opacity: 0.5"] { display: none !important; }
             `}</style>
 
             <div style={{ maxWidth: 1200, margin: '0 auto', padding: '12px 16px 0' }}>
