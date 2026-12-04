@@ -138,7 +138,7 @@ export default function MineApp({ data }: { data: MineData }) {
                 <div style={{ maxWidth: 640, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
                     {([['home', '店'], ['cards', '札'], ['game', '営業中'], ['movie', '映画'], ['hearing', '聞き取り']] as [Tab, string][]).map(([t, label]) => (
                         <button key={t} type="button" onClick={() => go(t)} aria-current={tab === t ? 'page' : undefined}
-                            style={{ background: 'none', border: 'none', padding: '13px 0 11px', cursor: 'pointer', fontFamily: JA, fontSize: 14, fontWeight: 800, letterSpacing: '0.12em', color: tab === t ? C.red : C.sub, borderTop: `3px solid ${tab === t ? C.red : 'transparent'}` }}>
+                            style={{ background: 'none', border: 'none', padding: '13px 0 11px', cursor: 'pointer', fontFamily: JA, fontSize: 'clamp(11.5px, 3.6vw, 14px)', fontWeight: 800, letterSpacing: '0.06em', whiteSpace: 'nowrap', color: tab === t ? C.red : C.sub, borderTop: `3px solid ${tab === t ? C.red : 'transparent'}` }}>
                             {label}
                         </button>
                     ))}
@@ -165,8 +165,8 @@ function Home({ data, base, knownN, save, go }: { data: MineData; base: string; 
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14 }}>
                         <Seal text={'専\n用'} size={54} />
                         <div>
-                            <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.34em', color: C.gold, fontWeight: 700 }}>{data.shop}</div>
-                            <h1 style={{ margin: '2px 0 0', fontSize: 'clamp(34px, 7vw, 58px)', fontWeight: 800, letterSpacing: '0.06em', lineHeight: 1.1 }}>{data.name}の英語</h1>
+                            <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.34em', color: C.red, fontWeight: 700 }}>{data.shop}</div>
+                            <h1 style={{ margin: '2px 0 0', fontSize: 'clamp(26px, 9vw, 58px)', fontWeight: 800, letterSpacing: '0.06em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{data.name}の英語</h1>
                         </div>
                     </div>
                 </div>

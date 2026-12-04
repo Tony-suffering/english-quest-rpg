@@ -5,63 +5,356 @@
   "shop": "鮨 まこと",
   "who": "東京の下町、カウンター8席の寿司屋。58歳。この道40年。",
   "goal": "外国のお客さんに、ネタを一言で説明する。帰るまでに1回、笑わせる。",
-  "style": { "name": "浮世絵", "prompt": "Japanese ukiyo-e woodblock print, flat colors, bold outlines, washi paper texture" },
+  "style": {
+    "name": "浮世絵",
+    "prompt": "Japanese ukiyo-e woodblock print, flat colors, bold outlines, washi paper texture"
+  },
   "hearing": {
     "how": "大将が自分のスマホで AI と30分しゃべった。その記録が、そのまま送られてきた。作る側は、大将と1回も話していない。",
     "talk": [
-      { "q": "英語で、いちばん困るのはどんなとき？", "a": "ネタを出したあとだね。うまいって顔はしてくれるんだよ。でも何の魚か言えないから、指さして終わり。こっちは40年やってるのに、最後が指だよ。" },
-      { "q": "お客さんに、どうなってほしい？", "a": "笑ってほしいね。日本のお客さんなら、冗談の一つも言えば場がほぐれるでしょ。あれを英語でやりたい。" },
-      { "q": "英語は、どのくらいやってきた？", "a": "中学で止まってる。ディス イズ ア ペンだよ。" },
-      { "q": "1日に、どのくらい時間が取れる？", "a": "仕込みの前に10分。あとは店を閉めて一杯やってるとき。机に向かうのは無理だね。" },
-      { "q": "ふだん、何を見たり読んだりしてる？", "a": "時代劇と落語。絵は北斎が好きでね、店にも1枚かけてある。映画は昔のアメリカの刑事ものをよく見た。" },
-      { "q": "ゲームはする？", "a": "将棋くらい。ピコピコするのは孫の担当だよ。" },
-      { "q": "覚えたい英語は、だれが言う英語？", "a": "先生みたいなのは要らない。カウンターの中から、おやじが言う一言。短くて、ぶっきらぼうで、でも感じが悪くないやつ。" }
+      {
+        "q": "英語で、いちばん困るのはどんなとき？",
+        "a": "ネタを出したあとだね。うまいって顔はしてくれるんだよ。でも何の魚か言えないから、指さして終わり。こっちは40年やってるのに、最後が指だよ。"
+      },
+      {
+        "q": "お客さんに、どうなってほしい？",
+        "a": "笑ってほしいね。日本のお客さんなら、冗談の一つも言えば場がほぐれるでしょ。あれを英語でやりたい。"
+      },
+      {
+        "q": "英語は、どのくらいやってきた？",
+        "a": "中学で止まってる。ディス イズ ア ペンだよ。"
+      },
+      {
+        "q": "1日に、どのくらい時間が取れる？",
+        "a": "仕込みの前に10分。あとは店を閉めて一杯やってるとき。机に向かうのは無理だね。"
+      },
+      {
+        "q": "ふだん、何を見たり読んだりしてる？",
+        "a": "時代劇と落語。絵は北斎が好きでね、店にも1枚かけてある。映画は昔のアメリカの刑事ものをよく見た。"
+      },
+      {
+        "q": "ゲームはする？",
+        "a": "将棋くらい。ピコピコするのは孫の担当だよ。"
+      },
+      {
+        "q": "覚えたい英語は、だれが言う英語？",
+        "a": "先生みたいなのは要らない。カウンターの中から、おやじが言う一言。短くて、ぶっきらぼうで、でも感じが悪くないやつ。"
+      }
     ],
     "decisions": [
-      { "from": "ネタを出したあと、指さして終わる", "to": "カードは20枚だけ。全部、カウンターの中から言う一言にした。単語帳は入れない。" },
-      { "from": "北斎が好き。店に1枚かけてある", "to": "カードの絵は、20枚とも浮世絵で描いた。" },
-      { "from": "仕込み前の10分と、閉店後の一杯", "to": "机は要らない。カードは押すと声が出る。聞いて、まねるだけ。" },
-      { "from": "笑ってほしい。冗談を言いたい", "to": "最後の2枚は、冗談にした。" },
-      { "from": "昔のアメリカの刑事ものをよく見た", "to": "同じ一言が、映画の中でどう言われているかを聞きに行けるようにした。" },
-      { "from": "将棋くらい。ピコピコは孫の担当", "to": "ゲームは、反射神経を使わない。お客さんの声を聞いて、返す一言を選ぶだけ。店の営業そのものにした。" }
+      {
+        "from": "ネタを出したあと、指さして終わる",
+        "to": "カードは20枚だけ。全部、カウンターの中から言う一言にした。単語帳は入れない。"
+      },
+      {
+        "from": "北斎が好き。店に1枚かけてある",
+        "to": "カードの絵は、20枚とも浮世絵で描いた。"
+      },
+      {
+        "from": "仕込み前の10分と、閉店後の一杯",
+        "to": "机は要らない。カードは押すと声が出る。聞いて、まねるだけ。"
+      },
+      {
+        "from": "笑ってほしい。冗談を言いたい",
+        "to": "最後の2枚は、冗談にした。"
+      },
+      {
+        "from": "昔のアメリカの刑事ものをよく見た",
+        "to": "同じ一言が、映画の中でどう言われているかを聞きに行けるようにした。"
+      },
+      {
+        "from": "将棋くらい。ピコピコは孫の担当",
+        "to": "ゲームは、反射神経を使わない。お客さんの声を聞いて、返す一言を選ぶだけ。店の営業そのものにした。"
+      }
     ]
   },
-  "voice": { "voice": "onyx", "who": "a warm, gruff Japanese sushi chef in his late fifties, speaking simple and clear English from behind the counter", "direction": "Short and unhurried, a little blunt but kind. A small smile in the voice." },
+  "voice": {
+    "voice": "onyx",
+    "who": "a warm, gruff Japanese sushi chef in his late fifties, speaking simple and clear English from behind the counter",
+    "direction": "Short and unhurried, a little blunt but kind. A small smile in the voice."
+  },
   "cards": [
-    { "id": "t01", "kind": "ネタ", "line": "It melts in your mouth.", "ja": "口の中で、とろけるよ。", "when": "大トロを出したとき。", "phrase": "melts in your mouth", "scene": "A sushi chef's hands placing one glistening piece of fatty tuna nigiri on a black lacquer plate; above it, the pink fish dissolves into soft drifting clouds like morning mist over a quiet sea." },
-    { "id": "t02", "kind": "ネタ", "line": "This one's in season right now.", "ja": "これは、今が旬。", "when": "季節の魚を出したとき。", "phrase": "in season", "scene": "A single silver fish leaping out of autumn waves under a huge harvest moon, red maple leaves floating on the water, a small fishing boat far away." },
-    { "id": "t03", "kind": "食べ方", "line": "No soy sauce on this one. It's already seasoned.", "ja": "これは醤油いらない。もう味がついてる。", "when": "煮切りを塗って出したとき。", "phrase": "no soy sauce", "scene": "A chef's hand with a small brush painting dark glossy sauce onto a piece of nigiri sushi, while a tiny soy sauce dish beside it sits untouched with a little paper charm tied on it as if sealed." },
-    { "id": "t04", "kind": "食べ方", "line": "Just a little. Fish side down.", "ja": "醤油はちょっとだけ。魚のほうをつける。", "when": "しゃりを醤油に沈めそうなとき。", "phrase": "just a little", "scene": "Close view of fingers turning a piece of nigiri sushi upside down so only the fish touches a small pool of soy sauce, a single ripple spreading like a pond, a dragonfly hovering above." },
-    { "id": "t05", "kind": "食べ方", "line": "Eat it in one bite.", "ja": "一口でどうぞ。", "when": "半分かじろうとしているとき。", "phrase": "in one bite", "scene": "A delighted traveler with round cheeks, mouth wide open, about to eat a whole piece of sushi at once, a great wave curling behind him in the same shape as his open mouth." },
-    { "id": "t06", "kind": "食べ方", "line": "You can use your hands.", "ja": "手で食べていいよ。", "when": "箸で苦戦しているとき。", "phrase": "use your hands", "scene": "A pair of chopsticks resting crossed on a ceramic rest, set aside, while a foreign guest happily lifts a piece of sushi with bare fingers; the chef nods in approval behind a wooden counter." },
-    { "id": "t07", "kind": "おもてなし", "line": "Anything you can't eat?", "ja": "食べられないもの、ある？", "when": "最初に聞く一言。", "phrase": "can't eat", "scene": "A sushi chef leaning forward over a wooden counter with one eyebrow raised, kindly asking; in front of him a row of different fish, shellfish, and an octopus all looking nervously at the guest." },
-    { "id": "t08", "kind": "おもてなし", "line": "Leave it to me.", "ja": "おまかせで。", "when": "何を頼むか迷っているとき。", "phrase": "leave it to me", "scene": "A confident sushi chef tying his headband tight, sleeves rolled, standing like a samurai before a duel, a long knife resting on the cutting board, steam and morning light behind him." },
-    { "id": "t09", "kind": "ネタ", "line": "This was swimming this morning.", "ja": "今朝まで、泳いでた。", "when": "新鮮かと聞かれたとき。", "phrase": "this morning", "scene": "Dawn at a fish market by the sea: a fisherman lifting a large live fish from a wooden tub, water splashing in bold curls, the red sun just rising behind boats." },
-    { "id": "t10", "kind": "おもてなし", "line": "Take your time.", "ja": "ごゆっくり。", "when": "急いで食べようとしているとき。", "phrase": "take your time", "scene": "A turtle slowly crossing a wooden bridge while a tea cup steams beside a sleeping cat on a counter, evening lanterns glowing, everything calm and unhurried." },
-    { "id": "t11", "kind": "ネタ", "line": "That's the last one. You got lucky.", "ja": "それ、最後の一貫。運がいいね。", "when": "品切れ寸前の一貫を出したとき。", "phrase": "you got lucky", "scene": "One single piece of sushi alone on a long empty wooden board, glowing softly, with a lucky beckoning cat statue raising its paw beside it and gold coins scattered like petals." },
-    { "id": "t12", "kind": "食べ方", "line": "Careful. That's real wasabi.", "ja": "気をつけて。本わさびだから。", "when": "わさびを山盛りにつけたとき。", "phrase": "careful", "scene": "A small green mound of fresh wasabi on a plate that casts the shadow of a towering erupting volcano, a guest's chopsticks frozen in mid-air above it." },
-    { "id": "t13", "kind": "おもてなし", "line": "It's on the house.", "ja": "これは、サービス。", "when": "一品おまけを出すとき。", "phrase": "on the house", "scene": "A chef's hand sliding a small extra dish across the counter with a wink, the dish resting on the tiled roof of a tiny miniature house, cherry blossoms drifting down." },
-    { "id": "t14", "kind": "断る", "line": "We're full tonight. I'm sorry.", "ja": "今夜は満席で。すみません。", "when": "予約なしの客が来たとき。", "phrase": "we're full", "scene": "A tiny sushi shop at night seen from the street, eight guests packed shoulder to shoulder at the counter visible through the doorway, the chef bowing politely at the entrance curtain to travelers outside in the rain." },
-    { "id": "t15", "kind": "断る", "line": "Cash only, I'm afraid.", "ja": "現金だけなんです。", "when": "カードを出されたとき。", "phrase": "cash only", "scene": "An old wooden money box with brass fittings on a shop counter, coins and folded bills inside, while the chef holds up an apologetic open palm; a paper fan beside him." },
-    { "id": "t16", "kind": "おもてなし", "line": "How was everything?", "ja": "どうでした？", "when": "食べ終わったとき。", "phrase": "how was everything", "scene": "An empty row of clean plates along a counter, a satisfied guest leaning back patting his belly, the chef wiping his knife and glancing over with a hopeful look." },
-    { "id": "t17", "kind": "おもてなし", "line": "Same again?", "ja": "同じの、もう一つ？", "when": "同じネタを気に入った顔をしたとき。", "phrase": "same again", "scene": "Two identical pieces of sushi side by side like twins, one already on the guest's plate and one being set down by the chef's hand, mirrored waves in the background." },
-    { "id": "t18", "kind": "ネタ", "line": "The eel takes a few minutes. It's worth the wait.", "ja": "穴子は少し時間がかかる。待つ価値、あるよ。", "when": "穴子を炙っているとき。", "phrase": "worth the wait", "scene": "A chef fanning a small charcoal grill where a long piece of eel sizzles, smoke rising into the shape of a dragon, a guest watching patiently with chin on hand." },
-    { "id": "t19", "kind": "冗談", "line": "Forty years. Still learning.", "ja": "40年やってる。まだ修業中。", "when": "何年やってるのかと聞かれたとき。", "phrase": "still learning", "scene": "An old sushi chef and, behind him like a ghostly row, forty younger versions of himself all bending over the same cutting board, the oldest one still squinting carefully at a single grain of rice." },
-    { "id": "t20", "kind": "冗談", "line": "My wife says I talk too much. So. Tuna.", "ja": "かみさんに、しゃべりすぎって言われる。で、マグロ。", "when": "説明が長くなったとき。", "phrase": "talk too much", "scene": "A sushi chef in mid-speech with one finger raised, while his wife in a kimono stands in the doorway behind him with arms crossed; he quietly slides a piece of red tuna forward as a peace offering." }
+    {
+      "id": "t01",
+      "kind": "ネタ",
+      "line": "It melts in your mouth.",
+      "ja": "口の中で、とろけるよ。",
+      "when": "大トロを出したとき。",
+      "phrase": "melts in your mouth",
+      "scene": "A sushi chef's hands placing one glistening piece of fatty tuna nigiri on a black lacquer plate; above it, the pink fish dissolves into soft drifting clouds like morning mist over a quiet sea."
+    },
+    {
+      "id": "t02",
+      "kind": "ネタ",
+      "line": "This one's in season right now.",
+      "ja": "これは、今が旬。",
+      "when": "季節の魚を出したとき。",
+      "phrase": "in season",
+      "scene": "A single silver fish leaping out of autumn waves under a huge harvest moon, red maple leaves floating on the water, a small fishing boat far away."
+    },
+    {
+      "id": "t03",
+      "kind": "食べ方",
+      "line": "No soy sauce on this one. It's already seasoned.",
+      "ja": "これは醤油いらない。もう味がついてる。",
+      "when": "煮切りを塗って出したとき。",
+      "phrase": "no soy sauce",
+      "scene": "A chef's hand with a small brush painting dark glossy sauce onto a piece of nigiri sushi, while a tiny soy sauce dish beside it sits untouched with a little paper charm tied on it as if sealed."
+    },
+    {
+      "id": "t04",
+      "kind": "食べ方",
+      "line": "Just a little. Fish side down.",
+      "ja": "醤油はちょっとだけ。魚のほうをつける。",
+      "when": "しゃりを醤油に沈めそうなとき。",
+      "phrase": "just a little",
+      "scene": "Close view of fingers turning a piece of nigiri sushi upside down so only the fish touches a small pool of soy sauce, a single ripple spreading like a pond, a dragonfly hovering above."
+    },
+    {
+      "id": "t05",
+      "kind": "食べ方",
+      "line": "Eat it in one bite.",
+      "ja": "一口でどうぞ。",
+      "when": "半分かじろうとしているとき。",
+      "phrase": "in one bite",
+      "scene": "A delighted traveler with round cheeks, mouth wide open, about to eat a whole piece of sushi at once, a great wave curling behind him in the same shape as his open mouth."
+    },
+    {
+      "id": "t06",
+      "kind": "食べ方",
+      "line": "You can use your hands.",
+      "ja": "手で食べていいよ。",
+      "when": "箸で苦戦しているとき。",
+      "phrase": "use your hands",
+      "scene": "A pair of chopsticks resting crossed on a ceramic rest, set aside, while a foreign guest happily lifts a piece of sushi with bare fingers; the chef nods in approval behind a wooden counter."
+    },
+    {
+      "id": "t07",
+      "kind": "おもてなし",
+      "line": "Anything you can't eat?",
+      "ja": "食べられないもの、ある？",
+      "when": "最初に聞く一言。",
+      "phrase": "can't eat",
+      "scene": "A sushi chef leaning forward over a wooden counter with one eyebrow raised, kindly asking; in front of him a row of different fish, shellfish, and an octopus all looking nervously at the guest."
+    },
+    {
+      "id": "t08",
+      "kind": "おもてなし",
+      "line": "Leave it to me.",
+      "ja": "おまかせで。",
+      "when": "何を頼むか迷っているとき。",
+      "phrase": "leave it to me",
+      "scene": "A confident sushi chef tying his headband tight, sleeves rolled, standing like a samurai before a duel, a long knife resting on the cutting board, steam and morning light behind him."
+    },
+    {
+      "id": "t09",
+      "kind": "ネタ",
+      "line": "This was swimming this morning.",
+      "ja": "今朝まで、泳いでた。",
+      "when": "新鮮かと聞かれたとき。",
+      "phrase": "this morning",
+      "scene": "Dawn at a fish market by the sea: a fisherman lifting a large live fish from a wooden tub, water splashing in bold curls, the red sun just rising behind boats."
+    },
+    {
+      "id": "t10",
+      "kind": "おもてなし",
+      "line": "Take your time.",
+      "ja": "ごゆっくり。",
+      "when": "急いで食べようとしているとき。",
+      "phrase": "take your time",
+      "scene": "A turtle slowly crossing a wooden bridge while a tea cup steams beside a sleeping cat on a counter, evening lanterns glowing, everything calm and unhurried."
+    },
+    {
+      "id": "t11",
+      "kind": "ネタ",
+      "line": "That's the last one. You got lucky.",
+      "ja": "それ、最後の一貫。運がいいね。",
+      "when": "品切れ寸前の一貫を出したとき。",
+      "phrase": "you got lucky",
+      "scene": "One single piece of sushi alone on a long empty wooden board, glowing softly, with a lucky beckoning cat statue raising its paw beside it and gold coins scattered like petals."
+    },
+    {
+      "id": "t12",
+      "kind": "食べ方",
+      "line": "Careful. That's real wasabi.",
+      "ja": "気をつけて。本わさびだから。",
+      "when": "わさびを山盛りにつけたとき。",
+      "phrase": "careful",
+      "scene": "A small green mound of fresh wasabi on a plate that casts the shadow of a towering erupting volcano, a guest's chopsticks frozen in mid-air above it."
+    },
+    {
+      "id": "t13",
+      "kind": "おもてなし",
+      "line": "It's on the house.",
+      "ja": "これは、サービス。",
+      "when": "一品おまけを出すとき。",
+      "phrase": "on the house",
+      "scene": "A chef's hand sliding a small extra dish across the counter with a wink, the dish resting on the tiled roof of a tiny miniature house, cherry blossoms drifting down."
+    },
+    {
+      "id": "t14",
+      "kind": "断る",
+      "line": "We're full tonight. I'm sorry.",
+      "ja": "今夜は満席で。すみません。",
+      "when": "予約なしの客が来たとき。",
+      "phrase": "we're full",
+      "scene": "A tiny sushi shop at night seen from the street, eight guests packed shoulder to shoulder at the counter visible through the doorway, the chef bowing politely at the entrance curtain to travelers outside in the rain."
+    },
+    {
+      "id": "t15",
+      "kind": "断る",
+      "line": "Cash only, I'm afraid.",
+      "ja": "現金だけなんです。",
+      "when": "カードを出されたとき。",
+      "phrase": "cash only",
+      "scene": "An old wooden money box with brass fittings on a shop counter, coins and folded bills inside, while the chef holds up an apologetic open palm; a paper fan beside him."
+    },
+    {
+      "id": "t16",
+      "kind": "おもてなし",
+      "line": "How was everything?",
+      "ja": "どうでした？",
+      "when": "食べ終わったとき。",
+      "phrase": "how was everything",
+      "scene": "An empty row of clean plates along a counter, a satisfied guest leaning back patting his belly, the chef wiping his knife and glancing over with a hopeful look."
+    },
+    {
+      "id": "t17",
+      "kind": "おもてなし",
+      "line": "Same again?",
+      "ja": "同じの、もう一つ？",
+      "when": "同じネタを気に入った顔をしたとき。",
+      "phrase": "same again",
+      "scene": "Two identical pieces of sushi side by side like twins, one already on the guest's plate and one being set down by the chef's hand, mirrored waves in the background."
+    },
+    {
+      "id": "t18",
+      "kind": "ネタ",
+      "line": "The eel takes a few minutes. It's worth the wait.",
+      "ja": "穴子は少し時間がかかる。待つ価値、あるよ。",
+      "when": "穴子を炙っているとき。",
+      "phrase": "worth the wait",
+      "scene": "A chef fanning a small charcoal grill where a long piece of eel sizzles, smoke rising into the shape of a dragon, a guest watching patiently with chin on hand."
+    },
+    {
+      "id": "t19",
+      "kind": "冗談",
+      "line": "Forty years. Still learning.",
+      "ja": "40年やってる。まだ修業中。",
+      "when": "何年やってるのかと聞かれたとき。",
+      "phrase": "still learning",
+      "scene": "An old sushi chef and, behind him like a ghostly row, forty younger versions of himself all bending over the same cutting board, the oldest one still squinting carefully at a single grain of rice."
+    },
+    {
+      "id": "t20",
+      "kind": "冗談",
+      "line": "My wife says I talk too much. So. Tuna.",
+      "ja": "かみさんに、しゃべりすぎって言われる。で、マグロ。",
+      "when": "説明が長くなったとき。",
+      "phrase": "talk too much",
+      "scene": "A sushi chef in mid-speech with one finger raised, while his wife in a kimono stands in the doorway behind him with arms crossed; he quietly slides a piece of red tuna forward as a peace offering."
+    }
   ],
-  "hero": { "scene": "Wide view of a tiny eight-seat sushi counter at night, a gray-haired chef in a white coat and headband standing proudly behind it with arms folded, a framed great-wave print on the wall, warm lantern light, foreign travelers seated with their backs to the viewer.", "size": "1536x1024" },
+  "hero": {
+    "scene": "Wide view of a tiny eight-seat sushi counter at night seen from the street, a gray-haired chef in a white coat and headband standing proudly behind it with arms folded and a small smile, a framed great-wave print on the wall, warm lantern light. Eight present-day travelers sit with their backs to the viewer in ordinary modern clothes: plain jackets, sweaters, a backpack on the floor, a camera on the counter. No national costumes, no hats.",
+    "size": "1536x1024"
+  },
   "guests": [
-    { "id": "g01", "voice": "coral", "who": "a cheerful American tourist woman", "says": "I don't know what to order. What should I get?", "ja": "何を頼めばいいかわからなくて。おすすめは？", "answer": "t08" },
-    { "id": "g02", "voice": "verse", "who": "a curious young British man", "says": "Is it okay if I just pick it up with my fingers?", "ja": "指でつまんで食べてもいい？", "answer": "t06" },
-    { "id": "g03", "voice": "nova", "who": "an excited Australian woman", "says": "Oh wow. What is this? It's so soft.", "ja": "うわ、これ何？すごくやわらかい。", "answer": "t01" },
-    { "id": "g04", "voice": "ash", "who": "a skeptical middle-aged American man", "says": "Is this fish really fresh?", "ja": "この魚、ほんとに新鮮？", "answer": "t09" },
-    { "id": "g05", "voice": "ballad", "who": "a polite Canadian man", "says": "Do you take credit cards?", "ja": "クレジットカードは使えますか？", "answer": "t15" },
-    { "id": "g06", "voice": "shimmer", "who": "a tired traveler at the door", "says": "Hi. Do you have room for four people?", "ja": "こんばんは。4人、入れますか？", "answer": "t14" },
-    { "id": "g07", "voice": "coral", "who": "a nervous American woman holding the soy sauce", "says": "Should I put soy sauce on this one, too?", "ja": "これにも醤油、つけたほうがいい？", "answer": "t03" },
-    { "id": "g08", "voice": "verse", "who": "an apologetic young man looking at his watch", "says": "Sorry, we're taking forever. Are you closing soon?", "ja": "すみません、長居しちゃって。もう閉店ですか？", "answer": "t10" },
-    { "id": "g09", "voice": "ash", "who": "an impressed older American man", "says": "How long have you been doing this?", "ja": "この仕事、どのくらいやってるんですか？", "answer": "t19" },
-    { "id": "g10", "voice": "nova", "who": "a hungry woman pointing at the grill", "says": "Is the eel almost ready? It smells amazing.", "ja": "穴子、もうすぐ？すごくいい匂い。", "answer": "t18" },
-    { "id": "g11", "voice": "ballad", "who": "a surprised man looking at an extra dish", "says": "Oh, I didn't order this one.", "ja": "あれ、これは頼んでないですよ。", "answer": "t13" },
-    { "id": "g12", "voice": "shimmer", "who": "a happy woman finishing a piece of sushi", "says": "That was incredible. Could I have that one more time?", "ja": "今の、最高だった。もう一回もらえます？", "answer": "t17" }
+    {
+      "id": "g01",
+      "voice": "coral",
+      "who": "a cheerful American tourist woman",
+      "says": "I don't know what to order. What should I get?",
+      "ja": "何を頼めばいいかわからなくて。おすすめは？",
+      "answer": "t08"
+    },
+    {
+      "id": "g02",
+      "voice": "verse",
+      "who": "a curious young British man",
+      "says": "Is it okay if I just pick it up with my fingers?",
+      "ja": "指でつまんで食べてもいい？",
+      "answer": "t06"
+    },
+    {
+      "id": "g03",
+      "voice": "nova",
+      "who": "an excited Australian woman",
+      "says": "Oh wow. What is this? It's so soft.",
+      "ja": "うわ、これ何？すごくやわらかい。",
+      "answer": "t01"
+    },
+    {
+      "id": "g04",
+      "voice": "ash",
+      "who": "a skeptical middle-aged American man",
+      "says": "Is this fish really fresh?",
+      "ja": "この魚、ほんとに新鮮？",
+      "answer": "t09"
+    },
+    {
+      "id": "g05",
+      "voice": "ballad",
+      "who": "a polite Canadian man",
+      "says": "Do you take credit cards?",
+      "ja": "クレジットカードは使えますか？",
+      "answer": "t15"
+    },
+    {
+      "id": "g06",
+      "voice": "shimmer",
+      "who": "a tired traveler at the door",
+      "says": "Hi. Do you have room for four people?",
+      "ja": "こんばんは。4人、入れますか？",
+      "answer": "t14"
+    },
+    {
+      "id": "g07",
+      "voice": "coral",
+      "who": "a nervous American woman holding the soy sauce",
+      "says": "Should I put soy sauce on this one, too?",
+      "ja": "これにも醤油、つけたほうがいい？",
+      "answer": "t03"
+    },
+    {
+      "id": "g08",
+      "voice": "verse",
+      "who": "an apologetic young man looking at his watch",
+      "says": "Sorry, we're taking forever. Are you closing soon?",
+      "ja": "すみません、長居しちゃって。もう閉店ですか？",
+      "answer": "t10"
+    },
+    {
+      "id": "g09",
+      "voice": "ash",
+      "who": "an impressed older American man",
+      "says": "How long have you been doing this?",
+      "ja": "この仕事、どのくらいやってるんですか？",
+      "answer": "t19"
+    },
+    {
+      "id": "g10",
+      "voice": "nova",
+      "who": "a hungry woman pointing at the grill",
+      "says": "Is the eel almost ready? It smells amazing.",
+      "ja": "穴子、もうすぐ？すごくいい匂い。",
+      "answer": "t18"
+    },
+    {
+      "id": "g11",
+      "voice": "ballad",
+      "who": "a surprised man looking at an extra dish",
+      "says": "Oh, I didn't order this one.",
+      "ja": "あれ、これは頼んでないですよ。",
+      "answer": "t13"
+    },
+    {
+      "id": "g12",
+      "voice": "shimmer",
+      "who": "a happy woman finishing a piece of sushi",
+      "says": "That was incredible. Could I have that one more time?",
+      "ja": "今の、最高だった。もう一回もらえます？",
+      "answer": "t17"
+    }
   ]
 }
