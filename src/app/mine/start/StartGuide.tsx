@@ -115,7 +115,7 @@ export default function StartGuide() {
         <div style={{ minHeight: '100vh', background: C.paper, color: C.ink, fontFamily: JA, backgroundImage: 'radial-gradient(circle at 50% 100%, transparent 62%, rgba(31,58,95,.07) 63%, transparent 66%)', backgroundSize: '44px 22px' }}>
             <header style={{ maxWidth: 680, margin: '0 auto', padding: '44px 20px 8px' }}>
                 <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>HOW IT WORKS</div>
-                <h1 style={{ margin: '8px 0 14px', fontSize: 'clamp(23px, 6.5vw, 44px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の英語アプリが<br />できるまで</h1>
+                <h1 style={{ margin: '8px 0 14px', fontSize: 'clamp(17px, 6.5vw, 44px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の英語アプリが<br />できるまで</h1>
                 <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
                     上から順に、6歩。あなたがやるのは、見る、一言書く、AI としゃべる、送る。むずかしい所は無い。迷いそうな所は、全部ここに書いた。
                 </p>
