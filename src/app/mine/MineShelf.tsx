@@ -52,7 +52,7 @@ export default function MineShelf() {
                 <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>MADE FOR ONE</div>
                 <h1 style={{ margin: '10px 0 12px', fontSize: 'clamp(18px, 7.6vw, 48px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の<br />英語アプリ、作ります</h1>
                 <p style={{ margin: '0 auto', maxWidth: 560, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
-                    レベルは関係ない。上の人は上の人のを、はじめての人ははじめての人のを、1人ずつ別々に作る。
+                    レベルは問わない。得意な人にも、はじめての人にも、その人に合わせて1人ずつ作る。
                 </p>
                 <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                     {WHO.map((w, i) => (
