@@ -17,8 +17,8 @@ const JA = 'var(--font-mine-ja), "Yu Mincho", "Hiragino Mincho ProN", serif';
 const EN = 'var(--font-mine-en), Georgia, "Times New Roman", serif';
 const KEY = 'mine:start:v1';
 
-/** 送り先。決まったらここに書く(null の間は「手を挙げた人に伝える」と出る)。 */
-const SEND_TO: { label: string; href: string } | null = null;
+/** 送り先は note のメッセージ(クリエイターへのお問い合わせ)。 */
+const SEND_TO = { label: 'note のメッセージを開く', href: 'https://note.com/tonio_english/message' };
 
 const AIS: { name: string; href: string; how: string }[] = [
     { name: 'ChatGPT', href: 'https://chatgpt.com/', how: '開いたら、下の入力らんに貼る。' },
@@ -27,32 +27,93 @@ const AIS: { name: string; href: string; how: string }[] = [
 ];
 
 const SAMPLE_TALK: { who: 'AI' | 'you'; text: string }[] = [
-    { who: 'AI', text: 'まず、英語が出てこなくて困ったのは、いちばん最近だと、どんなときでしたか。' },
-    { who: 'you', text: '先週、駅で道を聞かれて、何も言えなかった。' },
-    { who: 'AI', text: 'そのとき、何を言いたかったですか。日本語で大丈夫です。' },
-    { who: 'you', text: '反対のホームですよ、って。' },
+    { who: 'AI', text: 'まず、英語でいちばんやりたいことは、次のどれが近いですか。話す、聞き取る、読む、書く、試験、映画やドラマや歌をそのまま楽しむ、仕事で使う、まだ決まっていない。' },
+    { who: 'you', text: '聞き取る、かな。海外ドラマが好きで。' },
+    { who: 'AI', text: '最近、英語ができたらなと思ったのは、どんなときでしたか。' },
+    { who: 'you', text: '字幕を消したら、何も分からなかったとき。' },
 ];
 
 const ASKED = [
-    '英語で困った場面(いつ、どこで、だれに)',
-    '30日後に、どうなっていたいか',
-    'これまでの英語と、続かなかったやり方',
+    '英語で、何がしたいか(話す、聞く、読む、書く、試験、作品を楽しむ、仕事、まだ決まっていない)',
+    '30日後と1年後に、どうなっていたいか',
+    'ふだんの毎日と、いま夢中なこと',
+    'これまでの英語。合ったもの、合わなかったもの',
     '1日のどこに、何分のすきまがあるか',
-    '好きな絵、映画、音楽、ゲーム',
-    '英語を話す自分は、どんな人でいたいか',
-    '言えなくてくやしかった一言(日本語のまま)',
+    '好きな絵、映画、音楽、ゲーム、遊び方',
+    'どんな英語がいいか、どんな声がいいか',
+    'アプリに入れたいもの(日本語のまま)',
 ];
+
+const WAYS: { n: string; title: string; text: string }[] = [
+    { n: '1', title: '打つ', text: '文字で答える。電車の中でもできる。' },
+    { n: '2', title: 'マイクで、文字にする', text: 'マイクの印を押して、しゃべる。しゃべった言葉が文字になって入る。打たなくていい。' },
+    { n: '3', title: '声で、そのまま会話する', text: '青い丸を押すと、電話みたいに話せる。AI も声で聞いてくる。家事をしながらでも、歩きながらでもできる。' },
+];
+
+/** AI の画面の下にある、打つらんの絵(ChatGPT のパソコンの画面をまねて描いたもの)。 */
+function InputBarPicture({ focus }: { focus: 1 | 2 | 3 | 0 }) {
+    const ring = (n: number) => focus === n || focus === 0 ? `0 0 0 3px ${C.red}` : 'none';
+    const tag = (n: number) => (
+        <span style={{ position: 'absolute', top: -24, left: '50%', transform: 'translateX(-50%)', width: 20, height: 20, borderRadius: '50%', background: C.red, color: C.white, fontFamily: EN, fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
+    );
+    return (
+        <div style={{ marginTop: 14 }}>
+            <div aria-hidden style={{ background: '#F4F4F2', border: `1px solid ${C.line}`, borderRadius: 14, padding: '34px 12px 14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#FFFFFF', border: '1px solid #D9D9D9', borderRadius: 999, padding: '7px 8px 7px 14px', boxShadow: '0 2px 8px rgba(0,0,0,.06)' }}>
+                    <span style={{ fontSize: 20, color: '#444', lineHeight: 1 }}>+</span>
+                    <span style={{ position: 'relative', flex: 1, minWidth: 0, padding: '5px 8px', borderRadius: 8, color: '#9A9A9A', fontFamily: 'system-ui, sans-serif', fontSize: 14, whiteSpace: 'nowrap', overflow: 'visible', boxShadow: ring(1) }}>
+                        {tag(1)}ここに打つ、ここに貼る
+                    </span>
+                    <span style={{ position: 'relative', flex: '0 0 auto', width: 34, height: 34, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: ring(2) }}>
+                        {tag(2)}
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                    </span>
+                    <span style={{ position: 'relative', flex: '0 0 auto', width: 36, height: 36, borderRadius: '50%', background: '#2F6BD8', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: ring(3) }}>
+                        {tag(3)}
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 10v4" /></svg>
+                    </span>
+                </div>
+            </div>
+            <div style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.7, color: C.faint }}>ChatGPT の画面の、いちばん下。まねて描いた絵なので、色や形は少し違うことがある。ほかの AI にも、同じあたりにマイクの印がある。</div>
+        </div>
+    );
+}
+
+/** AI の答えのすぐ下に並ぶ小さい印の絵。いちばん左がコピー。 */
+function CopyIconPicture() {
+    const ic = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: '#555', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+    return (
+        <div style={{ marginTop: 14 }}>
+            <div aria-hidden style={{ background: '#F4F4F2', border: `1px solid ${C.line}`, borderRadius: 14, padding: '14px 14px 12px' }}>
+                <div style={{ fontFamily: 'system-ui, sans-serif', fontSize: 13.5, lineHeight: 1.7, color: '#333' }}># 聞き取りシート<br />## 1. 英語で、何がしたいか<br /><span style={{ color: '#999' }}>(ここにまとめが続く)</span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
+                    <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 0 3px ${C.red}`, background: '#fff' }}>
+                        <svg {...ic}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
+                    </span>
+                    <svg {...ic}><path d="M4 10v4h3l4 4V6L7 10H4zM16 9a4 4 0 0 1 0 6" /></svg>
+                    <svg {...ic}><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5" /></svg>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: C.red, letterSpacing: '0.06em', fontFamily: JA }}>← いちばん左が、コピー</span>
+                </div>
+            </div>
+            <div style={{ marginTop: 6, fontSize: 12.5, lineHeight: 1.7, color: C.faint }}>AI の答えのすぐ下に、小さい印が並んでいる。四角が2枚重なった印を押すと、答えがまるごとコピーされる。</div>
+        </div>
+    );
+}
 
 const FAQ: { q: string; a: string }[] = [
     { q: 'AI を使ったことがない', a: '大丈夫。3歩目のボタンで開いて、4歩目の文を貼って、送る。あとは向こうが1つずつ聞いてくる。登録が要る AI もあるけど、どれも無料の分で足りる。' },
     { q: '英語がまったくできない', a: '聞き取りは全部、日本語。英語は1文字も打たなくていい。' },
-    { q: '打つのが面倒', a: 'スマホの AI には、マイクのボタンがある。押して、しゃべればいい。' },
+    { q: '英語を話す予定は無い', a: 'それでいい。聞き取りたい、読みたい、試験に受かりたい、映画や歌をそのまま楽しみたい、まだ決まっていない。どれでも作る。最初の質問で、近いものを選ぶだけ。' },
+    { q: '打つのが面倒', a: '打たなくていい。マイクの印を押してしゃべれば文字になる。青い丸を押せば、電話みたいに声だけで話せる。5歩目に絵で書いてある。' },
+    { q: '声で話したら、記録は残るか', a: '残る。声の会話を終えると、話したことが同じ画面に文字で並ぶ。そのあと「シートを出して」と打てば、まとめが出る。' },
+    { q: '画面を閉じてしまった', a: '消えていない。AI を開き直すと、左(スマホは左上の三本線)に、これまでの会話が並んでいる。いちばん上を押せば、続きから話せる。' },
     { q: '30分も続けて取れない', a: '途中で「続きはあとで」と打てば、そこまでのシートが出る。あとで同じ画面に戻って「続きを」と打てば、続きから聞いてくる。' },
     { q: '答えにくいことを聞かれたら', a: '「わからない」「言いたくない」でいい。そのまま次へ進む。本名、住所、勤め先の名前は聞かれない。' },
-    { q: 'お金はかかるか', a: 'かからない。5人ぶんは、俺が自分で作って渡す。' },
-    { q: '送った記録は、どう使われるか', a: 'あなたのアプリを作るためだけに使う。外には出さない。30日の結果を書くときも、名前は出さない。' },
+    { q: 'お金はかかるか', a: 'かからない。あとから何かを売ることもしない。お試しなので、俺のほうも何も保証しない。お互い、気楽に。' },
+    { q: '顔を出したり、通話したりするか', a: 'しない。顔も声も出さなくていい。俺と直接話すこともない。やりとりは、note のメッセージだけ。' },
+    { q: '送った記録は、どう使われるか', a: 'あなたのアプリを作るためだけに使う。外には出さない。note に何か書くときも、名前は出さない。' },
     { q: 'アプリはどこで使うか', a: '送られてきた住所を開くだけ。入れる物も、登録も無い。スマホでもパソコンでも開く。' },
-    { q: '途中でやめたくなったら', a: 'やめていい。やめた、と一言だけ教えてほしい。' },
+    { q: '途中でやめたくなったら', a: 'やめていい。連絡も要らない。' },
 ];
 
 export default function StartGuide() {
@@ -119,6 +180,15 @@ export default function StartGuide() {
                 <p style={{ margin: 0, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
                     上から順に、6歩。あなたがやるのは、見る、一言書く、AI としゃべる、送る。むずかしい所は無い。迷いそうな所は、全部ここに書いた。
                 </p>
+                <div style={{ marginTop: 18, padding: '14px 16px', background: C.white, border: "1px solid #DDD2BC", borderRadius: 14 }}>
+                    <div style={{ fontSize: 13, color: C.red, fontWeight: 800, letterSpacing: '0.14em', marginBottom: 6 }}>気楽にどうぞ</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {['無料', '顔出しなし', '通話なし', '勧誘なし', '期限なし', 'いつやめてもいい'].map(t => (
+                            <span key={t} style={{ padding: '4px 12px', borderRadius: 999, background: C.paper, border: "1px solid #DDD2BC", fontSize: 14, fontWeight: 700 }}>{t}</span>
+                        ))}
+                    </div>
+                    <div style={{ marginTop: 8, fontSize: 14, lineHeight: 1.9, color: C.sub }}>お試しで作っているものなので、俺のほうも何も保証しない。やりとりは note のメッセージだけ。合わなかったら、黙ってやめていい。</div>
+                </div>
                 <nav aria-label="6歩の一覧" style={{ marginTop: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     {[['見本を触る', '3分'], ['手を挙げる', '1分'], ['AI を開く', '1分'], ['文を貼る', '1分'], ['しゃべる', '30分'], ['送る', '1分']].map(([t, m], i) => (
                         <a key={t} href={`#step-${i + 1}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: C.white, border: `1px solid ${done.includes(i + 1) ? C.gold : C.line}`, borderRadius: 12, textDecoration: 'none', color: C.ink }}>
@@ -135,20 +205,23 @@ export default function StartGuide() {
                     何ができあがるのかを、先に見てほしい。架空の寿司屋の大将のために作ったアプリを置いてある。カードを押すと声が出る。ゲームもできる。
                     <div style={{ marginTop: 14 }}><Link href="/mine/taisho" style={btn(true)}>大将のアプリを開く</Link></div>
                     <Note>下に並んだ「聞き取り」を押すと、大将が AI と話した記録が読める。あなたが5歩目でやるのは、あれと同じこと。</Note>
+                    <Note>大将のは、この募集のために作った見本。俺が11か月、毎日使ってきた本物のほうは <a href="/english/home" style={{ color: C.red, fontWeight: 800 }}>ここに並べてある</a>。カレンダー、英会話の直し、映画の声。画面は200以上ある。</Note>
                 </Step>
                 <Arrow />
 
                 <Step n={2} title="手を挙げる" time="1分">
                     募集している note の記事に、コメントを書く。書くのは2つだけ。
-                    <ul style={{ margin: '8px 0 0', paddingLeft: 22 }}>
+                    <ul style={{ listStyleType: 'disc', margin: '8px 0 0', paddingLeft: 22 }}>
                         <li>作ってほしい、の一言</li>
                         <li>いま英語で何に困っているか、一言</li>
                     </ul>
                     <div style={{ marginTop: 12, padding: '12px 14px', background: C.paper, border: `1px solid ${C.line}`, borderRadius: 12, fontSize: 15, lineHeight: 1.9 }}>
                         <div style={{ fontSize: 12, color: C.faint, letterSpacing: '0.12em', marginBottom: 2 }}>書き方の例</div>
-                        作ってほしいです。駅で道を聞かれると、毎回固まります。
+                        作ってほしいです。駅で道を聞かれると、毎回固まります。<br />
+                        作ってほしいです。海外ドラマを、字幕なしで見たいです。<br />
+                        作ってほしいです。何から始めればいいか、分かりません。
                     </div>
-                    <Note>うまく書かなくていい。長く書かなくていい。くわしい話は、5歩目で AI が聞く。俺から返事が来たら、3歩目へ。</Note>
+                    <Note>うまく書かなくていい。長く書かなくていい。くわしい話は、5歩目で AI が聞く。俺がコメントに返事をしたら、3歩目へ。そのあとのやりとりは、note のメッセージでやる。</Note>
                 </Step>
                 <Arrow />
 
@@ -162,6 +235,7 @@ export default function StartGuide() {
                             </a>
                         ))}
                     </div>
+                    <Note>迷ったら ChatGPT。この先の絵は、ChatGPT の画面で描いてある。声で話したい人も、ChatGPT なら青い丸を押すだけ。</Note>
                     <Note>はじめての人は、メールアドレスなどで登録する画面が出る。済ませると、文字を打つらんが1つだけある画面になる。そこまで行けば、この歩は終わり。</Note>
                 </Step>
                 <Arrow />
@@ -181,6 +255,13 @@ export default function StartGuide() {
                     {open && (
                         <pre style={{ margin: '10px 0 0', padding: '14px 14px', maxHeight: 360, overflow: 'auto', background: C.paper, border: `1px solid ${C.line}`, borderRadius: 12, fontFamily: JA, fontSize: 13.5, lineHeight: 1.85, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{HEARING_BRIEF}</pre>
                     )}
+                    <InputBarPicture focus={1} />
+                    <ul style={{ listStyleType: 'disc', margin: '10px 0 0', paddingLeft: 22, fontSize: 15.5 }}>
+                        <li>貼る場所は、絵の 1 の所。画面のいちばん下にある。</li>
+                        <li>貼ると、右はしの丸が矢印に変わる。それを押すと送られる。パソコンは Enter でもいい。</li>
+                        <li>送ると、長い文が色のついた箱に入って、短くたたまれる。それで合っている。</li>
+                        <li>数秒で、AI が最初の質問を返してくる。</li>
+                    </ul>
                     <Note>長い文だけど、読まなくていい。AI への頼みごとが書いてあるだけ。あなたが書き足すものは無い。</Note>
                 </Step>
                 <Arrow />
@@ -195,8 +276,25 @@ export default function StartGuide() {
                             </div>
                         ))}
                     </div>
+                    <div style={{ marginTop: 20, fontSize: 14, color: C.sub, letterSpacing: '0.08em', fontWeight: 700 }}>答え方は3つ。好きなのでいい</div>
+                    <InputBarPicture focus={0} />
+                    <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                        {WAYS.map(w => (
+                            <div key={w.n} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 12px', background: w.n === '3' ? '#EEF3FB' : C.paper, border: `1px solid ${w.n === '3' ? '#BFD0EC' : C.line}`, borderRadius: 12 }}>
+                                <span style={{ flex: '0 0 auto', width: 22, height: 22, marginTop: 4, borderRadius: '50%', background: C.red, color: C.white, fontFamily: EN, fontSize: 14, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{w.n}</span>
+                                <div>
+                                    <div style={{ fontSize: 16, fontWeight: 800 }}>{w.title}{w.n === '3' && <span style={{ marginLeft: 8, whiteSpace: 'nowrap', fontSize: 12, color: '#2F6BD8', letterSpacing: '0.08em' }}>いちばん楽</span>}</div>
+                                    <div style={{ fontSize: 14.5, lineHeight: 1.8, color: C.sub }}>{w.text}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <Note>
+                        声で会話するときは、終わったら × か「終了」を押す。話したことは、同じ画面に文字で残る。<br />
+                        声の会話は、無料だと1日に使える時間が決まっている。切れたら、マイクか、打つほうに変えれば続けられる。
+                    </Note>
                     <div style={{ marginTop: 16, fontSize: 14, color: C.sub, letterSpacing: '0.08em', fontWeight: 700 }}>聞かれること</div>
-                    <ol style={{ margin: '4px 0 0', paddingLeft: 24, fontSize: 15.5 }}>
+                    <ol style={{ listStyleType: 'decimal', margin: '4px 0 0', paddingLeft: 24, fontSize: 15.5 }}>
                         {ASKED.map(a => <li key={a}>{a}</li>)}
                     </ol>
                     <Note>
@@ -208,15 +306,17 @@ export default function StartGuide() {
 
                 <Step n={6} title="出てきたシートを、送る" time="1分">
                     最後に AI が「聞き取りシート」という見出しのまとめを出す。それをまるごとコピーして、俺に送る。
-                    <ul style={{ margin: '8px 0 0', paddingLeft: 22 }}>
-                        <li>スマホ: シートの文を長押し → コピー</li>
-                        <li>パソコン: シートの下にあるコピーの印を押す</li>
+                    <CopyIconPicture />
+                    <ul style={{ listStyleType: 'disc', margin: '10px 0 0', paddingLeft: 22, fontSize: 15.5 }}>
+                        <li>印が見つからないときは、シートの文を長押しして「コピー」を選ぶ。</li>
+                        <li>シートが出てこないときは「シートを出して」と打つ。</li>
+                        <li>声で話していた人は、声の会話を終えてから「シートを出して」と打つ。</li>
                     </ul>
                     <div style={{ marginTop: 12, padding: '12px 14px', background: C.paper, border: `1px solid ${C.line}`, borderRadius: 12, fontSize: 15, lineHeight: 1.9 }}>
                         <div style={{ fontSize: 12, color: C.faint, letterSpacing: '0.12em', marginBottom: 2 }}>送り先</div>
-                        {SEND_TO
-                            ? <a href={SEND_TO.href} target="_blank" rel="noopener noreferrer" style={{ color: C.red, fontWeight: 800 }}>{SEND_TO.label}</a>
-                            : '2歩目で手を挙げてくれた人に、俺から返事で伝える。'}
+                        note のメッセージで送る。下のボタンを押すと、俺あてのメッセージの画面が開く。そこに貼り付けて、送信。
+                        <div style={{ marginTop: 10 }}><a href={SEND_TO.href} target="_blank" rel="noopener noreferrer" style={btn(true)}>{SEND_TO.label}</a></div>
+                        <div style={{ marginTop: 8, fontSize: 13.5, color: C.sub, lineHeight: 1.8 }}>note に入っていない人は、先に note の登録(無料)が要る。俺の note のページのいちばん下にある「クリエイターへのお問い合わせ」からも、同じ画面に行ける。</div>
                     </div>
                     <Note>直さなくていい。AI が出したままで送ってほしい。書き足したいことがあれば、下に1行足すだけでいい。</Note>
                 </Step>
@@ -228,8 +328,8 @@ export default function StartGuide() {
                         {[
                             ['俺が作る', 'シートを読んで、カードの中身、絵、声、ゲームの形を決めて、作る。あなたは待つだけ。'],
                             ['アプリが届く', 'できたら、アプリの住所を送る。押せば開く。入れる物も、登録も無い。'],
-                            ['30日、使う', '毎日でなくていい。すきまに開いて、押して、聞いて、まねる。'],
-                            ['一言、教える', '30日たったら、よかった所とだめだった所を、そのまま教えてほしい。だめだった所のほうが欲しい。'],
+                            ['好きに使う', '毎日でなくていい。気が向いたときに開く。合わなかったら、そのまま閉じていい。'],
+                            ['気が向いたら、一言', 'ここが良い、ここが変、これが欲しい。思ったときに、note のメッセージで一言くれたら嬉しい。その都度、直す。期限は無い。'],
                         ].map(([t, d], i) => (
                             <div key={t} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', background: C.white, border: `1px solid ${C.line}`, borderRadius: 14, padding: '14px 16px' }}>
                                 <span style={{ flex: '0 0 auto', fontFamily: EN, fontSize: 22, fontWeight: 700, color: C.gold, lineHeight: 1.3 }}>{i + 7}</span>
