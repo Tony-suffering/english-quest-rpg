@@ -101,6 +101,7 @@ function CopyIconPicture() {
 }
 
 const FAQ: { q: string; a: string }[] = [
+    { q: '自分のレベルで頼んでいいのか', a: 'いい。ネイティブと同じ所まで行きたい人、英検1級や TOEIC 満点の先へ行きたい人、中学生、小学生、大人になってからやり直す人。どのレベルでも、その人のを作る。上すぎる、下すぎる、は無い。' },
     { q: 'AI を使ったことがない', a: '大丈夫。3歩目のボタンで開いて、4歩目の文を貼って、送る。あとは向こうが1つずつ聞いてくる。登録が要る AI もあるけど、どれも無料の分で足りる。' },
     { q: '英語がまったくできない', a: '聞き取りは全部、日本語。英語は1文字も打たなくていい。' },
     { q: '英語を話す予定は無い', a: 'それでいい。聞き取りたい、読みたい、試験に受かりたい、映画や歌をそのまま楽しみたい、まだ決まっていない。どれでも作る。最初の質問で、近いものを選ぶだけ。' },
@@ -183,7 +184,7 @@ export default function StartGuide() {
                 <div style={{ marginTop: 18, padding: '14px 16px', background: C.white, border: "1px solid #DDD2BC", borderRadius: 14 }}>
                     <div style={{ fontSize: 13, color: C.red, fontWeight: 800, letterSpacing: '0.14em', marginBottom: 6 }}>気楽にどうぞ</div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {['無料', '顔出しなし', '通話なし', '勧誘なし', '期限なし', 'いつやめてもいい'].map(t => (
+                        {['どのレベルでも', '無料', '顔出しなし', '通話なし', '勧誘なし', '期限なし', 'いつやめてもいい'].map(t => (
                             <span key={t} style={{ padding: '4px 12px', borderRadius: 999, background: C.paper, border: "1px solid #DDD2BC", fontSize: 14, fontWeight: 700 }}>{t}</span>
                         ))}
                     </div>
@@ -204,6 +205,7 @@ export default function StartGuide() {
                 <Step n={1} title="見本を触る" time="3分">
                     何ができあがるのかを、先に見てほしい。架空の寿司屋の大将のために作ったアプリを置いてある。カードを押すと声が出る。ゲームもできる。
                     <div style={{ marginTop: 14 }}><Link href="/mine/taisho" style={btn(true)}>大将のアプリを開く</Link></div>
+                    <div style={{ marginTop: 10 }}><a href="/mine" style={{ color: C.red, fontSize: 15, fontWeight: 800 }}>ほかの見本も見る(子ども向けのかるた、ゲーム)</a></div>
                     <Note>下に並んだ「聞き取り」を押すと、大将が AI と話した記録が読める。あなたが5歩目でやるのは、あれと同じこと。</Note>
                     <Note>大将のは、この募集のために作った見本。俺が11か月、毎日使ってきた本物のほうは <a href="/english/home" style={{ color: C.red, fontWeight: 800 }}>ここに並べてある</a>。カレンダー、英会話の直し、映画の声。画面は200以上ある。</Note>
                 </Step>
