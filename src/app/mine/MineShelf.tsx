@@ -50,7 +50,7 @@ export default function MineShelf() {
 
             <header style={{ maxWidth: 760, margin: '0 auto', padding: '46px 20px 6px', textAlign: 'center' }}>
                 <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>MADE FOR ONE</div>
-                <h1 style={{ margin: '10px 0 12px', fontSize: 'clamp(24px, 8vw, 48px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の<br />英語アプリ、作ります</h1>
+                <h1 style={{ margin: '10px 0 12px', fontSize: 'clamp(18px, 7.6vw, 48px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の<br />英語アプリ、作ります</h1>
                 <p style={{ margin: '0 auto', maxWidth: 560, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
                     レベルは関係ない。上の人は上の人のを、はじめての人ははじめての人のを、1人ずつ別々に作る。
                 </p>
