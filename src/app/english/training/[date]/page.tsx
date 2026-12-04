@@ -587,7 +587,7 @@ export default function PhraseDatePage() {
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             }}>
                 <button
-                    onClick={() => { window.speechSynthesis.cancel(); stopProgress(); window.location.href = '/english/training'; }}
+                    onClick={() => { window.speechSynthesis.cancel(); stopProgress(); window.location.href = document.referrer.includes('/english/cards') ? '/english/cards' : '/english/training'; }}
                     style={{ background: 'none', border: 'none', color: '#A8A29E', cursor: 'pointer', fontSize: '13px' }}
                 >
                     Back
