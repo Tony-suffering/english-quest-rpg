@@ -114,6 +114,7 @@ export default function MineApp({ data }: { data: MineData }) {
             {data.sample && (
                 <div style={{ background: C.indigo, color: '#F3EBD6', fontSize: 11.5, letterSpacing: '0.08em', textAlign: 'center', padding: '7px 12px', lineHeight: 1.6 }}>
                     これは見本です。{data.name}は実在しません。聞き取りの記録から、1人のために組んだアプリの形を見せています。
+                    <a href="/mine/start" style={{ display: 'inline-block', marginLeft: 8, color: '#F3E3B0', fontWeight: 800, textDecoration: 'underline', whiteSpace: 'nowrap' }}>自分のを作ってもらう手順</a>
                 </div>
             )}
 
@@ -522,6 +523,13 @@ function Hearing({ data }: { data: MineData }) {
                     </div>
                 ))}
             </div>
+            {data.sample && (
+                <a href="/mine/start" style={{ display: 'block', marginTop: 26, padding: '18px 18px', background: C.indigo, color: C.white, borderRadius: 14, textDecoration: 'none', boxShadow: '0 10px 24px rgba(31,58,95,.28)' }}>
+                    <span style={{ display: 'block', fontFamily: EN, fontSize: 12.5, letterSpacing: '0.36em', color: '#F3E3B0', fontWeight: 700 }}>YOUR TURN</span>
+                    <span style={{ display: 'block', fontSize: 19, fontWeight: 800, letterSpacing: '0.05em', marginTop: 4 }}>同じことを、あなたの話でやる</span>
+                    <span style={{ display: 'block', fontSize: 14, lineHeight: 1.8, marginTop: 4, opacity: 0.9 }}>自分の AI と30分話して、送るだけ。手順は6歩。全部書いてある。</span>
+                </a>
+            )}
         </div>
     );
 }
