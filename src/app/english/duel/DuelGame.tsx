@@ -25,7 +25,7 @@ import { Town, type TownSpot, type TownRooms } from './DuelTown';
 import { TownPanel, type PanelKind } from './DuelTownRooms';
 import { AnthemVideo, ANTHEM_VIDEO, ANTHEM_POSTER } from './DuelAnthem';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
-import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, frayGraduate, Leap, shareCard, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
+import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, frayGraduate, Leap, shareCard, bandLabel, bandText, bandWords, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
     ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec, SPELL_NAME, spellText,
@@ -717,7 +717,7 @@ const POS_LABEL: Record<string, [string, string]> = { flame: ['動詞', 'VERB'],
 /** カード右上の札。単語カードは品詞、ふつうのカードは属性 */
 const elementLabel = (c: CardSpec) => c.word ? (POS_LABEL[c.element] || ['', ''])[LANG === 'ja' ? 0 : 1] : LANG === 'ja' ? ELEMENT_JA[c.element] : ELEMENT_NAMES[c.element];
 /** その隣の札。単語カードは TOEIC の点数帯、ふつうのカードはランク */
-const rankLabel = (c: CardSpec) => c.word ? (DEEP ? `DEPTH ${((c.band || 500) - 400) / 100}` : `TOEIC ${c.band || 500}`) : RANK_NAMES[c.rank];
+const rankLabel = (c: CardSpec) => c.word ? (DEEP ? `DEPTH ${((c.band || 500) - 400) / 100}` : `${bandText(c.band || 500)}`) : RANK_NAMES[c.rank];
 const BT = {
     ja: {
         you: 'あなた', rival: '相手', energy: 'エナジー', deck: '山札', hand: '手札', turn: 'ターン', win: '勝', lose: '敗',
@@ -919,7 +919,9 @@ const FRAME: Slot[] = [
 /** 言葉を枠に座らせる。上の点数帯の言葉ほど、最初から攻撃が高い(成長している手応え) */
 // 札そのものは数値を持たない。コスト・攻撃・体力・能力は、全部この20の枠から来る(本人 2026-11-29「カード自体には数値を持たせないで、もともとの20枚の数値パターンをカードに当てはめる。そうすれば敵の難易度も調整できる」)。
 // 前は点数帯で攻撃と体力を足していたが、やめた。どの言葉をどの枠に入れても、強さは枠で決まる。
-const seat = (c: CardSpec, sl: Slot): CardSpec => ({ ...c, cost: sl[0], atk: sl[1], hp: sl[2], ability: sl[3] });
+/** 子ども向けの箱か(能力と呪文を外して、数字だけで殴り合う)。開いている箱から入れる */
+let SIMPLE = false;
+const seat = (c: CardSpec, sl: Slot): CardSpec => ({ ...c, cost: sl[0], atk: sl[1], hp: sl[2], ability: SIMPLE ? 'NONE' : sl[3] });
 /** 相手の枠。相手の強さは、この枠の数値だけで決める。Lv 1〜10 は体力が1低い、11〜30 は自分と同じ、31〜60 は体力+1、61〜90 は攻撃も+1、91〜 はコスト3以上の攻撃がさらに+1 */
 const rivalSlot = (sl: Slot, lv: number): Slot => { const t = lv <= 10 ? -1 : lv <= 30 ? 0 : lv <= 60 ? 1 : lv <= 90 ? 2 : 3; return [sl[0], Math.max(1, sl[1] + (t >= 2 ? 1 : 0) + (t >= 3 && sl[0] >= 3 ? 1 : 0)), Math.max(1, sl[2] + (t < 0 ? -1 : t >= 1 ? 1 : 0)), sl[3]]; };
 /** 4択の選択肢。品詞をそろえ、点数帯の近い言葉の意味から選ぶ(ありえない選択肢を混ぜない) */
@@ -1314,7 +1316,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
                     <div style={{ animation: 'duel-crest .8s cubic-bezier(.2,1.5,.4,1) both' }}>
                         {ART['leader-rival'] && <div style={{ width: 120, height: 120, margin: '0 auto', borderRadius: '50%', backgroundImage: `url(${pic('leader-rival')})`, backgroundSize: 'cover', border: '4px solid #E11D48', boxShadow: '0 0 34px rgba(225,29,72,0.8)' }} />}
                     </div>
-                    <div style={{ marginTop: 14, fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF', animation: 'duel-fadeup .5s ease-out .3s both' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)}　TOEIC {BANDS[gate.ch]}</div>
+                    <div style={{ marginTop: 14, fontSize: 13, fontWeight: 900, letterSpacing: 6, color: '#FDA4AF', animation: 'duel-fadeup .5s ease-out .3s both' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)}　{bandText(BANDS[gate.ch])}</div>
                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 'clamp(34px, 7vw, 64px)', lineHeight: 1.15, background: gold, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.5))', animation: 'duel-fadeup .6s ease-out .45s both' }}>{CHAPTERS[gate.ch].boss[LANG === 'ja' ? 0 : 1]}</div>
                     <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.8, maxWidth: 520, textShadow: '0 1px 4px #000', animation: 'duel-fadeup .6s ease-out .6s both' }}>{J(`門番が、言葉を ${gate.qs.length} つ放つ。${need(gate.qs.length)} つ見切れば、この関を越えられる。`, `The gatekeeper casts ${gate.qs.length} words. Read ${need(gate.qs.length)} of them to pass.`)}</div>
                     <button data-act="rite-go" onClick={() => { playSfx('click'); setPhase('fight'); }} style={{ ...goldBtn, marginTop: 22, animation: 'duel-fadeup .6s ease-out .8s both' }}>{J('受けて立つ', 'Face it')}</button>
@@ -1327,7 +1329,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         {ART['leader-rival'] && <div style={{ width: 46, height: 46, borderRadius: '50%', backgroundImage: `url(${pic('leader-rival')})`, backgroundSize: 'cover', border: '2px solid #E11D48' }} />}
                         <div>
-                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDA4AF' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)} · TOEIC {BANDS[gate.ch]}</div>
+                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDA4AF' }}>{J(`第${gi + 1}の関`, `GATE ${gi + 1}`)} · {bandText(BANDS[gate.ch])}</div>
                             <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 17 }}>{CHAPTERS[gate.ch].boss[LANG === 'ja' ? 0 : 1]}</div>
                         </div>
                         <div style={{ display: 'flex', gap: 5, marginLeft: 8 }}>
@@ -1367,7 +1369,7 @@ function EntryRite({ pool, onDone, onClose, skipStory }: { pool: CardSpec[]; onD
                     <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center', animation: 'duel-fadeup .6s ease-out .8s both' }}>
                         {gates.map((g2, i) => { const done = (marks[i] || []).length === g2.qs.length; const ok = done && got(i) >= need(g2.qs.length); return (
                             <div key={g2.ch} style={{ ...plate, padding: '7px 12px', minWidth: 96, opacity: done ? 1 : 0.5, borderColor: ok ? '#10B981' : done ? '#EF4444' : '#D4AF37' }}>
-                                <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1, color: '#F6C85F' }}>TOEIC {BANDS[g2.ch]}</div>
+                                <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1, color: '#F6C85F' }}>{bandText(BANDS[g2.ch])}</div>
                                 <div style={{ fontSize: 14, fontWeight: 900, color: ok ? '#6EE7B7' : done ? '#FCA5A5' : 'rgba(255,255,255,0.7)' }}>{ok ? J('越えた', 'PASSED') : done ? J('ここから', 'START HERE') : J('未踏', 'AHEAD')}</div>
                             </div>
                         ); })}
@@ -1409,7 +1411,7 @@ function Combo({ pool, prog, onKnow, onDont, onClose }: { pool: CardSpec[]; prog
     const cw = Math.round(Math.min(250, window.innerHeight * 0.4 * CW / CH));
     return (
         <div data-combo style={{ position: 'absolute', inset: 0, zIndex: 88, background: 'radial-gradient(ellipse at 50% 0%, rgba(140,30,50,0.55), rgba(8,6,2,1) 62%), #0A0608', overflowY: 'auto', overflowX: 'hidden', color: '#fff' }}>
-            {packOn && cards.length > 0 && <PackOpen count={cards.length} tier={Math.max(...cards.map(c => BANDS.indexOf(c.band || 500)))} back={pic('card-back')} label={`TOEIC ${cards[0].band || 500}〜${cards[cards.length - 1].band || 500}`} lang={LANG} sfx={n => playSfx(n as Parameters<typeof playSfx>[0])} onOpen={() => setPackOn(false)} />}
+            {packOn && cards.length > 0 && <PackOpen count={cards.length} tier={Math.max(...cards.map(c => BANDS.indexOf(c.band || 500)))} back={pic('card-back')} label={bandLabel.names ? `${bandText(cards[0].band || 500)}〜${bandText(cards[cards.length - 1].band || 500)}` : `TOEIC ${cards[0].band || 500}〜${cards[cards.length - 1].band || 500}`} lang={LANG} sfx={n => playSfx(n as Parameters<typeof playSfx>[0])} onOpen={() => setPackOn(false)} />}
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '14px 16px 40px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#F6C85F' }}>{J('10連コンボ', 'Ten-Card Combo')}</div>
@@ -1608,6 +1610,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const [shownJa, setShownJa] = useState<Record<string, boolean>>({});
     const [prog, setProg] = useState<Progress>(emptyProg);
     const packId = pack?.id;
+    bandLabel.names = pack?.bandNames || null; SIMPLE = !!pack?.simple;
+    const [autoMe, setAutoMe] = useState(false);   // おまかせ(子ども向けの箱): 自分の番を CPU が進めている
     const updateProg = useCallback((fn: (p: Progress) => Progress) => { setProg(p => { const n = fn(p); if (packId) save(progKey(packId), n); return n; }); }, [packId]);
     const [quiz, setQuiz] = useState<CardSpec[] | null>(null);                                           // 対戦のあとの確認テストに出す語
     const [verdict, setVerdict] = useState<{ score: number; n: number; fresh: CardSpec[]; boss: number | null; rb: number; ra: number } | null>(null);   // その結果(fresh = いま殿堂入りした語)
@@ -1749,7 +1753,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         LITE = l; setLite(l);
         if (guestRoom) { setPool([]); return () => window.removeEventListener('resize', onResize); }
         if (pack) {
-            const specs = pack.cards.filter(c => !c.extra).map((c, i) => { const sp: CardSpec = { ...wordSpec(c, i), after: c.after }; return pack.id === 'c2' ? { ...sp, spell: undefined, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
+            const specs = pack.cards.filter(c => !c.extra).map((c, i) => { const sp: CardSpec = { ...wordSpec(c, i), after: c.after }; if (pack.simple) sp.spell = undefined; return pack.id === 'c2' ? { ...sp, spell: undefined, ja: c.def || sp.ja, jaReal: c.ja, traps: c.traps } : sp; });   // 裏版は、意味の欄に英語の定義を入れる
             setPool(specs);
             const p0 = { ...emptyProg(), ...load<Partial<Progress>>(progKey(pack.id), {}) };
             setProg({ ...p0, deck: fillDeck(p0, specs) });
@@ -2583,6 +2587,13 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const t = setTimeout(() => { const g = gameRef.current; if (g && g.active === 1 && !busy.current) perform(aiAction(g)); }, 620);
         return () => clearTimeout(t);
     }, [game, tick, perform]);
+    // おまかせ: 自分の番を、CPU が1手ずつ進めて、番を終える。本人(2026-12-04)「シャドーバースでもいいけど、色んな工夫がいる。もっと簡単とか」
+    useEffect(() => {
+        if (!autoMe) return;
+        if (!game || game.winner !== null || game.active !== 0 || demoOn.current || netRef.current) { setAutoMe(false); return; }
+        const t = setTimeout(() => { const g = gameRef.current; if (g && g.active === 0 && !busy.current) perform(aiAction(g)); }, 520);
+        return () => clearTimeout(t);
+    }, [autoMe, game, tick, perform]);
 
     // ── 読解モード ──
     // 自分のターンの頭: 番の帯が流れたあとに Part 5 を1問(当てるとエナジーが増える)
@@ -2870,7 +2881,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         {placedMsg && (
                             <div style={{ ...sec, border: '2px solid #10B981' }}>
                                 <div style={{ fontSize: 17, fontWeight: 900, color: '#6EE7B7' }}>{J(`入門の儀を終えた — ${placedMsg.n} 語のうち ${placedMsg.score} を見切った`, `Rite complete: ${placedMsg.score} of ${placedMsg.n}`)}</div>
-                                <div style={{ fontSize: 15, lineHeight: 1.7, marginTop: 4 }}>{J(`あなたの階位は Lv ${rankOf(ownN)}。第${placedMsg.ch + 1}章「${CHAPTERS[placedMsg.ch].name[0]}」（TOEIC ${BANDS[placedMsg.ch]}）から塔をのぼる。門番に示した言葉は「掌握」へ、デッキはその先の言葉で組んだ。`, `You start at Chapter ${placedMsg.ch + 1}, ${CHAPTERS[placedMsg.ch].name[1]} (TOEIC ${BANDS[placedMsg.ch]}). Your deck is built from its words.`)}</div>
+                                <div style={{ fontSize: 15, lineHeight: 1.7, marginTop: 4 }}>{J(`あなたの階位は Lv ${rankOf(ownN)}。第${placedMsg.ch + 1}章「${CHAPTERS[placedMsg.ch].name[0]}」（${bandText(BANDS[placedMsg.ch])}）から塔をのぼる。門番に示した言葉は「掌握」へ、デッキはその先の言葉で組んだ。`, `You start at Chapter ${placedMsg.ch + 1}, ${CHAPTERS[placedMsg.ch].name[1]} (${bandText(BANDS[placedMsg.ch])}). Your deck is built from its words.`)}</div>
                             </div>
                         )}
                         {/* 勇者 */}
@@ -2909,7 +2920,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                         <span style={{ fontSize: 12, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '1px 10px' }}>{J(`地区 ${ch + 1}`, `District ${ch + 1}`)}</span>
                                         <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 19 : 23, color: '#FFF6C8' }}>{CHAPTERS[ch].name[lang === 'ja' ? 0 : 1]}</span>
-                                        <span style={{ fontSize: 12, fontWeight: 800, color: '#F6C85F' }}>TOEIC {BANDS[ch]}</span>
+                                        <span style={{ fontSize: 12, fontWeight: 800, color: '#F6C85F' }}>{bandText(BANDS[ch])}</span>
                                         {ch === prog.start && prog.placed && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#047857', borderRadius: 4, padding: '1px 8px' }}>{J('ここから', 'START')}</span>}
                                         {cleared && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#B45309', borderRadius: 4, padding: '1px 8px' }}>{J('クリア', 'CLEARED')}</span>}
                                     </div>
@@ -3232,7 +3243,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                             <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('10問', '10 Q')}</span>
                                             <span style={{ flex: 1 }}>
                                                 <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('飛び級', 'Skip ahead')}</span>
-                                                <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J(`${BANDS[ch]}点の言葉が ${rest.length} 語残っている。10問中9問当てたら、まとめて卒業。`, `${rest.length} words left in the ${BANDS[ch]} band. Get 9 of 10 and they all graduate.`)}</span>
+                                                <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J(`${bandWords(BANDS[ch])}が ${rest.length} 語残っている。10問中9問当てたら、まとめて卒業。`, `${rest.length} words left in the ${BANDS[ch]} band. Get 9 of 10 and they all graduate.`)}</span>
                                             </span>
                                             <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
                                         </button>
@@ -3256,7 +3267,17 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                         </a>
                                     );
                                 })()}
-                                <a data-act="ten" href="/word-duel/10" onClick={() => countStep('town_ten')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
+                                {SIMPLE && (
+                                    <a data-act="town-report" href="/word-duel/report" onClick={() => countStep('town_report')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
+                                        <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('きろく', 'LOG')}</span>
+                                        <span style={{ flex: 1 }}>
+                                            <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('きろくを見る', 'Your record')}</span>
+                                            <span style={{ display: 'block', fontSize: 12.5, color: 'rgba(255,255,255,0.75)' }}>{J('おぼえた言葉と、まちがえた言葉。先生に送れる。', 'Words you know and words you missed. You can send it to your teacher.')}</span>
+                                        </span>
+                                        <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
+                                    </a>
+                                )}
+                                <a data-act="ten" href="/word-duel/10" onClick={() => countStep('town_ten')} style={{ ...plate, display: SIMPLE ? 'none' : 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('1分', '1 MIN')}</span>
                                     <span style={{ flex: 1 }}>
                                         <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('きょうの10問', "Today's 10")}</span>
@@ -3264,7 +3285,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     </span>
                                     <span style={{ fontSize: 22, color: '#F6C85F' }}>›</span>
                                 </a>
-                                <a data-act="town-listen" href="/word-duel/listen" onClick={() => countStep('town_listen')} style={{ ...plate, display: 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
+                                <a data-act="town-listen" href="/word-duel/listen" onClick={() => countStep('town_listen')} style={{ ...plate, display: SIMPLE ? 'none' : 'flex', width: '100%', boxSizing: 'border-box', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', marginTop: 10, padding: narrow ? '11px 16px' : '13px 22px', textDecoration: 'none' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: gold, borderRadius: 999, padding: '2px 10px', flexShrink: 0 }}>{J('耳', 'EAR')}</span>
                                     <span style={{ flex: 1 }}>
                                         <span style={{ display: 'block', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: narrow ? 18 : 21, color: '#FFF6C8' }}>{J('聞き流し', 'Listen')}</span>
@@ -3649,6 +3670,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     return <span key={`${i}-${on}`} style={{ position: 'absolute', left: Math.cos(a) * (ringR + 1) - o / 2, top: Math.sin(a) * (ringR + 1) - o / 2, width: o, height: o, borderRadius: '50%',
                         background: on ? 'radial-gradient(circle at 32% 28%, #fff, #6EE7B7 35%, #047857)' : has ? '#57534E' : '#1C1917', border: `1.5px solid ${has ? '#FFF2A8' : '#57534E'}`, boxShadow: on ? '0 0 9px 2px rgba(52,211,153,0.95)' : undefined, animation: on ? 'duel-orb .35s ease' : undefined }} />;
                 })}
+                {SIMPLE && myTurn && !tutor && (
+                    <button data-act="auto-me" disabled={autoMe} onClick={() => { setAutoMe(true); countStep('auto_me'); }} style={{ position: 'absolute', left: -ringR * 0.95, top: -ringR * 1.42, width: ringR * 1.9, height: ringR * 0.58, borderRadius: 999, border: '2px solid #FFF2A8', background: autoMe ? 'rgba(87,83,78,0.9)' : 'linear-gradient(180deg, #34D399, #047857)', color: '#fff', fontWeight: 900, fontSize: Math.max(11, ringR * 0.24), cursor: autoMe ? 'default' : 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.5)', padding: 0 }}>
+                        {lang === 'ja' ? (autoMe ? 'うごいています' : 'おまかせ') : (autoMe ? 'Playing' : 'Auto')}
+                    </button>
+                )}
                 <button data-act="end" disabled={!myTurn} onClick={() => perform({ type: 'end' })} style={{
                     position: 'absolute', left: -ringR * 0.72, top: -ringR * 0.72, width: ringR * 1.44, height: ringR * 1.44, borderRadius: '50%', border: '3px solid #FFF2A8', cursor: myTurn ? 'pointer' : 'default',
                     background: myTurn ? 'radial-gradient(circle at 35% 28%, #FFF2A8, #F6C85F 42%, #B8941E 100%)' : 'radial-gradient(circle at 35% 28%, #A8A29E, #57534E)',
@@ -4178,7 +4204,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                             const on = invite.includes(c.id), isLoot = (prog.loot || []).includes(c.id);
                                             return <button key={c.id} data-invite-word={c.id} onClick={() => setInvite(x => x.includes(c.id) ? x.filter(y => y !== c.id) : x.length >= room ? x : [...x, c.id])} style={{ border: `2px solid ${on ? '#F6C85F' : 'rgba(212,175,55,0.5)'}`, background: on ? 'rgba(246,200,95,0.25)' : 'rgba(0,0,0,0.35)', color: '#fff', borderRadius: 10, padding: '7px 12px', cursor: 'pointer', textAlign: 'left' }}>
                                                 <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 17, color: '#FFF6C8' }}>{c.word}</div>
-                                                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: isLoot ? '#FDA4AF' : '#D4AF37' }}>{isLoot ? (lang === 'ja' ? '戦利品' : 'SPOILS') : (lang === 'ja' ? '未踏' : 'NEW')} · TOEIC {c.band || 500}</div>
+                                                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 1, color: isLoot ? '#FDA4AF' : '#D4AF37' }}>{isLoot ? (lang === 'ja' ? '戦利品' : 'SPOILS') : (lang === 'ja' ? '未踏' : 'NEW')} · {bandText(c.band || 500)}</div>
                                             </button>;
                                         })}
                                     </div>

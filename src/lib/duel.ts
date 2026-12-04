@@ -142,7 +142,8 @@ export interface WordCard {
     after?: string; extra?: boolean;   // extra = 990枚の数に入れない隠し札
     def?: string; traps?: { word: string; def: string }[];   // 裏版だけ: 英語の定義と、まぎらわしい語
 }
-export interface WordPack { id: string; title: string; titleJa: string; cards: WordCard[] }
+/** simple = 子ども向け(能力と呪文を外す)。bandNames = 段の呼び名(無ければ「TOEIC 500」のように出す) */
+export interface WordPack { id: string; title: string; titleJa: string; cards: WordCard[]; simple?: boolean; bandNames?: Record<string, string>; note?: string }
 
 const POS_ELEMENT: Record<string, string> = { verb: 'flame', noun: 'earth', adjective: 'wind', adverb: 'thunder', phrase: 'aqua' };
 const TIER_BY_COST: BstTier[] = ['F', 'F', 'D', 'C', 'B', 'A', 'S'];
