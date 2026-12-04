@@ -526,8 +526,8 @@ function Hearing({ data }: { data: MineData }) {
             {data.sample && (
                 <a href="/mine/start" style={{ display: 'block', marginTop: 26, padding: '18px 18px', background: C.indigo, color: C.white, borderRadius: 14, textDecoration: 'none', boxShadow: '0 10px 24px rgba(31,58,95,.28)' }}>
                     <span style={{ display: 'block', fontFamily: EN, fontSize: 12.5, letterSpacing: '0.36em', color: '#F3E3B0', fontWeight: 700 }}>YOUR TURN</span>
-                    <span style={{ display: 'block', fontSize: 19, fontWeight: 800, letterSpacing: '0.05em', marginTop: 4 }}>同じことを、あなたの話でやる</span>
-                    <span style={{ display: 'block', fontSize: 14, lineHeight: 1.8, marginTop: 4, opacity: 0.9 }}>自分の AI と30分話して、送るだけ。手順は6歩。全部書いてある。</span>
+                    <span style={{ display: 'block', fontSize: 19, fontWeight: 800, letterSpacing: '0.05em', marginTop: 4 }}>同じことを、あなたの話でやります</span>
+                    <span style={{ display: 'block', fontSize: 14, lineHeight: 1.8, marginTop: 4, opacity: 0.9 }}>自分の AI と30分話して、送るだけです。手順は6ステップ。全部、絵つきで書いてあります。</span>
                 </a>
             )}
         </div>

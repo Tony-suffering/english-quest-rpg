@@ -16,7 +16,7 @@ const JA = 'var(--font-mine-ja), "Yu Mincho", "Hiragino Mincho ProN", serif';
 const EN = 'var(--font-mine-en), Georgia, "Times New Roman", serif';
 
 const WHO: { text: string; color: string; tilt: number }[] = [
-    { text: 'ネイティブと同じ所まで行きたい人', color: C.indigo, tilt: -2 },
+    { text: 'ネイティブと同じレベルを目指す人', color: C.indigo, tilt: -2 },
     { text: '英検1級・TOEIC満点の、その先へ', color: C.red, tilt: 1.5 },
     { text: '中学生', color: C.green, tilt: -1 },
     { text: '小学生', color: C.orange, tilt: 2 },
@@ -52,21 +52,22 @@ export default function MineShelf() {
                 <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>MADE FOR ONE</div>
                 <h1 style={{ margin: '10px 0 12px', fontSize: 'clamp(18px, 7.6vw, 48px)', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.35 }}>あなた専用の<br />英語アプリ、作ります</h1>
                 <p style={{ margin: '0 auto', maxWidth: 560, fontSize: 16.5, lineHeight: 2, color: C.sub }}>
-                    レベルは問わない。得意な人にも、はじめての人にも、その人に合わせて1人ずつ作る。
+                    レベルは問いません。得意な人も、はじめての人も、一人ひとりに合わせて作ります。
                 </p>
                 <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
                     {WHO.map((w, i) => (
                         <span key={w.text} style={{ padding: '8px 16px', borderRadius: 999, background: C.white, border: `2px solid ${w.color}`, color: w.color, fontSize: 15, fontWeight: 800, transform: `rotate(${w.tilt}deg)`, boxShadow: '0 4px 10px rgba(27,42,65,.08)', animation: `shelf-up .5s ease ${i * 0.05}s both` }}>{w.text}</span>
                     ))}
                 </div>
-                <div style={{ marginTop: 20, fontSize: 21, fontWeight: 800, letterSpacing: '0.08em', color: C.red }}>どんな人でも、大歓迎。</div>
-                <div style={{ marginTop: 6, fontSize: 14, color: C.sub, lineHeight: 1.9 }}>無料。顔出しなし。通話なし。勧誘なし。いまは、お試しで5人だけ。</div>
+                <div style={{ marginTop: 20, fontSize: 21, fontWeight: 800, letterSpacing: '0.08em', color: C.red }}>どんな方でも大歓迎です。</div>
+                <div style={{ marginTop: 6, fontSize: 14, color: C.sub, lineHeight: 1.9 }}>無料です。顔出しも通話もいりません。勧誘もしません。いまは、お試しで5人だけです。</div>
+                <div style={{ marginTop: 10, fontSize: 14.5, color: C.ink, lineHeight: 1.9 }}>えらそうに書いていますが、本当は、みなさんと一緒に英語をやりたいだけの小心者です。</div>
             </header>
 
             <main style={{ maxWidth: 760, margin: '0 auto', padding: '30px 20px 90px' }}>
                 <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>SAMPLES</div>
-                <h2 style={{ margin: '6px 0 6px', fontSize: 26, fontWeight: 800, letterSpacing: '0.05em' }}>こんなのを作る</h2>
-                <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.9, color: C.sub }}>人が変わると、中身も、絵も、遊び方も、全部変わる。3つ並べた。どれも、押せば触れる。</p>
+                <h2 style={{ margin: '6px 0 6px', fontSize: 26, fontWeight: 800, letterSpacing: '0.05em' }}>こんなアプリを作ります</h2>
+                <p style={{ margin: '0 0 18px', fontSize: 15, lineHeight: 1.9, color: C.sub }}>作る相手が変わると、中身も絵も遊び方も、全部変わります。3つ並べてみました。どれも押すと試せます。</p>
 
                 <div style={{ display: 'grid', gap: 18 }}>
                     <a href="/mine/taisho" className="shelf-tile" style={tile}>
@@ -77,8 +78,8 @@ export default function MineShelf() {
                         <div style={{ padding: '16px 18px 18px' }}>
                             {tag('大人・仕事で使う人', C.indigo)}
                             <div style={{ marginTop: 8, fontSize: 24, fontWeight: 800, letterSpacing: '0.05em' }}>大将の英語</div>
-                            <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>寿司屋の大将(58歳)のためのアプリ。カウンターの中から言う一言だけ、20枚。絵は浮世絵。お客さんの声に一言で返すゲームつき。</div>
-                            {go('大将のアプリを触る', C.red)}
+                            <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>寿司屋の大将(58歳)のためのアプリです。カウンター越しに伝える一言だけを集めたカードが20枚あります。絵は浮世絵です。お客さんの声に一言で返すゲームもあります。</div>
+                            {go('大将のアプリを試す', C.red)}
                         </div>
                     </a>
 
@@ -88,7 +89,7 @@ export default function MineShelf() {
                             <div style={{ padding: '16px 18px 18px' }}>
                                 {tag('小さい子・親子', C.orange)}
                                 <div style={{ marginTop: 8, fontSize: 24, fontWeight: 800, letterSpacing: '0.05em' }}>えいごかるた</div>
-                                <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>えいごが聞こえたら、絵をタッチ。字が読めなくても遊べる。親子でも、ひとりでも。</div>
+                                <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>えいごが聞こえたら、絵をタッチします。字が読めなくても、親子でもひとりでも遊べます。</div>
                                 {go('かるたで遊ぶ', C.orange)}
                             </div>
                         </a>
@@ -98,8 +99,8 @@ export default function MineShelf() {
                             <div style={{ padding: '16px 18px 18px' }}>
                                 {tag('小さい子・親子', C.orange)}
                                 <div style={{ marginTop: 8, fontSize: 24, fontWeight: 800, letterSpacing: '0.05em' }}>えいごかるた</div>
-                                <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>えいごが聞こえたら、絵をタッチ。字が読めなくても遊べる。親子でも、ひとりでも。</div>
-                                <div style={{ marginTop: 12, display: 'inline-block', padding: '8px 16px', borderRadius: 12, border: `1px dashed ${C.orange}`, color: C.orange, fontSize: 14.5, fontWeight: 800 }}>いま作っている。もうすぐ並ぶ</div>
+                                <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>えいごが聞こえたら、絵をタッチします。字が読めなくても、親子でもひとりでも遊べます。</div>
+                                <div style={{ marginTop: 12, display: 'inline-block', padding: '8px 16px', borderRadius: 12, border: `1px dashed ${C.orange}`, color: C.orange, fontSize: 14.5, fontWeight: 800 }}>いま制作中。もうすぐ並びます</div>
                             </div>
                         </div>
                     )}
@@ -111,7 +112,7 @@ export default function MineShelf() {
                         <div style={{ padding: '16px 18px 18px' }}>
                             {tag('ネタ枠', C.pink)}
                             <div style={{ marginTop: 8, fontSize: 24, fontWeight: 800, letterSpacing: '0.05em' }}>WORD DUEL</div>
-                            <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>英単語で殴り合うカードゲーム。札は990枚、全部絵がちがう。なぜか主題歌まである。上の動画がそれ。ここまでやる人が作る、という見本。</div>
+                            <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.9, color: C.sub }}>英単語で殴り合うカードゲームです。札は990枚で、絵は全部ちがいます。なぜか主題歌まであります。上の動画がその主題歌です。作り始めると、ついここまでやってしまう、という見本です。</div>
                             <a href="/word-duel" className="shelf-tile" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, marginTop: 12, padding: '0 20px', borderRadius: 12, background: C.pink, color: '#fff', fontSize: 15.5, fontWeight: 800, letterSpacing: '0.08em', textDecoration: 'none' }}>ゲームを開く</a>
                         </div>
                     </div>
@@ -120,14 +121,14 @@ export default function MineShelf() {
                 <section style={{ marginTop: 34, padding: '20px 20px', background: C.white, border: `1px solid ${C.line}`, borderRadius: 18 }}>
                     <div style={{ fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: C.gold, fontWeight: 700 }}>THE REAL ONE</div>
                     <h2 style={{ margin: '6px 0 6px', fontSize: 22, fontWeight: 800, letterSpacing: '0.05em' }}>俺が毎日使っている、本物</h2>
-                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.95, color: C.sub }}>11か月、自分のための英語アプリを毎日作って、毎日使ってきた。カレンダー、英会話の直し、映画の声。画面は200以上ある。あなたのは、この中から合う形だけを選んで組む。</p>
+                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.95, color: C.sub }}>11か月、自分のための英語アプリを毎日作って、毎日使ってきました。カレンダーや英会話の添削、映画の声など、画面は200以上あります。あなたのアプリは、この中から合う形だけを選んで組み立てます。</p>
                     <a href="/english/home" style={{ display: 'inline-block', marginTop: 10, color: C.red, fontSize: 15.5, fontWeight: 800 }}>本物を見に行く</a>
                 </section>
 
                 <a href="/mine/start" className="shelf-tile" style={{ display: 'block', marginTop: 26, padding: '22px 20px', background: C.indigo, color: C.white, borderRadius: 18, textDecoration: 'none', textAlign: 'center', boxShadow: '0 12px 28px rgba(31,58,95,.3)' }}>
                     <span style={{ display: 'block', fontFamily: EN, fontSize: 13, letterSpacing: '0.4em', color: '#F3E3B0', fontWeight: 700 }}>YOUR TURN</span>
-                    <span style={{ display: 'block', marginTop: 6, fontSize: 23, fontWeight: 800, letterSpacing: '0.06em' }}>自分のを、作ってもらう</span>
-                    <span style={{ display: 'block', marginTop: 6, fontSize: 14.5, lineHeight: 1.8, opacity: 0.92 }}>やることは6歩。自分の AI と30分しゃべって、送るだけ。全部、絵つきで書いてある。</span>
+                    <span style={{ display: 'block', marginTop: 6, fontSize: 23, fontWeight: 800, letterSpacing: '0.06em' }}>自分用のアプリを作ってもらう</span>
+                    <span style={{ display: 'block', marginTop: 6, fontSize: 14.5, lineHeight: 1.8, opacity: 0.92 }}>やることは6ステップです。自分の AI と30分しゃべって、送るだけです。手順は全部、絵つきで書いてあります。</span>
                 </a>
             </main>
         </div>
