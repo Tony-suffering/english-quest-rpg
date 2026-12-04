@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Shippori_Mincho, Cormorant_Garamond } from 'next/font/google';
+import { mincho, serif } from './fonts';
 import MineShelf from './MineShelf';
 
 /**
@@ -10,8 +10,6 @@ import MineShelf from './MineShelf';
  * その下に、作者が毎日使っている本物(/english/home)と、作ってもらう手順(/mine/start)。
  */
 
-const mincho = Shippori_Mincho({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-mine-ja', display: 'swap', preload: false });
-const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-mine-en', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
     title: 'あなた専用の英語アプリ、作ります',

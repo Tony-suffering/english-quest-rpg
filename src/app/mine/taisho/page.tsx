@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Shippori_Mincho, Cormorant_Garamond } from 'next/font/google';
+import { mincho, serif } from '../fonts';
 import MineApp, { type MineData } from '../MineApp';
 import DATA from '@/data/english/mine/taisho.json';
 
@@ -12,8 +12,6 @@ import DATA from '@/data/english/mine/taisho.json';
  * 通信しない。進み具合は端末の中だけ。大将は実在しない(画面にもそう書いてある)。
  */
 
-const mincho = Shippori_Mincho({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-mine-ja', display: 'swap', preload: false });
-const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-mine-en', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
     title: '大将の英語 | 鮨 まこと',

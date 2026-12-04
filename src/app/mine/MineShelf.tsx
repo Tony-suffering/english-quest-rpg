@@ -134,15 +134,14 @@ export default function MineShelf() {
     );
 }
 
-/** かるたの顔(絵がまだ無い間の、札を並べた見た目)。 */
+/** かるたの顔。本物の札の絵を5枚並べる。 */
 function KarutaFace() {
-    const cards: { ch: string; color: string; tilt: number }[] = [
-        { ch: 'A', color: C.red, tilt: -8 }, { ch: 'B', color: C.blue, tilt: 5 }, { ch: 'C', color: C.green, tilt: -3 }, { ch: 'D', color: C.orange, tilt: 7 }, { ch: 'E', color: C.pink, tilt: -6 },
-    ];
+    const cards: { id: string; tilt: number }[] = [{ id: 'ka01', tilt: -7 }, { id: 'ka05', tilt: 4 }, { id: 'ka09', tilt: -3 }, { id: 'ka14', tilt: 6 }, { id: 'ka20', tilt: -5 }];
     return (
-        <div aria-hidden style={{ aspectRatio: '16 / 9', background: 'linear-gradient(135deg, #FFF3D6, #FFE2EC)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3%' }}>
+        <div aria-hidden style={{ aspectRatio: '16 / 9', background: 'linear-gradient(135deg, #FFF3D6, #FFE2EC)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2.5%', overflow: 'hidden' }}>
             {cards.map(c => (
-                <span key={c.ch} style={{ width: '14%', aspectRatio: '3 / 4', borderRadius: 12, background: '#fff', border: `4px solid ${c.color}`, color: c.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'system-ui, sans-serif', fontSize: 'clamp(22px, 7vw, 46px)', fontWeight: 900, transform: `rotate(${c.tilt}deg)`, boxShadow: '0 6px 14px rgba(0,0,0,.12)' }}>{c.ch}</span>
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={c.id} src={`/karuta/art/${c.id}.webp`} alt="" loading="lazy" style={{ width: '16%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 12, border: '4px solid #fff', transform: `rotate(${c.tilt}deg)`, boxShadow: '0 6px 14px rgba(0,0,0,.16)', background: '#fff' }} />
             ))}
         </div>
     );

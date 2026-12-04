@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Shippori_Mincho, Cormorant_Garamond } from 'next/font/google';
+import { mincho, serif } from '../fonts';
 import StartGuide from './StartGuide';
 
 /**
@@ -10,8 +10,6 @@ import StartGuide from './StartGuide';
  * AI に貼る文は src/data/english/mine/hearing-brief.ts。通信しない。印は端末の中だけ。
  */
 
-const mincho = Shippori_Mincho({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-mine-ja', display: 'swap', preload: false });
-const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-mine-en', display: 'swap', preload: false });
 
 export const metadata: Metadata = {
     title: 'あなた専用の英語アプリができるまで',
