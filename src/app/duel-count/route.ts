@@ -24,18 +24,18 @@ async function d1<T = unknown>(sql: string, params: (string | number | null)[] =
     if (!data.success) throw new Error(data.errors?.[0]?.message || 'D1 error');
     return data.result[0].results as T[];
 }
-const UPSERT = 'INSERT INTO duel_count (day, step, n) VALUES (?, ?, 1) ON CONFLICT(day, step) DO UPDATE SET n = n + 1';
+const UPSERT = 'INSERT INTO duel_count (day, step, n) VALUES (?, ?, ?) ON CONFLICT(day, step) DO UPDATE SET n = n + ?';
 
 export async function POST(req: Request) {
-    let step = '';
-    try { step = String(((await req.json()) as { step?: string }).step || ''); } catch { /* 形がちがう */ }
+    let step = '', add = 1;   // add = 足す数(ふつうは1人ぶんの1。かかった秒の合計を貯める段だけ 1〜900)
+    try { const b = (await req.json()) as { step?: string; add?: number }; step = String(b.step || ''); const a = Math.round(Number(b.add)); if (a >= 1 && a <= 900) add = a; } catch { /* 形がちがう */ }
     if (!STEP.test(step)) return NextResponse.json({ ok: false }, { status: 400 });
     if (!CLOUDFLARE_API_TOKEN) return NextResponse.json({ ok: false, stored: false });
     try {
-        try { await d1(UPSERT, [day(), step]); }
+        try { await d1(UPSERT, [day(), step, add, add]); }
         catch {
             await d1('CREATE TABLE IF NOT EXISTS duel_count (day TEXT NOT NULL, step TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, step))');
-            await d1(UPSERT, [day(), step]);
+            await d1(UPSERT, [day(), step, add, add]);
         }
         return NextResponse.json({ ok: true, stored: true });
     } catch {

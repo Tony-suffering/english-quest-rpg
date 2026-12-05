@@ -4358,3 +4358,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         document.body,
     );
 }
+
+// ── 最初の3戦(/word-duel/play)が、同じ札・駒・リーダーを使うための出口。中身はこのファイルのものをそのまま使う ──
+export { Card as DuelCard, Token as DuelToken, Leader as DuelLeader, CSS as DUEL_CSS };
+/** 絵の一覧(manifest)を読まずに、決まった絵だけ使えるようにする。key は card-<id> / leader-you など */
+export function primeDuelArt(keys: string[]) {
+    for (const k of keys) { if (!ART[k]) ART[k] = `/duel/art/${k}.webp`; if (!THUMB[k]) THUMB[k] = `/duel/art-s/${k}.webp`; }
+}
