@@ -176,7 +176,7 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                             <button onClick={() => setWithLine(v => !v)} style={chip(withLine)}>例文も流す</button>
                             <button onClick={() => setJaVoice(v => !v)} style={chip(jaVoice)}>意味を日本語で言う</button>
-                            {[0.8, 1, 1.2].map(r => <button key={r} onClick={() => setRate(r)} style={chip(rate === r)}>速さ {r}</button>)}
+                            {[0.8, 1, 1.2, 1.5, 1.8, 2].map(r => <button key={r} onClick={() => setRate(r)} style={chip(rate === r)}>速さ {r}</button>)}
                         </div>
                         <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)', marginTop: 8, lineHeight: 1.7 }}>意味の日本語は、端末の読み上げで言う。画面を消している間は、言わずに間だけ空く。</div>
 
