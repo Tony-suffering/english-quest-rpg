@@ -1,0 +1,70 @@
+{
+    "slug": "takamaro",
+    "name": "たかまろ",
+    "shop": "たかまろの英語",
+    "who": "英検2級まであと2点。そこから間があいて、覚えているようで覚えていない。",
+    "goal": "30日で、英語ができる友だちと、最近どう？ くらいの軽い話を英語だけでする。その先は、英語のゲームを英語のまま遊ぶ。",
+    "style": {
+        "name": "アニメ",
+        "prompt": "modern Japanese anime key visual style, clean line art, soft cel shading, luminous sky and light effects, a mix of fantasy adventure and starry science fiction scenery, bright daylight palette, original character designs"
+    },
+    "hearing": {
+        "how": "たかまろさんが自分の AI と話した聞き取りシートが、そのまま届いた。作る側は、1回も直接話していない。",
+        "talk": [],
+        "decisions": [
+            { "from": "英語ができる友人と、英語だけで会話できたら面白い", "to": "最初の6枚は、友だちと近況を話す一言にした。聞く、答える、聞き返す、の順に並べた。" },
+            { "from": "駅で道を聞かれて、ちゃんと答えられなかった", "to": "道案内を4枚。1枚目は、入れたいと言っていた あちらです。" },
+            { "from": "眠りすぎて遅れました、を間違えて言ってしまった", "to": "その一言の正しい形を2枚入れた。まちがえた形も、裏に残してある。" },
+            { "from": "英語のゲームを、英語のまま一人で遊びたい", "to": "ゲームの最中に口から出る一言を5枚。画面の英語を読む練習は、30日のあとに足す。" },
+            { "from": "詰めるのが好き。エンドコンテンツでプレイヤースキルを極めるのが楽しい", "to": "ゲームは同じ20枚で段が上がる作りにした。声だけ、速い声、時間制限、ノーミス。全部ノーミスで最高ランク。" },
+            { "from": "友人より頑張ろう、で毎日続いた。区切りが来たらやめてしまった", "to": "結果を1行にして友だちへ送れるボタンを付けた。30日で終わりにせず、段を足していく。" },
+            { "from": "プレッシャーがあるより、一人でやったほうがいいのかな", "to": "順位表や通知は入れていない。送るかどうかは、毎回自分で決める。" },
+            { "from": "アニメが好き。お手本は女の人の声で、丁寧に", "to": "絵は20枚ともアニメの絵。声は落ち着いた女の人で、丁寧な言い方にそろえた。" }
+        ]
+    },
+    "voice": {
+        "voice": "coral",
+        "who": "a calm, polite young woman, a native English speaker talking kindly to a friend who is learning English",
+        "direction": "Polite and gentle, natural conversational rhythm, slightly slower than normal speed."
+    },
+    "cards": [
+        { "id": "m01", "kind": "近況", "line": "What have you been up to lately?", "ja": "最近、何してる？", "when": "友だちと話しはじめるとき。", "phrase": "what have you been up to", "scene": "Two friends meeting at a sunny hilltop overlooking a fantasy town, one waving hello, wind in their hair." },
+        { "id": "m02", "kind": "近況", "line": "Not much. I've just been working a lot.", "ja": "特に何も。仕事ばっかりだよ。", "when": "最近どう、と聞かれたとき。", "phrase": "not much", "scene": "A young man at a desk by a window at dusk, a glowing screen, a cup of coffee, a tired but content smile." },
+        { "id": "m03", "kind": "近況", "line": "I've been building web apps with AI.", "ja": "AI でウェブアプリを作ってるんだ。", "when": "いま夢中なことを話すとき。", "phrase": "I've been building", "scene": "A young man conjuring floating holographic windows and glowing blocks like magic circles above a keyboard." },
+        { "id": "m04", "kind": "近況", "line": "How about you?", "ja": "そっちは？", "when": "自分の話のあと、相手に返すとき。", "phrase": "how about you", "scene": "A friend turning with a curious smile on a starlit train platform, hand open toward the viewer." },
+        { "id": "m05", "kind": "近況", "line": "That sounds fun. Tell me more.", "ja": "面白そう。もっと聞かせて。", "when": "相手の話に乗るとき。", "phrase": "tell me more", "scene": "Two friends at a cafe table leaning in, sparkling eyes, drinks between them, warm afternoon light." },
+        { "id": "m06", "kind": "近況", "line": "Sorry, could you say that again?", "ja": "ごめん、もう一回言ってもらえる？", "when": "聞き取れなかったとき。", "phrase": "could you say that again", "scene": "A young man with a hand behind his ear and an apologetic smile, small question-mark shaped sparkles of light around him." },
+        { "id": "m07", "kind": "道案内", "line": "It's that way.", "ja": "あちらです。", "when": "駅で、どっちですかと聞かれたとき。", "phrase": "it's that way", "scene": "A young man in a busy train station pointing confidently down a bright corridor for a traveler with a suitcase." },
+        { "id": "m08", "kind": "道案内", "line": "Go straight and turn left.", "ja": "まっすぐ行って、左です。", "when": "行き方を一言で言うとき。", "phrase": "go straight and turn left", "scene": "A glowing path of light running straight down a city street and bending left at a corner, seen from above the shoulder of a guide." },
+        { "id": "m09", "kind": "道案内", "line": "It's about five minutes on foot.", "ja": "歩いて5分くらいです。", "when": "どのくらいかかるか聞かれたとき。", "phrase": "minutes on foot", "scene": "A traveler and a guide walking side by side along a riverside promenade, a clock tower in the distance." },
+        { "id": "m10", "kind": "道案内", "line": "I'm heading that way. I'll show you.", "ja": "同じ方向なので、案内しますよ。", "when": "説明より、連れていくほうが早いとき。", "phrase": "I'll show you", "scene": "A young man stepping forward and beckoning a relieved traveler to follow through a station gate into sunlight." },
+        { "id": "m11", "kind": "やらかし", "line": "I'm sorry I'm late. I overslept.", "ja": "寝すぎて遅れました。すみません。", "when": "寝坊して遅れたとき。I'm sleeping boy ではなく、こっち。", "phrase": "I overslept", "scene": "A young man with messy hair bursting through a classroom door, out of breath, bowing in apology, morning light." },
+        { "id": "m12", "kind": "やらかし", "line": "I was so sleepy this morning.", "ja": "今朝は、眠すぎました。", "when": "遅れたわけを足すとき。", "phrase": "I was so sleepy", "scene": "A young man yawning hugely beside a ringing alarm clock, blanket still over his shoulders, birds outside the window." },
+        { "id": "m13", "kind": "ゲーム", "line": "Let me try that again.", "ja": "もう一回やらせて。", "when": "負けて、すぐやり直すとき。", "phrase": "let me try that again", "scene": "A determined adventurer standing up again before a towering boss gate, cracking knuckles, dust swirling." },
+        { "id": "m14", "kind": "ゲーム", "line": "I almost had it.", "ja": "あと少しだったのに。", "when": "ぎりぎりで負けたとき。", "phrase": "I almost had it", "scene": "An adventurer on one knee, a huge monster with a sliver of health left fading in the background, frustrated grin." },
+        { "id": "m15", "kind": "ゲーム", "line": "What does this skill do?", "ja": "このスキル、何の効果？", "when": "英語の説明が読めないとき。", "phrase": "what does this do", "scene": "An adventurer squinting at a glowing floating rune tablet covered in abstract symbols, scratching his head." },
+        { "id": "m16", "kind": "ゲーム", "line": "I finally cleared it.", "ja": "やっとクリアした。", "when": "何度もやって、勝てたとき。", "phrase": "I finally", "scene": "An adventurer raising a fist on top of a defeated dungeon tower at sunrise, light bursting through clouds." },
+        { "id": "m17", "kind": "ゲーム", "line": "Nice one. Well played.", "ja": "ナイス。うまい。", "when": "相手や仲間をほめるとき。", "phrase": "well played", "scene": "Two adventurers bumping fists after a battle, sparkles and falling petals of light around them." },
+        { "id": "m18", "kind": "読む・見る", "line": "I read about it in the news.", "ja": "それ、ニュースで読んだよ。", "when": "話題を知っていると伝えるとき。", "phrase": "I read about it", "scene": "A young man on a morning train reading floating news panels of light, city skyline passing in the window." },
+        { "id": "m19", "kind": "読む・見る", "line": "What does this word mean?", "ja": "この単語、どういう意味？", "when": "分からない単語を聞くとき。", "phrase": "what does this word mean", "scene": "A young man holding up an open book with one glowing blank spot on the page toward a friend." },
+        { "id": "m20", "kind": "読む・見る", "line": "I watched a video about it.", "ja": "それの動画を見たよ。", "when": "動画で知った話をするとき。", "phrase": "I watched a video", "scene": "A young man lying on a bed at night watching a floating screen that lights the room with stars." }
+    ],
+    "hero": {
+        "scene": "Wide view of a young adventurer with a small backpack standing on a hill at dawn, looking toward a distant shining tower city under a sky that fades from sunrise into stars, a path of light leading forward.",
+        "size": "1536x1024"
+    },
+    "guests": [
+        { "id": "p01", "voice": "sage", "who": "a friendly friend who speaks fluent English", "says": "Hey, long time no see. How have you been?", "ja": "久しぶり。どうしてた？", "answer": "m02" },
+        { "id": "p02", "voice": "sage", "who": "a friendly friend who speaks fluent English", "says": "So, what are you working on these days?", "ja": "で、最近は何を作ってるの？", "answer": "m03" },
+        { "id": "p03", "voice": "sage", "who": "a friendly friend who speaks fluent English", "says": "I started learning to cook last month.", "ja": "先月から料理を習いはじめたんだ。", "answer": "m05" },
+        { "id": "p04", "voice": "sage", "who": "a friendly friend who speaks fluent English, speaking fast and mumbling a little", "says": "I was gonna tell you about that thing from the other day.", "ja": "(早口でよく聞こえない)", "answer": "m06" },
+        { "id": "p05", "voice": "ash", "who": "a lost tourist at a train station", "says": "Excuse me, which way is the exit?", "ja": "すみません、出口はどっちですか？", "answer": "m07" },
+        { "id": "p06", "voice": "ash", "who": "a lost tourist at a train station", "says": "How do I get to the bus stop from here?", "ja": "ここからバス停へは、どう行けばいいですか？", "answer": "m08" },
+        { "id": "p07", "voice": "ash", "who": "a lost tourist at a train station", "says": "Is it far from here?", "ja": "ここから遠いですか？", "answer": "m09" },
+        { "id": "p08", "voice": "shimmer", "who": "a strict but kind teacher", "says": "You're twenty minutes late. What happened?", "ja": "20分遅刻ですよ。どうしたの？", "answer": "m11" },
+        { "id": "p09", "voice": "echo", "who": "an online game teammate on voice chat", "says": "Ah, so close. One more hit and the boss was down.", "ja": "ああ、惜しい。あと一発でボスを倒せたのに。", "answer": "m14" },
+        { "id": "p10", "voice": "echo", "who": "an online game teammate on voice chat", "says": "We wiped again. Do you want to go one more time?", "ja": "また全滅だ。もう一回行く？", "answer": "m13" },
+        { "id": "p11", "voice": "echo", "who": "an online game teammate on voice chat", "says": "Did you see that? I dodged everything.", "ja": "今の見た？ 全部よけたよ。", "answer": "m17" },
+        { "id": "p12", "voice": "sage", "who": "a friendly friend who speaks fluent English", "says": "Did you hear about the new AI model that came out?", "ja": "新しい AI モデルが出た話、聞いた？", "answer": "m18" }
+    ]
+}
