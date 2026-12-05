@@ -43,8 +43,8 @@ const FIXED = {
     helper: by('tw265'),   // unprecedented
 };
 const USED = new Set(Object.values(FIXED).map(c => c.id));
-// 4戦目からの札(やさしい帯の名詞と形容詞)
-const POOL = shuffle(CARDS.filter(c => c.band <= 600 && !USED.has(c.id) && (c.pos === 'noun' || c.pos === 'adjective')), R).slice(0, 60).map(toC);
+// 3戦のあとの札: 5つの点数帯から14枚ずつ(名詞と形容詞)。知らない言葉でデッキを作るのと、4戦目からの相手に使う
+const POOL = [500, 600, 700, 800, 900].flatMap(b => shuffle(CARDS.filter(c => c.band === b && !USED.has(c.id) && (c.pos === 'noun' || c.pos === 'adjective')), R).slice(0, 14)).map(toC);
 
 const title = 'WORD DUEL | 遊ぶだけで、TOEIC単語が身につく';
 const description = '英単語の意味を当てると攻撃。3戦で5分。登録なし・インストールなし・無料。';
