@@ -80,6 +80,19 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-cta { display: block; width: 100%; box-sizing: border-box; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #F6C85F, #B8941E); color: #2A1F08; font-weight: 900; font-size: 18px; letter-spacing: 2px; border-radius: 14px; padding: 15px 20px; text-decoration: none; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; font-family: inherit; }
 .q-cta:active { transform: scale(.97); }
 .q-ghost { display: block; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,246,200,.4); background: rgba(255,255,255,.04); color: #E8D9A8; font-weight: 700; font-size: 14px; border-radius: 12px; padding: 11px 14px; cursor: pointer; text-align: center; text-decoration: none; font-family: inherit; }
+@keyframes q-orbin { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes q-hint { 0%,100% { opacity: .55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-5px); } }
+.q-orb { flex: 1; min-height: 62px; border-radius: 999px; border: 2px solid rgba(255,246,200,.55); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), rgba(60,44,12,.92) 60%); color: #FFF8E2; font-weight: 900; font-size: 14px; line-height: 1.25; padding: 8px 8px; cursor: pointer; font-family: inherit; box-shadow: 0 6px 18px rgba(0,0,0,.55), inset 0 0 12px rgba(246,200,95,.35); text-shadow: 0 1px 3px #000; transition: transform .15s, box-shadow .15s, border-color .15s, opacity .3s; }
+.q-orb.on { border-color: ${GOLD}; transform: scale(1.12) !important; box-shadow: 0 0 0 3px rgba(246,200,95,.6), 0 0 30px rgba(246,200,95,.8); }
+.q-orb.right { border-color: #4ADE80; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(22,101,52,.95) 60%); box-shadow: 0 0 34px rgba(74,222,128,.9); }
+.q-orb.wrong { border-color: #F87171; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.3), rgba(127,29,29,.95) 60%); animation: q-shake .4s !important; }
+@keyframes q-sway { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(46px); } }
+@keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(40vh); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(60vh); opacity: 0; } }
+@keyframes q-cardup { 0% { transform: rotateY(90deg) scale(.6); } 100% { transform: none; } }
+.q-blank { width: 92px; height: 128px; border-radius: 10px; border: 3px solid #FFF6C8; background: repeating-linear-gradient(45deg, #F7EED6 0 6px, #EADBB0 6px 12px); box-shadow: 0 10px 28px rgba(0,0,0,.6), 0 0 18px rgba(246,200,95,.5); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
+.q-blank span { font-family: Georgia, serif; font-weight: 900; font-size: 15px; line-height: 1.1; letter-spacing: 2px; color: #8A6A1C; text-align: center; }
+.q-blank.sealed { animation: q-glow .5s ease-in-out 3; }
+.q-hint { text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 1px; color: ${GOLD}; margin: 0; animation: q-hint 1.6s ease-in-out infinite; }
 .q-lbl { font-family: Arial, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .24em; color: ${GOLD}; }
 `;
 
@@ -102,6 +115,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch'>('title');
     const [caught, setCaught] = useState<Caught | null>(null);
     const [fled, setFled] = useState<string | null>(null);
+    // つかまえる: 白い札を指で投げて、野生を札に封じる
+    const [cst, setCst] = useState<'aim' | 'fly' | 'seal' | 'done'>('aim');
+    const [cdrag, setCdrag] = useState<{ x: number; y: number } | null>(null);
+    const [cfly, setCfly] = useState<{ x: number; y: number; hit: boolean } | null>(null);
+    const [ctries, setCtries] = useState(0);
+    const cfrom = useRef<{ x: number; y: number; t: number } | null>(null);
+    const cCard = useRef<HTMLDivElement | null>(null);
+    const cMon = useRef<HTMLImageElement | null>(null);
     const [el, setEl] = useState<El | null>(null);
     const [save, setSave] = useState<Save | null>(null);
     // 判定の1戦
@@ -159,27 +180,71 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => {
         if (view !== 'battle' || phase !== 'appear' || !card) return;
         say(card.id);
+        setOrder(mix(card.choices)); setPick(null); setFly(null); setDrag(null); setAim(-1);
         const t = window.setTimeout(() => setPhase('ask'), 650);
         return () => window.clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, phase, bi, ci]);
+
+    // ── 指ではじく: 札をつかんで、上の意味の玉へ投げる。下へはらうと見送る(=知らない札としてデッキへ) ──
+    const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+    const [fly, setFly] = useState<{ x: number; y: number; down?: boolean } | null>(null);
+    const [aim, setAim] = useState(-1);
+    const [wildHit, setWildHit] = useState(0);
+    const from = useRef<{ x: number; y: number; t: number } | null>(null);
+    const cardRef = useRef<HTMLDivElement | null>(null);
+    const orbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    /** 指の向きで、どの玉をねらっているか(上へ40px以上動かしたときだけ) */
+    const aimOf = (dx: number, dy: number) => { if (dy > -40) return -1; const r = dx / -dy; return r < -0.32 ? 0 : r > 0.32 ? 2 : 1; };
+    const throwAt = (i: number) => {
+        if (phase !== 'ask' || !card || fly || i < 0 || !order[i]) return;
+        const o = orbRefs.current[i]?.getBoundingClientRect(), c = cardRef.current?.getBoundingClientRect();
+        const d = drag || { x: 0, y: 0 };
+        setFly(o && c ? { x: d.x + (o.left + o.width / 2) - (c.left + c.width / 2), y: d.y + (o.top + o.height / 2) - (c.top + c.height / 2) } : { x: 0, y: -200 });
+        setDrag(null); setAim(-1);
+        window.setTimeout(() => answer(order[i]), 260);
+    };
+    const pass = () => {
+        if (phase !== 'ask' || !card || fly) return;
+        setFly({ x: (drag?.x || 0) * .5, y: 420, down: true }); setDrag(null); setAim(-1);
+        window.setTimeout(dontKnow, 240);
+    };
+    const onDown = (e: React.PointerEvent) => {
+        if (phase !== 'ask' || fly) return;
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        from.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+        setDrag({ x: 0, y: 0 });
+    };
+    const onMove = (e: React.PointerEvent) => {
+        const f = from.current; if (!f) return;
+        const x = e.clientX - f.x, y = e.clientY - f.y;
+        setDrag({ x, y }); setAim(aimOf(x, y));
+    };
+    const onUp = (e: React.PointerEvent) => {
+        const f = from.current; from.current = null; if (!f) return;
+        const x = e.clientX - f.x, y = e.clientY - f.y, dt = Math.max(1, Date.now() - f.t);
+        const quick = -y / dt > .5;   // 短く速いはじきも投げた扱い
+        if (y < -70 || (quick && y < -25)) return throwAt(aimOf(x, Math.min(y, -41)));
+        if (y > 70) return pass();
+        setDrag(null); setAim(-1);
+        if (Math.abs(x) < 8 && Math.abs(y) < 8 && card) say(card.id);
+    };
 
     const begin = (e: El) => {
         setEl(e); setView('battle'); setBi(0); setCi(0); setOk([]); setMiss([]); setWildHp(10); setMyHp(20); setPhase('appear'); setP5pick(null);
         started.current = Date.now();
         window.setTimeout(() => show(`野生の${WILD.name}が あらわれた`), 50);
     };
-    const know = () => { if (!card) return; setOrder(mix(card.choices)); setPick(null); setPhase('quiz'); };
     const dontKnow = () => { if (!card) return; setPick(null); landMiss(); };
     const answer = (c: string) => {
         if (!card || pick) return;
         setPick(c);
-        if (c === card.ja) { setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setPhase('hit'); window.setTimeout(next, 1250); }
-        else window.setTimeout(landMiss, 700);
+        if (c === card.ja) { setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
+        else { window.setTimeout(() => setFly(null), 350); window.setTimeout(landMiss, 800); }
     };
     function landMiss() {
         if (!card) return;
-        setMiss(m => [...m, card.id]); setMyHp(h => Math.max(4, h - 2)); setHitMe(k => k + 1); setPhase('miss');
+        setMiss(m => [...m, card.id]); setMyHp(h => Math.max(4, h - 2)); setHitMe(k => k + 1); setFly(null); setPhase('miss');
     }
     /** 次の札へ。帯の2枚目を終えたら、2枚とも見切れていれば上の帯へ。ちがえば判定はここまで */
     function next() {
@@ -233,6 +298,29 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fight = (k: string) => { writeProg(); window.location.href = `/english/duel?from=quest&wild=${k}`; };
     const again = () => { try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
+
+    /** 白い札を投げる。指を離した向きをのばして、野生の高さで横にどれだけずれたかで当たりを決める */
+    const cThrow = (dx: number, dy: number) => {
+        const c = cCard.current?.getBoundingClientRect(), m = cMon.current?.getBoundingClientRect();
+        if (!c || !m) return;
+        const cx = c.left + c.width / 2 - (cdrag?.x || 0), cy = c.top + c.height / 2 - (cdrag?.y || 0);
+        const mx = m.left + m.width / 2, my = m.top + m.height / 2;
+        const xAt = cx + (dx / dy) * (my - cy);
+        const hit = Math.abs(xAt - mx) < Math.max(56, m.width * .42);
+        setCdrag(null); setCst('fly');
+        setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
+        window.setTimeout(() => {
+            if (hit) { setCst('seal'); window.setTimeout(() => setCst('done'), 1700); }
+            else { setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
+        }, 380);
+    };
+    const cDown = (e: React.PointerEvent) => { if (cst !== 'aim') return; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); cfrom.current = { x: e.clientX, y: e.clientY, t: Date.now() }; setCdrag({ x: 0, y: 0 }); };
+    const cMove = (e: React.PointerEvent) => { const f = cfrom.current; if (f) setCdrag({ x: e.clientX - f.x, y: e.clientY - f.y }); };
+    const cUp = (e: React.PointerEvent) => {
+        const f = cfrom.current; cfrom.current = null; if (!f) return;
+        const dx = e.clientX - f.x, dy = e.clientY - f.y;
+        if (dy < -40) cThrow(dx, dy); else setCdrag(null);
+    };
 
     const P = el ? PARTNERS[el] : null;
     const shell: React.CSSProperties = { position: 'fixed', inset: 0, overflow: 'auto', background: '#0B0907', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif', zIndex: 50 };
@@ -296,8 +384,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ flex: 1 }}><Bar v={wildHp} max={10} color="#EAB308" label={`野生の${WILD.name}`} /></div>
                         <button onClick={toggleMute} className="q-ghost" style={{ width: 'auto', padding: '5px 10px', fontSize: 11 }}>{mute ? '音 OFF' : '音 ON'}</button>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-                        <img src={WILD.img} alt="" width={120} height={120} style={{ width: 120, height: 120, objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : 'q-float 2.6s ease-in-out infinite' }} />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4, position: 'relative' }}>
+                        <img key={`w${wildHit}`} src={WILD.img} alt="" width={120} height={120} style={{ width: 120, height: 120, objectFit: 'contain', filter: wildHit && phase === 'hit' ? 'drop-shadow(0 0 16px #fff) brightness(1.8)' : 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : phase === 'hit' ? 'q-shake .45s .22s' : 'q-float 2.6s ease-in-out infinite' }} />
+                        {phase === 'hit' && <div key={`d${wildHit}`} style={{ position: 'absolute', right: 34, top: 10, fontFamily: serif, fontWeight: 900, fontSize: 34, color: '#FFF6C8', textShadow: `0 0 14px ${GOLD}, 0 2px 0 #000`, animation: 'q-pop 1.1s .2s both', pointerEvents: 'none' }}>-1</div>}
                     </div>
 
                     {/* 判定の段 */}
@@ -310,10 +399,29 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
 
                     {/* 札 */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 250, position: 'relative' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 340, position: 'relative' }}>
+                        {/* 意味の玉。札をここへ投げる(押してもいい) */}
+                        {card && ['ask', 'hit'].includes(phase) && order.length > 0 && (
+                            <div style={{ position: 'absolute', left: 0, right: 0, top: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, zIndex: 3 }}>
+                                {order.map((c, i) => {
+                                    const right = pick !== null && c === card.ja, wrong = pick === c && c !== card.ja;
+                                    return (
+                                        <button key={c} ref={el2 => { orbRefs.current[i] = el2; }} onClick={() => throwAt(i)} data-orb={i}
+                                            className={`q-orb${aim === i ? ' on' : ''}${right ? ' right' : ''}${wrong ? ' wrong' : ''}`}
+                                            style={{ marginTop: i === 1 ? 0 : 26, animation: `q-orbin .45s ${i * .07}s both, q-float ${2.2 + i * .35}s ${.5 + i * .2}s ease-in-out infinite`, opacity: pick && !right && !wrong ? .25 : undefined }}>{c}</button>
+                                    );
+                                })}
+                            </div>
+                        )}
                         {card && ['appear', 'ask', 'quiz', 'hit', 'miss'].includes(phase) && (
-                            <div key={card.id} data-answer={process.env.NODE_ENV !== 'production' ? card.ja : undefined} style={{ position: 'relative', animation: phase === 'hit' ? 'q-break .7s .45s forwards' : 'q-drop .55s cubic-bezier(.2,1.2,.4,1) both' }}>
-                                <div onClick={() => say(card.id)} style={{ cursor: 'pointer' }}><DuelCard spec={{ ...card.spec, ability: 'NONE', spell: undefined, ja: phase === 'miss' || phase === 'hit' ? card.spec.ja : '' }} w={168} noCost /></div>
+                            <div key={card.id} data-answer={process.env.NODE_ENV !== 'production' ? card.ja : undefined} style={{ position: 'relative', marginTop: phase === 'miss' ? 0 : 96, zIndex: 4, animation: phase === 'hit' ? undefined : 'q-drop .55s cubic-bezier(.2,1.2,.4,1) both' }}>
+                                <div ref={cardRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+                                    style={{ cursor: phase === 'ask' ? 'grab' : 'default', touchAction: 'none', userSelect: 'none',
+                                        transform: fly ? `translate(${fly.x}px, ${fly.y}px) scale(${fly.down ? .8 : .32}) rotate(${fly.down ? 0 : 540}deg)` : drag ? `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 14}deg) scale(${1 + Math.min(.08, Math.max(0, -drag.y) / 900)})` : 'none',
+                                        transition: drag && !fly ? 'none' : fly ? 'transform .26s cubic-bezier(.3,.6,.4,1), opacity .2s .2s' : 'transform .3s cubic-bezier(.2,1.4,.4,1)',
+                                        opacity: phase === 'hit' || (fly?.down) ? 0 : 1, filter: aim >= 0 ? `drop-shadow(0 0 18px ${GOLD})` : undefined }}>
+                                    <DuelCard spec={{ ...card.spec, ability: 'NONE', spell: undefined, ja: phase === 'miss' || phase === 'hit' ? card.spec.ja : '' }} w={phase === 'miss' ? 150 : 168} noCost />
+                                </div>
                                 {phase === 'hit' && <>
                                     <div style={{ position: 'absolute', left: '50%', top: '50%', width: 260, height: 5, background: 'linear-gradient(90deg, transparent, #FFF6C8, #fff, #FFF6C8, transparent)', boxShadow: `0 0 18px ${GOLD}`, animation: 'q-slash .5s forwards' }} />
                                     <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 40, color: '#FFF6C8', textShadow: `0 0 18px ${GOLD}, 0 2px 0 #000`, animation: 'q-pop 1.1s forwards' }}>一撃</div>
@@ -355,20 +463,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ minHeight: 150 }}>
                         {phase === 'ask' && card && (
                             <div style={{ animation: 'q-in .3s both' }}>
-                                <p style={{ textAlign: 'center', fontSize: 14, margin: '0 0 10px', textShadow: '0 1px 4px #000' }}>{WILD.name}が <b style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 17, color: GOLD }}>{card.word}</b> を放った。</p>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                                    <button className="q-btn" onClick={know} style={{ borderColor: GOLD }}>知ってる</button>
-                                    <button className="q-btn" onClick={dontKnow}>知らない</button>
-                                </div>
-                            </div>
-                        )}
-                        {phase === 'quiz' && card && (
-                            <div style={{ display: 'grid', gap: 8, animation: 'q-in .25s both' }}>
-                                <p style={{ textAlign: 'center', fontSize: 13, color: '#E8D9A8', margin: '0 0 2px' }}>意味はどれ?</p>
-                                {order.map(c => {
-                                    const right = pick && c === card.ja, wrong = pick === c && c !== card.ja;
-                                    return <button key={c} className="q-btn" onClick={() => answer(c)} style={{ borderColor: right ? '#22C55E' : wrong ? '#EF4444' : undefined, background: right ? 'rgba(34,197,94,.3)' : wrong ? 'rgba(239,68,68,.3)' : undefined }}>{c}</button>;
-                                })}
+                                <p style={{ textAlign: 'center', fontSize: 14, margin: '0 0 6px', textShadow: '0 1px 4px #000' }}>{WILD.name}が <b style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 17, color: GOLD }}>{card.word}</b> を放った</p>
+                                <p className="q-hint">札をつかんで、意味の玉へ はじき返せ</p>
+                                <button className="q-ghost" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>見送る(下へはらっても同じ)</button>
                             </div>
                         )}
                         {phase === 'miss' && card && (
@@ -378,7 +475,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, lineHeight: 1.55, marginTop: 6, color: '#FFF6C8' }}>{card.line}</div>
                                     <div style={{ fontSize: 12, lineHeight: 1.6, marginTop: 3, color: '#C9BB94' }}>{card.lineJa}</div>
                                 </div>
-                                <button className="q-btn" onClick={next}>デッキに入れて、次へ</button>
+                                <button className="q-btn" onClick={next} style={{ borderColor: GOLD }}>新しい札を手に入れた ・ 次へ</button>
                             </div>
                         )}
                         {phase === 'turn' && <button className="q-cta" onClick={toSpell} style={{ animation: 'q-in .4s 1.6s both' }}>必殺技を放つ</button>}
@@ -446,16 +543,37 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {view === 'catch' && caught && MON[caught.key] && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
                     <div style={bg('/study-monster/battle.webp', .35)} />
-                    <div style={{ position: 'relative', width: 220, height: 220 }}>
-                        <img src={monImg(caught.key)} alt="" width={180} height={180} style={{ position: 'absolute', left: 20, top: 20, width: 180, height: 180, objectFit: 'contain', filter: 'drop-shadow(0 0 22px rgba(246,200,95,.7))', animation: 'q-shake .5s .9s 3' }} />
-                        {[0, 1, 2, 3].map(i => <div key={i} style={{ position: 'absolute', inset: 10 + i * 8, borderRadius: '50%', border: `2px solid ${GOLD}`, opacity: .8, transform: `rotate(${i * 40}deg) scaleY(.35)`, boxShadow: `0 0 14px ${GOLD}`, animation: `q-in .4s ${i * .15}s both` }} />)}
+                    {/* 野生(弱って、左右にゆれている) */}
+                    <div style={{ position: 'absolute', top: '16%', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+                        <div style={{ animation: cst === 'aim' || cst === 'fly' ? 'q-sway 2.4s ease-in-out infinite' : undefined }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img ref={cMon} src={monImg(caught.key)} alt="" width={160} height={160} style={{ width: 160, height: 160, objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,.7))', animation: cst === 'seal' || cst === 'done' ? 'q-sealin .7s forwards' : 'q-float 2s ease-in-out infinite' }} />
+                        </div>
                     </div>
-                    <div style={{ animation: 'q-in .6s 2.4s both' }}>
-                        <div className="q-lbl">CAUGHT</div>
-                        <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 28, letterSpacing: 3, margin: '8px 0 4px' }}>{MON[caught.key].n}を つかまえた</p>
-                        <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 22px' }}>隊に入った。{save?.party?.length || 0} / 15</p>
-                        <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
-                    </div>
+                    {/* 白い札 → 封じたら、その子の札になる */}
+                    {cst !== 'done' && (
+                        <div style={{ position: 'absolute', bottom: '14%', left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+                            <div ref={cCard} data-blank onPointerDown={cDown} onPointerMove={cMove} onPointerUp={cUp} onPointerCancel={cUp} className={`q-blank${cst === 'seal' ? ' sealed' : ''}`}
+                                style={{ transform: cfly ? `translate(${cfly.x}px, ${cfly.y}px) scale(${cfly.hit ? .6 : .4}) rotate(720deg)` : cdrag ? `translate(${cdrag.x}px, ${cdrag.y}px) rotate(${cdrag.x / 12}deg)` : 'none', transition: cdrag && !cfly ? 'none' : 'transform .38s cubic-bezier(.3,.6,.4,1)', opacity: cfly && !cfly.hit ? .2 : 1 }}>
+                                <span>WORD<br />DUEL</span>
+                            </div>
+                        </div>
+                    )}
+                    {cst === 'aim' && <p className="q-hint" style={{ position: 'absolute', bottom: '6%', left: 0, right: 0 }}>{ctries ? 'もう一度。白い札を、まっすぐ投げる' : '白い札を、上へ投げて封じる'}</p>}
+                    {cst === 'done' && (
+                        <div style={{ animation: 'q-in .5s both' }}>
+                            <div style={{ display: 'inline-block', width: 150, height: 210, borderRadius: 12, border: `3px solid ${GOLD}`, background: `radial-gradient(circle at 50% 40%, ${MON[caught.key].c}66, #1A140A 70%)`, boxShadow: `0 0 40px ${GOLD}`, position: 'relative', overflow: 'hidden', animation: 'q-cardup .8s both' }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={monImg(caught.key)} alt="" style={{ width: 130, height: 130, objectFit: 'contain', marginTop: 18 }} />
+                                <div style={{ position: 'absolute', left: 0, right: 0, bottom: 12, fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>{MON[caught.key].n}</div>
+                                <div style={{ position: 'absolute', left: 8, top: 6, fontSize: 10, fontWeight: 900, color: GOLD }}>{MON[caught.key].el}</div>
+                            </div>
+                            <div className="q-lbl" style={{ marginTop: 16 }}>CAUGHT</div>
+                            <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{MON[caught.key].n}を 封じた</p>
+                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>隊に入った。{save?.party?.length || 0} / 15</p>
+                            <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
+                        </div>
+                    )}
                 </div>
             )}
 
