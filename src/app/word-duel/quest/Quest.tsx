@@ -18,7 +18,9 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[] };
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number }
+/** 日本の暦の日付(毎日の最初の勝利を数える) */
+const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);;
 /** 本編の対戦へ行く前に置く。戻ったら、何の戦いだったかで分ける */
 type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean };
 const PEND = 'duel:quest:pend:v1';
@@ -269,7 +271,7 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 
 /** あそびかた。野原の NEXT を押すと開く */
 const HOW: { t: string; d: string }[] = [
-    { t: '野生と戦う', d: '野原の子を押すとカードバトル。相手が英語の札を出したら「知ってる」で意味を選ぶ。当たれば一撃で消える。相手の体力を0にすれば勝ち。' },
+    { t: '野生と戦う', d: '野原の子を押すとカードバトル。相手が英語の札を出すたびに「知ってる / 知らない」を押す。知ってるなら一撃で消えて「覚えた」へ。知らないなら意味が出て、その札と戦う。相手の体力を0にすれば勝ち。' },
     { t: '封じて仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たれば仲間になり、図鑑が1つ埋まる。' },
     { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに封じられる(Part 1・2 の形)。' },
     { t: '手紙を読む', d: '戦うたびに住人から手紙が1通。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
@@ -294,7 +296,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setWTab(save?.land || save?.start || 500); setWOpen(null); setView('words'); window.scrollTo(0, 0);
         if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
     };
-    const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null } | null>(null);
+    const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null; daily?: boolean } | null>(null);
     const [seed, setSeed] = useState(0);   // 草むらを探すたびに変わる
     /** 会話。then = 終わったあと。'view:field' / 'fight:gym:600' / 'talk:finale>view:end' のように > でつなげる */
     const [talk, setTalk] = useState<{ id: string; then?: string } | null>(null);
@@ -370,10 +372,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     if (c.win && kind !== 'wild') beat.push(`${kind}${land}`);
                     // 野生は勝てば封じる。団長に勝つと、フダノヅチが言葉を取りもどして仲間になる。相棒の育ちと進化は grow
                     const shiny = c.win && kind === 'wild' && pd?.shiny && mid(pd.key) === key ? [...new Set([...(s.shiny || []), key])] : s.shiny;
-                    const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny }, c.win ? 30 : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
+                    // 毎日、最初の勝利は経験3倍
+                    const first = c.win && s.day !== today();
+                    const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny, day: first ? today() : s.day }, c.win ? (first ? 90 : 30) : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
                     const ev = g.evo;
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
-                    setGain(g);
+                    setGain({ ...g, daily: first });
                     const after = ev ? 'view:evolve' : 'view:field';
                     if (kind === 'wild') { if (c.win) { setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
                     else {
@@ -531,7 +535,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (kind === 'rival') return { lv: 16 + i * 18, hp: 11 + i };
         if (kind === 'dan') return { lv: 40, hp: 13 };
         if (kind === 'boss') return { lv: 96, hp: 16 };
-        return { lv: 4 + i * 14 };
+        // 野生: 半分しか知らない人でも森で勝てる強さから(ボットの実測: 体力10・階4 だと5割の人が3戦3敗、体力7で2戦2勝だが10ターンかかった)
+        return { lv: i === 0 ? 1 : 4 + i * 14, hp: 6 + i };
     };
     /** 野生に挑む: 本編のカードバトルへ。相棒が自分のリーダー、野生が相手のリーダー */
     const fight = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
@@ -542,7 +547,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const owner = kind === 'gym' ? who(`g${b}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         try {
             const lv = save ? lvOf(xpIn(save, lead)) : 1, edge = edgeOf(lead, k), st = foeStrength(kind, b);
-            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0), kind, shiny, at: Date.now() }));
+            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0) + (kind === 'wild' && b === 500 ? 2 : 0), kind, shiny, at: Date.now() }));
             localStorage.setItem(PEND, JSON.stringify({ kind, land: b, key: k, shiny } satisfies Pend));
         } catch { /* 渡せなければ本編の顔で */ }
         window.location.href = `/english/duel?from=quest&wild=${k}`;
@@ -1022,7 +1027,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ flex: 1 }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {hpOfLv(lv)}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
-                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ 勝つと経験 +30</div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝利は 経験 +90</b> : '勝つと経験 +30'}</div>
                                     </div>
                                 </div>
                             )}
@@ -1223,7 +1228,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中</p>}
                         {wl && <>
                             <div className="q-lbl" style={{ marginBottom: 4 }}>NOW ・ いま覚える {deck.length}語</div>
-                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦のデッキに入っている語。相手が出したら「知ってる」で意味を選ぶ。当てた語は「覚えた」になり、空いた所に次の語が入る。</p>
+                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦で自分の手札になる語(デッキ)。札を出すと英語でしゃべる。対戦で「覚えた」になった語はデッキを出て、空いた所に次の語が入る。</p>
                             <div style={{ padding: '2px 10px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: `1px solid ${GOLD}`, marginBottom: 18 }}>
                                 {deck.map(id => byI(id)).filter(Boolean).map(x => <Row key={x!.i} x={x!} />)}
                                 {!deck.length && <p style={{ fontSize: 13, padding: '10px 4px' }}>デッキの語は全部覚えた。対戦すると次の語が入る。</p>}
@@ -1300,8 +1305,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                             <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ CAUGHT' : 'CAUGHT'} ・ Lv {save ? lvOf(xpIn(save, caught.key)) : 1}</div>
                             <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{MON[caught.key].n}を 封じた</p>
-                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>図鑑 {save?.party?.length || 0} / 151{gain ? ` ・ 相棒 経験 +${gain.xp}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
+                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>図鑑 {save?.party?.length || 0} / 151{gain ? ` ・ 相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初の勝利 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
                             <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = MON[caught.key]?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
+                            <button className="q-ghost" data-share onClick={() => { const n = save?.party?.length || 0; const text = `${MON[caught.key].n}を封じた。図鑑 ${n} / 151。TOEICの単語で戦うRPG`; const url = 'https://www.toniolab.com/word-duel/quest'; const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener'); }} style={{ marginTop: 10 }}>封じた子を見せる(X など)</button>
                         </div>
                     )}
                 </div>
