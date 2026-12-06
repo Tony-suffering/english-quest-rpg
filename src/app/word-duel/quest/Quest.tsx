@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
-import { DuelCard, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
+import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import STORY from '@/data/quest-story.json';
 
@@ -310,6 +310,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [p5pick, setP5pick] = useState<number | null>(null);
     const [mute, setMute] = useState(false);
     const audio = useRef<HTMLAudioElement | null>(null);
+    /** 効果音(本編と同じ音)。音 OFF なら鳴らさない */
+    const sx = (n: string) => { if (!mute) playSfx(n); };
+    // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
+    const want = useRef<string | null>(null);
+    useEffect(() => { want.current = mute ? null : view === 'title' ? null : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute]);
+    useEffect(() => {
+        const on = () => { loadSfx(); setBgm(want.current); };
+        window.addEventListener('pointerdown', on);
+        return () => { window.removeEventListener('pointerdown', on); setBgm(null); };
+    }, []);
     const started = useRef(0);
     const forceShiny = useRef(false);   // 確認用: ?shiny で野原の1体を必ず色違いに
 
@@ -429,12 +439,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const answer = (c: string) => {
         if (!card || pick) return;
         setPick(c);
-        if (c === card.ja) { setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
+        if (c === card.ja) { sx('hit'); setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
         else { window.setTimeout(() => setFly(null), 350); window.setTimeout(landMiss, 800); }
     };
     function landMiss() {
         if (!card) return;
-        setMiss(m => [...m, card.id]); setMyHp(h => Math.max(4, h - 2)); setHitMe(k => k + 1); setFly(null); setPhase('miss');
+        sx('die'); setMiss(m => [...m, card.id]); setMyHp(h => Math.max(4, h - 2)); setHitMe(k => k + 1); setFly(null); setPhase('miss');
     }
     /** 次の札へ。帯の2枚目を終えたら、2枚とも見切れていれば上の帯へ。ちがえば判定はここまで */
     function next() {
@@ -453,6 +463,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const toSpell = () => { if (p5) setPhase('spell'); else finish(false); };
     const castSpell = (i: number) => {
         if (p5pick !== null || !p5) return;
+        sx(i === p5.a ? 'win' : 'die');
         setP5pick(i);
         setPhase('spellres');
     };
@@ -505,7 +516,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const owner = kind === 'gym' ? who(`g${b}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         try {
             const lv = save ? lvOf(xpIn(save, lead)) : 1, edge = edgeOf(lead, k), st = foeStrength(kind, b);
-            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0), at: Date.now() }));
+            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0), kind, shiny, at: Date.now() }));
             localStorage.setItem(PEND, JSON.stringify({ kind, land: b, key: k, shiny } satisfies Pend));
         } catch { /* 渡せなければ本編の顔で */ }
         window.location.href = `/english/duel?from=quest&wild=${k}`;
@@ -608,7 +619,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         else if (x.mode === 'letter') show(`手紙 ${x.ok} / ${x.qs.length} ・ 経験 +${add}${lvUp}`);
         else show(x.ok >= 2 ? `覚醒 ・ 経験 +${add}${lvUp}` : `光が消えた ・ 経験 +${add}`);
     };
-    const examPick = (i: number) => setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0) } : x);
+    const examPick = (i: number) => { if (exam && exam.pick === null) sx(i === exam.qs[exam.i]?.a ? 'hit' : 'die'); pickExam(i); };
+    const pickExam = (i: number) => setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0) } : x);
     const examNext = () => {
         if (!exam || !save) return;
         if (exam.i + 1 < exam.qs.length) { setExam({ ...exam, i: exam.i + 1, pick: null }); return; }
@@ -622,6 +634,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
     };
     const again = () => { try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
+    useEffect(() => { if (view !== 'evolve') return; const a = window.setTimeout(() => sx('heal'), 500), b = window.setTimeout(() => sx('win'), 2500); return () => { window.clearTimeout(a); window.clearTimeout(b); }; }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
 
     /** 白い札を投げる。指を離した向きをのばして、野生の高さで横にどれだけずれたかで当たりを決める */
@@ -632,11 +645,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const mx = m.left + m.width / 2, my = m.top + m.height / 2;
         const xAt = cx + (dx / dy) * (my - cy);
         const hit = Math.abs(xAt - mx) < Math.max(56, m.width * .42);
-        setCdrag(null); setCst('fly');
+        sx('swing'); setCdrag(null); setCst('fly');
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { setCst('seal'); window.setTimeout(() => setCst('done'), 1700); }
-            else { setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
+            if (hit) { sx('ward'); setCst('seal'); window.setTimeout(() => { setCst('done'); sx('win'); }, 1700); }
+            else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
     const cDown = (e: React.PointerEvent) => { if (cst !== 'aim') return; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); cfrom.current = { x: e.clientX, y: e.clientY, t: Date.now() }; setCdrag({ x: 0, y: 0 }); };

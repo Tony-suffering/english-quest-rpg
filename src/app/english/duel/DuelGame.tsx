@@ -166,7 +166,7 @@ const SFX_SET: Record<string, { vol: number; vary?: number }> = {
 const SFX_V = 1;
 const sfxBuf: Record<string, AudioBuffer> = {};
 let sfxAsked = false;
-function loadSfx() {
+export function loadSfx() {
     if (sfxAsked) return;
     const ac = actx();
     if (!ac) return;
@@ -175,7 +175,7 @@ function loadSfx() {
         fetch(`/duel/sfx/${name}.mp3?v=${SFX_V}`).then(r => r.arrayBuffer()).then(d => ac.decodeAudioData(d)).then(buf => { sfxBuf[name] = buf; }).catch(() => { /* 無ければ発振の音 */ });
     }
 }
-function playSfx(name: string) {
+export function playSfx(name: string) {
     const ac = actx();
     const buf = sfxBuf[name], set = SFX_SET[name];
     if (!ac || !buf || !set) { TONES[name]?.(); return; }
@@ -208,7 +208,7 @@ function fadeTo(el: HTMLAudioElement, to: number, ms: number, then?: () => void)
     }, 40);
     fades.set(el, id);
 }
-function setBgm(name: BgmName | null) {
+export function setBgm(name: BgmName | null) {
     if (name === bgmName) { if (name && bgmEl?.paused && !document.hidden) bgmEl.play().catch(() => { /* まだ操作が無い */ }); return; }
     const old = bgmEl;
     if (old) fadeTo(old, 0, 500, () => old.pause());
@@ -1633,7 +1633,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);
-    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
+    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -1933,10 +1933,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (q.get('from') !== 'quest') return;
             const wild = q.get('wild') || '';
             // 旅の画面が、相棒と野生の顔と名前を置いていく(図鑑151体は旅の側が持つ)
-            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number; meHp?: number } | null;
+            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean } | null;
             window.history.replaceState(null, '', window.location.pathname);
             if (!f?.me?.art || !f.foe?.art || f.foe.key !== wild) return;
-            questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv, meHp: f.meHp };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
+            questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv, meHp: f.meHp, kind: f.kind, shiny: f.shiny };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
             save(DEMO_SEEN_KEY, 1);
         } catch { /* 旅の記録が読めなければ、ふつうの町から */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3926,6 +3926,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 const title = win ? 'VICTORY' : 'DEFEAT';
                 const tone = win ? { a: '#FFF6C8', b: '#F6C85F', c: '#8C6D0F', glow: 'rgba(246,200,95,0.9)', veil: 'rgba(28,18,4,0.72)' } : { a: '#E5E7EB', b: '#94A3B8', c: '#334155', glow: 'rgba(148,163,184,0.7)', veil: 'rgba(8,12,24,0.8)' };
                 const fs0 = Math.min(150, SW / 5.6);
+                const Q = questRef.current;   // 旅(/word-duel/quest)から来た対戦: 顔はモンスター、町の話(依頼・最終試験・ホーム)は出さない
+                const backTxt = Q ? (win ? (Q.kind && Q.kind !== 'wild' ? '旅に戻る' : `${Q.foe.label}をつかまえに行く`) : '野原へ戻る') : '';
                 const tile = (label: string, value: number, suffix: string, delay: number) => (
                     <div style={{ minWidth: Math.min(170, SW / 3.6), padding: '10px 18px', textAlign: 'center', borderTop: `1px solid ${tone.b}`, borderBottom: `1px solid ${tone.b}`, background: 'linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))', animation: `duel-fadeup .6s ease-out ${delay}s both` }}>
                         <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 4, color: tone.b }}>{label}</div>
@@ -3949,7 +3951,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SH * 0.1, background: '#07060C', animation: 'duel-bar-bottom .7s cubic-bezier(.2,.8,.2,1) both' }} />
 
                         {/* 勝った瞬間の決めポーズ(3D)。読み込めるまでは、下の顔の輪だけ */}
-                        {win && pack && !LITE && (
+                        {win && pack && !LITE && !Q && (
                             <Figure3D file="/duel/3d/you.glb" pose="Victory_Cheer" spin={false} drag={false} stand={false} zoom={1.1}
                                 style={{ width: Math.min(300, SW * 0.7), height: Math.min(330, SH * 0.36), marginBottom: -Math.min(10, SH * 0.012), pointerEvents: 'none', animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .1s both' }} />
                         )}
@@ -3958,7 +3960,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div data-crest style={{ position: 'relative', width: Math.min(120, SH * 0.14), height: Math.min(120, SH * 0.14), borderRadius: '50%', padding: 4, background: `conic-gradient(${tone.c}, ${tone.a}, ${tone.b}, ${tone.c}, ${tone.a}, ${tone.b}, ${tone.c})`, boxShadow: `0 0 40px 6px ${tone.glow}`, animation: 'duel-crest .9s cubic-bezier(.2,1.5,.4,1) .25s both' }}>
                             <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', background: '#14101F' }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                {ART[win ? 'leader-you' : 'leader-rival'] && <img src={pic(win ? 'leader-you' : 'leader-rival')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: win ? undefined : 'saturate(0.6)' }} />}
+                                {Q ? <img src={win ? Q.me.art : Q.foe.art} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', background: 'radial-gradient(#3A2E12, #14101F 70%)' }} />
+                                    : ART[win ? 'leader-you' : 'leader-rival'] && <img src={pic(win ? 'leader-you' : 'leader-rival')} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: win ? undefined : 'saturate(0.6)' }} />}
                             </div>
                         </div>
 
@@ -3969,14 +3972,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             ))}
                         </div>
                         <div style={{ position: 'relative', width: Math.min(560, SW * 0.7), height: 2, marginTop: 10, background: `linear-gradient(90deg, transparent, ${tone.a}, transparent)`, boxShadow: `0 0 12px ${tone.glow}`, animation: 'duel-line .8s ease-out 1.15s both' }} />
-                        <div style={{ position: 'relative', marginTop: 8, fontSize: Math.max(11, Math.min(15, SW / 60)), fontWeight: 700, letterSpacing: 6, color: tone.a, animation: 'duel-fadeup .6s ease-out 1.3s both' }}>{win && ladderRef.current ? (lang === 'ja' ? `依頼を果たした${!missRef.current && knowsRef.current >= 3 ? ' ― 全知' : me.hp <= 2 ? ' ― 紙一重' : knowsRef.current >= 8 ? ' ― 一刀両断' : ''}` : `JOB DONE${!missRef.current && knowsRef.current >= 3 ? ' ― ALL KNOWN' : me.hp <= 2 ? ' ― BY A THREAD' : ''}`) : win ? b.winSub : b.loseSub}</div>
+                        <div style={{ position: 'relative', marginTop: 8, fontSize: Math.max(11, Math.min(15, SW / 60)), fontWeight: 700, letterSpacing: 6, color: tone.a, animation: 'duel-fadeup .6s ease-out 1.3s both' }}>{win && ladderRef.current ? (lang === 'ja' ? `依頼を果たした${!missRef.current && knowsRef.current >= 3 ? ' ― 全知' : me.hp <= 2 ? ' ― 紙一重' : knowsRef.current >= 8 ? ' ― 一刀両断' : ''}` : `JOB DONE${!missRef.current && knowsRef.current >= 3 ? ' ― ALL KNOWN' : me.hp <= 2 ? ' ― BY A THREAD' : ''}`) : Q ? (win ? `${Q.foe.label}に勝った` : `${Q.me.label.replace(/ Lv\d+$/, '')}が倒れた`) : win ? b.winSub : b.loseSub}</div>
 
                         <div style={{ position: 'relative', display: 'flex', gap: Math.min(26, SW / 40), marginTop: 22 }}>
                             {tile(b.tLeader, me.hp, lang === 'ja' ? '' : ' HP', 1.5)}
                             {tile(b.tTurns, g.turn, '', 1.65)}
                             {tile(pack && win && streakOf(pack.id).cur >= 2 ? (lang === 'ja' ? `${streakOf(pack.id).cur} 連勝中` : `${streakOf(pack.id).cur}-WIN STREAK`) : b.tRecord, record.win, ` ${b.win} · ${record.lose} ${b.lose}`, 1.8)}
                         </div>
-                        {pack && pool && !DEEP && !tutor && !trailerOn && (() => {
+                        {pack && pool && !DEEP && !tutor && !trailerOn && !Q && (() => {
                             const gl = goalOf(pool, prog), ne = nextEpisode(gl.g, gl.G), leftAll = gl.G - gl.g;
                             return (
                                 <div data-next-goal style={{ position: 'relative', marginTop: 16, width: 'min(92%, 460px)', padding: '10px 14px', borderRadius: 12, border: `1px solid ${tone.b}`, background: 'rgba(0,0,0,0.35)', textAlign: 'center', animation: 'duel-fadeup .6s ease-out 2s both' }}>
@@ -3991,7 +3994,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
 
                         <div style={{ position: 'relative', marginTop: 26, display: 'flex', gap: 12, alignItems: 'center', animation: 'duel-fadeup .6s ease-out 2.2s both' }}>
                             {net?.role === 'guest' ? <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{b.guestAgain}{pack && typeof window !== 'undefined' && /toniolab\.com$/.test(window.location.hostname) && <a data-act="guest-start" href="/english/duel" style={{ display: 'inline-block', marginLeft: 12, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '8px 18px', textDecoration: 'none' }}>{LANG === 'ja' ? '自分でも始める(無料)' : 'Start your own (free)'}</a>}</span> : (
-                                <>
+                                Q ? <>
+                                    {seen.current.size > 0 && <button data-act="review" style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => setReview(true)}>{b.words} · {seen.current.size}</button>}
+                                    {!win && <button data-act="rematch" style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => { window.location.href = `/english/duel?from=quest&wild=${Q.foe.key}`; }}>もう一度 挑む</button>}
+                                    <a data-act="quest-back" href="/word-duel/quest?back=1" style={{ ...btn(true), fontSize: 16, padding: '13px 26px', textDecoration: 'none' }}>{backTxt}</a>
+                                </> : <>
                                     <button style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => { leaveNet(); gameRef.current = null; setGame(null); }}>{b.home}</button>
                                     {pack && !verdict && pool && fillDeck(prog, pool).length > 0 && <button data-act="check" style={{ ...btn(true), fontSize: 16, padding: '13px 26px' }} onClick={() => { setPicks([]); setFlips([]); setPromo(true); }}>{lang === 'ja' ? '最終試験へ' : 'ASCENSION'}</button>}
                                     {pack && seen.current.size > 0 && <button data-act="review" style={{ ...btn(false), background: 'rgba(255,255,255,0.08)', color: '#fff', border: `1px solid ${tone.b}` }} onClick={() => setReview(true)}>{b.words} · {seen.current.size}</button>}
@@ -4382,11 +4389,12 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 </div>
             )}
             {storyEl}
+            {questRef.current?.shiny && <style>{'[data-leader="1"] img { filter: hue-rotate(150deg) saturate(1.5) brightness(1.08); }'}</style>}
             {questRef.current && game && game.winner !== null && (
                 <a href="/word-duel/quest?back=1" style={{ position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 2147483000, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px 8px 8px', borderRadius: 999, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 14, textDecoration: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.6)', whiteSpace: 'nowrap' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={questRef.current.foe.art} alt="" style={{ width: 34, height: 34, objectFit: 'contain', background: 'rgba(255,255,255,.5)', borderRadius: '50%' }} />
-                    {game.winner === 0 ? `${questRef.current.foe.label}をつかまえに行く` : '野原へ戻る'}
+                    {game.winner === 0 ? (questRef.current.kind && questRef.current.kind !== 'wild' ? '旅に戻る' : `${questRef.current.foe.label}をつかまえに行く`) : '野原へ戻る'}
                 </a>
             )}
         </div>,
