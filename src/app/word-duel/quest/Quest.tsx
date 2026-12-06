@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
+import DEX from '@/data/monster-dex-lite.json';
 
 /**
  * WORD DUEL の旅のはじまり。TOEIC の単語RPGの、開いてから最初の3分。
@@ -15,7 +16,8 @@ import { DuelCard, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
 export type QC = { id: string; word: string; ja: string; line: string; lineJa: string; band: number; choices: string[]; spec: CardSpec };
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number };
+/** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number };
 type Caught = { key: string; win: boolean; at: number };
 
 const KEY = 'duel:quest:v1';
@@ -24,6 +26,7 @@ const BANDS = [500, 600, 700, 800, 900];
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const wait = (ms: number) => new Promise<void>(r => window.setTimeout(r, ms));
+const rngOf = (seed: number) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
 /** 相棒。型は本編の「十の型」の名前。名前と口上は下書き(別のAIに通す前) */
@@ -32,22 +35,27 @@ const PARTNERS: Record<El, { name: string; el: string; cls: string; en: string; 
     water: { name: 'シズク', el: '水', cls: '軍勢', en: 'LEGION', say: '小さな札を並べて押し切る', color: '#3B82F6' },
     grass: { name: 'フタバ', el: '草', cls: '城壁', en: 'BASTION', say: '守りぬいて、最後に勝つ', color: '#22C55E' },
 };
-const WILD = { name: 'ピリ', img: '/study-monster/thunder-1.webp' };
-const mon = (el: El) => `/study-monster/${el}-1.webp`;
-/** 15体の名前(/study-monster と同じ。下書き)。key = <系統>-<段> */
-const MON: Record<string, { n: string; el: string; c: string }> = {
-    'fire-1': { n: 'ヒダネ', el: '炎', c: '#EF4444' }, 'fire-2': { n: 'ホムラ', el: '炎', c: '#EF4444' }, 'fire-3': { n: 'グレン', el: '炎', c: '#EF4444' },
-    'water-1': { n: 'シズク', el: '水', c: '#3B82F6' }, 'water-2': { n: 'ナミカゼ', el: '水', c: '#3B82F6' }, 'water-3': { n: 'ワダツミ', el: '水', c: '#3B82F6' },
-    'grass-1': { n: 'フタバ', el: '草', c: '#22C55E' }, 'grass-2': { n: 'ワカバジカ', el: '草', c: '#22C55E' }, 'grass-3': { n: 'タイジュ', el: '草', c: '#22C55E' },
-    'thunder-1': { n: 'ピリ', el: '雷', c: '#EAB308' }, 'thunder-2': { n: 'ライハ', el: '雷', c: '#EAB308' }, 'thunder-3': { n: 'ゴウライ', el: '雷', c: '#EAB308' },
-    'dark-1': { n: 'ヨツユ', el: '闇', c: '#8B5CF6' }, 'dark-2': { n: 'タソガレ', el: '闇', c: '#8B5CF6' }, 'dark-3': { n: 'ゲッショク', el: '闇', c: '#8B5CF6' },
-};
-const monImg = (k: string) => `/study-monster/${k}.webp`;
-/** 土地ごとに出る野生(上の土地ほど育った姿) */
-const WILDS: Record<number, string[]> = {
-    500: ['dark-1', 'water-1', 'grass-1'], 600: ['fire-1', 'dark-1', 'thunder-2'], 700: ['water-2', 'dark-2', 'fire-2'],
-    800: ['grass-2', 'thunder-2', 'dark-2'], 900: ['fire-3', 'water-3', 'dark-3'],
-};
+/** 図鑑151体(scripts/monster-dex で作る。名前は別のAIで直し、全ポケモン名と機械で照らし済み)。key = m001〜m151 */
+type DM = { id: string; no: number; name: string; type: string; land: number; line: number; stage: number; stages: number; rarity: string; art: string | null; old?: string };
+const D = DEX as unknown as { types: Record<string, { ja: string; color: string }>; mons: DM[] };
+const MON: Record<string, { n: string; el: string; c: string; m: DM }> = Object.fromEntries(D.mons.map(m => [m.id, { n: m.name, el: D.types[m.type].ja, c: D.types[m.type].color, m }]));
+/** 前の記録(fire-1 など)を図鑑の番号へ */
+const OLD: Record<string, string> = Object.fromEntries(D.mons.filter(m => m.old).map(m => [m.old as string, m.id]));
+const mid = (k: string) => OLD[k] || k;
+const monImg = (k: string) => { const m = MON[mid(k)]?.m; return m?.art || `/monster/${mid(k)}.webp`; };
+const LEADS: Record<El, string> = { fire: 'm001', water: 'm004', grass: 'm007' };
+for (const e of Object.keys(LEADS) as El[]) PARTNERS[e].name = MON[LEADS[e]].n;
+const WILD = { id: 'm010', name: MON.m010.n, img: monImg('m010') };
+const mon = (el: El) => monImg(LEADS[el]);
+/** 相棒の育ち: 勝ち 30 / 負け 10。Lv5 で2段目、Lv9 で3段目 */
+const lvOf = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 12));
+const EVO = [0, 5, 9];
+const nextStage = (id: string) => { const m = MON[id]?.m; return m ? D.mons.find(x => x.line === m.line && x.stage === m.stage + 1)?.id : undefined; };
+/** 土地の野生: その土地の1段目(伝説・幻はのぞく) */
+const poolOf = (b: number) => D.mons.filter(m => m.land === b && m.stage === 1 && m.rarity !== 'legend' && m.rarity !== 'myth' && m.rarity !== 'partner').map(m => m.id);
+const legendOf = (b: number) => D.mons.find(m => m.land === b && m.rarity === 'legend')?.id;
+const MYTH = D.mons.find(m => m.rarity === 'myth')?.id;
+const UNLOCK = 3;   // その土地で3種を封じると、次の土地へ
 /** 土地 = 点数帯。名前は下書き */
 const LANDS: { b: number; name: string }[] = [
     { b: 500, name: 'はじまりの森' }, { b: 600, name: '港町' }, { b: 700, name: '時計塔' }, { b: 800, name: '雪の峠' }, { b: 900, name: '王城' },
@@ -86,6 +94,8 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-orb.on { border-color: ${GOLD}; transform: scale(1.12) !important; box-shadow: 0 0 0 3px rgba(246,200,95,.6), 0 0 30px rgba(246,200,95,.8); }
 .q-orb.right { border-color: #4ADE80; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(22,101,52,.95) 60%); box-shadow: 0 0 34px rgba(74,222,128,.9); }
 .q-orb.wrong { border-color: #F87171; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.3), rgba(127,29,29,.95) 60%); animation: q-shake .4s !important; }
+@keyframes q-evo-out { 0% { opacity: 1; filter: brightness(1); } 20%,30%,40%,50%,60% { filter: brightness(4); } 25%,45% { opacity: .2; } 35%,55% { opacity: 1; } 70% { opacity: 0; filter: brightness(6); } 100% { opacity: 0; } }
+@keyframes q-evo-in { 0%,60% { opacity: 0; transform: scale(.6); filter: brightness(6); } 85% { opacity: 1; transform: scale(1.1); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes q-sway { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(46px); } }
 @keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(40vh); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(60vh); opacity: 0; } }
 @keyframes q-cardup { 0% { transform: rotateY(90deg) scale(.6); } 100% { transform: none; } }
@@ -112,7 +122,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const all = judge.flat();
     const byId = (id: string) => all.find(c => c.id === id);
 
-    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch'>('title');
+    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex'>('title');
+    const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null } | null>(null);
+    const [seed, setSeed] = useState(0);   // 草むらを探すたびに変わる
     const [caught, setCaught] = useState<Caught | null>(null);
     const [fled, setFled] = useState<string | null>(null);
     // つかまえる: 白い札を指で投げて、野生を札に封じる
@@ -148,15 +160,26 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => {
         try {
             if (/[?&]reset\b/.test(window.location.search)) { localStorage.removeItem(KEY); return; }
-            const s = JSON.parse(localStorage.getItem(KEY) || 'null') as Save | null;
-            if (s && s.el && s.start) {
+            const s0 = JSON.parse(localStorage.getItem(KEY) || 'null') as Save | null;
+            if (s0 && s0.el && s0.start) {
+                // 前の記録(fire-1 など)を図鑑の番号へ
+                const s: Save = { ...s0, party: (s0.party || [LEADS[s0.el], WILD.id]).map(mid).filter((k, i, a) => MON[k] && a.indexOf(k) === i) };
                 setSave(s); setEl(s.el); setView('result');
                 const c = JSON.parse(localStorage.getItem('duel:quest:caught:v1') || 'null') as Caught | null;
-                if (c && MON[c.key] && c.at > (s.caughtAt || 0)) {
-                    const party = s.party || [`${s.el}-1`, 'thunder-1'];
-                    const n: Save = { ...s, caughtAt: c.at, party: c.win && !party.includes(c.key) ? [...party, c.key] : party };
+                if (c && MON[mid(c.key)] && c.at > (s.caughtAt || 0)) {
+                    const key = mid(c.key);
+                    let party = s.party as string[];
+                    if (c.win && !party.includes(key)) party = [...party, key];
+                    // 相棒の育ち。段の境目を越えたら進化
+                    const xp0 = s.xp || 0, xp = xp0 + (c.win ? 30 : 10);
+                    const lv0 = lvOf(xp0), lv = lvOf(xp);
+                    const lead = party[0], stage = MON[lead]?.m.stage || 1, to = nextStage(lead);
+                    const ev = to && EVO[stage] && lv >= EVO[stage] ? { from: lead, to } : null;
+                    if (ev) party = [ev.to, ...party.filter(k => k !== ev.from && k !== ev.to)];
+                    const n: Save = { ...s, caughtAt: c.at, party, xp };
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
-                    if (c.win) { setCaught(c); setView('catch'); } else { setFled(c.key); setView('field'); }
+                    setGain({ xp: xp - xp0, lv0, lv, evo: ev });
+                    if (c.win) { setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); }
                 } else if (/[?&]back\b/.test(window.location.search)) setView('field');
                 if (/[?&]back\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
             }
@@ -268,7 +291,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     function finish(spell: boolean) {
         setFlash(k => k + 1); setWildHp(0); setPhase('win');
-        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [`${el}-1`, 'thunder-1'], caughtAt: Date.now() };
+        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: startBand() };
         try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 保存できなくても続く */ }
         setSave(s);
         show(spell ? '必殺 ・ 詠唱成功' : '押し切った');
@@ -295,7 +318,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     const go = () => { writeProg(); window.location.href = '/english/duel'; };
     /** 野生に挑む: 本編のカードバトルへ。相棒が自分のリーダー、野生が相手のリーダー */
-    const fight = (k: string) => { writeProg(); window.location.href = `/english/duel?from=quest&wild=${k}`; };
+    const fight = (k: string) => {
+        writeProg();
+        // 本編の対戦に、相棒と野生の顔と名前を渡す
+        const lead = save?.party?.[0] || (el ? LEADS[el] : 'm001');
+        try { localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: MON[lead]?.n || '' }, foe: { art: monImg(k), label: MON[k]?.n || '', key: k }, at: Date.now() })); } catch { /* 渡せなければ本編の顔で */ }
+        window.location.href = `/english/duel?from=quest&wild=${k}`;
+    };
     const again = () => { try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
 
@@ -498,44 +527,132 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 </div>
             )}
 
-            {/* ── 野原: 野生と出会う。押すとカードバトル ── */}
+            {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
-                const si = Math.max(0, BANDS.indexOf(save.start));
-                const land = LANDS[si];
-                const party = save.party || [`${save.el}-1`, 'thunder-1'];
-                const spots = [{ x: 24, y: 34 }, { x: 70, y: 42 }, { x: 46, y: 16 }];
+                const party = save.party || [];
+                const caughtIn = (b: number) => party.filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner' && MON[k].m.stage === 1).length;   // 相棒はかぞえない
+                const open = (b: number): boolean => { const i = BANDS.indexOf(b); return b <= save.start || (i > 0 && open(BANDS[i - 1]) && caughtIn(BANDS[i - 1]) >= UNLOCK); };
+                const cur = save.land && open(save.land) ? save.land : save.start;
+                const land = LANDS[BANDS.indexOf(cur)] || LANDS[0];
+                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
+                // 出る野生: まだ封じていない子を先に。草むらを探すと入れ替わる
+                const pool = poolOf(cur);
+                const r = rngOf(seed * 131 + cur);
+                const fresh = pool.filter(k => !party.includes(k)), seen = pool.filter(k => party.includes(k));
+                const pickN = (a: string[], n: number) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b.slice(0, n); };
+                const wilds = [...pickN(fresh, 3), ...pickN(seen, 3)].slice(0, 3);
+                const leg = legendOf(cur);
+                const legOn = leg && !party.includes(leg) && caughtIn(cur) >= 5;
+                const mythOn = MYTH && !party.includes(MYTH) && party.length >= 30 && r() < .06;
+                const spots = [{ x: 22, y: 40 }, { x: 74, y: 48 }, { x: 50, y: 22 }];
+                const lead = party[0], xp = save.xp || 0, lv = lvOf(xp);
+                const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
+                const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 return (
                     <div style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                         <div style={bg('/study-monster/map.webp', .05)} />
-                        <div style={{ textAlign: 'center', margin: '6px 0 0', animation: 'q-in .4s both' }}>
-                            <div className="q-lbl">{save.start} ・ FIELD</div>
-                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0', textShadow: '0 2px 12px #000' }}>{land.name}の野原</h2>
+                        {/* 土地をえらぶ */}
+                        <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginBottom: 6 }}>
+                            {BANDS.map(b => {
+                                const ok2 = open(b), on = b === cur;
+                                return <button key={b} data-land={b} disabled={!ok2} onClick={() => ok2 && !on && goLand(b)} style={{ fontSize: 11, fontWeight: 800, padding: '4px 9px', borderRadius: 99, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit' }}>{ok2 ? b : `${b} 封`}</button>;
+                            })}
                         </div>
-                        <div style={{ position: 'relative', flex: 1, minHeight: 380 }}>
-                            {[...(WILDS[save.start] || WILDS[500]).filter(k => !party.includes(k)), ...Object.keys(MON).filter(k => !party.includes(k) && k.endsWith(save.start >= 900 ? '-3' : save.start >= 700 ? '-2' : '-1'))].filter((k, i, a) => a.indexOf(k) === i).slice(0, 3).map((k, i) => {
-                                const m = MON[k]; const sp = spots[i];
+                        <div style={{ textAlign: 'center', animation: 'q-in .4s both' }} key={cur}>
+                            <div className="q-lbl">{cur} ・ FIELD</div>
+                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0', textShadow: '0 2px 12px #000' }}>{land.name}</h2>
+                            <div style={{ fontSize: 12, color: '#E8D9A8', textShadow: '0 1px 4px #000', marginTop: 2 }}>
+                                この土地で封じた {caughtIn(cur)} / {pool.length + (leg ? 1 : 0)}種
+                                {nextB && !open(nextB) && <> ・ あと {Math.max(0, UNLOCK - caughtIn(cur))}種で {LANDS[BANDS.indexOf(nextB)].name}へ</>}
+                            </div>
+                        </div>
+                        <div style={{ position: 'relative', flex: 1, minHeight: 360 }} key={`f${seed}-${cur}`}>
+                            {legOn && leg && (
+                                <button onClick={() => fight(leg)} data-wild={leg} style={{ position: 'absolute', left: '50%', top: '0%', transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', padding: 0, color: '#FFF8E2', fontFamily: 'inherit', zIndex: 2 }}>
+                                    <div style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.55), transparent 65%)', animation: 'q-glow 2s ease-in-out infinite' }}>
+                                        <img src={monImg(leg)} alt="" width={150} height={150} style={{ width: 150, height: 150, objectFit: 'contain', filter: 'drop-shadow(0 0 18px rgba(246,200,95,.9))', animation: 'q-float 3s ease-in-out infinite' }} />
+                                    </div>
+                                    <div style={{ display: 'inline-block', padding: '3px 12px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12.5, fontWeight: 900 }}>伝説 ・ {MON[leg].n}</div>
+                                </button>
+                            )}
+                            {[...wilds, ...(mythOn && MYTH ? [MYTH] : [])].map((k, i) => {
+                                const m = MON[k]; const sp = k === MYTH ? { x: 82, y: 6 } : legOn && i === 2 ? { x: 50, y: 64 } : spots[i];
                                 const have = party.includes(k);
                                 return (
-                                    <button key={k} onClick={() => fight(k)} data-wild={k} style={{ position: 'absolute', left: `${sp.x}%`, top: `${sp.y}%`, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'center', padding: 0, fontFamily: 'inherit', color: '#FFF8E2' }}>
+                                    <button key={k} onClick={() => fight(k)} data-wild={k} style={{ position: 'absolute', left: `${sp.x}%`, top: `${sp.y}%`, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'center', padding: 0, fontFamily: 'inherit', color: '#FFF8E2', animation: `q-in .45s ${i * .1}s both` }}>
                                         <div style={{ position: 'relative', width: 104, height: 104 }}>
                                             <div style={{ position: 'absolute', left: 10, right: 10, bottom: 0, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.55), transparent 70%)' }} />
                                             <img src={monImg(k)} alt="" width={104} height={104} style={{ width: 104, height: 104, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.6))', animation: `q-float ${2.2 + i * .4}s ease-in-out infinite` }} />
                                         </div>
-                                        <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 12px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: `1px solid ${m.c}`, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{have ? '仲間 ・ ' : '野生の'}{m.n} <span style={{ color: m.c }}>{m.el}</span></div>
+                                        <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 12px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: `1px solid ${m.c}`, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{have ? '' : '野生の'}{m.n} <span style={{ color: m.c }}>{m.el}</span>{have && <span style={{ color: '#86EFAC', marginLeft: 4 }}>封済</span>}</div>
                                     </button>
                                 );
                             })}
                         </div>
-                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。デッキを見直して、もう一度。</p>}
+                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒は 経験 +${gain.xp}。` : ''}もう一度。</p>}
+                        <button className="q-btn" onClick={() => { setSeed(x => x + 1); setFled(null); }} style={{ marginBottom: 10, borderColor: GOLD }}>草むらを探す</button>
+                        {/* 相棒と隊 */}
                         <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
-                            <div style={{ fontSize: 13, lineHeight: 1.75, color: '#E8D9A8' }}>野生を押すと、カードバトル。<b style={{ color: '#FFF6C8' }}>相棒がデッキの単語で戦う。</b>勝てば、その野生が仲間になる。相手が出した札の意味が分かれば、一撃で倒せる。</div>
-                            <div style={{ display: 'flex', gap: 6, marginTop: 10, alignItems: 'center' }}>
-                                <span style={{ fontSize: 11, fontWeight: 800, color: GOLD, letterSpacing: 2 }}>隊</span>
-                                {party.map(k => <img key={k} src={monImg(k)} alt={MON[k]?.n} title={MON[k]?.n} width={38} height={38} style={{ width: 38, height: 38, objectFit: 'contain', borderRadius: '50%', background: 'rgba(255,255,255,.08)', border: `1px solid ${MON[k]?.c || GOLD}` }} />)}
-                                <span style={{ fontSize: 11, color: '#C9BB94', marginLeft: 'auto' }}>{party.length} / 15</span>
+                            {lead && MON[lead] && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none' }} />
+                                    <div style={{ flex: 1 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n}</b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv}</span></div>
+                                        <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ 勝つと経験 +30</div>
+                                    </div>
+                                </div>
+                            )}
+                            <div style={{ display: 'flex', gap: 5, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                                {party.slice(1, 9).map(k => <img key={k} src={monImg(k)} alt={MON[k]?.n} title={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', borderRadius: '50%', background: 'rgba(255,255,255,.08)', border: `1px solid ${MON[k]?.c || GOLD}` }} />)}
+                                <button onClick={() => setView('dex')} className="q-ghost" style={{ width: 'auto', marginLeft: 'auto', padding: '5px 12px', fontSize: 12 }}>図鑑 {party.length} / 151</button>
                             </div>
                         </div>
-                        <button className="q-ghost" onClick={() => setView('result')}>出発点の画面へ</button>
+                        <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
+                    </div>
+                );
+            })()}
+
+            {/* ── 進化 ── */}
+            {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && (
+                <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
+                    <div style={bg('/study-monster/battle.webp', .6)} />
+                    <div style={{ position: 'relative', width: 220, height: 220 }}>
+                        <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s forwards' }} />
+                        <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s forwards' }} />
+                    </div>
+                    <div style={{ animation: 'q-in .6s 2.6s both' }}>
+                        <div className="q-lbl">EVOLVED ・ Lv {gain.lv}</div>
+                        <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, margin: '8px 0 20px' }}>{MON[gain.evo.from].n}は<br />{MON[gain.evo.to].n}に 進化した</p>
+                        <button className="q-cta" onClick={() => { setGain(g => g ? { ...g, evo: null } : g); setView('field'); }}>野原へ戻る</button>
+                    </div>
+                </div>
+            )}
+
+            {/* ── 図鑑 ── */}
+            {view === 'dex' && save && (() => {
+                const party = save.party || [];
+                return (
+                    <div style={col}>
+                        <div style={bg('/study-monster/map.webp', .8)} />
+                        <div style={{ textAlign: 'center', margin: '8px 0 14px' }}>
+                            <div className="q-lbl">MONSTER DEX</div>
+                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0' }}>図鑑 {party.length} / 151</h2>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
+                            {D.mons.map(m => {
+                                const got = party.includes(m.id);
+                                const big = m.rarity === 'legend' || m.rarity === 'myth';
+                                return (
+                                    <div key={m.id} data-dex={m.id} style={{ borderRadius: 10, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(11,9,7,.85)' : 'rgba(11,9,7,.55)', border: `1px solid ${got ? D.types[m.type].color : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.12)'}` }}>
+                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4 }}>{String(m.no).padStart(3, '0')}</div>
+                                        <img src={monImg(m.id)} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? undefined : 'brightness(0) opacity(.45)' }} />
+                                        <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
                     </div>
                 );
             })()}
@@ -570,8 +687,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                             <div className="q-lbl" style={{ marginTop: 16 }}>CAUGHT</div>
                             <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{MON[caught.key].n}を 封じた</p>
-                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>隊に入った。{save?.party?.length || 0} / 15</p>
-                            <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
+                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>図鑑 {save?.party?.length || 0} / 151{gain ? ` ・ 相棒 経験 +${gain.xp}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
+                            <button className="q-cta" onClick={() => setView(gain?.evo ? 'evolve' : 'field')}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
                         </div>
                     )}
                 </div>
@@ -611,7 +728,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {/* 隊 */}
                         <div className="q-lbl" style={{ marginBottom: 8 }}>PARTY</div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 22 }}>
-                            {(save.party || [`${save.el}-1`, 'thunder-1']).map((k, i) => ({ img: monImg(k), n: MON[k]?.n || k, s: i === 0 ? `${p.el} ・ ${p.cls}` : `${MON[k]?.el || ''} ・ 仲間`, c: MON[k]?.c || GOLD })).map(m => (
+                            {(save.party || [LEADS[save.el], WILD.id]).slice(0, 6).map((k, i) => ({ img: monImg(k), n: MON[k]?.n || k, s: i === 0 ? `${p.el} ・ ${p.cls}` : `${MON[k]?.el || ''} ・ 仲間`, c: MON[k]?.c || GOLD })).map(m => (
                                 <div key={m.n} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 12, border: `1px solid ${m.c}`, background: 'rgba(11,9,7,.75)' }}>
                                     <img src={m.img} alt="" width={52} height={52} style={{ width: 52, height: 52, objectFit: 'contain' }} />
                                     <div><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 16 }}>{m.n}</div><div style={{ fontSize: 10.5, color: '#C9BB94' }}>{m.s}</div></div>

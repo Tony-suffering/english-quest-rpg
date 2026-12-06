@@ -1590,12 +1590,6 @@ function Quiz({ title, sub, cards, pool, onDone, onClose, skip }: { title: strin
     );
 }
 
-/** 旅(/word-duel/quest)の相棒と野生。key = <系統>-<段>。絵は /study-monster/<key>.webp。名前は下書き */
-const QUEST_MON: Record<string, string> = {
-    'fire-1': 'ヒダネ', 'fire-2': 'ホムラ', 'fire-3': 'グレン', 'water-1': 'シズク', 'water-2': 'ナミカゼ', 'water-3': 'ワダツミ',
-    'grass-1': 'フタバ', 'grass-2': 'ワカバジカ', 'grass-3': 'タイジュ', 'thunder-1': 'ピリ', 'thunder-2': 'ライハ', 'thunder-3': 'ゴウライ',
-    'dark-1': 'ヨツユ', 'dark-2': 'タソガレ', 'dark-3': 'ゲッショク',
-};
 
 export default function DuelGame({ guestRoom, pack, worldHref, reading }: { guestRoom?: string; pack?: WordPack; worldHref?: string; reading?: boolean }) {
     // 育てる言葉を選ぶ画面(昇格の間)と、空いた枠に迎える言葉
@@ -1938,11 +1932,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const q = new URLSearchParams(window.location.search);
             if (q.get('from') !== 'quest') return;
             const wild = q.get('wild') || '';
-            const sv = JSON.parse(localStorage.getItem('duel:quest:v1') || 'null') as { el?: string; lead?: string } | null;
-            const mine = sv?.lead || (sv?.el ? `${sv.el}-1` : '');
+            // 旅の画面が、相棒と野生の顔と名前を置いていく(図鑑151体は旅の側が持つ)
+            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string } } | null;
             window.history.replaceState(null, '', window.location.pathname);
-            if (!QUEST_MON[wild] || !QUEST_MON[mine]) return;
-            questRef.current = { me: { art: `/study-monster/${mine}.webp`, label: QUEST_MON[mine] }, foe: { art: `/study-monster/${wild}.webp`, label: QUEST_MON[wild], key: wild }, pending: true };
+            if (!f?.me?.art || !f.foe?.art || f.foe.key !== wild) return;
+            questRef.current = { me: f.me, foe: f.foe, pending: true };
             save(DEMO_SEEN_KEY, 1);
         } catch { /* 旅の記録が読めなければ、ふつうの町から */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps

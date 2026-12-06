@@ -7,3 +7,4 @@ node_modules/
 scripts/generate-image-dalle.js
 
 .vercel
+scripts/monster-dex/raw/
