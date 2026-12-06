@@ -1590,6 +1590,13 @@ function Quiz({ title, sub, cards, pool, onDone, onClose, skip }: { title: strin
     );
 }
 
+/** 旅(/word-duel/quest)の相棒と野生。key = <系統>-<段>。絵は /study-monster/<key>.webp。名前は下書き */
+const QUEST_MON: Record<string, string> = {
+    'fire-1': 'ヒダネ', 'fire-2': 'ホムラ', 'fire-3': 'グレン', 'water-1': 'シズク', 'water-2': 'ナミカゼ', 'water-3': 'ワダツミ',
+    'grass-1': 'フタバ', 'grass-2': 'ワカバジカ', 'grass-3': 'タイジュ', 'thunder-1': 'ピリ', 'thunder-2': 'ライハ', 'thunder-3': 'ゴウライ',
+    'dark-1': 'ヨツユ', 'dark-2': 'タソガレ', 'dark-3': 'ゲッショク',
+};
+
 export default function DuelGame({ guestRoom, pack, worldHref, reading }: { guestRoom?: string; pack?: WordPack; worldHref?: string; reading?: boolean }) {
     // 育てる言葉を選ぶ画面(昇格の間)と、空いた枠に迎える言葉
     const [promo, setPromo] = useState(false);
@@ -1631,7 +1638,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const knowsRef = useRef(0);                                  // この対戦で「知ってる」で倒した数
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
-    const rivalRef = useRef<string | null>(null);               // いまの対戦の相手(住人の名前。絵と名札に使う)
+    const rivalRef = useRef<string | null>(null);
+    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -1924,6 +1932,29 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     /** 確認テストに出す語: この対戦で出た語のうち、まだ殿堂に入っていないものから5つまで */
     const checkCards = (): CardSpec[] => [...seen.current.values()].filter(c => !inHall(prog, c.id)).slice(0, 5);
     /** 対戦を始める。boss に章の番号を渡すとボス戦(相手のリーダーの体力が多く、その章の舞台で戦う) */
+    useEffect(() => {
+        if (!pack || DEEP) return;
+        try {
+            const q = new URLSearchParams(window.location.search);
+            if (q.get('from') !== 'quest') return;
+            const wild = q.get('wild') || '';
+            const sv = JSON.parse(localStorage.getItem('duel:quest:v1') || 'null') as { el?: string; lead?: string } | null;
+            const mine = sv?.lead || (sv?.el ? `${sv.el}-1` : '');
+            window.history.replaceState(null, '', window.location.pathname);
+            if (!QUEST_MON[wild] || !QUEST_MON[mine]) return;
+            questRef.current = { me: { art: `/study-monster/${mine}.webp`, label: QUEST_MON[mine] }, foe: { art: `/study-monster/${wild}.webp`, label: QUEST_MON[wild], key: wild }, pending: true };
+            save(DEMO_SEEN_KEY, 1);
+        } catch { /* 旅の記録が読めなければ、ふつうの町から */ }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    useEffect(() => {
+        const qr = questRef.current;
+        if (!qr || !qr.pending || !pack || !pool || !prog.placed || gameRef.current) return;
+        qr.pending = false;
+        rivalRef.current = null; epRef.current = null;
+        begin(null, floorOf(prog));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pool, prog.placed]);
     const begin = (boss: number | null, floor: number | null = null) => {
         ladderRef.current = floor;
         if (!pool || pool.length < minPool) return;
@@ -2185,6 +2216,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             await sleep(500);
             sfx(next.winner === 0 ? 'win' : 'lose');
             if (next.reading) { saveReadLog(readLog.current, next.winner === 0); setRite(null); }
+            if (questRef.current) { try { localStorage.setItem('duel:quest:caught:v1', JSON.stringify({ key: questRef.current.foe.key, win: next.winner === 0, at: Date.now() })); } catch { /* 返せなくても対戦は終わる */ } }
             updateProg(pr => ({ ...pr, matches: (pr.matches || 0) + 1 }));
             if (next.winner === 0 && ladderRef.current) { const f = ladderRef.current; updateProg(pr => floorOf(pr) === f ? { ...pr, floor: Math.min(100, f + 1) } : pr);
                 const e = epRef.current; const seenS = new Set(load<string[]>(STORY_SEEN_KEY, [])); const q = e && !DEEP ? STORY_SCENES.filter(sc => sc.id === `ep${e}-after` && !seenS.has(sc.id)) : []; if (q.length) window.setTimeout(() => { storyAfter.current = null; setStoryQ(q); }, 2800); }   // ボスに勝ったあとの会話   // 勝ったら、塔を1つのぼる
@@ -3630,7 +3662,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div style={{ fontSize: 9, letterSpacing: 2, color: '#6EE7B7' }}>{b.energy}</div>
                     <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {foe.energyMax}</span></div>
                 </Plaque>
-                <Leader side={1} live={pack && !DEEP && rivalRef.current ? LIVE[rivalRef.current] : undefined} art={pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
+                <Leader side={1} live={!questRef.current && pack && !DEEP && rivalRef.current ? LIVE[rivalRef.current] : undefined} art={questRef.current ? questRef.current.foe.art : pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={questRef.current ? questRef.current.foe.label : pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
                     onClick={legal.leader && selUnit ? () => perform({ type: 'attack', a: selUnit.uid, t: null }) : undefined} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
@@ -3723,7 +3755,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     <div>{b.hand} <b style={{ color: '#fff' }}>{me.hand.length}</b></div>
                     {g.reading && <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{b.evoLeft} {Array.from({ length: 2 }).map((_, i) => <span key={i} style={{ width: 10, height: 10, transform: 'rotate(45deg)', border: '1.5px solid #FFF2A8', background: i < g.reading!.evo[0] ? 'linear-gradient(135deg, #FFF6C8, #D4AF37)' : '#3B2F16', boxShadow: i < g.reading!.evo[0] ? '0 0 6px rgba(246,200,95,0.9)' : undefined }} />)}</div>}
                 </Plaque>
-                <Leader side={0} live={LIVE.you} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
+                <Leader side={0} live={questRef.current ? undefined : LIVE.you} art={questRef.current?.me.art} label={questRef.current?.me.label} hp={me.hp} size={leaderS} hit={hits.includes('L0')} target={false} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit', visibility: portrait ? 'hidden' : undefined }}>
                     <div>{b.turn} <b style={{ color: '#fff' }}>{g.turn}</b></div>
                     <div><b style={{ color: '#fff' }}>{record.win}</b> {b.win} · <b style={{ color: '#fff' }}>{record.lose}</b> {b.lose}</div>
@@ -4338,11 +4370,11 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <div data-act="vs" style={{ position: 'absolute', inset: 0, zIndex: 95, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 50%, rgba(40,8,20,0.94), rgba(5,4,10,0.98))', pointerEvents: 'none', animation: `duel-vs-out ${vs === 4 ? 3.4 : 2.3}s ease forwards` }}>
                     <div style={{ position: 'absolute', left: '-6%', top: 0, bottom: 0, width: '54%', overflow: 'hidden', borderRight: '4px solid #F6C85F', animation: 'duel-vs-l .55s cubic-bezier(.2,.8,.2,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/duel/story/you.webp" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
+                        <img src={questRef.current?.me.art || "/duel/story/you.webp"} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
                     </div>
                     <div style={{ position: 'absolute', right: '-6%', top: 0, bottom: 0, width: '54%', overflow: 'hidden', borderLeft: '4px solid #E11D48', animation: 'duel-vs-r .55s cubic-bezier(.2,.8,.2,1) .12s both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/duel/story/${rivalRef.current || 'boss'}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
+                        <img src={questRef.current?.foe.art || `/duel/story/${rivalRef.current || 'boss'}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%', transform: 'skewX(8deg) scale(1.15)' }} />
                     </div>
                     <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' }}>
                         <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: Math.round(Math.min(SW * 0.2, SH * 0.3)), lineHeight: 1, color: '#FFF6C8', textShadow: '0 6px 0 #5B0F1F, 0 0 40px rgba(246,200,95,0.9)', animation: 'duel-vs-mid .6s cubic-bezier(.2,1.4,.4,1) .45s both' }}>VS</div>
@@ -4354,6 +4386,13 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 </div>
             )}
             {storyEl}
+            {questRef.current && game && game.winner !== null && (
+                <a href="/word-duel/quest?back=1" style={{ position: 'fixed', left: '50%', top: 12, transform: 'translateX(-50%)', zIndex: 2147483000, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px 8px 8px', borderRadius: 999, border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 14, textDecoration: 'none', boxShadow: '0 8px 24px rgba(0,0,0,.6)', whiteSpace: 'nowrap' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={questRef.current.foe.art} alt="" style={{ width: 34, height: 34, objectFit: 'contain', background: 'rgba(255,255,255,.5)', borderRadius: '50%' }} />
+                    {game.winner === 0 ? `${questRef.current.foe.label}をつかまえに行く` : '野原へ戻る'}
+                </a>
+            )}
         </div>,
         document.body,
     );
