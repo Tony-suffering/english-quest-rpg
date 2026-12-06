@@ -668,10 +668,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= save.start || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
     const beaten = (k: string) => (save?.beat || []).includes(k);
-    // 新しい土地に着いたら、ライバルが待っている
+    // 新しい土地で1体封じたら、ライバルが待っている(着いてすぐ襲うと、野原を見る前に戦いになる)
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
-        if (fieldCur >= 600 && !beaten(`rival${fieldCur}`) && !seenIt(`rival_${fieldCur}`)) scene(`rival_${fieldCur}`, `fight:rival:${fieldCur}`);
+        if (fieldCur >= 600 && caughtIn(fieldCur) >= 1 && !beaten(`rival${fieldCur}`) && !seenIt(`rival_${fieldCur}`)) scene(`rival_${fieldCur}`, `fight:rival:${fieldCur}`);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, fieldCur, talk]);
 
@@ -684,7 +684,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         <div id="duel-quest" style={shell}>
             <style>{DUEL_CSS}</style>
             <style>{CSS}</style>
-            {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 80, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 22, letterSpacing: 3, color: '#FFF6C8' }}>{banner.t}</div></div>}
+            {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 80, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 'min(22px, 5.4vw)', letterSpacing: 2, whiteSpace: 'nowrap', color: '#FFF6C8' }}>{banner.t}</div></div>}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {flash > 0 && <div key={flash} style={{ position: 'fixed', inset: 0, background: '#FFF6C8', zIndex: 79, pointerEvents: 'none', animation: 'q-flash .9s forwards' }} />}
 
@@ -762,7 +762,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     return (
                                         <button key={c} ref={el2 => { orbRefs.current[i] = el2; }} onClick={() => throwAt(i)} data-orb={i}
                                             className={`q-orb${aim === i ? ' on' : ''}${right ? ' right' : ''}${wrong ? ' wrong' : ''}`}
-                                            style={{ marginTop: i === 1 ? 0 : 26, animation: `q-orbin .45s ${i * .07}s both, q-float ${2.2 + i * .35}s ${.5 + i * .2}s ease-in-out infinite`, opacity: pick && !right && !wrong ? .25 : undefined }}>{c}</button>
+                                            style={{ marginTop: i === 1 ? 0 : 26, fontSize: c.length > 7 ? 11.5 : c.length > 5 ? 12.5 : undefined, borderRadius: c.length > 7 ? 24 : undefined, animation: `q-orbin .45s ${i * .07}s both, q-float ${2.2 + i * .35}s ${.5 + i * .2}s ease-in-out infinite`, opacity: pick && !right && !wrong ? .25 : undefined }}>{c}</button>
                                     );
                                 })}
                             </div>
@@ -1218,7 +1218,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         </div>
 
                         {/* デッキ */}
-                        <div className="q-lbl" style={{ marginBottom: 8 }}>BAG {b.length} / 20</div>
+                        <div className="q-lbl" style={{ marginBottom: 8 }}>DECK {b.length} / 20</div>
                         <p style={{ fontSize: 13, lineHeight: 1.75, color: '#E8D9A8', margin: '0 0 10px' }}>
                             {shown.length ? <>判定で外した <b style={{ color: '#FFF6C8' }}>{shown.length}枚</b> が先に入った。</> : null}
                             残り {Math.max(0, b.length - shown.length)}枚は {save.start}点の帯から。見切った札は殿堂へ行き、空いた所に次の語が入る。
