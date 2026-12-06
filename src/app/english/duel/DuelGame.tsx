@@ -1633,7 +1633,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);
-    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
+    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -1933,10 +1933,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (q.get('from') !== 'quest') return;
             const wild = q.get('wild') || '';
             // 旅の画面が、相棒と野生の顔と名前を置いていく(図鑑151体は旅の側が持つ)
-            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string } } | null;
+            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number } | null;
             window.history.replaceState(null, '', window.location.pathname);
             if (!f?.me?.art || !f.foe?.art || f.foe.key !== wild) return;
-            questRef.current = { me: f.me, foe: f.foe, pending: true };
+            questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
             save(DEMO_SEEN_KEY, 1);
         } catch { /* 旅の記録が読めなければ、ふつうの町から */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1946,7 +1946,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!qr || !qr.pending || !pack || !pool || !prog.placed || gameRef.current) return;
         qr.pending = false;
         rivalRef.current = null; epRef.current = null;
-        begin(null, floorOf(prog));
+        begin(null, qr.lv || floorOf(prog));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pool, prog.placed]);
     const begin = (boss: number | null, floor: number | null = null) => {
@@ -1987,6 +1987,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // 相手の体力は、階(Lv)で増やさない。2026-12-01 本人「ドラゴンのHPが高すぎ。一試合がなるべく短く終わるようにしないと飽きる」(Lv 81 で 36 あった)。
         // 上の階の手ごわさは、相手の山札と打ち方で出す。ボスだけ少し多い
         if (boss !== null) g.sides[1].hp = START_HP + 3;
+        if (questRef.current?.hp) g.sides[1].hp = questRef.current.hp;
         const fxp = new URLSearchParams(window.location.search).get('fx');   // 結果の画面を見るための入口(?fx=victory / ?fx=defeat)
         if (fxp === 'victory' || fxp === 'defeat') { g.winner = fxp === 'victory' ? 0 : 1; g.sides[fxp === 'victory' ? 1 : 0].hp = 0; g.turn = 17; }
         gameRef.current = g;
