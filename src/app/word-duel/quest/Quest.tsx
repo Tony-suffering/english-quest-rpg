@@ -18,9 +18,9 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number };
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[] };
 /** 本編の対戦へ行く前に置く。戻ったら、何の戦いだったかで分ける */
-type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string };
+type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
 
@@ -89,15 +89,30 @@ type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string
 type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; i: number; ok: number; pick: number | null; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string };
 const ABCD = ['A', 'B', 'C', 'D'];
 const longOf = (q: XQ) => !!q.hide || q.c.some(c => c.length > 22);
-/** 相棒が経験を得る。段の境目を越えたら進化。join があれば隊に加える */
+/** 属性の相性: 左の属性は右の2つに強い。相手リーダーより強い属性の相棒で挑むと、こちらの体力 +2。弱いと相手の体力 +2 */
+const BEATS: Record<string, string[]> = { fire: ['grass', 'ice'], water: ['fire', 'earth'], grass: ['water', 'earth'], thunder: ['water', 'sky'], ice: ['sky', 'grass'], earth: ['thunder', 'poison'], sky: ['grass', 'poison'], poison: ['spirit', 'ice'], dark: ['spirit', 'sky'], spirit: ['dark', 'thunder'] };
+const tOf = (k: string) => MON[k]?.m.type || '';
+const edgeOf = (me: string, foe: string) => BEATS[tOf(me)]?.includes(tOf(foe)) ? 1 : BEATS[tOf(foe)]?.includes(tOf(me)) ? -1 : 0;
+const xpAt = (lv: number) => (lv - 1) * (lv - 1) * 12;
+/** 封じた子の最初のLv: 森1 / 港3 / 塔5 / 峠7 / 城9。上の土地の子ほど育っている */
+const startXp = (k: string) => xpAt(1 + 2 * Math.max(0, BANDS.indexOf(MON[k]?.m.land ?? 500)));
+/** 1体ずつの経験。古い記録(相棒だけの xp)は先頭の子の経験とみなす */
+const xpIn = (s: Save, k: string) => s.mxp?.[k] ?? (k === s.party?.[0] ? s.xp || 0 : startXp(k));
+/** 相棒のLvが本編の対戦の体力になる(本編の既定は10。Lv 2つで +1、上限20) */
+const hpOfLv = (lv: number) => Math.min(20, 10 + Math.floor((lv - 1) / 2));
+const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
+/** 相棒(隊の先頭)が経験を得る。段の境目を越えたら進化。join があれば隊に加える(その土地の育ちで) */
 const grow = (s: Save, add: number, join?: string) => {
     let party = [...(s.party || [])];
-    if (join && !party.includes(join)) party.push(join);
-    const xp0 = s.xp || 0, xp = xp0 + add, lv0 = lvOf(xp0), lv = lvOf(xp);
-    const lead = party[0], stage = MON[lead]?.m.stage || 1, to = nextStage(lead);
+    const mxp: Record<string, number> = Object.fromEntries(party.map(k => [k, xpIn(s, k)]));
+    if (join && !party.includes(join)) { party.push(join); mxp[join] = startXp(join); }
+    const lead = party[0];
+    const xp0 = mxp[lead] || 0, xp = xp0 + add, lv0 = lvOf(xp0), lv = lvOf(xp);
+    mxp[lead] = xp;
+    const stage = MON[lead]?.m.stage || 1, to = nextStage(lead);
     const evo = to && EVO[stage] && lv >= EVO[stage] ? { from: lead, to } : null;
-    if (evo) party = [evo.to, ...party.filter(k => k !== evo.from && k !== evo.to)];
-    return { n: { ...s, party, xp } as Save, g: { xp: add, lv0, lv, evo } };
+    if (evo) { mxp[evo.to] = Math.max(xp, mxp[evo.to] || 0); delete mxp[evo.from]; party = [evo.to, ...party.filter(k => k !== evo.from && k !== evo.to)]; }
+    return { n: { ...s, party, xp: mxp[party[0]], mxp } as Save, g: { xp: add, lv0, lv, evo } };
 };
 /** 土地 = 点数帯。名前は下書き */
 const LANDS: { b: number; name: string }[] = [
@@ -295,11 +310,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [mute, setMute] = useState(false);
     const audio = useRef<HTMLAudioElement | null>(null);
     const started = useRef(0);
+    const forceShiny = useRef(false);   // 確認用: ?shiny で野原の1体を必ず色違いに
 
     // 前に判定を済ませていれば、出発点の画面から
     useEffect(() => {
         try {
             if (/[?&]reset\b/.test(window.location.search)) { localStorage.removeItem(KEY); return; }
+            forceShiny.current = /[?&]shiny\b/.test(window.location.search);
             const s0 = JSON.parse(localStorage.getItem(KEY) || 'null') as Save | null;
             if (s0 && s0.el && s0.start) {
                 // 前の記録(fire-1 など)を図鑑の番号へ
@@ -315,7 +332,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     const beat = [...(s.beat || [])];
                     if (c.win && kind !== 'wild') beat.push(`${kind}${land}`);
                     // 野生は勝てば封じる。団長に勝つと、フダノヅチが言葉を取りもどして仲間になる。相棒の育ちと進化は grow
-                    const { n, g } = grow({ ...s, caughtAt: c.at, beat }, c.win ? 30 : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
+                    const shiny = c.win && kind === 'wild' && pd?.shiny && mid(pd.key) === key ? [...new Set([...(s.shiny || []), key])] : s.shiny;
+                    const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny }, c.win ? 30 : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
                     const ev = g.evo;
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain(g);
@@ -478,15 +496,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         return { lv: 4 + i * 14 };
     };
     /** 野生に挑む: 本編のカードバトルへ。相棒が自分のリーダー、野生が相手のリーダー */
-    const fight = (k: string, kind: Pend['kind'] = 'wild', land?: number) => {
+    const fight = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg();
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
         const lead = save?.party?.[0] || (el ? LEADS[el] : 'm001');
         const b = land || save?.land || save?.start || 500;
         const owner = kind === 'gym' ? who(`g${b}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         try {
-            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: MON[lead]?.n || '' }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : ''}${MON[k]?.n || ''}`, key: k }, ...foeStrength(kind, b), at: Date.now() }));
-            localStorage.setItem(PEND, JSON.stringify({ kind, land: b, key: k } satisfies Pend));
+            const lv = save ? lvOf(xpIn(save, lead)) : 1, edge = edgeOf(lead, k), st = foeStrength(kind, b);
+            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0), at: Date.now() }));
+            localStorage.setItem(PEND, JSON.stringify({ kind, land: b, key: k, shiny } satisfies Pend));
         } catch { /* 渡せなければ本編の顔で */ }
         window.location.href = `/english/duel?from=quest&wild=${k}`;
     };
@@ -628,7 +647,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
 
     // 野原の土地: 出発点までの土地は最初から。その先は、手前の土地のバッジで開く
-    const caughtIn = (b: number) => (save?.party || []).filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner' && MON[k].m.stage === 1).length;   // 相棒はかぞえない
+    const caughtIn = (b: number) => new Set((save?.party || []).filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner').map(k => MON[k].m.line)).size;   // 相棒はかぞえない。進化しても減らないよう系統で数える
+    /** 戦う相棒(隊の先頭)を入れ替える */
+    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}が先頭に`); };
+    const shinyF = (k: string) => (save?.shiny || []).includes(k) ? SHINY : undefined;
     const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= save.start || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
     const beaten = (k: string) => (save?.beat || []).includes(k);
@@ -837,11 +859,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 // 草むらの鳴き声: 姿の見えない子が1体。まだ封じていない子を先に
                 const hid = pickN(fresh.filter(k => !wilds.includes(k)), 1)[0] || pickN(pool.filter(k => !wilds.includes(k)), 1)[0];
                 const cryAt = r() < .5 ? { x: 22, y: 0 } : { x: 72, y: 0 };
+                // 色違い: 草むらを探すたびに、5%で1体が色ちがい(?shiny で必ず)
+                const shinyK = r() < .05 || forceShiny.current ? wilds[Math.floor(r() * wilds.length)] : null;
+                const edgeTag = (k: string) => { const e = lead ? edgeOf(lead, k) : 0; return e ? <span data-edge={e} style={{ marginLeft: 5, padding: '0 6px', borderRadius: 99, fontSize: 10.5, fontWeight: 900, background: e > 0 ? '#22C55E' : '#EF4444', color: '#0B0907' }}>{e > 0 ? '有利' : '不利'}</span> : null; };
+                const edgeTxt = (k: string) => { const e = lead ? edgeOf(lead, k) : 0; return `相手は${MON[k]?.el || ''}${e > 0 ? ' ・ 有利' : e < 0 ? ' ・ 不利' : ''}`; };
                 // 住人の手紙: 戦うたびに1通。全問当てると、お礼にこの土地の子を1体
                 const mailOn = !save.mailAt || (save.caughtAt || 0) > save.mailAt;
                 const gift = fresh.find(k => k !== hid && !wilds.includes(k)) || fresh[0];
                 const awakeOn = !seenIt(`awake${cur}`) && party.length >= 3;
-                const lead = party[0], xp = save.xp || 0, lv = lvOf(xp);
+                const lead = party[0], xp = lead ? xpIn(save, lead) : 0, lv = lvOf(xp);
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 return (
@@ -878,14 +904,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             )}
                             {[...wilds, ...(mythOn && MYTH ? [MYTH] : [])].map((k, i) => {
                                 const m = MON[k]; const sp = k === MYTH ? { x: 82, y: 6 } : legOn && i === 2 ? { x: 50, y: 64 } : spots[i];
-                                const have = party.includes(k);
+                                const have = party.includes(k), shy = k === shinyK;
                                 return (
-                                    <button key={k} onClick={() => fight(k)} data-wild={k} style={{ position: 'absolute', left: `${sp.x}%`, top: `${sp.y}%`, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'center', padding: 0, fontFamily: 'inherit', color: '#FFF8E2', animation: `q-in .45s ${i * .1}s both` }}>
+                                    <button key={k} onClick={() => fight(k, 'wild', cur, shy)} data-wild={k} data-shiny={shy ? 1 : undefined} style={{ position: 'absolute', left: `${sp.x}%`, top: `${sp.y}%`, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'center', padding: 0, fontFamily: 'inherit', color: '#FFF8E2', animation: `q-in .45s ${i * .1}s both` }}>
                                         <div style={{ position: 'relative', width: 104, height: 104 }}>
                                             <div style={{ position: 'absolute', left: 10, right: 10, bottom: 0, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.55), transparent 70%)' }} />
-                                            <img src={monImg(k)} alt="" width={104} height={104} style={{ width: 104, height: 104, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.6))', animation: `q-float ${2.2 + i * .4}s ease-in-out infinite` }} />
+                                            {shy && <div style={{ position: 'absolute', inset: -6, borderRadius: '50%', background: 'radial-gradient(rgba(255,246,200,.55), transparent 62%)', animation: 'q-glow 1.4s ease-in-out infinite' }} />}
+                                            <img src={monImg(k)} alt="" width={104} height={104} style={{ width: 104, height: 104, objectFit: 'contain', filter: `${shy ? SHINY + ' ' : ''}drop-shadow(0 6px 10px rgba(0,0,0,.6))`, animation: `q-float ${2.2 + i * .4}s ease-in-out infinite` }} />
                                         </div>
-                                        <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 12px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: `1px solid ${m.c}`, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{have ? '' : '野生の'}{m.n} <span style={{ color: m.c }}>{m.el}</span>{have && <span style={{ color: '#86EFAC', marginLeft: 4 }}>封済</span>}</div>
+                                        <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 12px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: `1px solid ${m.c}`, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{shy ? <span style={{ color: GOLD }}>色違いの</span> : have ? '' : '野生の'}{m.n} <span style={{ color: m.c }}>{m.el}</span>{edgeTag(k)}{have && !shy && <span style={{ color: '#86EFAC', marginLeft: 4 }}>封済</span>}</div>
                                     </button>
                                 );
                             })}
@@ -905,10 +932,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
                             if (mailOn) ev.push({ id: 'letter', t: '手紙が届いている', d: gift ? '住人から。全部読み解くと、お礼に1体' : '住人から。読み解くと経験', on: () => startLetter(cur, gift) });
                             if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
-                            if (!gymDone) ev.push({ id: 'gym', t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: gymOk ? `勝つと${BADGE[cur]}のバッジ ・ 相手の体力 ${foeStrength('gym', cur).hp}` : `この土地で3種封じると挑める(いま ${caughtIn(cur)})`, face: FACE[`g${cur}`], on: () => gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`あと ${UNLOCK - caughtIn(cur)}種 封じてから`) });
-                            if (cur >= 600 && seenIt(`rival_${cur}`) && !beaten(`rival${cur}`)) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `いつも1つ先を行く幼なじみ ・ 相手の体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
-                            if (cur === 600 && beaten('rival600') && !beaten('dan600')) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ 相手の体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
-                            if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ 相手の体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
+                            if (!gymDone) ev.push({ id: 'gym', t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: gymOk ? `${edgeTxt(GYM_ACE[cur])} ・ 体力 ${foeStrength('gym', cur).hp}` : `この土地で3種封じると挑める(いま ${caughtIn(cur)})`, face: FACE[`g${cur}`], on: () => gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`あと ${UNLOCK - caughtIn(cur)}種 封じてから`) });
+                            if (cur >= 600 && seenIt(`rival_${cur}`) && !beaten(`rival${cur}`)) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
+                            if (cur === 600 && beaten('rival600') && !beaten('dan600')) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
+                            if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ ${edgeTxt(BOSS_MON)} ・ 体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
                             if (beaten('boss900')) ev.push({ id: 'end', t: '王城の大試験', d: '本番と同じ200問', face: FACE.g900, on: () => setView('end') });
                             return ev.map(e => (
                                 <button key={e.id} data-event={e.id} onClick={e.on} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 8, padding: '6px 14px 6px 6px', borderRadius: 14, border: `2px solid ${e.red ? '#EF4444' : GOLD}`, background: e.red ? 'linear-gradient(90deg, rgba(127,29,29,.9), rgba(11,9,7,.9))' : 'linear-gradient(90deg, rgba(120,90,20,.85), rgba(11,9,7,.9))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', animation: 'q-in .4s both' }}>
@@ -926,18 +953,24 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
                             {lead && MON[lead] && (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none' }} />
+                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
                                     <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n}</b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv}</span></div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {hpOfLv(lv)}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
                                         <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ 勝つと経験 +30</div>
                                     </div>
                                 </div>
                             )}
                             <div style={{ display: 'flex', gap: 5, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                                {party.slice(1, 9).map(k => <img key={k} src={monImg(k)} alt={MON[k]?.n} title={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', borderRadius: '50%', background: 'rgba(255,255,255,.08)', border: `1px solid ${MON[k]?.c || GOLD}` }} />)}
+                                {party.slice(1).map(k => (
+                                    <button key={k} data-member={k} onClick={() => setLead(k)} title={`${MON[k]?.n}を先頭に`} style={{ position: 'relative', width: 40, height: 40, padding: 0, borderRadius: '50%', background: 'rgba(255,255,255,.08)', border: `1px solid ${MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
+                                        <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={38} height={38} style={{ width: 38, height: 38, objectFit: 'contain', filter: shinyF(k) }} />
+                                        <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
+                                    </button>
+                                ))}
                                 <button onClick={() => setView('dex')} className="q-ghost" style={{ width: 'auto', marginLeft: 'auto', padding: '5px 12px', fontSize: 12 }}>図鑑 {party.length} / 151</button>
                             </div>
+                            {party.length > 1 && <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 6 }}>仲間を押すと、戦う相棒(先頭)が入れ替わる。相手より強い属性なら 体力 +2</div>}
                         </div>
                         <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
                     </div>
@@ -1079,8 +1112,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 const big = m.rarity === 'legend' || m.rarity === 'myth';
                                 return (
                                     <div key={m.id} data-dex={m.id} style={{ borderRadius: 10, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(11,9,7,.85)' : 'rgba(11,9,7,.55)', border: `1px solid ${got ? D.types[m.type].color : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.12)'}` }}>
-                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4 }}>{String(m.no).padStart(3, '0')}</div>
-                                        <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? undefined : 'brightness(0) opacity(.45)' }} />
+                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4 }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) ? GOLD : '#C9BB94' }}>{shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
+                                        <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? shinyF(m.id) : 'brightness(0) opacity(.45)' }} />
                                         <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
                                     </div>
                                 );
@@ -1098,7 +1131,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ position: 'absolute', top: '16%', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
                         <div style={{ animation: cst === 'aim' || cst === 'fly' ? 'q-sway 2.4s ease-in-out infinite' : undefined }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img ref={cMon} src={monImg(caught.key)} alt="" width={160} height={160} style={{ width: 160, height: 160, objectFit: 'contain', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,.7))', animation: cst === 'seal' || cst === 'done' ? 'q-sealin .7s forwards' : 'q-float 2s ease-in-out infinite' }} />
+                            <img ref={cMon} src={monImg(caught.key)} alt="" width={160} height={160} style={{ width: 160, height: 160, objectFit: 'contain', filter: `${shinyF(caught.key) ? SHINY + ' ' : ''}drop-shadow(0 8px 16px rgba(0,0,0,.7))`, animation: cst === 'seal' || cst === 'done' ? 'q-sealin .7s forwards' : 'q-float 2s ease-in-out infinite' }} />
                         </div>
                     </div>
                     {/* 白い札 → 封じたら、その子の札になる */}
@@ -1115,11 +1148,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ animation: 'q-in .5s both' }}>
                             <div style={{ display: 'inline-block', width: 150, height: 210, borderRadius: 12, border: `3px solid ${GOLD}`, background: `radial-gradient(circle at 50% 40%, ${MON[caught.key].c}66, #1A140A 70%)`, boxShadow: `0 0 40px ${GOLD}`, position: 'relative', overflow: 'hidden', animation: 'q-cardup .8s both' }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={monImg(caught.key)} alt="" style={{ width: 130, height: 130, objectFit: 'contain', marginTop: 18 }} />
+                                <img src={monImg(caught.key)} alt="" style={{ width: 130, height: 130, objectFit: 'contain', marginTop: 18, filter: shinyF(caught.key) }} />
                                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 12, fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>{MON[caught.key].n}</div>
                                 <div style={{ position: 'absolute', left: 8, top: 6, fontSize: 10, fontWeight: 900, color: GOLD }}>{MON[caught.key].el}</div>
                             </div>
-                            <div className="q-lbl" style={{ marginTop: 16 }}>CAUGHT</div>
+                            <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ CAUGHT' : 'CAUGHT'} ・ Lv {save ? lvOf(xpIn(save, caught.key)) : 1}</div>
                             <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{MON[caught.key].n}を 封じた</p>
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>図鑑 {save?.party?.length || 0} / 151{gain ? ` ・ 相棒 経験 +${gain.xp}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
                             <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = MON[caught.key]?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
