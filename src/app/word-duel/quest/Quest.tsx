@@ -517,9 +517,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null') || { words: {}, placed: false, start: 0, bosses: [], deck: [], bench: [], loot: [] };
             for (const id of save.ok) { const o = p.words[id]; if (!o || !(o.ok || []).length) p.words[id] = { seen: (o?.seen || 0) + 1, ok: ['q0'], miss: o?.miss || 0 }; }
-            const mine = bag(save);
-            p.deck = [...mine, ...((p.deck || []) as string[]).filter(id => !mine.includes(id))].filter((id, i, a) => a.indexOf(id) === i && !save.ok.includes(id)).slice(0, 20);
-            p.placed = true; p.start = Math.max(0, BANDS.indexOf(save.start));
+            // 本編がデッキと出発点を持っていれば、本編のを正とする(旅は覚えた語を足すだけ。上書きしない)
+            if (!p.placed || !(p.deck || []).length) {
+                const mine = bag(save);
+                p.deck = [...mine, ...((p.deck || []) as string[]).filter(id => !mine.includes(id))].filter((id, i, a) => a.indexOf(id) === i && !save.ok.includes(id)).slice(0, 20);
+                p.placed = true; p.start = Math.max(0, BANDS.indexOf(save.start));
+            }
             localStorage.setItem(PROG, JSON.stringify(p));
             localStorage.setItem('duel:demo:seen:v1', '1');   // 練習(1分)は済ませない: 最初の対戦の前に本編が練習を出す
         } catch { /* 書けなくても本編は開く */ }
