@@ -1633,7 +1633,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);
-    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
+    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean; tutor?: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
@@ -1945,6 +1945,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         const qr = questRef.current;
         if (!qr || !qr.pending || !pack || !pool || !prog.placed || gameRef.current) return;
         qr.pending = false;
+        // 初めての人は、本物の1戦の前に練習(光る所を押すだけ、1分)。終わりの画面から旅の1戦へ
+        if (!load<number>(TUTOR_DONE_KEY, 0) && pool.length >= 12) { qr.tutor = true; startTutor(); return; }
         rivalRef.current = null; epRef.current = null;
         begin(null, qr.lv || floorOf(prog));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2262,6 +2264,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         gameRef.current = null;
         setGame(null);
     };
+    /** 練習を終える(飛ばす)。旅から来た人は、そのまま旅の1戦へ */
+    const endTutor = () => { const qr = questRef.current; stopTutor(); if (!qr?.tutor) return; qr.tutor = false; setTimeout(() => { rivalRef.current = null; epRef.current = null; begin(null, qr.lv || floorOf(prog)); }, 80); };
     const tutorNext = () => setTutor(t => t && t.ready && t.i + 1 < steps.length ? { i: t.i + 1, ready: false } : t);
     // 1つの段に入ったとき: 何を待つかを決める。相手の手は、少し間を置いてから台本が打つ
     const tutorI = tutor ? tutor.i : -1;
@@ -3842,9 +3846,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                                     ].map((x, i) => <div key={i}><b style={{ color: '#F6C85F' }}>{i + 1}.</b> {x}</div>)}
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-                                    {pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('空の鞄へ — 10枚で、あなたに合う言葉を詰める', 'To the Empty Bag')}</button>}
-                                    {(!pack || prog.placed) && <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{pack ? J('最初の依頼へ', 'To the first job') : J('さっそく対戦する', 'Play a duel')}</button>}
-                                    <button onClick={() => { stopTutor(); setView('guide'); }} style={{ border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' }}>{J('ルールブックを読み返す', 'Read the rulebook')}</button>
+                                    {questRef.current?.tutor && <button data-act="tutor-quest" onClick={endTutor} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 18, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J(`${questRef.current.foe.label}との1戦へ`, 'To the real duel')}</button>}
+                                    {!questRef.current?.tutor && pack && !prog.placed && <button data-act="tutor-rite" onClick={() => { stopTutor(); openSort(); }} style={{ border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{J('空の鞄へ — 10枚で、あなたに合う言葉を詰める', 'To the Empty Bag')}</button>}
+                                    {!questRef.current?.tutor && (!pack || prog.placed) && <button data-act="tutor-play" onClick={() => { stopTutor(); setTimeout(start, 60); }} style={pack && !prog.placed ? { border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' } : { border: '2px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 19, borderRadius: 12, padding: '14px 0', cursor: 'pointer' }}>{pack ? J('最初の依頼へ', 'To the first job') : J('さっそく対戦する', 'Play a duel')}</button>}
+                                    {!questRef.current?.tutor && <button onClick={() => { stopTutor(); setView('guide'); }} style={{ border: '1.5px solid #D4AF37', background: 'rgba(20,14,4,0.8)', color: '#FFF6C8', fontWeight: 900, fontSize: 15, borderRadius: 12, padding: '11px 0', cursor: 'pointer' }}>{J('ルールブックを読み返す', 'Read the rulebook')}</button>}
                                     <button onClick={startTutor} style={{ border: 'none', background: 'transparent', color: 'rgba(255,255,255,0.75)', fontWeight: 700, fontSize: 13, padding: '6px 0', cursor: 'pointer', textDecoration: 'underline' }}>{J('チュートリアルをもう一度', 'Do the tutorial again')}</button>
                                 </div>
                             </div>
@@ -3885,7 +3890,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
                                 {!isDo && <button data-act="tutor-next" disabled={!tutor.ready} onClick={tutorNext} style={{ border: 'none', background: tutor.ready ? 'linear-gradient(135deg, #F6C85F, #B8941E)' : '#E7E5E4', color: tutor.ready ? '#fff' : '#A8A29E', fontWeight: 900, fontSize: 15, borderRadius: 10, padding: '9px 26px', cursor: tutor.ready ? 'pointer' : 'default', boxShadow: tutor.ready ? '0 6px 14px rgba(184,148,30,0.45)' : undefined }}>{tutor.ready ? J('次へ', 'Next') : J('相手の番...', 'Rival...')}</button>}
                                 {isDo && <span style={{ fontSize: 13, fontWeight: 800, color: '#047857' }}>{J('光っている所を押すと、先へ進む。', 'Press the highlighted spot to continue.')}</span>}
-                                <button data-act="tutor-skip" onClick={stopTutor} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: SUB, fontSize: 12, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>{J('練習を飛ばす', 'Skip practice')}</button>
+                                <button data-act="tutor-skip" onClick={endTutor} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: SUB, fontSize: 12, fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>{J('練習を飛ばす', 'Skip practice')}</button>
                             </div>
                         </div>
                     </>
