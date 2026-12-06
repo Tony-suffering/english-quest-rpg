@@ -99,7 +99,7 @@ export const LINES = [
     ['earth', 600, [['フジツボ', 'a small cluster of barnacles with tiny legs and peeking eyes'], ['イカリツボ', 'a large creature encrusted with barnacles holding an old iron anchor']]],
     ['sky', 600, [['ペリコ', 'a small pelican chick creature with a big pouch beak'], ['オオペリカ', 'a large pelican creature whose pouch beak carries parcels, wearing a sailor-blue neck ruff of feathers']]],
     ['dark', 600, [['アライ', 'a small raccoon creature with webbed paws and a wave-striped tail'], ['ヨルアライ', 'a large sly raccoon creature with a night-blue coat and a mask of shadow']]],
-    ['spirit', 700, [['カゲエ', 'a small shadow-puppet creature like a paper silhouette with glowing eyes'], ['カゲボウシ', 'a tall shadow figure creature with lantern eyes and a wide-brimmed shadow hat']]],
+    ['spirit', 700, [['カゲエ', 'a small flat creature made of layered black paper-cut silhouettes shaped like a round-eared kitten, glowing white eyes, ribbon-like paper edges, no hat, no clothing'], ['カゲボウシ', 'a tall slender floating creature made of layered paper-cut shadow silhouettes like a folding paper lantern, two glowing white eyes, long ribbon arms of paper, no hat, no clothing, no robe']]],
     ['poison', 700, [['ハグモ', 'a small spider creature with a gear-shaped body'], ['トケイグモ', 'a large spider creature whose legs are long clock hands and whose body is a clock face']]],
     ['thunder', 700, [['ゼンマイ', 'a small tin wind-up bird with a winding key on its back'], ['ゼンマイワシ', 'a large clockwork eagle with brass feathers and a sparking winding key']]],
     ['dark', 700, [['カギガラス', 'a crow creature with a key-shaped tail'], ['クラガラス', 'a large raven creature with feathers like old iron keys and a keyring crest']]],
