@@ -726,6 +726,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
+    // 背の低い画面: 外したあとの解説・次へ・必殺技のボタンが画面の下に隠れて止まっていた(2026-12-07 本人の画面で遊んで発見)。出たら見える所まで送る
+    useEffect(() => {
+        if (!['miss', 'turn', 'spell', 'spellres', 'win'].includes(phase)) return;
+        const t = setTimeout(() => { const el = document.querySelector('[data-ops]'); if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 350);
+        return () => clearTimeout(t);
+    }, [phase]);
     // 新しい土地で1体封じたら、ライバルが待っている(着いてすぐ襲うと、野原を見る前に戦いになる)
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
@@ -736,7 +742,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const P = el ? PARTNERS[el] : null;
     const shell: React.CSSProperties = { position: 'fixed', inset: 0, overflow: 'auto', background: '#0B0907', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif', zIndex: 50 };
     const col: React.CSSProperties = { position: 'relative', maxWidth: 460, margin: '0 auto', minHeight: '100%', padding: '18px 18px 28px', boxSizing: 'border-box' };
-    const bg = (src: string, dim = .55): React.CSSProperties => ({ position: 'fixed', inset: 0, backgroundImage: `linear-gradient(rgba(11,9,7,${dim}), rgba(11,9,7,${dim + .2})), url(${src})`, backgroundSize: 'cover', backgroundPosition: '50% 40%', zIndex: -1 });
+    const bg = (src: string, dim = .55): React.CSSProperties => ({ position: 'fixed', inset: 0, backgroundImage: `linear-gradient(rgba(11,9,7,${dim}), rgba(11,9,7,${dim + .2})), url(${src})`, backgroundSize: 'cover', backgroundPosition: '50% 40%', zIndex: -1, pointerEvents: 'none' });   // 背景の上でホイールを回しても画面が動くように
 
     return (
         <div id="duel-quest" style={shell}>
@@ -879,7 +885,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
 
                     {/* 操作 */}
-                    <div style={{ minHeight: 150 }}>
+                    <div data-ops style={{ minHeight: 150 }}>
                         {phase === 'ask' && card && (
                             <div style={{ animation: 'q-in .3s both' }}>
                                 <p style={{ textAlign: 'center', fontSize: 14, margin: '0 0 6px', textShadow: '0 1px 4px #000' }}>{WILD.name}が <b style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 17, color: GOLD }}>{card.word}</b> を放った</p>
