@@ -27,7 +27,7 @@ import { AnthemVideo, ANTHEM_VIDEO, ANTHEM_POSTER } from './DuelAnthem';
 import { Awaken, Missions, noteMatch, missionAdd, takeBonus, streakOf, clozeOf, type Cloze } from './DuelAwaken';
 import { Zukan, Fray, DailyCard, DistrictClear, X_CSS, countStep, dailyPick, visitDays, fraySync, frayDue, frayMark, frayGraduate, Leap, shareCard, bandLabel, bandText, bandWords, type XCard } from './DuelExtras';   // 画風を入れる前に作った絵(id → 実際の画風)
 import {
-    ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP,
+    ABILITY_TEXT, DECK_SIZE, ELEMENT_NAMES, ENERGY_MAX, START_HP, RULES,
     aiAction, apply, autoDeck, canAttack, canPlay, makeRng, newGame, shuffle, targetsFor, toSpec, wordSpec, SPELL_NAME, spellText,
     canEvolve, canRead5, withReading,
     type Action, type CardSpec, type Game, type PoolCard, type Side, type WordPack,
@@ -818,17 +818,16 @@ const TUTOR: TStep[] = [
     { lesson: 4, kind: 'say', who: 'midori', packOnly: true, ja: '本番では、相手が札を出すたびに「知ってる？」と聞かれる。知っている言葉は一撃で消え、糸になる。知らない言葉とは、戦いながら仲よくなろう。', en: 'In a real job, every time the rival plays a card you are asked if you know the word. Words you know vanish in one hit and become threads. Words you do not know, you learn by fighting them.' },
     { lesson: 4, kind: 'finish', who: 'gray', ja: '練習は終わりだ。雨は止まらなかったな。本番も、だいたいこんな調子だ。', en: 'Practice is over. The rain never stopped. The real thing goes about the same.' },
 ];
-// 旅(/word-duel/quest)から来た人の練習。本人の通し遊び(2026-12-07)で、20手は長く、案内役が旅と別の4人だった。半分の10手にして、旅の人(ホサクとトワキ)が教える。守護とひらめきは本番で覚える
+// 旅(/word-duel/quest)から来た人の練習。本人の通し遊び(2026-12-07)で、20手は長く、案内役が旅と別の4人だった。9手にして、旅の人(ホサクとトワキ)が教える。旅の対戦は召喚酔いなし(RULES.noSick)なので、出した番に殴る。守護とひらめきは本番で覚える
 const HOSAKU = { face: '/quest/haru.webp', name: 'ホサク' }, TOWAKI = { face: '/study-monster/rival.webp', name: 'トワキ' };
 const TUTOR_QUEST: TStep[] = [
     { lesson: 0, kind: 'say', ...HOSAKU, spot: '[data-leader="1"]', ja: `まず練習を1回。光っている所を押すだけだ。上にいる相手の体力（${START_HP}）を0にすれば勝ち。`, en: 'One practice round. Just press what glows. Take the rival up there to zero and you win.' },
     { lesson: 0, kind: 'do', ...HOSAKU, act: { type: 'play', idx: 0 }, ja: '光っている札を押して、場に出す。', jaPhone: '光っている札を押す。大きく出たら「場に出す」を押す。', en: 'Press the glowing card to play it.' },
-    { lesson: 0, kind: 'do', ...HOSAKU, act: { type: 'end' }, ja: '出したばかりの札は、次の番まで殴れない。右の丸いボタンで、番を相手に渡す。', en: 'A card that just landed cannot hit yet. Press the round button to end your turn.' },
+    { lesson: 1, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 1, t: null }, ja: '出した札は、その番から殴れる。自分の札を押して、次に上の相手を押す。', en: 'A card can hit the turn it lands. Press your card, then the rival.' },
+    { lesson: 1, kind: 'do', ...HOSAKU, act: { type: 'end' }, ja: '札が殴れるのは、1つの番に1回。右の丸いボタンで、番を相手に渡す。', en: 'A card hits once per turn. Press the round button to end your turn.' },
     { lesson: 1, kind: 'rival', ...TOWAKI, act: { type: 'play', idx: 0 }, ja: 'こっちも1枚出すよ。左下の青が攻撃、右下の赤が体力。', en: 'My turn. Blue is attack, red is health.' },
     { lesson: 1, kind: 'rival', ...HOSAKU, act: { type: 'end' }, ja: '相手の番が終わった。自分の番が来るたびに、札を1枚引いて、エナジーが1増える。', en: 'The rival is done. Each turn you draw a card and gain one energy.' },
-    { lesson: 1, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 1, t: 2 }, ja: '光っている札は殴れる。自分の札を押して、次に相手の札を押す。', en: 'A glowing card can hit. Press your card, then theirs.' },
-    { lesson: 2, kind: 'do', ...HOSAKU, act: { type: 'play', idx: 0 }, ja: '「速攻」の札は、出したその番に殴れる。押して出す。', jaPhone: '「速攻」の札は、出したその番に殴れる。札を押して「場に出す」。', en: 'A Rush card can hit the turn it lands. Play it.' },
-    { lesson: 2, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 3, t: null }, ja: '相手の場が空なら、本人を殴れる。いま出した札を押して、上の相手を押す。', en: 'Their side is empty, so hit the rival directly. Press your new card, then the rival.' },
+    { lesson: 1, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 1, t: 2 }, ja: '相手の札も殴れる。ぶつかると、お互いの攻撃のぶん体力が減る。自分の札を押して、相手の札を押す。', en: 'You can hit their card too. Each loses health equal to the attack of the other. Press your card, then theirs.' },
     { lesson: 4, kind: 'say', ...HOSAKU, packOnly: true, ja: '本番では、相手が札を出すたびに「知ってる？」と聞かれる。知っている言葉は一撃で倒せる。ときどき意味を確かめられるから、正直にな。', en: 'In a real duel you are asked whether you know each word. Known words fall in one hit. Sometimes you are asked the meaning, so be honest.' },
     { lesson: 4, kind: 'finish', ...HOSAKU, ja: '練習は終わりだ。次が本番。', en: 'Practice is over. Now the real thing.' },
 ];
@@ -1951,6 +1950,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean; flv?: number } | null;
             window.history.replaceState(null, '', window.location.pathname);
             if (!f?.me?.art || !f.foe?.art || f.foe.key !== wild) return;
+            RULES.noSick = true; RULES.startEnergy = 2;   // 旅の対戦は速く: 出した番から殴れる、最初のエナジー2(台帳「続き12」)
             questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv, meHp: f.meHp, kind: f.kind, shiny: f.shiny, flv: f.flv };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
             save(DEMO_SEEN_KEY, 1);
         } catch { /* 旅の記録が読めなければ、ふつうの町から */ }

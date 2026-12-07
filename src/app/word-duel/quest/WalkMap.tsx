@@ -214,7 +214,10 @@ function route(g: Tile[][], a: P, b: P): P[] {
 
 const POS_KEY = 'duel:quest:pos:v1';
 
-export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }: {
+export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, paused, target, targetLabel }: {
+    target?: Dest['at'] | 'grass';                    // いまの目的地。地図の上に光の柱、画面の外なら端に矢印、「目的地へ歩く」で自分で歩く
+    targetLabel?: string;
+    paused?: boolean;                                 // 出会いと一騎のあいだは歩かない
     land: number;
     walker: string;                                   // 歩く相棒の絵
     dests: Partial<Record<Dest['at'], Dest>>;
@@ -239,6 +242,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
     const walking = useRef<P[]>([]);
     const timer = useRef<number | null>(null);
     const posRef = useRef(pos); posRef.current = pos;
+    const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
     const since = useRef(0);                          // 前に飛び出してから草むらを歩いた数
     const frozen = useRef(false);
     const [VH] = useState(() => Math.round(Math.min(540, Math.max(380, (typeof window === 'undefined' ? 760 : window.innerHeight) * .56))));
@@ -289,7 +293,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
     }, [map, destAt, onEncounter, sfx]);
 
     const go = useCallback((b: P) => {
-        if (frozen.current) return;
+        if (frozen.current || pausedRef.current) return;
         const r = route(map.g, posRef.current, b);
         if (!r.length) return;
         walking.current = r; setGoal(b);
@@ -309,9 +313,20 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
         window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
     }, [nudge]);
 
+    // いまの目的地のマス。草むらが目的なら、いちばん近い草むら
+    const tp: P | null = (() => {
+        if (!target) return null;
+        if (target !== 'grass') return dests[target] ? map[target] : null;
+        let best: P | null = null, bd = 1e9;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.g[y][x] === 'g') { const d = Math.abs(x - pos.x) + Math.abs(y - pos.y); if (d < bd) { bd = d; best = { x, y }; } }
+        return best;
+    })();
     const worldW = W * TS, worldH = H * TS;
     const camX = Math.max(0, Math.min(worldW - vw, pos.x * TS + TS / 2 - vw / 2));
     const camY = Math.max(0, Math.min(worldH - VH, pos.y * TS + TS / 2 - VH / 2));
+    const tsx = tp ? tp.x * TS + TS / 2 - camX : 0, tsy = tp ? tp.y * TS + TS / 2 - camY : 0;
+    const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < 16 || tsy > VH - 16);
+    const onGrass = map.g[pos.y]?.[pos.x] === 'g';
     const D = (p: P, at: Dest['at']) => ({ p, d: dests[at], at });
     const signs = [D(map.gym, 'gym'), D(map.house, 'house'), D(map.exit, 'exit'), D(map.cry, 'cry'), D(map.legend, 'legend')].filter(s => s.d);
 
@@ -344,6 +359,12 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
                     {dests.legend && <Shrine p={map.legend} d={dests.legend} />}
                     {/* 行き先の印 */}
                     {goal && <div style={{ position: 'absolute', left: goal.x * TS + 9, top: goal.y * TS + 9, width: TS - 18, height: TS - 18, borderRadius: '50%', border: '3px solid #FFF6C8', boxShadow: '0 0 10px #F6C85F', zIndex: 1 + goal.y * 2, animation: 'wm-goal .8s ease-in-out infinite', pointerEvents: 'none' }} />}
+                    {tp && target !== 'grass' && (
+                        <div aria-hidden style={{ position: 'absolute', left: tp.x * TS - 6, top: tp.y * TS - 150, width: TS + 12, height: 196, zIndex: 88, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent, rgba(246,200,95,.16) 35%, rgba(255,246,200,.5))', borderRadius: '50% 50% 12px 12px / 30% 30% 12px 12px', animation: 'wm-goal 1.5s ease-in-out infinite' }} />
+                            <svg width={26} height={20} viewBox="0 0 26 20" style={{ position: 'absolute', left: '50%', top: 104, marginLeft: -13, animation: 'wm-bob .8s ease-in-out infinite', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' }}><path d="M2 2 L24 2 L13 18 Z" fill="#F6C85F" stroke="#3A2A10" strokeWidth="2" /></svg>
+                        </div>
+                    )}
                     {/* 歩く相棒 */}
                     <div data-walker style={{ position: 'absolute', left: pos.x * TS - 8, top: pos.y * TS - 24, width: TS + 16, height: TS + 16, zIndex: 3 + pos.y * 2, transition: 'left .165s linear, top .165s linear', pointerEvents: 'none' }}>
                         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 2, height: 12, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.45), transparent 70%)' }} />
@@ -364,12 +385,25 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
                     <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 46px rgba(0,0,0,.4), inset 0 -30px 40px -20px rgba(0,0,0,.25)', borderRadius: 16 }} />
                 </div>
                 {/* 方角(小さな地図) */}
-                <MiniMap map={map} pos={pos} pal={pal} />
+                <MiniMap map={map} pos={pos} pal={pal} tp={tp} />
+                {tp && off && !(target === 'grass' && onGrass) && (() => {
+                    const cx2 = Math.max(30, Math.min(vw - 30, tsx)), cy2 = Math.max(34, Math.min(VH - 34, tsy));
+                    const ang = Math.atan2(tsy - VH / 2, tsx - vw / 2) * 180 / Math.PI + 90;
+                    return (
+                        <div data-arrow style={{ position: 'absolute', left: cx2, top: cy2, transform: 'translate(-50%, -50%)', zIndex: 101, pointerEvents: 'none', textAlign: 'center' }}>
+                            <div style={{ width: 40, height: 40, margin: '0 auto', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #F6C85F 55%, #8A6A1C)', border: '2px solid #3A2A10', boxShadow: '0 0 16px rgba(246,200,95,.9), 0 4px 10px rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'wm-goal 1s ease-in-out infinite' }}>
+                                <svg width={20} height={20} viewBox="0 0 20 20" style={{ transform: `rotate(${ang}deg)` }}><path d="M10 2 L18 16 L10 12 L2 16 Z" fill="#2A1F08" /></svg>
+                            </div>
+                            {targetLabel && <div style={{ marginTop: 3, padding: '1px 8px', borderRadius: 99, background: 'rgba(11,9,7,.86)', color: '#FFF6C8', fontSize: 10.5, fontWeight: 900, whiteSpace: 'nowrap' }}>{targetLabel}</div>}
+                        </div>
+                    );
+                })()}
                 {hint && <div style={{ position: 'absolute', left: 10, right: 92, bottom: 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.78)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 100 }}>{hint}</div>}
             </div>
             {/* 十字キー */}
-            <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0 10px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 58px)', gridTemplateRows: 'repeat(2, 46px)', gap: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, margin: '8px 0 10px' }}>
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 150, minWidth: 0, minHeight: 60, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35 }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ歩く</span><b style={{ fontSize: 13.5 }}>{targetLabel}</b></button>}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 54px)', gridTemplateRows: 'repeat(2, 46px)', gap: 4 }}>
                     {([['', 0, 0], ['up', 0, -1], ['', 0, 0], ['left', -1, 0], ['down', 0, 1], ['right', 1, 0]] as [string, number, number][]).map(([n, dx, dy], i) => n
                         ? <button key={i} data-pad={n} aria-label={n}
                             onPointerDown={e => { e.preventDefault(); nudge(dx, dy); if (hold.current) window.clearInterval(hold.current); hold.current = window.setInterval(() => nudge(dx, dy), 172); }}
@@ -387,7 +421,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint }:
     );
 }
 
-function MiniMap({ map, pos, pal }: { map: ReturnType<typeof buildMap>; pos: P; pal: Pal }) {
+function MiniMap({ map, pos, pal, tp }: { map: ReturnType<typeof buildMap>; pos: P; pal: Pal; tp?: P | null }) {
     const s = 4;
     const col = (t: Tile) => t === '.' ? pal.path : t === 'g' ? pal.grass : t === 'T' ? pal.leafDark : t === 'w' ? pal.water : t === 'B' ? '#8A6A1C' : pal.ground;
     return (
@@ -395,6 +429,7 @@ function MiniMap({ map, pos, pal }: { map: ReturnType<typeof buildMap>; pos: P; 
             <svg width={W * s} height={H * s} style={{ display: 'block', opacity: .9 }}>
                 {map.g.map((row, y) => row.map((t, x) => <rect key={`${x},${y}`} x={x * s} y={y * s} width={s} height={s} fill={col(t)} />))}
                 {[map.gym, map.house, map.exit].map((p, i) => <rect key={i} x={p.x * s - 1} y={p.y * s - 1} width={s + 2} height={s + 2} fill="#F6C85F" />)}
+                {tp && <circle cx={tp.x * s + s / 2} cy={tp.y * s + s / 2} r={4.5} fill="none" stroke="#FFF6C8" strokeWidth={1.6}><animate attributeName="r" values="3;7;3" dur="1.2s" repeatCount="indefinite" /></circle>}
                 <circle cx={pos.x * s + s / 2} cy={pos.y * s + s / 2} r={3} fill="#EF4444" stroke="#fff" strokeWidth={1} />
             </svg>
         </div>
@@ -472,6 +507,7 @@ const WM_CSS = `
 @keyframes wm-rustle { 0% { transform: scaleY(1); } 25% { transform: scaleY(.82) skewX(-8deg); filter: brightness(1.25); } 55% { transform: scaleY(1.06) skewX(6deg); } 100% { transform: none; } }
 @keyframes wm-stepA { 0% { translate: 0 0; } 50% { translate: 0 -5px; } 100% { translate: 0 0; } }
 @keyframes wm-stepB { 0% { translate: 0 0; } 50% { translate: 0 -5px; } 100% { translate: 0 0; } }
+@keyframes wm-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(9px); } }
 @keyframes wm-goal { 0%,100% { opacity: .65; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.04); } }
 @keyframes wm-bang { from { opacity: 0; transform: translateY(8px) scale(.3); } to { opacity: 1; transform: none; } }
 @keyframes wm-peek { 0%,60%,100% { transform: translateY(10px); opacity: 0; } 70%,90% { transform: translateY(0); opacity: 1; } }

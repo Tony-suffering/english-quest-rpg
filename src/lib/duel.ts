@@ -357,6 +357,7 @@ export const RULES = {
     // ── 1試合を短くするつまみ(2026-12-01 本人「サクサクできてテンポがいい感じ、1試合3分以内」)──
     hp: START_HP,        // リーダーの体力
     startEnergy: 1,      // 最初から使えるエナジー。1ターン目に 2 使える(何もできないターンを無くす)
+    noSick: false,       // 召喚酔いなし: 出した番から殴れる(リーダーも)。旅(/word-duel/quest)から入った対戦だけ true にする。本人 2026-12-07「召喚酔いなくそうか。ラディカルに早く」
     burn: true,          // 山札が切れても負けにしない。引けなかった回数ぶんの痛手(1, 2, 3…)を受ける。前は、切れた瞬間に負けだった(CPU 同士で 27% がそれで終わっていた)
 };
 
@@ -418,11 +419,11 @@ export function canPlay(g: Game, idx: number): boolean {
     return g.winner === null && !!c && c.cost <= s.energy && (!!c.spell || s.field.length < FIELD_SIZE);   // 呪文は場がいっぱいでも使える
 }
 /** 出したターンに進化したユニットは、ユニットだけを殴れる(リーダーは殴れない) */
-const freshEvolved = (g: Game, u: Unit) => !!u.evolved && u.summonedTurn >= g.turn && u.card.ability !== 'RUSH';
+const freshEvolved = (g: Game, u: Unit) => !RULES.noSick && !!u.evolved && u.summonedTurn >= g.turn && u.card.ability !== 'RUSH';
 export function canAttack(g: Game, u: Unit): boolean {
     if (g.winner !== null || u.attacked) return false;
     if (u.frozenUntil !== undefined && g.turn <= u.frozenUntil) return false;
-    if (u.summonedTurn < g.turn || u.card.ability === 'RUSH') return true;
+    if (RULES.noSick || u.summonedTurn < g.turn || u.card.ability === 'RUSH') return true;
     return freshEvolved(g, u) && g.sides[1 - g.active].field.length > 0;
 }
 /** いまの番の側が殴れる相手。WARD がいればそれだけ。attacker を渡すと、出したばかりの進化ユニットはリーダーを外す */

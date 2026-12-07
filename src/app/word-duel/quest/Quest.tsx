@@ -3,6 +3,7 @@
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import WalkMap, { type Dest } from './WalkMap';
+import Skirmish, { type SkQ } from './Skirmish';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -137,6 +138,14 @@ const grow = (s: Save, add: number, join?: string) => {
 const LANDS: { b: number; name: string }[] = [
     { b: 500, name: 'はじまりの森' }, { b: 600, name: '港町' }, { b: 700, name: '時計塔' }, { b: 800, name: '雪の峠' }, { b: 900, name: '王城' },
 ];
+/** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
+const PLOT: Record<number, string> = {
+    500: 'ホサクにもらった相棒と、言の葉島を一周する旅に出た。最初の相手は、森のジムを守る木こりの娘セノエ。',
+    600: '港町で、モンスターから札を抜き取る白紙団を見かけた。船長ゴウザクのジムを越えて、先へ進む。',
+    700: 'トワキは、もう時計塔に着いている。時計職人リセネは、こちらの手を先に読んでくる。',
+    800: '雪の峠の隊長ユキマサは、昔 白紙団にいた。団長ムクサのことを、いちばんよく知っている。',
+    900: '王城。騎士団長ヴァレナのジムの先に、白紙団の団長ムクサと、島でいちばん大きな試験が待っている。',
+};
 /** この旅で出会うもの。いま遊べる物だけ href を付ける */
 const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
     { t: '単語の対戦', d: 'デッキの20枚で戦う。見切った札は殿堂へ、空いた所に次の語', href: '/english/duel' },
@@ -338,7 +347,8 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 
 /** あそびかた。野原の NEXT を押すと開く */
 const HOW: { t: string; d: string }[] = [
-    { t: '野生と戦う', d: '野原の子を押すとカードバトル。相手が英語の札を出すたびに「知ってる / 知らない」を押す。知ってるなら一撃で消えて「覚えた」へ。知らないなら意味が出て、その札と戦う。相手の体力を0にすれば勝ち。' },
+    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらを歩くと野生が飛び出す。野生が英語を1つずつ投げるので、意味を3つから選ぶ。先に2問当てれば勝ち(もう封じた子は1問)。' },
+    { t: 'カードバトル', d: 'ジム・ライバル・白紙団・伝説とは、デッキの20枚で戦う。出した札はその番から殴れる。相手の体力を0にすれば勝ち。' },
     { t: '封じて仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たれば仲間になり、図鑑が1つ埋まる。' },
     { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに封じられる(Part 1・2 の形)。' },
     { t: '手紙を読む', d: '戦うたびに住人から手紙が1通。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
@@ -375,6 +385,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const ear = useRef<HTMLAudioElement | null>(null);
     const earSrc = useRef('');
     const [caught, setCaught] = useState<Caught | null>(null);
+    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number } | null>(null);   // 一騎(野生との短い勝負)
+    useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
     const [how, setHow] = useState(false);
     const [movie, setMovie] = useState(false);
@@ -433,8 +445,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 setSave(s); setEl(s.el); setView('result');
                 const c = JSON.parse(localStorage.getItem('duel:quest:caught:v1') || 'null') as Caught | null;
                 if (c && MON[mid(c.key)] && c.at > (s.caughtAt || 0)) {
+                    settle(s, c, JSON.parse(localStorage.getItem(PEND) || 'null') as Pend | null);
+                } else if (/[?&]back\b/.test(window.location.search)) setView('field');
+                if (/[?&]back\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
+            }
+            setMute(localStorage.getItem('duel:quest:mute:v1') === '1');
+        } catch { /* 無ければ最初から */ }
+    }, []);
+    /** 勝ち負けの後始末: 経験・進化・封じる・物語の続き。本編のデュエルから戻ったときと、地図の上の一騎のあとで、同じものを通す */
+    const settle = (s: Save, c: Caught, pd: Pend | null) => {
                     const key = mid(c.key);
-                    const pd = JSON.parse(localStorage.getItem(PEND) || 'null') as Pend | null;
+                    const had = (s.party || []).includes(key);
                     const kind = pd && mid(pd.key) === key ? pd.kind : 'wild';
                     const land = pd?.land || s.land || s.start;
                     localStorage.removeItem(PEND);
@@ -451,7 +472,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain({ ...g, daily: first });
                     const after = ev ? 'view:evolve' : 'view:field';
-                    if (kind === 'wild') { if (c.win) { setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
+                    if (kind === 'wild') { if (c.win && had) { setView(ev ? 'evolve' : 'field'); window.setTimeout(() => show(`${MON[key].n}に勝った ・ 経験 +${g.xp}${first ? '(今日の最初 3倍)' : ''}`), 60); } else if (c.win) { resetCatch(); setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
                     else {
                         setView('field');
                         if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => setBanner({ t: `${who(`g${land}`)}に押し返された`, k: Date.now() }), 100); if (ev) setView('evolve'); } }
@@ -459,12 +480,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         else if (kind === 'dan') { if (c.win) setTalk({ id: 'dan_600_win', then: after }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
                     }
-                } else if (/[?&]back\b/.test(window.location.search)) setView('field');
-                if (/[?&]back\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
-            }
-            setMute(localStorage.getItem('duel:quest:mute:v1') === '1');
-        } catch { /* 無ければ最初から */ }
-    }, []);
+    };
     // 必殺技の詠唱に使う Part 5(自作模試8回分の240問から1問)
     useEffect(() => {
         if (view !== 'battle' || p5) return;
@@ -630,7 +646,51 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         window.location.href = `/english/duel?from=quest&wild=${k}`;
     };
     /** 野生を押す → 出会いの場面(1.5秒) → 本編の対戦 */
-    const meet = (k: string, shy: boolean, land: number) => { if (enc) return; sx('strike'); setEnc({ k, shy }); setTimeout(() => fight(k, 'wild', land, shy), 1500); };
+    /** 一騎に出す語: いま覚える20枚でまだの語 → この土地の帯でまだの語 → この土地の語 */
+    const buildQs = (land: number, n: number): SkQ[] => {
+        const words = wl || []; if (words.length < 20 || !save) return [];
+        let prog: { words?: Record<string, { ok?: string[] }>; deck?: string[] } = {};
+        try { prog = JSON.parse(localStorage.getItem(PROG) || '{}') || {}; } catch { /* 読めなければ空 */ }
+        const pw = prog.words || {};
+        const known = (id: string) => save.ok.includes(id) || (pw[id]?.ok || []).length > 0;
+        const by = new Map(words.map(x => [x.i, x]));
+        const sh = <T,>(a: T[]) => a.map(x => ({ x, r: Math.random() })).sort((u, v) => u.r - v.r).map(u => u.x);
+        const deck = (prog.deck && prog.deck.length ? prog.deck : bag(save)).filter(id => !known(id) && by.has(id));
+        const band = (ids[land] || []).filter(id => !known(id) && by.has(id));
+        const rest = (ids[land] || []).filter(id => by.has(id));
+        const picks = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k).slice(0, n);
+        return picks.map(id => {
+            const x = by.get(id)!;
+            const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j), same = pool.filter(y => y.p === x.p);
+            const others = sh(same.length >= 2 ? same : pool).slice(0, 2).map(y => y.j);
+            return { id, word: x.w, ja: x.j, choices: sh([x.j, ...others]), line: x.l, lineJa: x.lj };
+        });
+    };
+    /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
+    const meet = (k: string, shy: boolean, land: number) => {
+        if (enc || sk) return;
+        sx('strike'); setEnc({ k, shy });
+        const had = (save?.party || []).includes(k);
+        setTimeout(() => {
+            const qs = buildQs(land, had ? 1 : 3);
+            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : 2 }); setEnc(null); }
+            else fight(k, 'wild', land, shy);
+        }, 1300);
+    };
+    const skDone = (win: boolean, right: string[], wrong: string[]) => {
+        const cur = sk; if (!cur || !save) return;
+        try {
+            const p = JSON.parse(localStorage.getItem(PROG) || 'null');
+            if (p) {
+                p.words = p.words || {}; const mark = `q${today()}`;
+                right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; p.words[id] = o; });
+                wrong.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.miss = (o.miss || 0) + 1; p.words[id] = o; });
+                localStorage.setItem(PROG, JSON.stringify(p));
+            }
+        } catch { /* 書けなくても続く */ }
+        setSk(null); setEnc(null);
+        settle(save, { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
+    };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     const goNext = (then?: string) => {
         if (!then) return;
@@ -994,6 +1054,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
+            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001') }} qs={sk.qs} need={sk.need} bg={LAND_BG[sk.land] || LAND_BG[500]} onDone={skDone} say={say} sfx={sx} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
@@ -1052,20 +1113,31 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                         </div>
                         {(() => {
-                            // いまやること。上から順に、最初に当てはまる1つだけ
-                            const lands = BANDS.filter(b => open(b));
-                            const goal = caughtIn(cur) < UNLOCK
-                                ? { t: `草むらを歩く。飛び出した野生に勝って、白い札で封じる`, d: `あと ${UNLOCK - caughtIn(cur)}種 封じると、ジムに挑める` }
-                                : !gymDone ? { t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: '地図のいちばん奥。勝つとバッジの試験' }
-                                    : nextB && open(nextB) && !(save.beat || []).some(x => x.endsWith(String(nextB))) && caughtIn(nextB) === 0 ? { t: `次の土地 ${LANDS[BANDS.indexOf(nextB)].name}へ`, d: `地図の道しるべか、いちばん上の ${nextB}` }
-                                        : cur === 900 && badges.includes(900) && !beaten('boss900') ? { t: '城の外へ。白紙団の団長', d: '下の赤い枠を押す' }
-                                            : { t: '図鑑を埋める', d: `${party.length} / 151 ・ 開いた土地 ${lands.length}つを回る` };
+                            // 章の札: 何の話か・いま何をするか・次はどこか。本人(2026-12-07)「どこにいけばいいのか、なんの話なのか、なにをすればいいのか、なにが楽しいのか、いまわからない」
+                            const ci = BANDS.indexOf(cur);
+                            const steps = [
+                                { t: `草むらを歩いて、${UNLOCK}種 封じる`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
+                                { t: `ジムの${who(`g${cur}`)}に勝って、${BADGE[cur]}のバッジ`, s: '', done: gymDone },
+                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
+                            ];
+                            const now = steps.findIndex(x => !x.done);
                             return (
-                                <button data-goal onClick={() => { qc('q_how'); setHow(true); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', margin: '8px 0 0', padding: '8px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(11,9,7,.84)', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-                                    <span style={{ flex: 'none', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#0B0907', background: GOLD, borderRadius: 6, padding: '3px 6px' }}>NEXT</span>
-                                    <span style={{ flex: 1 }}><b style={{ display: 'block', fontSize: 13.5 }}>{goal.t}</b><span style={{ fontSize: 11, color: '#E8D9A8' }}>{goal.d}</span></span>
-                                    <span style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 99, padding: '2px 8px' }}>あそびかた</span>
-                                </button>
+                                <div data-chapter style={{ margin: '8px 0 8px', padding: '10px 12px 8px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <span style={{ flex: 'none', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#0B0907', background: GOLD, borderRadius: 6, padding: '2px 7px' }}>第{ci + 1}章</span>
+                                        <span style={{ flex: 1, fontSize: 11, color: '#C9BB94', lineHeight: 1.4 }}>旅の目的: バッジ5つを集めて、王城の大試験へ</span>
+                                        <button data-goal onClick={() => { qc('q_how'); setHow(true); }} style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 99, padding: '2px 8px', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>あそびかた</button>
+                                    </div>
+                                    <p style={{ margin: '7px 0 6px', fontSize: 13, lineHeight: 1.65 }}>{PLOT[cur]}</p>
+                                    {steps.map((x, k) => (
+                                        <div key={k} data-step={k === now ? 'now' : x.done ? 'done' : 'todo'} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', opacity: x.done ? .5 : k === now ? 1 : .65, borderTop: '1px solid rgba(255,246,200,.1)' }}>
+                                            <span style={{ width: 20, height: 20, borderRadius: '50%', flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, background: x.done ? '#22C55E' : k === now ? GOLD : 'rgba(255,246,200,.18)', color: '#0B0907', boxShadow: k === now ? `0 0 10px ${GOLD}` : undefined }}>{x.done ? <svg width={11} height={11} viewBox="0 0 12 12"><path d="M2 6.5 L5 9.5 L10 3" fill="none" stroke="#0B0907" strokeWidth="2.2" /></svg> : k + 1}</span>
+                                            <span style={{ flex: 1, fontSize: k === now ? 14.5 : 13, fontWeight: k === now ? 900 : 700 }}>{x.t}</span>
+                                            {x.s && <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>{x.s}</span>}
+                                            {k === now && <span style={{ fontSize: 10, fontWeight: 900, color: '#0B0907', background: GOLD, borderRadius: 5, padding: '1px 5px' }}>いま</span>}
+                                        </div>
+                                    ))}
+                                </div>
                             );
                         })()}
                         {(() => {
@@ -1084,10 +1156,29 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
                                 ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
                             };
-                            return <WalkMap key={`walk${cur}`} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} sfx={sx}
+                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
+                            return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} sfx={sx}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 onEncounter={() => { const w = pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
                         })()}
+                        {/* この土地の子: 封じた子は色つき、まだの子は影。集める楽しみを見える所に */}
+                        <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
+                            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
+                                <b style={{ fontSize: 13 }}>{land.name}にいる子</b>
+                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 封じた</span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 4 }}>
+                                {[...pool, ...(leg ? [leg] : [])].map(k => {
+                                    const have = party.includes(k);
+                                    return (
+                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ aspectRatio: '1', borderRadius: 8, background: have ? `radial-gradient(circle at 50% 40%, ${MON[k].c}55, rgba(0,0,0,.35) 75%)` : 'rgba(0,0,0,.42)', border: `1px solid ${have ? MON[k].c : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.12)'}` }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={monImg(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: have ? undefined : 'brightness(0) opacity(.5)' }} />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
                         {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒は 経験 +${gain.xp}。` : ''}もう一度。</p>}
                         {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
                         {(() => {
