@@ -99,7 +99,6 @@ function paint(cv: HTMLCanvasElement, g: Tile[][], pal: Pal, land: number) {
     region(isW, TS + 14, land === 800 ? 'rgba(150,180,205,.55)' : 'rgba(92,70,40,.35)');
     region(isW, TS + 7, land === 800 ? '#DCEBF5' : rgba(pal.path, .9));
     region(isW, TS + 1, pal.water);
-    region(isW, TS - 14, rgba(pal.water2, .45));
     each(isW, (x, y) => {
         if (land === 800) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.1; c.beginPath(); const ax = x + r() * TS, ay = y + r() * TS; c.moveTo(ax, ay); c.lineTo(ax + 10 - r() * 20, ay + 8); c.lineTo(ax + 16 - r() * 30, ay + 15); c.stroke(); }
         else for (let k = 0; k < 2; k++) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.6; const ax = x + 6 + r() * (TS - 22), ay = y + 8 + r() * (TS - 14); c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo(ax + 5, ay - 3, ax + 10, ay); c.stroke(); }
