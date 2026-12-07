@@ -1633,14 +1633,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const chainRef = useRef(0);                                  // この対戦で「知ってる」が続いている数
     const [slash, setSlash] = useState<{ word: string; chain: number; k: number } | null>(null);   // 一撃の演出
     const rivalRef = useRef<string | null>(null);
-    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean; tutor?: boolean } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
+    const questRef = useRef<{ me: { art: string; label: string }; foe: { art: string; label: string; key: string }; pending: boolean; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean; tutor?: boolean; flv?: number } | null>(null);   // 旅(/word-duel/quest)から来た野生との1戦。相棒が自分のリーダー、野生が相手のリーダー               // いまの対戦の相手(住人の名前。絵と名札に使う)
     const epRef = useRef<number | null>(null);                  // いま進行中の話(その対戦に勝つと、勝ったあとの場面が出る)
     const [storyQ, setStoryQ] = useState<StoryData[]>([]);   // これから見せる会話の場面(先頭がいま出ている場面)
     const storyAfter = useRef<(() => void) | null>(null);    // 会話が全部終わったあとにやること(対戦を始める、など)
     const ladderRef = useRef<number | null>(null);        // いま戦っている塔の階(相手の Lv)。塔の対戦でなければ null
     // 見切り: 相手が言葉を放った瞬間、声だけをたよりに意味を選ぶ。見切れば、その言葉の攻撃が1下がる(対戦の勝ち負けは決めない、おまけの一手)。
     // 形は TOEIC の聞き取り(声を聞いて、合う答えを選ぶ)。見た目と呼び名は、この世界のもの
-    const [parry, setParry] = useState<{ id: number; spec: CardSpec; choices: string[]; done?: boolean } | null>(null);
+    const [parry, setParry] = useState<{ id: number; spec: CardSpec; choices: string[]; done?: boolean; check?: boolean; lied?: boolean } | null>(null);
     const parryRes = useRef<((ok: boolean) => void) | null>(null);
     const parryTurn = useRef(-1);
     const poolRef = useRef<CardSpec[] | null>(null);
@@ -1933,10 +1933,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             if (q.get('from') !== 'quest') return;
             const wild = q.get('wild') || '';
             // 旅の画面が、相棒と野生の顔と名前を置いていく(図鑑151体は旅の側が持つ)
-            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean } | null;
+            const f = JSON.parse(localStorage.getItem('duel:quest:fight:v1') || 'null') as { me?: { art: string; label: string }; foe?: { art: string; label: string; key: string }; hp?: number; lv?: number; meHp?: number; kind?: string; shiny?: boolean; flv?: number } | null;
             window.history.replaceState(null, '', window.location.pathname);
             if (!f?.me?.art || !f.foe?.art || f.foe.key !== wild) return;
-            questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv, meHp: f.meHp, kind: f.kind, shiny: f.shiny };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
+            questRef.current = { me: f.me, foe: f.foe, pending: true, hp: f.hp, lv: f.lv, meHp: f.meHp, kind: f.kind, shiny: f.shiny, flv: f.flv };   // ジム・ライバル・団長は、旅の側が相手の体力と階(山札の強さ)を決めて渡す
             save(DEMO_SEEN_KEY, 1);
         } catch { /* 旅の記録が読めなければ、ふつうの町から */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2062,9 +2062,21 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     setParry({ id, spec, choices: [] });
                 });
                 parryRes.current = null;
+                // 本人(2026-12-07)の通し遊びで、「知ってる」を押し続けるだけで無傷で勝てた。続けて押した2回目からと、ときどき、意味を3択で確かめる。外すと札は残る
+                let got2 = got;
+                if (got && !demoOn.current && (chainRef.current >= 1 || Math.random() < 0.4)) {
+                    const ch = [...choicesFor(spec, poolRef.current!).filter(x => x !== spec.ja).slice(0, 2), spec.ja as string].sort(() => Math.random() - 0.5);
+                    got2 = await new Promise<boolean>(res => {
+                        const tm = window.setTimeout(() => res(false), 15000);
+                        parryRes.current = ok => { window.clearTimeout(tm); res(ok); };
+                        setParry({ id, spec, choices: ch, check: true });
+                    });
+                    parryRes.current = null;
+                    if (!got2) updateProg(pr => ({ ...pr, words: { ...pr.words, [spec.id]: { ...(pr.words[spec.id] || { ok: [], seen: 1 }), miss: (pr.words[spec.id]?.miss || 0) + 1 } } }));
+                }
                 setReveal({ id, spec, side: p, ms: 4000 });
-                setParry(x => x && { ...x, done: got });
-                if (got) {
+                setParry(x => x && { ...x, done: got2, ...(got && !got2 ? { lied: true } : {}) });
+                if (got2) {
                     if (spec.spell) next = apply(g, { ...a, fizzle: true });   // 知っている呪文は、打ち消される(何も起きない)
                     else {
                         const f = next.sides[1].field;
@@ -3662,14 +3674,14 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             <div style={{ position: 'absolute', left: '50%', top: portrait ? 64 : Math.round(leaderS * 0.16) + 6, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: portrait ? 26 : Math.round(leaderS * 0.5) }}>
                 <Plaque style={{ padding: '4px 12px', textAlign: 'center', lineHeight: 1.1 }}>
                     <div style={{ fontSize: 9, letterSpacing: 2, color: '#6EE7B7' }}>{b.energy}</div>
-                    <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {foe.energyMax}</span></div>
+                    <div style={{ fontSize: Math.max(16, leaderS * 0.24) }}>{foe.energy}<span style={{ fontSize: '0.6em', color: '#D4AF37' }}> / {Math.max(foe.energy, foe.energyMax)}</span></div>
                 </Plaque>
                 <Leader side={1} live={!questRef.current && pack && !DEEP && rivalRef.current ? LIVE[rivalRef.current] : undefined} art={questRef.current ? questRef.current.foe.art : pack && !DEEP && rivalRef.current ? `/duel/story/${rivalRef.current}.webp` : undefined} label={questRef.current ? questRef.current.foe.label : pack && !DEEP && rivalRef.current ? STORY_CAST[rivalRef.current]?.ja : undefined} hp={foe.hp} size={leaderS} hit={hits.includes('L1')} target={legal.leader}
                     onClick={legal.leader && selUnit ? () => perform({ type: 'attack', a: selUnit.uid, t: null }) : undefined} />
                 <Plaque style={{ padding: '4px 12px', fontSize: 11, lineHeight: 1.5, letterSpacing: 1, fontFamily: 'inherit' }}>
                     <div>{b.deck} <b style={{ color: '#fff' }}>{foe.deck.length}</b></div>
                     <div>{b.hand} <b style={{ color: '#fff' }}>{foe.hand.length}</b></div>
-                    {ladderRef.current && <div style={{ color: '#FDA4AF' }}>Lv <b style={{ color: '#fff' }}>{ladderRef.current}</b></div>}
+                    {questRef.current ? (questRef.current.flv ? <div style={{ color: '#FDA4AF' }}>Lv <b style={{ color: '#fff' }}>{questRef.current.flv}</b></div> : null) : ladderRef.current && <div style={{ color: '#FDA4AF' }}>Lv <b style={{ color: '#fff' }}>{ladderRef.current}</b></div>}   {/* 旅: 塔の階ではなく、封じたときと同じモンスターの Lv */}
                 </Plaque>
             </div>
 
@@ -4063,7 +4075,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                     }} />
             )}
             {/* 見切り: 相手の言葉の意味を、声をたよりに選ぶ */}
-            {parry && parry.choices.length === 0 && (
+            {parry && (parry.choices.length === 0 || (parry.check && parry.done !== undefined)) && (
                 <div data-parry style={{ position: 'absolute', left: '50%', bottom: handPeek + 14, transform: 'translateX(-50%)', zIndex: 72, width: Math.min(SW - 20, 560), textAlign: 'center' }}>
                     {parry.done === undefined ? (
                         <>
@@ -4075,17 +4087,17 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         </>
                     ) : (
                         <div style={{ display: 'inline-block', maxWidth: '100%', background: 'rgba(8,6,2,0.9)', border: `2px solid ${parry.done ? '#F6C85F' : 'rgba(255,255,255,0.6)'}`, borderRadius: 14, padding: '8px 20px', animation: 'duel-win .3s ease-out both' }}>
-                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, letterSpacing: 2, color: parry.done ? '#FFF6C8' : '#fff' }}>{parry.done ? (lang === 'ja' ? '糸 +1' : '+1 thread') : parry.spec.word}<span style={{ fontSize: 16, marginLeft: 10, color: parry.done ? '#F6C85F' : '#FDE68A' }}>{parry.done ? parry.spec.word : ''} = {parry.spec.ja}</span></div>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, letterSpacing: 2, color: parry.done ? '#FFF6C8' : '#fff' }}>{parry.done ? (lang === 'ja' ? '糸 +1' : '+1 thread') : parry.lied ? (lang === 'ja' ? `ちがう — ${parry.spec.word}` : `Not quite — ${parry.spec.word}`) : parry.spec.word}<span style={{ fontSize: 16, marginLeft: 10, color: parry.done ? '#F6C85F' : '#FDE68A' }}>{parry.done ? parry.spec.word : ''} = {parry.spec.ja}</span></div>
                             {parry.done && parry.spec.after && <div style={{ marginTop: 2, fontSize: 14, fontWeight: 700, lineHeight: 1.6, color: '#FFFDF2' }}>{parry.spec.after}</div>}
                         </div>
                     )}
                 </div>
             )}
-            {parry && parry.choices.length > 0 && (
+            {parry && parry.choices.length > 0 && !(parry.check && parry.done !== undefined) && (
                 <div data-parry style={{ position: 'absolute', left: '50%', bottom: handPeek + 14, transform: 'translateX(-50%)', zIndex: 72, width: Math.min(SW - 20, 640), textAlign: 'center' }}>
                     {parry.done === undefined ? (
                         <>
-                            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)' }}>{lang === 'ja' ? '見切れ — 攻撃を1削ぐ' : 'READ IT — cut 1 attack'}</div>
+                            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)' }}>{parry.check ? (lang === 'ja' ? 'ほんとに？ 意味はどれ' : 'Sure? Pick the meaning') : (lang === 'ja' ? '見切れ — 攻撃を1削ぐ' : 'READ IT — cut 1 attack')}</div>
                             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
                                 {parry.choices.map(x => <button key={x} data-parry-choice={x === parry.spec.ja ? 'right' : 'wrong'} onClick={() => parryRes.current?.(x === parry.spec.ja)} style={{ border: '2px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: '#fff', fontWeight: 800, fontSize: 14, lineHeight: 1.35, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', maxWidth: 300, textAlign: 'left' }}>{x}</button>)}
                             </div>

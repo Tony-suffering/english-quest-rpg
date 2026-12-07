@@ -2,6 +2,7 @@
 
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
+import WalkMap, { type Dest } from './WalkMap';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -148,6 +149,40 @@ const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
     { t: '王城 = 本番形式の模試 200問', d: '2時間、L&R の全7パート', href: '/english/scorepass/10' },
 ];
 
+/** 土地ごとの空気: 降るもの・地面の色・出てくるときの粒・草むらの代わり */
+const FX: Record<number, { kind: 'leaf' | 'mist' | 'dust' | 'snow' | 'gold'; n: number; ground: string; burst: string; mound: string }> = {
+    500: { kind: 'leaf', n: 16, ground: 'rgba(28,62,24,.55)', burst: '#A3E635', mound: 'radial-gradient(ellipse at 50% 100%, #2F6B2A, #1B4A1A 60%, transparent 72%)' },
+    600: { kind: 'mist', n: 7, ground: 'rgba(14,52,84,.5)', burst: '#7DD3FC', mound: 'radial-gradient(ellipse at 50% 100%, #3B82C4, #1E4E7A 60%, transparent 72%)' },
+    700: { kind: 'dust', n: 24, ground: 'rgba(58,38,18,.55)', burst: '#FCD34D', mound: 'radial-gradient(ellipse at 50% 100%, #8B7355, #5B4A35 60%, transparent 72%)' },
+    800: { kind: 'snow', n: 46, ground: 'rgba(226,236,248,.5)', burst: '#F0F9FF', mound: 'radial-gradient(ellipse at 50% 100%, #FFFFFF, #CBD5E1 60%, transparent 72%)' },
+    900: { kind: 'gold', n: 22, ground: 'rgba(66,38,8,.5)', burst: '#F6C85F', mound: 'radial-gradient(ellipse at 50% 100%, #B8941E, #6B5410 60%, transparent 72%)' },
+};
+const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+/** 降るもの・漂うもの。front は手前を通る大きな粒(数を絞る) */
+function LandFx({ land, front = false }: { land: number; front?: boolean }) {
+    const f = FX[land] || FX[500];
+    if (front && (f.kind === 'mist' || f.kind === 'dust')) return null;
+    const n = front ? 6 : f.n;
+    return (
+        <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: front ? 6 : 0, overflow: 'hidden' }}>
+            {Array.from({ length: n }, (_, i) => {
+                const a = rnd(i + (front ? 50 : 0), 1), d = rnd(i, 2), x = a * 100, dx = (rnd(i, 4) - .5) * 120;
+                let st: React.CSSProperties;
+                if (f.kind === 'snow') { const w = front ? 9 + d * 7 : 2 + d * 5, dur = (front ? 5 : 9) + d * 7; st = { left: `${x}%`, top: 0, width: w, height: w, borderRadius: '50%', background: '#fff', opacity: front ? .75 : .45 + d * .5, filter: front ? 'blur(2px)' : d < .3 ? 'blur(1px)' : undefined, animation: `q-snow ${dur}s linear ${-rnd(i, 3) * dur}s infinite` }; }
+                else if (f.kind === 'leaf') { const w = front ? 20 + d * 10 : 9 + d * 8, dur = (front ? 7 : 11) + d * 8; st = { left: `${x}%`, top: 0, width: w, height: w * .55, borderRadius: '70% 0 70% 0', background: i % 3 ? '#86C33A' : '#E0A03A', opacity: front ? .8 : .7, filter: front ? 'blur(1.5px)' : undefined, animation: `q-leaf ${dur}s linear ${-rnd(i, 3) * dur}s infinite` }; }
+                else if (f.kind === 'mist') { const dur = 26 + d * 24; st = { left: `${x - 30}%`, top: `${35 + rnd(i, 5) * 55}%`, width: '70vw', height: '20vh', borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.22), transparent 70%)', filter: 'blur(12px)', animation: `q-mist ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite alternate` }; }
+                else if (f.kind === 'dust') { const w = 2 + d * 3, dur = 10 + d * 10; st = { left: `${x}%`, top: `${55 + rnd(i, 5) * 50}%`, width: w, height: w, borderRadius: '50%', background: '#FFE7A8', boxShadow: '0 0 6px #FCD34D', animation: `q-rise ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite` }; }
+                else { const w = front ? 16 : 6 + d * 9, dur = 2 + d * 3; st = { left: `${x}%`, top: `${rnd(i, 5) * 95}%`, width: w, height: w, background: '#FFE9A8', clipPath: 'polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%)', filter: 'drop-shadow(0 0 4px #F6C85F)', animation: `q-twinkle ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite` }; }
+                return <span key={i} style={{ position: 'absolute', ...st, ['--dx' as string]: `${dx}px`, ['--rot' as string]: `${(rnd(i, 6) - .5) * 900}deg`, ['--op' as string]: `${.5 + d * .5}` } as React.CSSProperties} />;
+            })}
+            {!front && <>
+                <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '40%', background: `linear-gradient(180deg, transparent, ${f.ground})` }} />
+                <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(0,0,0,.5) 100%)' }} />
+            </>}
+        </div>
+    );
+}
+
 const CSS = `
 body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
@@ -179,6 +214,22 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes q-sway { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(46px); } }
 @keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(40vh); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(60vh); opacity: 0; } }
+@keyframes q-emerge { 0% { opacity: 0; transform: translateY(26px) scale(.35, .08); filter: brightness(3); } 45% { opacity: 1; transform: translateY(-22px) scale(1.12, .9); filter: brightness(1.6); } 70% { transform: translateY(0) scale(.94, 1.06); filter: none; } 85% { transform: translateY(-4px) scale(1.02, .98); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes q-ring { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes q-burst { 0% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--bx)), var(--by)) scale(.3); } }
+@keyframes q-breathe { 0%,100% { transform: none; } 50% { transform: scale(.985, 1.035); } }
+@keyframes q-hop { 0%,84%,100% { transform: none; } 88% { transform: translateY(-18px) rotate(-3deg); } 92% { transform: scale(1.06, .92); } 95% { transform: translateY(-6px) rotate(2deg); } 98% { transform: none; } }
+@keyframes q-wander { from { transform: translateX(-11px); } to { transform: translateX(11px); } }
+@keyframes q-bang { 0% { opacity: 0; transform: scale(.2) translateY(10px); } 15% { opacity: 1; transform: scale(1.25); } 25% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes q-kb { from { transform: scale(1.04); } to { transform: scale(1.13) translate(-1.5%, -1%); } }
+@keyframes q-snow { from { transform: translate(0, -12vh); } to { transform: translate(var(--dx), 112vh); } }
+@keyframes q-leaf { from { transform: translate(0, -12vh) rotate(0deg); } to { transform: translate(var(--dx), 112vh) rotate(var(--rot)); } }
+@keyframes q-mist { from { transform: translateX(-25vw); } to { transform: translateX(25vw); } }
+@keyframes q-rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: var(--op); } 85% { opacity: var(--op); } 100% { transform: translate(var(--dx), -45vh); opacity: 0; } }
+@keyframes q-twinkle { 0%,100% { opacity: .25; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+@keyframes q-barl { from { transform: translateX(-110%) rotate(-9deg); } to { transform: translateX(0) rotate(-9deg); } }
+@keyframes q-barr { from { transform: translateX(110%) rotate(-9deg); } to { transform: translateX(0) rotate(-9deg); } }
+@keyframes q-encmon { 0% { opacity: 0; transform: scale(.25) translateY(60px); filter: brightness(0); } 55% { opacity: 1; transform: scale(1.15); filter: brightness(0) drop-shadow(0 0 30px #fff); } 78% { filter: brightness(2.2); } 100% { opacity: 1; transform: none; filter: drop-shadow(0 12px 24px rgba(0,0,0,.7)); } }
 @keyframes q-cardup { 0% { transform: rotateY(90deg) scale(.6); } 100% { transform: none; } }
 .q-blank { width: 92px; height: 128px; border-radius: 10px; border: 3px solid #FFF6C8; background: repeating-linear-gradient(45deg, #F7EED6 0 6px, #EADBB0 6px 12px); box-shadow: 0 10px 28px rgba(0,0,0,.6), 0 0 18px rgba(246,200,95,.5); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
 .q-blank span { font-family: Georgia, serif; font-weight: 900; font-size: 15px; line-height: 1.1; letter-spacing: 2px; color: #8A6A1C; text-align: center; }
@@ -304,6 +355,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const byId = (id: string) => all.find(c => c.id === id);
 
     const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words'>('title');
+    const [enc, setEnc] = useState<{ k: string; shy: boolean } | null>(null);   // 野生を押した瞬間の、出会いの場面
     /** ことば帳: 990語の表(開いたときだけ読む)、いま見ている帯、開いている語 */
     const [wl, setWl] = useState<{ i: string; w: string; j: string; b: number; p: string; l: string; lj: string }[] | null>(null);
     const [wTab, setWTab] = useState(500);
@@ -572,11 +624,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const owner = kind === 'gym' ? who(`g${b}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         try {
             const lv = save ? lvOf(xpIn(save, lead)) : 1, edge = edgeOf(lead, k), st = foeStrength(kind, b);
-            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0) + (kind === 'wild' && b === 500 ? 2 : 0), kind, shiny, at: Date.now() }));
+            localStorage.setItem('duel:quest:fight:v1', JSON.stringify({ me: { art: monImg(lead), label: `${MON[lead]?.n || ''} Lv${lv}` }, foe: { art: monImg(k), label: `${owner ? `${owner}の` : shiny ? '色違いの' : ''}${MON[k]?.n || ''}`, key: k }, lv: st.lv, hp: (st.hp || 10) + (edge < 0 ? 2 : 0), meHp: hpOfLv(lv) + (edge > 0 ? 2 : 0) + (kind === 'wild' && b === 500 ? 2 : 0), kind, shiny, flv: kind === 'wild' ? lvOf(startXp(k)) : undefined, at: Date.now() }));
             localStorage.setItem(PEND, JSON.stringify({ kind, land: b, key: k, shiny } satisfies Pend));
         } catch { /* 渡せなければ本編の顔で */ }
         window.location.href = `/english/duel?from=quest&wild=${k}`;
     };
+    /** 野生を押す → 出会いの場面(1.5秒) → 本編の対戦 */
+    const meet = (k: string, shy: boolean, land: number) => { if (enc) return; sx('strike'); setEnc({ k, shy }); setTimeout(() => fight(k, 'wild', land, shy), 1500); };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     const goNext = (then?: string) => {
         if (!then) return;
@@ -925,6 +979,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 </div>
             )}
 
+            {/* 出会いの場面: 野生を押すと、金の帯が走って影から姿が出る。そのあと本編の対戦へ */}
+            {enc && MON[enc.k] && (
+                <div data-enc style={{ position: 'fixed', inset: 0, zIndex: 120, overflow: 'hidden' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,6,2,.84)', animation: 'q-fade .18s both' }} />
+                    <div style={{ position: 'absolute', inset: 0, background: '#FFF8E2', animation: 'q-flash .5s .05s both' }} />
+                    <div style={{ position: 'absolute', left: '-30%', width: '160%', top: '16%', height: '13vh', background: `linear-gradient(90deg, transparent, ${GOLD} 28%, #FFF6C8 50%, ${GOLD} 72%, transparent)`, opacity: .85, animation: 'q-barl .45s cubic-bezier(.7,0,.3,1) both' }} />
+                    <div style={{ position: 'absolute', left: '-30%', width: '160%', bottom: '16%', height: '13vh', background: `linear-gradient(90deg, transparent, ${GOLD} 28%, #FFF6C8 50%, ${GOLD} 72%, transparent)`, opacity: .85, animation: 'q-barr .45s .08s cubic-bezier(.7,0,.3,1) both' }} />
+                    <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', textAlign: 'center' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={monImg(enc.k)} alt="" width={220} height={220} style={{ width: 'min(220px, 52vw)', height: 'min(220px, 52vw)', objectFit: 'contain', animation: 'q-encmon .75s .2s cubic-bezier(.2,1.3,.4,1) both' }} />
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が とびだしてきた</div></div>
+                        <div style={{ fontSize: 13, color: '#E8D9A8', marginTop: 4, animation: 'q-in .35s .75s both' }}><span style={{ color: MON[enc.k].c, fontWeight: 900 }}>{MON[enc.k].el}</span> ・ Lv {lvOf(startXp(enc.k))}</div>
+                    </div>
+                </div>
+            )}
+            {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
                 const party = save.party || [];
@@ -942,7 +1012,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const leg = legendOf(cur);
                 const legOn = cur !== 900 && leg && !party.includes(leg) && caughtIn(cur) >= 5;   // 王城の伝説は団長の戦いで出る
                 const mythOn = MYTH && !party.includes(MYTH) && party.length >= 30 && r() < .06;
-                const spots = [{ x: 22, y: 40 }, { x: 70, y: 48 }, { x: 50, y: 22 }];
+                const spots = [{ x: 25, y: 4, s: .8 }, { x: 74, y: 22, s: .93 }, { x: 44, y: 48, s: 1.12 }];   // 奥は小さく、手前は大きく
                 // 草むらの鳴き声: 姿の見えない子が1体。まだ封じていない子を先に
                 const hid = pickN(fresh.filter(k => !wilds.includes(k)), 1)[0] || pickN(pool.filter(k => !wilds.includes(k)), 1)[0];
                 const cryAt = r() < .5 ? { x: 22, y: 0 } : { x: 72, y: 0 };
@@ -959,7 +1029,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 return (
                     <div style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-                        <div key={`bg${cur}`} style={{ ...bg(LAND_BG[cur] || LAND_BG[500], .05), animation: 'q-fade .6s both' }} />
+                        <div key={`bg${cur}`} style={{ ...bg(LAND_BG[cur] || LAND_BG[500], .05), animation: 'q-fade .6s both, q-kb 38s ease-in-out .6s infinite alternate' }} />
+                        <LandFx key={`fx${cur}`} land={cur} />
                         {/* 土地をえらぶ */}
                         <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginBottom: 6 }}>
                             {BANDS.map(b => {
@@ -967,7 +1038,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 return <button key={b} data-land={b} disabled={!ok2} onClick={() => ok2 && !on && goLand(b)} style={{ fontSize: 11, fontWeight: 800, padding: '4px 9px', borderRadius: 99, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit' }}>{ok2 ? b : `${b} 封`}</button>;
                             })}
                         </div>
-                        <div style={{ textAlign: 'center', animation: 'q-in .4s both' }} key={cur}>
+                        <div style={{ textAlign: 'center', animation: 'q-in .4s both', position: 'relative', background: 'linear-gradient(180deg, rgba(11,9,7,.66), rgba(11,9,7,.4))', borderRadius: 16, padding: '8px 10px 10px', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }} key={cur}>
                             <div className="q-lbl">{cur} ・ FIELD</div>
                             <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0', textShadow: '0 2px 12px #000' }}>{land.name}</h2>
                             <div style={{ fontSize: 12, color: '#E8D9A8', textShadow: '0 1px 4px #000', marginTop: 2 }}>
@@ -984,9 +1055,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             // いまやること。上から順に、最初に当てはまる1つだけ
                             const lands = BANDS.filter(b => open(b));
                             const goal = caughtIn(cur) < UNLOCK
-                                ? { t: `野生を押して戦う。勝ったら白い札を投げて封じる`, d: `あと ${UNLOCK - caughtIn(cur)}種 封じると、ジムに挑める` }
-                                : !gymDone ? { t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: '下の金の枠を押す。勝つとバッジの試験' }
-                                    : nextB && open(nextB) && !(save.beat || []).some(x => x.endsWith(String(nextB))) && caughtIn(nextB) === 0 ? { t: `次の土地 ${LANDS[BANDS.indexOf(nextB)].name}へ`, d: `いちばん上の ${nextB} を押す` }
+                                ? { t: `草むらを歩く。飛び出した野生に勝って、白い札で封じる`, d: `あと ${UNLOCK - caughtIn(cur)}種 封じると、ジムに挑める` }
+                                : !gymDone ? { t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: '地図のいちばん奥。勝つとバッジの試験' }
+                                    : nextB && open(nextB) && !(save.beat || []).some(x => x.endsWith(String(nextB))) && caughtIn(nextB) === 0 ? { t: `次の土地 ${LANDS[BANDS.indexOf(nextB)].name}へ`, d: `地図の道しるべか、いちばん上の ${nextB}` }
                                         : cur === 900 && badges.includes(900) && !beaten('boss900') ? { t: '城の外へ。白紙団の団長', d: '下の赤い枠を押す' }
                                             : { t: '図鑑を埋める', d: `${party.length} / 151 ・ 開いた土地 ${lands.length}つを回る` };
                             return (
@@ -997,47 +1068,31 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </button>
                             );
                         })()}
-                        <div style={{ position: 'relative', flex: 1, minHeight: 450 }} key={`f${seed}-${cur}`}>
-                            {legOn && leg && (
-                                <button onClick={() => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); }} data-wild={leg} style={{ position: 'absolute', left: '50%', top: '0%', transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', padding: 0, color: '#FFF8E2', fontFamily: 'inherit', zIndex: 2 }}>
-                                    <div style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.55), transparent 65%)', animation: 'q-glow 2s ease-in-out infinite' }}>
-                                        <img src={monImg(leg)} alt="" width={150} height={150} style={{ width: 150, height: 150, objectFit: 'contain', filter: 'drop-shadow(0 0 18px rgba(246,200,95,.9))', animation: 'q-float 3s ease-in-out infinite' }} />
-                                    </div>
-                                    <div style={{ display: 'inline-block', padding: '3px 12px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12.5, fontWeight: 900 }}>伝説 ・ {MON[leg].n}</div>
-                                </button>
-                            )}
-                            {[...wilds, ...(mythOn && MYTH ? [MYTH] : [])].map((k, i) => {
-                                const m = MON[k]; const sp = k === MYTH ? { x: 82, y: 6 } : legOn && i === 2 ? { x: 50, y: 64 } : spots[i];
-                                const have = party.includes(k), shy = k === shinyK;
-                                return (
-                                    <button key={k} onClick={() => fight(k, 'wild', cur, shy)} data-wild={k} data-shiny={shy ? 1 : undefined} style={{ position: 'absolute', left: `${sp.x}%`, top: `${sp.y}%`, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'center', padding: 0, fontFamily: 'inherit', color: '#FFF8E2', animation: `q-in .45s ${i * .1}s both` }}>
-                                        <div style={{ position: 'relative', width: 104, height: 104 }}>
-                                            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 0, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.55), transparent 70%)' }} />
-                                            {shy && <div style={{ position: 'absolute', inset: -6, borderRadius: '50%', background: 'radial-gradient(rgba(255,246,200,.55), transparent 62%)', animation: 'q-glow 1.4s ease-in-out infinite' }} />}
-                                            <img src={monImg(k)} alt="" width={104} height={104} style={{ width: 104, height: 104, objectFit: 'contain', filter: `${shy ? SHINY + ' ' : ''}drop-shadow(0 6px 10px rgba(0,0,0,.6))`, animation: `q-float ${2.2 + i * .4}s ease-in-out infinite` }} />
-                                            {i === 0 && party.length <= 2 && <span data-point style={{ position: 'absolute', left: '50%', top: -30, transform: 'translate(-50%, 0)', padding: '3px 10px', borderRadius: 99, background: GOLD, color: '#0B0907', fontSize: 12, fontWeight: 900, whiteSpace: 'nowrap', boxShadow: '0 4px 12px rgba(0,0,0,.6)', animation: 'q-point 1.1s ease-in-out infinite', zIndex: 3 }}>押して戦う</span>}
-                                        </div>
-                                        <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 12px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: `1px solid ${m.c}`, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{shy ? <span style={{ color: GOLD }}>色違いの</span> : have ? '' : '野生の'}{m.n} <span style={{ color: m.c }}>{m.el}</span>{edgeTag(k)}{have && !shy && <span style={{ color: '#86EFAC', marginLeft: 4 }}>封済</span>}</div>
-                                    </button>
-                                );
-                            })}
-                            {hid && (
-                                <button key={`cry${hid}`} data-cry={hid} onClick={() => startCry(hid, cur)} style={{ position: 'absolute', left: `${cryAt.x}%`, bottom: 6, transform: 'translate(-50%, 0)', border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit', color: '#FFF8E2', animation: 'q-in .5s .3s both' }}>
-                                    <div style={{ position: 'relative', width: 84, height: 70 }}>
-                                        <img src={monImg(hid)} alt="" width={70} height={70} style={{ position: 'absolute', left: 7, top: 0, width: 70, height: 70, objectFit: 'contain', filter: 'brightness(0) drop-shadow(0 0 7px rgba(134,239,172,.95))', animation: 'q-shake 1.2s ease-in-out infinite' }} />
-                                        <div style={{ position: 'absolute', left: 0, right: 0, bottom: -4, height: 34, borderRadius: '50% 50% 8px 8px', background: 'radial-gradient(ellipse at 50% 100%, #2F6B2A, #1B4A1A 60%, transparent 72%)', animation: 'q-shake 1.2s ease-in-out infinite' }} />
-                                    </div>
-                                    <div style={{ display: 'inline-block', marginTop: 2, padding: '3px 10px', borderRadius: 99, background: 'rgba(11,9,7,.82)', border: '1px solid #86EFAC', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' }}>鳴き声がする</div>
-                                </button>
-                            )}
-                        </div>
+                        {(() => {
+                            // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
+                            const pickWild = () => {
+                                if (MYTH && !party.includes(MYTH) && party.length >= 30 && Math.random() < .03) return { k: MYTH, shy: false };
+                                const src = fresh.length && Math.random() < .7 ? fresh : pool;
+                                return { k: src[Math.floor(Math.random() * src.length)], shy: Math.random() < .05 || forceShiny.current };
+                            };
+                            const prevB = BANDS[BANDS.indexOf(cur) - 1];
+                            const exitTo = nextB || prevB;
+                            const dests: Partial<Record<Dest['at'], Dest>> = {
+                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 封じてから`) },
+                                house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('手紙はまだ。戦うと、また届く') },
+                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => open(exitTo) ? goLand(exitTo) : show('ジムに勝つと、道が開く') } } : {}),
+                                ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
+                                ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
+                            };
+                            return <WalkMap key={`walk${cur}`} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} sfx={sx}
+                                hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
+                                onEncounter={() => { const w = pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
+                        })()}
                         {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒は 経験 +${gain.xp}。` : ''}もう一度。</p>}
                         {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
                         {(() => {
                             const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
-                            if (mailOn) ev.push({ id: 'letter', t: '手紙が届いている', d: gift ? '住人から。全部読み解くと、お礼に1体' : '住人から。読み解くと経験', on: () => startLetter(cur, gift) });
                             if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
-                            if (!gymDone) ev.push({ id: 'gym', t: `ジムに挑む ・ ${who(`g${cur}`)}`, d: gymOk ? `${edgeTxt(GYM_ACE[cur])} ・ 体力 ${foeStrength('gym', cur).hp}` : `この土地で3種封じると挑める(いま ${caughtIn(cur)})`, face: FACE[`g${cur}`], on: () => gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`あと ${UNLOCK - caughtIn(cur)}種 封じてから`) });
                             if (cur >= 600 && seenIt(`rival_${cur}`) && !beaten(`rival${cur}`)) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
                             if (cur === 600 && beaten('rival600') && !beaten('dan600')) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
                             if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ ${edgeTxt(BOSS_MON)} ・ 体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
@@ -1053,7 +1108,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </button>
                             ));
                         })()}
-                        <button className="q-btn" onClick={() => { setSeed(x => x + 1); setFled(null); }} style={{ marginBottom: 10, borderColor: GOLD }}>草むらを探す</button>
                         {/* 相棒と隊 */}
                         <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
                             {lead && MON[lead] && (
@@ -1313,7 +1367,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
             {view === 'catch' && caught && MON[caught.key] && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
-                    <div style={bg('/study-monster/battle.webp', .35)} />
+                    <div style={{ ...bg(LAND_BG[fieldCur] || LAND_BG[500], .3), animation: 'q-kb 30s ease-in-out infinite alternate' }} />
+                    <LandFx land={fieldCur} />
                     {/* 野生(弱って、左右にゆれている) */}
                     <div style={{ position: 'absolute', top: '16%', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
                         <div style={{ animation: cst === 'aim' || cst === 'fly' ? 'q-sway 2.4s ease-in-out infinite' : undefined }}>
