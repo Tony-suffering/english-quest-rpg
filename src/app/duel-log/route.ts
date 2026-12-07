@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     if (!VID.test(v) || !STEP.test(step) || !AREAS.includes(area)) return NextResponse.json({ ok: false }, { status: 400 });
     if (!CLOUDFLARE_API_TOKEN) return NextResponse.json({ ok: false, stored: false });
     const now = Date.now();
-    const row = [now, day(now), v, area, step, clip(b.dev, 12), clip(b.os, 16), clip(b.src, 40), clip(b.page, 60), NOTED.includes(step) ? (clip(b.note, 600) + (step === 'env' ? ` ・ 国 ${clip(req.headers.get('x-vercel-ip-country'), 4) || '?'} ・ ${clip(req.headers.get('user-agent'), 150)}` : '')) || null : null];
+    const row = [now, day(now), v, area, step, clip(b.dev, 12), clip(b.os, 16), clip(b.src, 40), clip(b.page, 60), NOTED.includes(step) ? (clip(b.note, 600) + (step === 'env' ? ` ・ 国 ${clip(req.headers.get('cf-ipcountry') || req.headers.get('x-vercel-ip-country'), 4) || '?'} ・ ${clip(req.headers.get('user-agent'), 150)}` : '')) || null : null];
     try {
         try { await d1(INSERT, row); }
         catch { await d1(CREATE); await d1(INSERT, row); }
