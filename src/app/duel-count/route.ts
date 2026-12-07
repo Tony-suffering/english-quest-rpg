@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
  * 受け取るのは段の名前だけ(begin / sort_done / win など)。名前もメールも端末の印も受け取らない。1つの端末が1つの段を送るのは1回だけ(端末側で止めている)。
  * 保存先は /life の日記と同じ D1(表 duel_count。日付 × 段 × 人数)。表が無ければ、最初の1回で作る。
  * /api の下に置かない: /english の下では、ブラウザの中の仕組みが /api/ への通信を横取りする。
- * 見るとき: GET /duel-count?k=<LIFE_ADMIN_TOKEN>
+ * 見るとき: GET /duel-count(合言葉なし)
  */
 export const dynamic = 'force-dynamic';
 
@@ -43,9 +43,8 @@ export async function POST(req: Request) {
     }
 }
 
-export async function GET(req: Request) {
-    const k = new URL(req.url).searchParams.get('k');
-    if (!process.env.LIFE_ADMIN_TOKEN || k !== process.env.LIFE_ADMIN_TOKEN) return NextResponse.json({ ok: false }, { status: 401 });
+export async function GET() {
+    // 本人(2026-12-07)「合言葉とかいらない」: 人数の集計だけなので、誰でも見られる
     try {
         const rows = await d1<{ day: string; step: string; n: number }>('SELECT day, step, n FROM duel_count WHERE day >= ? ORDER BY day DESC, n DESC', [day(30)]);
         const all = await d1<{ step: string; n: number }>('SELECT step, SUM(n) AS n FROM duel_count GROUP BY step ORDER BY n DESC');

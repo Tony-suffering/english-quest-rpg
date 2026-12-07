@@ -14,7 +14,7 @@ const RARITY: Record<string, string> = { partner: '相棒', common: '', uncommon
 
 export default async function DevDex({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
     const { k } = await searchParams;
-    const ok = process.env.NODE_ENV !== 'production' || (!!process.env.LIFE_ADMIN_TOKEN && k === process.env.LIFE_ADMIN_TOKEN);
+    void k; const ok = true;   // 本人(2026-12-07)「合言葉とかいらない」
     if (!ok) return <main style={{ padding: 24, fontFamily: 'sans-serif' }}>見られません。アドレスの終わりに ?k= と合言葉を付けて開いてください。</main>;
     const lands = Object.keys(DEX.lands).map(Number);
     const extra = DEX.mons.filter(m => !lands.includes(m.land));

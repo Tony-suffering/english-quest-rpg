@@ -84,7 +84,7 @@ export default function Admin() {
                 </section>
 
                 {!d && <p>読み込み中</p>}
-                {d && !d.ok && <p style={box}>数字は見られません。アドレスの終わりに ?k= と合言葉を付けて開いてください。上の入口と道具はそのまま使えます。</p>}
+                {d && !d.ok && <p style={box}>数字は数字を読み込めませんでした。少し待って開き直してください。</p>}
                 {d?.ok && <>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                         {['all', ...days.slice(0, 14)].map(x => <button key={x} onClick={() => setDay(x)} style={{ padding: '4px 10px', borderRadius: 99, border: `1px solid ${x === day ? '#D4AF37' : '#e7e5e4'}`, background: x === day ? '#FEF3C7' : '#fff', fontSize: 12, cursor: 'pointer' }}>{x === 'all' ? 'ぜんぶ' : x.slice(5)}</button>)}
