@@ -12,6 +12,9 @@ import { renderMap, grassFeet, personSprite, type Pal, type Look } from './MapAr
 
 type Tile = ',' | '.' | 'g' | 'T' | 'w' | 'B' | 'f';
 type P = { x: number; y: number };
+/** 草むらに姿が見える野生。dark = まだ封じていない(影で出す) */
+export type Wild = { k: string; img: string; dark: boolean };
+type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
 /** 地図に立つ人。ぶつかると on(台詞や対戦)。alert = まだ話していない */
 export type Npc = { id: string; at: 'rival' | 'dan' | 'elder' | 'boss'; look: Look; label: string; alert?: boolean; red?: boolean; on: () => void };
 export type Dest = { at: 'gym' | 'house' | 'exit' | 'cry' | 'legend' | 'town'; label: string; sub?: string; img?: string; lit?: boolean; locked?: boolean; on: () => void };
@@ -28,7 +31,7 @@ const PAL: Record<number, Pal> = {
 };
 
 /** 絵を data URL に(相棒の足もとにかぶせる草) */
-function toUrl(img: ImageData): string {
+export function toUrl(img: ImageData): string {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
     c.getContext('2d')?.putImageData(img, 0, 0);
     return c.toDataURL();
@@ -146,7 +149,7 @@ function route(g: Tile[][], a: P, b: P, block?: Set<string>): P[] {
 
 const POS_KEY = 'duel:quest:pos:v1';
 
-export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, hint, paused, target, targetLabel }: {
+export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter, sfx, hint, paused, target, targetLabel }: {
     npcs?: Npc[];                                     // 地図に立つ人
     target?: Dest['at'] | 'grass';                    // いまの目的地。地図の上に光の柱、画面の外なら端に矢印、「目的地へ歩く」で自分で歩く
     targetLabel?: string;
@@ -154,7 +157,8 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
     land: number;
     walker: string;                                   // 歩く相棒の絵
     dests: Partial<Record<Dest['at'], Dest>>;
-    onEncounter: () => void;                          // 草むらで飛び出したとき(どの子かは呼ぶ側が決める)
+    onEncounter: (k?: string) => void;                // 草むらで飛び出したとき(k = 見えていた子。無ければ呼ぶ側が決める)
+    wilds?: Wild[];                                   // 草むらに姿が見える子の候補
     sfx?: (n: string) => void;
     hint?: string;
 }) {
@@ -225,6 +229,46 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
         return () => window.clearInterval(t);
     }, [map]);
     const stop = () => { walking.current = []; if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } setGoal(null); };
+    // 野生の姿: 草むらに3体。ときどき隣の草むらへ動く。触れると、その子との出会いになる
+    const [roam, setRoam] = useState<Roam[]>([]);
+    const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
+    const wildsRef = useRef(wilds); wildsRef.current = wilds;
+    const rid = useRef(1);
+    const hit = useCallback((w: Roam) => {
+        walking.current = []; if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } setGoal(null);
+        since.current = 0; frozen.current = true; setBang(true); sfx?.('swing');
+        setRoam(rs => rs.filter(r => r.id !== w.id));
+        window.setTimeout(() => { setBang(false); frozen.current = false; onEncounter(w.k); }, 650);
+    }, [onEncounter, sfx]);
+    const hitRef = useRef(hit); hitRef.current = hit;
+    useEffect(() => {
+        const spawn = (rs: Roam[]): Roam | null => {
+            const ws = wildsRef.current || []; if (!ws.length) return null;
+            const c = posRef.current, cand: P[] = [];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.g[y][x] === 'g' && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y });
+            if (!cand.length) return null;
+            const near = cand.filter(p => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) <= 9), from = near.length >= 3 ? near : cand;
+            const p = from[Math.floor(Math.random() * from.length)], free = ws.filter(w => !rs.some(r => r.k === w.k)), w = (free.length ? free : ws)[Math.floor(Math.random() * (free.length ? free.length : ws.length))];
+            return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1 };
+        };
+        const t = window.setInterval(() => {
+            if (document.hidden || pausedRef.current || frozen.current) return;
+            let rs = roamRef.current.slice();
+            if (rs.length < 3) { const n = spawn(rs); if (n) rs.push(n); }
+            const c = posRef.current;
+            rs = rs.map(r => {
+                if (Math.random() < .45) return r;
+                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => map.g[p.y]?.[p.x] === 'g' && !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
+                if (!opts.length) return r;
+                const p = opts[Math.floor(Math.random() * opts.length)];
+                return { ...r, ...p, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
+            });
+            roamRef.current = rs; setRoam(rs);
+            const on = rs.find(r => r.x === c.x && r.y === c.y);
+            if (on) hitRef.current(on);
+        }, 1300);
+        return () => window.clearInterval(t);
+    }, [map]);
     const tick = useCallback(() => {
         const n = walking.current.shift();
         if (!n || frozen.current) { timer.current = null; setGoal(null); return; }
@@ -236,18 +280,20 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
         const t = map.g[n.y][n.x];
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfx?.('draw'); window.setTimeout(() => d.on(), 220); return; }
+        const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
+        if (wd) { hit(wd); return; }
         if (t === 'g') {
             setRustle(`${n.x},${n.y}`);
             since.current += 1;
-            const p = since.current < 2 ? 0 : Math.min(1, .1 + since.current * .035);
-            if (since.current >= 10 || Math.random() < p) {
+            const p = since.current < 3 ? 0 : Math.min(1, .04 + since.current * .02);
+            if (since.current >= 16 || Math.random() < p) {
                 since.current = 0; stop(); frozen.current = true; setBang(true); sfx?.('swing');
                 window.setTimeout(() => { setBang(false); frozen.current = false; onEncounter(); }, 650);
                 return;
             }
         }
         timer.current = window.setTimeout(tick, 165);
-    }, [map, destAt, onEncounter, sfx]);
+    }, [map, destAt, onEncounter, sfx, hit]);
 
     const go = useCallback((b: P) => {
         if (frozen.current || pausedRef.current) return;
@@ -325,6 +371,13 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
                             <svg width={26} height={20} viewBox="0 0 26 20" style={{ position: 'absolute', left: '50%', top: 104, marginLeft: -13, animation: 'wm-bob .8s ease-in-out infinite', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' }}><path d="M2 2 L24 2 L13 18 Z" fill="#F6C85F" stroke="#3A2A10" strokeWidth="2" /></svg>
                         </div>
                     )}
+                    {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
+                    {roam.map(r => (
+                        <div key={r.id} data-wild={r.k} style={{ position: 'absolute', left: r.x * TS - 6, top: r.y * TS - 20, width: TS + 12, height: TS + 12, zIndex: 3 + r.y * 2, transition: 'left .5s ease-in-out, top .5s ease-in-out', pointerEvents: 'none', animation: 'wm-pop .35s ease-out' }}>
+                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px rgba(255,255,255,.9))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', opacity: 1, animation: 'wm-hop 1.3s ease-in-out infinite' }} />
+                            {feet && <div style={{ position: 'absolute', left: 6, bottom: 2, width: TS, height: 14, backgroundImage: `url(${feet})`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }} />}
+                        </div>
+                    ))}
                     {/* 歩く相棒 */}
                     <div data-walker style={{ position: 'absolute', left: pos.x * TS - 8, top: pos.y * TS - 24, width: TS + 16, height: TS + 16, zIndex: 3 + pos.y * 2, transition: 'left .165s linear, top .165s linear', pointerEvents: 'none' }}>
                         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 2, height: 12, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.45), transparent 70%)' }} />
@@ -348,7 +401,7 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
                     <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 46px rgba(0,0,0,.4), inset 0 -30px 40px -20px rgba(0,0,0,.25)', borderRadius: 16 }} />
                 </div>
                 {/* 方角(小さな地図) */}
-                <MiniMap map={map} pos={pos} pal={pal} tp={tp} left={pos.x * TS - camX > vw - (W * 4 + 40) && pos.y * TS - camY > VH - (H * 4 + 60)} dots={(npcs || []).map(n => ({ ...map.spots[n.at], red: !!n.red }))} />
+                <MiniMap map={map} pos={pos} pal={pal} tp={tp} left={pos.x * TS - camX > vw - (W * 4 + 40) && pos.y * TS - camY > VH - (H * 4 + 60)} dots={(npcs || []).map(n => ({ ...map.spots[n.at], red: !!n.red }))} wild={roam} />
                 {tp && off && !(target === 'grass' && onGrass) && (() => {
                     const cx2 = Math.max(30, Math.min(vw - 30, tsx)), cy2 = Math.max(34, Math.min(VH - 34, tsy));
                     const ang = Math.atan2(tsy - VH / 2, tsx - vw / 2) * 180 / Math.PI + 90;
@@ -384,7 +437,7 @@ export default function WalkMap({ land, walker, dests, npcs, onEncounter, sfx, h
     );
 }
 
-function MiniMap({ map, pos, pal, tp, left, dots }: { map: ReturnType<typeof buildMap>; pos: P; pal: Pal; tp?: P | null; left?: boolean; dots?: (P & { red: boolean })[] }) {
+function MiniMap({ map, pos, pal, tp, left, dots, wild }: { map: ReturnType<typeof buildMap>; pos: P; pal: Pal; tp?: P | null; left?: boolean; dots?: (P & { red: boolean })[]; wild?: P[] }) {
     const s = 4;
     const col = (t: Tile) => t === '.' ? pal.path : t === 'g' ? pal.grass : t === 'T' ? pal.leafDark : t === 'w' ? pal.water : t === 'B' ? '#8A6A1C' : pal.ground;
     return (
@@ -393,6 +446,7 @@ function MiniMap({ map, pos, pal, tp, left, dots }: { map: ReturnType<typeof bui
                 {map.g.map((row, y) => row.map((t, x) => <rect key={`${x},${y}`} x={x * s} y={y * s} width={s} height={s} fill={col(t)} />))}
                 {[map.gym, map.house, map.exit, map.town].map((p, i) => <rect key={i} x={p.x * s - 1} y={p.y * s - 1} width={s + 2} height={s + 2} fill="#F6C85F" />)}
                 {tp && <circle cx={tp.x * s + s / 2} cy={tp.y * s + s / 2} r={4.5} fill="none" stroke="#FFF6C8" strokeWidth={1.6}><animate attributeName="r" values="3;7;3" dur="1.2s" repeatCount="indefinite" /></circle>}
+                {(wild || []).map((d, i) => <circle key={`w${i}`} cx={d.x * s + s / 2} cy={d.y * s + s / 2} r={1.6} fill="#FDE68A" />)}
                 {(dots || []).map((d, i) => <rect key={`n${i}`} x={d.x * s} y={d.y * s} width={s} height={s} fill={d.red ? '#F87171' : '#93C5FD'} stroke="#0B0907" strokeWidth={.6} />)}
                 <circle cx={pos.x * s + s / 2} cy={pos.y * s + s / 2} r={3} fill="#EF4444" stroke="#fff" strokeWidth={1} />
             </svg>
@@ -422,6 +476,8 @@ function Shrine({ p, d }: { p: P; d: Dest }) {
 }
 
 const WM_CSS = `
+@keyframes wm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes wm-pop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
 @keyframes wm-idle { 0% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 @keyframes wm-stir { 0%,100% { transform: none; opacity: 0; } 15% { opacity: 1; } 25% { transform: skewX(-14deg) scaleY(1.25); } 50% { transform: skewX(12deg) scaleY(1.1); } 75% { transform: skewX(-8deg); opacity: 1; } }
 @keyframes wm-glint { 0%,100% { opacity: 0; transform: translateX(-4px) scaleX(.5); } 50% { opacity: .85; transform: none; } }

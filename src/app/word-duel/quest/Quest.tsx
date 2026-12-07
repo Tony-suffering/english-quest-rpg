@@ -2,7 +2,8 @@
 
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
-import WalkMap, { type Dest, type Npc } from './WalkMap';
+import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
+import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
@@ -319,10 +320,13 @@ function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     if (!line) return null;
     const [k, text] = line;
+    const vm = /^v(\d+)$/.exec(k);
+    const dot = vm && typeof document !== 'undefined' ? toUrl(personSprite('elder', Number(vm[1]))) : '';
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
     return (
         <div data-talk={id} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'linear-gradient(180deg, rgba(11,9,7,.15), rgba(11,9,7,.75) 70%)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%' }}>
+                {dot && <img key={k} src={dot} alt="" style={{ position: 'absolute', left: '50%', bottom: 160, height: '30%', imageRendering: 'pixelated', transform: 'translateX(-50%)', filter: 'drop-shadow(0 8px 0 rgba(0,0,0,.35))', animation: 'q-in .35s both' }} />}
                 {FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: '50%', bottom: 150, height: '58%', maxWidth: '90%', objectFit: 'contain', transform: 'translateX(-50%)', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
                 <div style={{ position: 'absolute', left: 12, right: 12, bottom: 18, minHeight: 112, padding: '18px 18px 16px', borderRadius: 16, background: 'rgba(14,11,7,.94)', border: `2px solid ${GOLD}`, boxShadow: '0 10px 30px rgba(0,0,0,.6)' }}>
                     {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{who(k)}</div>}
@@ -1170,7 +1174,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
                             return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} sfx={sx}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
-                                onEncounter={() => { const w = pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
+                                wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
+                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
                         })()}
                         {/* この土地の子: 封じた子は色つき、まだの子は影。集める楽しみを見える所に */}
                         <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
