@@ -446,8 +446,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const c = JSON.parse(localStorage.getItem('duel:quest:caught:v1') || 'null') as Caught | null;
                 if (c && MON[mid(c.key)] && c.at > (s.caughtAt || 0)) {
                     settle(s, c, JSON.parse(localStorage.getItem(PEND) || 'null') as Pend | null);
-                } else if (/[?&]back\b/.test(window.location.search)) setView('field');
-                if (/[?&]back\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
+                } else if (/[?&]dex\b/.test(window.location.search)) setView('dex');
+                else if (/[?&]back\b/.test(window.location.search)) setView('field');
+                if (/[?&](back|dex)\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
             }
             setMute(localStorage.getItem('duel:quest:mute:v1') === '1');
         } catch { /* 無ければ最初から */ }
@@ -617,7 +618,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             localStorage.setItem('duel:demo:seen:v1', '1');   // 練習(1分)は済ませない: 最初の対戦の前に本編が練習を出す
         } catch { /* 書けなくても本編は開く */ }
     };
-    const go = () => { qc('q_town'); writeProg(); window.location.href = '/english/duel'; };
+    const go = () => { qc('q_town'); writeProg(); try { localStorage.setItem('duel:quest:town:v1', '1'); const k = save?.party?.[0]; if (k) localStorage.setItem('duel:quest:lead:v1', JSON.stringify({ art: monImg(k), name: MON[k]?.n })); } catch { /* 同上 */ } window.location.href = '/english/duel?town=1'; };
     /**
      * 相手の強さ。lv = 本編の塔の階(相手の札の重さと言葉の帯)、hp = 相手リーダーの体力(本編の既定は10)。
      * 強さの主役は札の重さ。体力は少しだけ足す(本編は「一試合を短く」で20→10にした経緯がある)。野生がいちばん軽く、団長がいちばん重い
@@ -1149,14 +1150,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             };
                             const prevB = BANDS[BANDS.indexOf(cur) - 1];
                             const exitTo = nextB || prevB;
+                            const townOpen = badges.includes(500) || save.start > 500;
+                            const townNew = townOpen && (() => { try { return !localStorage.getItem('duel:quest:town:v1'); } catch { return false; } })();
                             const dests: Partial<Record<Dest['at'], Dest>> = {
                                 gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 封じてから`) },
                                 house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('手紙はまだ。戦うと、また届く') },
                                 ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => open(exitTo) ? goLand(exitTo) : show('ジムに勝つと、道が開く') } } : {}),
+                                town: townOpen ? { at: 'town', label: 'ことのは町', sub: townNew ? 'はじめて' : undefined, lit: townNew, on: go } : { at: 'town', label: 'ことのは町', sub: '森のジムの先', locked: true, on: () => show('森のジムに勝つと、町の門が開く') },
                                 ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
                                 ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
                             };
-                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
+                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
                             return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} sfx={sx}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 onEncounter={() => { const w = pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
@@ -1548,7 +1552,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         </div>}
 
                         <button className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 10 }}>{land.name}の野原へ出る</button>
-                        <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>町で、デッキの単語と戦う</button>
+                        <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>
                         <button className="q-ghost" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>
                         <button className="q-ghost" onClick={again}>判定の1戦を、もう一度</button>
 

@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { jw } from '@/lib/duel-journey';
 
 type Lang = 'ja' | 'en';
 export type PWord = { id: string; word: string; ja: string; text?: string; lineJa?: string };
@@ -115,7 +116,7 @@ function Bag({ words, say, J }: { words: PWord[]; say?: (id: string) => void; J:
     const GAP = 4200;   // 1語ごとの間。口に出してまねる時間
     const play = (i: number) => { window.clearTimeout(tm.current); if (i >= words.length) { setCur(-1); return; } setCur(i); say?.(words[i].id); document.querySelector(`[data-bag="${i}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); tm.current = window.setTimeout(() => play(i + 1), GAP); };
     const stop = () => { window.clearTimeout(tm.current); setCur(-1); };
-    if (!words.length) return <div style={{ fontSize: 15, color: '#FFFDF2', padding: 8 }}>{J('鞄は空。依頼を受けると、言葉が入る。', 'Your bag is empty.')}</div>;
+    if (!words.length) return <div style={{ fontSize: 15, color: '#FFFDF2', padding: 8 }}>{J(jw('鞄は空。依頼を受けると、言葉が入る。'), 'Your bag is empty.')}</div>;
     return (
         <div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
@@ -150,7 +151,7 @@ function Drill({ ear, words, choices, say, packId, J, onClose }: { ear: boolean;
         if (!done || !qs.length) return;
         const b = drillBest(packId); save(drillKey(packId), { drill: ear ? b.drill : Math.max(b.drill, ok), ear: ear ? Math.max(b.ear, ok) : b.ear, plays: b.plays + 1 });
     }, [done]);   // eslint-disable-line react-hooks/exhaustive-deps
-    if (words.length < 4) return <div style={{ fontSize: 15, color: '#FFFDF2', padding: 8 }}>{J('鞄の言葉が4つより少ない。依頼を受けて、言葉を増やそう。', 'You need at least four words in your bag.')}</div>;
+    if (words.length < 4) return <div style={{ fontSize: 15, color: '#FFFDF2', padding: 8 }}>{J(jw('鞄の言葉が4つより少ない。依頼を受けて、言葉を増やそう。'), 'You need at least four words in your bag.')}</div>;
     const answer = (o: string) => { if (pick) return; setPick(o); const right = o === cur.w.ja; if (right) setOk(n => n + 1); else setMiss(m => [...m, cur.w]); tm.current = window.setTimeout(() => { setPick(null); setI(n => n + 1); }, right ? 650 : 1500); };
     if (done) return (
         <div data-drill-done style={{ textAlign: 'center', padding: '8px 0 2px' }}>

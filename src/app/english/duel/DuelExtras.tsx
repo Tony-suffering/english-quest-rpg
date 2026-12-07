@@ -13,6 +13,7 @@
 
 import { track, countable } from '@/lib/duel-track';
 import { useEffect, useMemo, useState, useRef } from 'react';
+import { jw } from '@/lib/duel-journey';
 
 export type XCard = { id: string; word?: string; ja?: string; text: string; lineJa?: string; after?: string; band?: number; no: number | null; style?: string };
 type Lang = 'ja' | 'en';
@@ -157,7 +158,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
         <div data-act="fray" style={overlay}>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '22px 16px 40px', textAlign: 'center' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J('ほつれ直し', 'MENDING')}</div>
-                <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 4 }}>{J('前に糸にした言葉を、確かめる。すぐ当てた言葉は卒業して、もう出ない。', 'A check on threads you sewed earlier. Answer fast and the word graduates for good.')}</div>
+                <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 4 }}>{J(jw('前に糸にした言葉を、確かめる。すぐ当てた言葉は卒業して、もう出ない。'), 'A check on threads you sewed earlier. Answer fast and the word graduates for good.')}</div>
                 <div style={{ display: 'flex', gap: 5, justifyContent: 'center', margin: '14px 0 16px' }}>{cards.map((c, k) => <div key={c.id} style={{ width: 34, height: 5, borderRadius: 3, background: k < i ? GOLD : k === i ? '#FFF6C8' : 'rgba(255,255,255,0.2)' }} />)}</div>
                 {!done && cur && (
                     <div key={cur.id} style={{ animation: 'dx-in .35s ease both' }}>
@@ -188,7 +189,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
                         {cards.length - okN > 0 && <div style={{ fontSize: 15.5, color: '#FDA4AF', marginTop: 8 }}>{J(`${cards.length - okN} 本はほつれて、鞄に戻った。もう一度、戦いながら覚える。`, `${cards.length - okN} came undone and returned to your bag.`)}</div>}
                         {gradN > 0 && <div data-fray-grad={gradN} style={{ fontSize: 16, fontWeight: 900, color: '#FDE68A', marginTop: 10 }}>{J(`${gradN} 語が卒業した。もう出ない。`, `${gradN} graduated for good.`)}</div>}
                         <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 10 }}>{J('すぐ当てた言葉ほど、早く卒業する。', 'The faster you answer, the sooner a word graduates.')}</div>
-                        <button data-act="fray-go" onClick={onGo} style={{ ...btnMain, marginTop: 22 }}>{J('依頼へ', 'To the job')}</button>
+                        <button data-act="fray-go" onClick={onGo} style={{ ...btnMain, marginTop: 22 }}>{J(jw('依頼へ'), 'To the job')}</button>
                     </div>
                 )}
             </div>
@@ -295,7 +296,7 @@ export function DailyCard({ pack, card, art, inHall, onKnow, onShare, lang, narr
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', borderRadius: 999, padding: '1px 10px' }}>{J('きょうの1枚', "TODAY'S CARD")}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: narrow ? 21 : 26, color: '#FFF6C8' }}>{card.word}</span>
-                    {(inHall || got) && <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7' }}>{J('糸', 'THREADED')}</span>}
+                    {(inHall || got) && <span style={{ fontSize: 11, fontWeight: 900, color: '#6EE7B7' }}>{J(jw('糸'), 'THREADED')}</span>}
                 </div>
                 <div style={{ fontFamily: serif, fontStyle: 'italic', fontSize: narrow ? 13.5 : 15, lineHeight: 1.55, color: '#FFFDF2', marginTop: 4 }}>{card.text}</div>
                 {open
@@ -410,14 +411,14 @@ export function DistrictClear({ name, band, count, total, all, grand, sample, ar
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(34px, 8vw, 62px)', lineHeight: 1.2, marginTop: 6, ...goldText, filter: 'drop-shadow(0 4px 0 rgba(0,0,0,0.6)) drop-shadow(0 0 26px rgba(246,200,95,0.6))', animation: 'dx-pop .9s cubic-bezier(.2,1.4,.4,1) .2s both' }}>{grand ? J('990本、全部縫えた', 'ALL 990 SEWN') : J('地区クリア', 'DISTRICT CLEAR')}</div>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(22px, 4.6vw, 34px)', color: '#FFF6C8', marginTop: 10, animation: 'dx-in .6s ease .7s both' }}>{grand ? J('街は、もうほどけない。', 'The town will never come apart.') : `「${name}」`}</div>
                     <div style={{ fontSize: 16.5, lineHeight: 1.9, color: '#FFFDF2', marginTop: 12, animation: 'dx-in .6s ease 1s both' }}>
-                        {grand ? J(`${total} 語、全部が糸になった。`, `All ${total} words are threads.`) : J(`この地区の ${count} 語、全部が糸になった。`, `All ${count} words of this district are threads.`)}<br />
+                        {grand ? J(jw(`${total} 語、全部が糸になった。`), `All ${total} words are threads.`) : J(jw(`この地区の ${count} 語、全部が糸になった。`), `All ${count} words of this district are threads.`)}<br />
                         {!grand && J(`街ぜんたいでは ${all} /${total} 本。`, `${all} / ${total} across the town.`)}
                     </div>
                     {next && (
                         <div style={{ marginTop: 20, padding: '14px 16px', borderRadius: 14, border: `1.5px solid ${GOLD}`, background: 'rgba(42,31,8,0.8)', animation: 'dx-in .6s ease 1.4s both' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 3, color: '#F6C85F' }}>{J('次の地区', 'NEXT DISTRICT')}</div>
                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, color: '#FFF6C8', marginTop: 2 }}>「{next.name}」 <span style={{ fontSize: 14, color: '#F6C85F' }}>{bandText(next.band)}</span></div>
-                            <div style={{ fontSize: 14.5, color: '#E8D9A8', marginTop: 2 }}>{J(`まだ糸になっていない言葉が ${next.left} 語。`, `${next.left} words still to sew.`)}</div>
+                            <div style={{ fontSize: 14.5, color: '#E8D9A8', marginTop: 2 }}>{J(jw(`まだ糸になっていない言葉が ${next.left} 語。`), `${next.left} words still to sew.`)}</div>
                             <button data-act="district-next" onClick={onNext} style={{ ...btnMain, marginTop: 12 }}>{J('次の地区へ', 'On to the next')}</button>
                         </div>
                     )}

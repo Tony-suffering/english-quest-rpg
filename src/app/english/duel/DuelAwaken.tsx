@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { jw } from '@/lib/duel-journey';
 
 type Lang = 'ja' | 'en';
 export type ACard = { id: string; word?: string; ja?: string; text: string; lineJa?: string };
@@ -55,7 +56,7 @@ export function Missions({ pack, lang, narrow }: { pack: string; lang: Lang; nar
     return (
         <div data-act="missions" style={{ marginTop: 10, padding: narrow ? '10px 12px' : '12px 16px', borderRadius: 12, border: '1.5px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.86), rgba(20,14,4,0.92))' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', borderRadius: 999, padding: '1px 9px' }}>{J('きょうの依頼', "TODAY'S JOBS")}</span>
+                <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', borderRadius: 999, padding: '1px 9px' }}>{J(jw('きょうの依頼'), "TODAY'S JOBS")}</span>
                 <span style={{ fontSize: 12.5, color: st.all ? '#6EE7B7' : 'rgba(255,255,255,0.75)', fontWeight: 800 }}>{st.all ? (st.used ? J('全部こなした。おまけの覚醒は、もう使った。', 'All done. Bonus used.') : J('全部こなした。次の対戦で、覚醒が1回ふえる。', 'All done. One extra Awaken next match.')) : J('3つこなすと、次の対戦で覚醒が1回ふえる。', 'Finish all three for one extra Awaken.')}</span>
                 {streak.cur >= 2 && <span style={{ marginLeft: 'auto', fontFamily: serif, fontWeight: 900, fontSize: 15, color: '#F6C85F' }}>{J(`${streak.cur} 連勝中`, `${streak.cur}-win streak`)}</span>}
             </div>
@@ -63,7 +64,7 @@ export function Missions({ pack, lang, narrow }: { pack: string; lang: Lang; nar
                 {st.list.map(m => (
                     <div key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 8, border: `1px solid ${m.done ? '#10B981' : 'rgba(212,175,55,0.4)'}`, background: m.done ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.04)' }}>
                         <span style={{ width: 18, height: 18, borderRadius: 4, flexShrink: 0, border: `2px solid ${m.done ? '#6EE7B7' : '#D4AF37'}`, background: m.done ? '#10B981' : 'transparent', color: '#fff', fontSize: 12, fontWeight: 900, lineHeight: '14px', textAlign: 'center' }}>{m.done ? '✓' : ''}</span>
-                        <span style={{ flex: 1, fontSize: 13, lineHeight: 1.35, color: m.done ? '#D1FAE5' : '#FFFDF2' }}>{lang === 'ja' ? m.ja : m.en}</span>
+                        <span style={{ flex: 1, fontSize: 13, lineHeight: 1.35, color: m.done ? '#D1FAE5' : '#FFFDF2' }}>{lang === 'ja' ? jw(m.ja) : m.en}</span>
                         <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 13, color: '#F6C85F' }}>{m.got}/{m.need}</span>
                     </div>
                 ))}

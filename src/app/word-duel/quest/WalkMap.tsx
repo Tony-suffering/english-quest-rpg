@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type Tile = ',' | '.' | 'g' | 'T' | 'w' | 'B' | 'f';
 type P = { x: number; y: number };
-export type Dest = { at: 'gym' | 'house' | 'exit' | 'cry' | 'legend'; label: string; sub?: string; img?: string; lit?: boolean; locked?: boolean; on: () => void };
+export type Dest = { at: 'gym' | 'house' | 'exit' | 'cry' | 'legend' | 'town'; label: string; sub?: string; img?: string; lit?: boolean; locked?: boolean; on: () => void };
 
 const W = 18, H = 26;
 const TS = 46;   // 1マスの大きさ
@@ -148,6 +148,10 @@ export function buildMap(land: number) {
     carve(mid(.35), { x: house.x, y: house.y + 1 }, .15);
     carve(mid(.7), { x: exit.x + (exit.x === 1 ? 1 : -1), y: exit.y }, .2);
     carve(mid(.15), { x: legend.x, y: legend.y - 1 }, .2);
+    // 町の門: 出発点の横、南のふち。乱数を使わずに道を引く(土地の形を変えない)
+    const town: P = { x: houseLeft ? 5 : 12, y: H - 2 };
+    for (let x = Math.min(start.x, town.x); x <= Math.max(start.x, town.x); x++) { g[start.y][x] = '.'; path.add(`${x},${start.y}`); }
+    g[town.y][town.x] = '.'; path.add(k(town));
     // 建物は通れない(扉のマスだけ通れる)
     for (let x = gym.x - 2; x <= gym.x + 2; x++) for (let y = gym.y - 2; y <= gym.y - 1; y++) g[y][x] = 'B';
     g[gym.y][gym.x - 2] = 'B'; g[gym.y][gym.x + 2] = 'B'; g[gym.y][gym.x - 1] = 'B'; g[gym.y][gym.x + 1] = 'B';
@@ -189,7 +193,8 @@ export function buildMap(land: number) {
     g[exit.y][exit.x] = '.';
     // 道を確実につなぐ(念のため、行けないマスがあれば道を通し直す)
     cry = { ...cry };
-    return { g, start, gym, house, exit, cry, legend };
+    g[town.y][town.x] = '.';
+    return { g, start, gym, house, exit, cry, legend, town };
 }
 
 const walkable = (t: Tile | undefined) => t !== undefined && t !== 'T' && t !== 'w' && t !== 'B';
@@ -266,6 +271,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
         if (p.x === m.exit.x && p.y === m.exit.y) return dests.exit;
         if (p.x === m.cry.x && p.y === m.cry.y) return dests.cry;
         if (p.x === m.legend.x && p.y === m.legend.y) return dests.legend;
+        if (p.x === m.town.x && p.y === m.town.y) return dests.town;
         return undefined;
     }, [map, dests]);
 
@@ -328,7 +334,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
     const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < 16 || tsy > VH - 16);
     const onGrass = map.g[pos.y]?.[pos.x] === 'g';
     const D = (p: P, at: Dest['at']) => ({ p, d: dests[at], at });
-    const signs = [D(map.gym, 'gym'), D(map.house, 'house'), D(map.exit, 'exit'), D(map.cry, 'cry'), D(map.legend, 'legend')].filter(s => s.d);
+    const signs = [D(map.gym, 'gym'), D(map.house, 'house'), D(map.exit, 'exit'), D(map.cry, 'cry'), D(map.legend, 'legend'), D(map.town, 'town')].filter(s => s.d);
 
     return (
         <div>
@@ -355,6 +361,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
                     <Gym p={map.gym} land={land} d={dests.gym} />
                     <House p={map.house} d={dests.house} />
                     <Exit p={map.exit} d={dests.exit} left={map.exit.x === 1} />
+                    {dests.town && <TownGate p={map.town} />}
                     {dests.cry && <Cry p={map.cry} d={dests.cry} />}
                     {dests.legend && <Shrine p={map.legend} d={dests.legend} />}
                     {/* 行き先の印 */}
@@ -375,7 +382,7 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
                     </div>
                     {/* 目的地の札(いちばん上に) */}
                     {signs.map(s => (
-                        <div key={s.at} data-dest={s.at} style={{ position: 'absolute', left: s.p.x * TS + TS / 2, top: s.p.y * TS + (s.at === 'gym' ? -2.6 * TS : s.at === 'house' ? -1.9 * TS : s.at === 'exit' ? -48 : -30), transform: 'translateX(-50%)', zIndex: 90, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '2px 9px', borderRadius: 99, background: s.d!.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(11,9,7,.86)', color: s.d!.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1px solid ${s.d!.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}`, fontSize: 11.5, fontWeight: 900, boxShadow: '0 3px 8px rgba(0,0,0,.45)', animation: s.d!.lit ? 'wm-goal 1.2s ease-in-out infinite' : undefined }}>
+                        <div key={s.at} data-dest={s.at} style={{ position: 'absolute', left: s.p.x * TS + TS / 2, top: s.p.y * TS + (s.at === 'gym' ? -2.6 * TS : s.at === 'house' ? -1.9 * TS : s.at === 'exit' ? -48 : s.at === 'town' ? -1.75 * TS : -30), transform: 'translateX(-50%)', zIndex: 90, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '2px 9px', borderRadius: 99, background: s.d!.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(11,9,7,.86)', color: s.d!.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1px solid ${s.d!.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}`, fontSize: 11.5, fontWeight: 900, boxShadow: '0 3px 8px rgba(0,0,0,.45)', animation: s.d!.lit ? 'wm-goal 1.2s ease-in-out infinite' : undefined }}>
                             {s.d!.label}{s.d!.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d!.sub}</span>}
                         </div>
                     ))}
@@ -428,7 +435,7 @@ function MiniMap({ map, pos, pal, tp }: { map: ReturnType<typeof buildMap>; pos:
         <div aria-hidden style={{ position: 'absolute', right: 8, bottom: 8, width: W * s + 4, height: H * s + 4, padding: 2, borderRadius: 6, background: 'rgba(11,9,7,.7)', zIndex: 100, pointerEvents: 'none' }}>
             <svg width={W * s} height={H * s} style={{ display: 'block', opacity: .9 }}>
                 {map.g.map((row, y) => row.map((t, x) => <rect key={`${x},${y}`} x={x * s} y={y * s} width={s} height={s} fill={col(t)} />))}
-                {[map.gym, map.house, map.exit].map((p, i) => <rect key={i} x={p.x * s - 1} y={p.y * s - 1} width={s + 2} height={s + 2} fill="#F6C85F" />)}
+                {[map.gym, map.house, map.exit, map.town].map((p, i) => <rect key={i} x={p.x * s - 1} y={p.y * s - 1} width={s + 2} height={s + 2} fill="#F6C85F" />)}
                 {tp && <circle cx={tp.x * s + s / 2} cy={tp.y * s + s / 2} r={4.5} fill="none" stroke="#FFF6C8" strokeWidth={1.6}><animate attributeName="r" values="3;7;3" dur="1.2s" repeatCount="indefinite" /></circle>}
                 <circle cx={pos.x * s + s / 2} cy={pos.y * s + s / 2} r={3} fill="#EF4444" stroke="#fff" strokeWidth={1} />
             </svg>
@@ -469,6 +476,25 @@ function House({ p, d }: { p: P; d?: Dest }) {
             <rect x="56" y="62" width="26" height="36" fill="#6B4A2A" stroke="#3A2A10" strokeWidth="1.5" />
             <rect x="98" y="60" width="16" height="22" rx="2" fill="#7F1D1D" />
             {d?.lit && <g><rect x="94" y="48" width="24" height="16" fill="#FFFDF2" stroke="#8A6A1C" /><path d="M94 48 L106 58 L118 48" fill="none" stroke="#8A6A1C" /><circle cx="106" cy="58" r="3" fill="#B91C1C" /></g>}
+        </svg>
+    );
+}
+/** 町の門: 石の柱2本と、瓦の屋根、金の看板。くぐると町 */
+function TownGate({ p }: { p: P }) {
+    return (
+        <svg style={{ ...abs(p, TS * 2.4, TS * 1.9), zIndex: 3 + p.y * 2 }} viewBox="0 0 110 87" aria-hidden>
+            <ellipse cx="55" cy="84" rx="50" ry="4" fill="rgba(0,0,0,.25)" />
+            <rect x="10" y="30" width="16" height="54" rx="2" fill="#D9CDB0" stroke="#3A2A10" strokeWidth="2" />
+            <rect x="84" y="30" width="16" height="54" rx="2" fill="#D9CDB0" stroke="#3A2A10" strokeWidth="2" />
+            <rect x="10" y="44" width="16" height="4" fill="rgba(0,0,0,.14)" /><rect x="84" y="44" width="16" height="4" fill="rgba(0,0,0,.14)" />
+            <rect x="10" y="62" width="16" height="4" fill="rgba(0,0,0,.14)" /><rect x="84" y="62" width="16" height="4" fill="rgba(0,0,0,.14)" />
+            <rect x="26" y="40" width="58" height="44" fill="rgba(42,31,8,.5)" />
+            <rect x="26" y="40" width="58" height="44" fill="url(#tg)" />
+            <path d="M0 30 Q55 -2 110 30 L100 34 Q55 12 10 34 Z" fill="#1F5F4A" stroke="#3A2A10" strokeWidth="2" />
+            <path d="M55 12 Q82 16 100 34 L110 30 Q84 8 55 4 Z" fill="rgba(0,0,0,.18)" />
+            <rect x="30" y="24" width="50" height="15" rx="3" fill="#F6C85F" stroke="#3A2A10" strokeWidth="2" />
+            <text x="55" y="35.5" textAnchor="middle" fontSize="11" fontWeight="900" fill="#2A1F08" fontFamily="serif" letterSpacing="2">TOWN</text>
+            <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFF6C8" stopOpacity=".75" /><stop offset="1" stopColor="#F6C85F" stopOpacity=".1" /></linearGradient></defs>
         </svg>
     );
 }
