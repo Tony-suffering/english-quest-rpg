@@ -11,6 +11,7 @@ import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import STORY from '@/data/quest-story.json';
+import { strike, burst, confetti, fxEl } from './Fx';
 
 /**
  * WORD DUEL の旅のはじまり。TOEIC の単語RPGの、開いてから最初の3分。
@@ -593,15 +594,18 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         window.setTimeout(() => show(`野生の${WILD.name}が あらわれた`), 50);
     };
     const dontKnow = () => { if (!card) return; setPick(null); landMiss(); };
+    const combo = useRef(0);
+    const $fx = (s: string) => (typeof document === 'undefined' ? null : document.querySelector(s));
     const answer = (c: string) => {
         if (!card || pick) return;
         qc('q_card1');
         setPick(c);
-        if (c === card.ja) { sx('hit'); setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
+        if (c === card.ja) { combo.current += 1; const n = combo.current; window.setTimeout(() => strike($fx('[data-fx-me]'), $fx('[data-fx-foe]'), fxEl(el || ''), { power: n, text: n >= 2 ? `${n}連撃` : '命中' }), 40); sx('hit'); setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
         else { window.setTimeout(() => setFly(null), 350); window.setTimeout(landMiss, 800); }
     };
     function landMiss() {
         if (!card) return;
+        combo.current = 0; strike($fx('[data-fx-foe]'), $fx('[data-fx-me]'), 'thunder', { power: 2, text: '-2', hurt: true });
         sx('die'); setMiss(m => [...m, card.id]); setMyHp(h => Math.max(4, h - 2)); setHitMe(k => k + 1); setFly(null); setPhase('miss');
     }
     /** 次の札へ。帯の2枚目を終えたら、2枚とも見切れていれば上の帯へ。ちがえば判定はここまで */
@@ -628,6 +632,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     function finish(spell: boolean) {
         qc('q_judge');
         setFlash(k => k + 1); setWildHp(0); setPhase('win');
+        window.setTimeout(() => { burst($fx('[data-fx-foe]') || { x: window.innerWidth / 2, y: window.innerHeight * .3 }, fxEl(el || ''), 3, 'とどめ'); confetti(fxEl(el || '')); }, 60);
         const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: startBand() };
         try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 保存できなくても続く */ }
         setSave(s);
@@ -819,6 +824,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const nb = [...(save.box || []), `${land}:${i}`];
         const { n, g } = grow({ ...save, box: nb }, 20);
         persist(n); setGain(g); qc('q_box'); sx('win');
+        window.setTimeout(() => { burst({ x: window.innerWidth / 2, y: window.innerHeight * .4 }, 'light', 2); confetti('light', 28); }, 80);
         setBox({ w: w?.w, j: w?.j, l: w?.l, lj: w?.lj, xp: 20, n: nb.filter(k => k.startsWith(`${land}:`)).length, evo: !!g.evo });
     };
     /** 判定の結果を X に書く(書くのは本人。文を入れた投稿の画面を開くだけ) */
@@ -826,7 +832,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (!save) return;
         qc('q_share');
         const land = LANDS[BANDS.indexOf(save.start)] || LANDS[0];
-        const t = `WORD DUEL の判定の1戦、出発点は${save.start}点の帯「${land.name}」だった。相棒は${PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
+        const t = `WORD DUEL の判定の1戦、出発点は${save.start}点の帯「${land.name}」だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
         window.open(`https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent('https://www.toniolab.com/word-duel/quest')}`, '_blank', 'noopener');
     };
     const resetCatch = () => { setCst('aim'); setCtries(0); setCfly(null); setCdrag(null); };
@@ -877,7 +883,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         sx('swing'); setCdrag(null); setCst('fly');
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { sx('ward'); setCst('seal'); window.setTimeout(() => { setCst('done'); sx('win'); }, 1700); }
+            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) burst(cMon.current, 'light', 2); window.setTimeout(() => { setCst('done'); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .28 }, 'light', 3); confetti('light'); }, 1700); }
             else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
@@ -983,15 +989,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
             {/* ── 野生との1戦(レベル判定) ── */}
             {view === 'battle' && P && el && (
-                <div style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+                <div data-fx-root style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                     <div style={bg('/study-monster/battle.webp', .25)} />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div style={{ flex: 1 }}><Bar v={wildHp} max={10} color="#EAB308" label={`野生の${WILD.name}`} /></div>
                         <button onClick={toggleMute} className="q-ghost" style={{ width: 'auto', padding: '5px 10px', fontSize: 11 }}>{mute ? '音 OFF' : '音 ON'}</button>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4, position: 'relative' }}>
-                        <img key={`w${wildHit}`} src={WILD.img} alt="" width={120} height={120} style={{ width: short ? 60 : 120, height: short ? 60 : 120, objectFit: 'contain', filter: wildHit && phase === 'hit' ? 'drop-shadow(0 0 16px #fff) brightness(1.8)' : 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : phase === 'hit' ? 'q-shake .45s .22s' : 'q-float 2.6s ease-in-out infinite' }} />
-                        {phase === 'hit' && <div key={`d${wildHit}`} style={{ position: 'absolute', right: 34, top: 10, fontFamily: serif, fontWeight: 900, fontSize: 34, color: '#FFF6C8', textShadow: `0 0 14px ${GOLD}, 0 2px 0 #000`, animation: 'q-pop 1.1s .2s both', pointerEvents: 'none' }}>-1</div>}
+                        <img data-fx-foe src={WILD.img} alt="" width={120} height={120} style={{ width: short ? 60 : 120, height: short ? 60 : 120, objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : 'q-float 2.6s ease-in-out infinite' }} />
                     </div>
 
                     {/* 判定の段 */}
@@ -1027,10 +1032,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                         opacity: phase === 'hit' || (fly?.down) ? 0 : 1, filter: aim >= 0 ? `drop-shadow(0 0 18px ${GOLD})` : undefined }}>
                                     <DuelCard spec={{ ...card.spec, ability: 'NONE', spell: undefined, ja: phase === 'miss' || phase === 'hit' ? card.spec.ja : '' }} w={short ? (phase === 'miss' ? 92 : 98) : phase === 'miss' ? 150 : 168} noCost />
                                 </div>
-                                {phase === 'hit' && <>
-                                    <div style={{ position: 'absolute', left: '50%', top: '50%', width: 260, height: 5, background: 'linear-gradient(90deg, transparent, #FFF6C8, #fff, #FFF6C8, transparent)', boxShadow: `0 0 18px ${GOLD}`, animation: 'q-slash .5s forwards' }} />
-                                    <div style={{ position: 'absolute', left: 0, right: 0, top: '38%', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 40, color: '#FFF6C8', textShadow: `0 0 18px ${GOLD}, 0 2px 0 #000`, animation: 'q-pop 1.1s forwards' }}>一撃</div>
-                                </>}
                             </div>
                         )}
                         {phase === 'turn' && (
@@ -1060,7 +1061,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
                     {/* 相棒 */}
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, margin: '6px 0 12px' }}>
-                        <img key={hitMe} src={mon(el)} alt="" width={96} height={96} style={{ width: 96, height: 96, objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', transform: 'scaleX(-1)', animation: hitMe ? 'q-shake .4s' : undefined }} />
+                        <span data-fx-me style={{ display: 'block', flex: 'none', animation: 'q-float 2.2s ease-in-out infinite' }}><img src={mon(el)} alt="" width={96} height={96} style={{ display: 'block', width: 96, height: 96, objectFit: 'contain', filter: `drop-shadow(0 8px 14px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${P.color}88)`, transform: 'scaleX(-1)' }} /></span>
                         <div style={{ flex: 1, paddingBottom: 10 }}><Bar v={myHp} max={20} color={P.color} label={`${P.name} ・ ${P.cls}`} /></div>
                     </div>
 
@@ -1118,7 +1119,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
-            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001') }} qs={sk.qs} need={sk.need} bg={LAND_BG[sk.land] || LAND_BG[500]} onDone={skDone} say={say} sfx={sx} />}
+            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={LAND_BG[sk.land] || LAND_BG[500]} onDone={skDone} say={say} sfx={sx} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {

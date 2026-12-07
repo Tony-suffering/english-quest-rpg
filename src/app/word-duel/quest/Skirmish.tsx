@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { strike, burst, confetti, fxEl } from './Fx';
 
 /**
  * 一騎: 野生との短い勝負。本人(2026-12-07)「いちいち野生のモンスターとデュエルする必要はないよね？」「ラディカルに早く、スピーディに終わる仕組み」。
@@ -16,7 +17,7 @@ const LIMIT = 7000;
 
 export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: {
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean };
-    lead: { name: string; img: string };
+    lead: { name: string; img: string; el?: string; color?: string };
     qs: SkQ[];
     need: number;                                    // 勝ちに要る正解の数(まだの子 2、封済 1)
     bg: string;
@@ -33,6 +34,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
     const [wrong, setWrong] = useState<string[]>([]);
     const [end, setEnd] = useState<'win' | 'lose' | 'flee' | null>(null);
     const timer = useRef<number | null>(null);
+    const monRef = useRef<HTMLImageElement | null>(null); const leadRef = useRef<HTMLImageElement | null>(null); const rootRef = useRef<HTMLDivElement | null>(null);
     const done = useRef(false);
     const q = qs[i];
     const maxMiss = need === 1 ? 1 : 2;
@@ -40,6 +42,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
     const finish = (kind: 'win' | 'lose' | 'flee', r: string[], w: string[]) => {
         if (done.current) return; done.current = true;
         setEnd(kind); sfx(kind === 'win' ? 'win' : 'end');
+        if (kind === 'win') window.setTimeout(() => { const m = monRef.current; if (m) burst(m, fxEl(lead.el), 3, 'とどめ'); confetti(fxEl(lead.el), 34); }, 380);
         window.setTimeout(() => onDone(kind === 'win', r, w), kind === 'win' ? 900 : 1100);
     };
     const answer = (c: string | null) => {
@@ -50,11 +53,13 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
         const r = ok ? [...right, q.id] : right, w = ok ? wrong : [...wrong, q.id];
         setRight(r); setWrong(w);
         sfx(ok ? 'strike' : 'die');
+        if (ok) strike(leadRef.current, monRef.current, fxEl(lead.el), { power: r.length, text: r.length >= 2 ? `${r.length}連撃` : '命中', root: rootRef.current });
+        else strike(monRef.current, leadRef.current, fxEl(mon.el), { power: 2, text: c === null ? '時間切れ' : 'ちがう', hurt: true, root: rootRef.current });
         const over = r.length >= need ? 'win' : w.length >= maxMiss || i + 1 >= qs.length ? 'lose' : null;
         window.setTimeout(() => {
             if (over) finish(over, r, w);
             else { setPick(undefined); setI(i + 1); }
-        }, ok ? 750 : 1900);
+        }, ok ? 1150 : 1900);
     };
     // 1問ごとに声と時間
     useEffect(() => {
@@ -74,7 +79,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
             {answered && !ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(185,28,28,.35)', animation: 'sk-flash .5s ease-out both', pointerEvents: 'none' }} />}
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
-            <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box' }}>
+            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <button data-sk-flee onClick={() => finish('flee', right, wrong)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
@@ -87,11 +92,10 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
 
                 {/* 野生 */}
                 <div style={{ flex: '1 1 0', minHeight: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                    <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s ease-in both' : end ? 'sk-away .9s ease-in both' : answered && ok ? 'sk-hit .45s ease-out' : 'sk-float 3s ease-in-out infinite' }} key={`${i}-${answered ? 1 : 0}-${end || ''}`}>
+                    <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
                         <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: -4, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.6), transparent 70%)' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 24vh)', height: 'min(170px, 24vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))` }} />
-                        {answered && ok && <div style={{ position: 'absolute', left: '50%', top: '50%', width: '150%', height: 5, background: 'linear-gradient(90deg, transparent, #fff, #FFF6C8, transparent)', boxShadow: `0 0 18px ${GOLD}`, animation: 'sk-slash .4s ease-out both' }} />}
+                        <img ref={monRef} src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 24vh)', height: 'min(170px, 24vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))` }} />
                     </div>
                     <div style={{ marginTop: 6, padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: `1px solid ${mon.color}`, fontSize: 13, fontWeight: 800 }}>
                         {mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{mon.name} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
@@ -130,9 +134,9 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                 )}
 
                 {/* 相棒 */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, animation: answered && !ok ? 'sk-shake .45s ease-out' : undefined }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={lead.img} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', filter: 'drop-shadow(0 3px 5px rgba(0,0,0,.6))' }} />
+                    <img ref={leadRef} src={lead.img} alt="" width={72} height={72} style={{ width: 72, height: 72, objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px ${lead.color || GOLD}88)` }} />
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8' }}>{lead.name}</span>
                     <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{slow ? `正しい意味を押す。${need}問当てれば勝ち` : '言葉を押すと、もう一度聞ける'}</span>
                 </div>
