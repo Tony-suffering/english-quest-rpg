@@ -726,6 +726,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
+    // 画面が替わったら一番上から(前の画面のスクロール位置のまま、野原の目標や結果の見出しが切れていた。2026-12-07)
+    useEffect(() => { document.getElementById('duel-quest')?.scrollTo(0, 0); }, [view]);
     // 背の低い画面: 外したあとの解説・次へ・必殺技のボタンが画面の下に隠れて止まっていた(2026-12-07 本人の画面で遊んで発見)。出たら見える所まで送る
     useEffect(() => {
         if (!['miss', 'turn', 'spell', 'spellres', 'win'].includes(phase)) return;
