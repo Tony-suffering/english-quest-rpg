@@ -15,6 +15,7 @@ const DATABASE_ID = 'f4801cde-0f1d-4bc9-beec-5d8709813798';
 const STEP = /^[a-z0-9_-]{1,40}$/;
 const VID = /^[a-z0-9]{6,16}$/;
 const AREAS = ['quest', 'play', 'town', 'official'];
+const NOTED = ['feedback', 'env', 'hand', 'leave', 'react'];   // 文を一緒に残す段。env には国とブラウザの名乗りを足す(機械か人かの見分け用。IP は残さない)
 const day = (t = Date.now()) => new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);   // 日本時間
 const clip = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     if (!VID.test(v) || !STEP.test(step) || !AREAS.includes(area)) return NextResponse.json({ ok: false }, { status: 400 });
     if (!CLOUDFLARE_API_TOKEN) return NextResponse.json({ ok: false, stored: false });
     const now = Date.now();
-    const row = [now, day(now), v, area, step, clip(b.dev, 12), clip(b.os, 16), clip(b.src, 40), clip(b.page, 60), step === 'feedback' ? clip(b.note, 600) || null : null];
+    const row = [now, day(now), v, area, step, clip(b.dev, 12), clip(b.os, 16), clip(b.src, 40), clip(b.page, 60), NOTED.includes(step) ? (clip(b.note, 600) + (step === 'env' ? ` ・ 国 ${clip(req.headers.get('x-vercel-ip-country'), 4) || '?'} ・ ${clip(req.headers.get('user-agent'), 150)}` : '')) || null : null];
     try {
         try { await d1(INSERT, row); }
         catch { await d1(CREATE); await d1(INSERT, row); }

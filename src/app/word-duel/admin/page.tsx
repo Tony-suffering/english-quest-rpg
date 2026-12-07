@@ -31,7 +31,7 @@ const QUEST: Row[] = [['q_open', '旅を開いた'], ['q_pick', '相棒を選ん
 const QSIDE: Row[] = [['q_how', 'あそびかたを開いた'], ['q_words', 'ことば帳を開いた'], ['q_movie', '主題歌の映像'], ['q_share', '封じた子を見せた'], ['q_town', '町へ行った']];
 const MAIN: Row[] = [['open', '本編を開いた'], ['opening_done', '幕開けを見終えた'], ['tutor_done', '練習を終えた'], ['sort_done', '仕分けを終えた'], ['begin', '対戦を始めた'], ['match_start', '対戦が始まった'], ['day2', '別の日にも来た'], ['district_clear', '地区を1つ終えた']];
 const FUNNEL: Record<string, Row[]> = { play: PLAY, quest: QUEST, town: MAIN };
-const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ'], ['q_lose_wild', '野生に負けた'], ['q_lose_gym', 'ジムに負けた'], ['q_lose_rival', 'ライバルに負けた'], ['q_fight_dan', '白紙団に挑んだ'], ['q_win_dan', '白紙団に勝った'], ['q_lose_dan', '白紙団に負けた']]);
+const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ'], ['env', '環境'], ['hand', '手で3回押した'], ['leave', '離れた'], ['react', '押した感想'], ['q_lose_wild', '野生に負けた'], ['q_lose_gym', 'ジムに負けた'], ['q_lose_rival', 'ライバルに負けた'], ['q_fight_dan', '白紙団に挑んだ'], ['q_win_dan', '白紙団に勝った'], ['q_lose_dan', '白紙団に負けた']]);
 const lab = (s: string) => LABEL[s] || s;
 
 const jst = (t: number) => new Date(t + 9 * 3600 * 1000);
@@ -45,6 +45,18 @@ type Person = { v: string; no: number; first: number; last: number; rows: Log[];
 
 /** 1人ぶん: 同じ日の中で、30分以上あいたら別の回として時間を足す */
 function playTime(rows: Log[]) { let t = 0; for (let i = 1; i < rows.length; i++) { const g = rows[i].ts - rows[i - 1].ts; if (g < 30 * 60000) t += g; } return t; }
+/** 人か機械か。材料は env(環境と国とブラウザの名乗り)・hand(手で3回押した)・leave(動かした数)。材料が無ければ「判定なし」 */
+function kindOf(rows: Log[]): { t: string; c: string; why: string } {
+    const env = rows.find(r => r.step === 'env' && r.note)?.note || '';
+    const hand = rows.some(r => r.step === 'hand');
+    const moved = rows.filter(r => r.step === 'leave' && r.note).some(r => { const m = /動かした(\d+) 押した(\d+)/.exec(r.note || ''); return !!m && (Number(m[1]) >= 5 || Number(m[2]) >= 3); });
+    if (!env && !hand && !rows.some(r => r.step === 'leave')) return { t: '判定なし', c: '#a8a29e', why: '印を取り始める前に来た' };
+    if (/自動操作|bot|crawl|spider|headless|preview|scan|python|curl|lighthouse|monitor/i.test(env)) return { t: '機械', c: '#B91C1C', why: 'ブラウザが機械と名乗っている' };
+    const abroad = (/国 ([A-Z]{2})/.exec(env)?.[1] || 'JP') !== 'JP' || (/・ ([A-Za-z_]+\/[A-Za-z_]+) ・/.exec(env)?.[1] || 'Asia/Tokyo') !== 'Asia/Tokyo';
+    if (abroad && !/ ja/.test(env)) return { t: '機械かも', c: '#B45309', why: '国外・日本語でない' };
+    if (hand || moved) return { t: '人', c: '#047857', why: abroad ? '手で操作した(国外)' : '手で操作した' };
+    return { t: '機械かも', c: '#B45309', why: '手の動きが残っていない' };
+}
 function furthestOf(rows: Log[]) {
     let best = ''; let score = -1;
     for (const r of rows) { const f = FUNNEL[r.area]; if (!f) continue; const i = f.findIndex(x => x[0] === r.step); const s = i < 0 ? -1 : i * 10 + (r.area === 'quest' ? 2 : r.area === 'town' ? 1 : 0); if (s > score) { score = s; best = `${AREA[r.area]?.name}: ${f[i][1]}`; } }
@@ -75,14 +87,14 @@ export default function Admin() {
         for (const r of [...(logs || [])].sort((a, b) => a.ts - b.ts)) { if (!by.has(r.v)) by.set(r.v, []); by.get(r.v)!.push(r); }
         const list = [...by.entries()].sort((a, b) => a[1][0].ts - b[1][0].ts).map(([v, rs], i): Person => {
             const lastDev = rs[rs.length - 1];
-            return { v, no: i + 1, first: rs[0].ts, last: rs[rs.length - 1].ts, rows: rs, dev: lastDev.dev, os: lastDev.os, src: rs[0].src, areas: [...new Set(rs.map(r => r.area))], days: [...new Set(rs.map(r => dayOf(r.ts)))], notes: rs.filter(r => r.step === 'feedback' && r.note), furthest: furthestOf(rs), minutes: playTime(rs) };
+            return { v, no: i + 1, first: rs[0].ts, last: rs[rs.length - 1].ts, rows: rs, dev: lastDev.dev, os: lastDev.os, src: rs[0].src, areas: [...new Set(rs.map(r => r.area))], days: [...new Set(rs.map(r => dayOf(r.ts)))], notes: rs.filter(r => (r.step === 'feedback' || r.step === 'react') && r.note), furthest: furthestOf(rs), minutes: playTime(rs) };
         });
         return list.filter(p => p.rows.some(r => dayOf(r.ts) >= since)).sort((a, b) => b.last - a.last);
     }, [logs, since]);
 
     const uniq = (f: (r: Log) => boolean) => new Set(rows.filter(f).map(r => r.v)).size;
     const tally = (key: 'dev' | 'src' | 'os') => { const m: Record<string, number> = {}; for (const p of people) m[p[key] || '不明'] = (m[p[key] || '不明'] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-    const notes = rows.filter(r => r.step === 'feedback' && r.note).sort((a, b) => b.ts - a.ts);
+    const notes = rows.filter(r => (r.step === 'feedback' || r.step === 'react') && r.note).sort((a, b) => b.ts - a.ts);
     const back = people.filter(p => p.days.length >= 2).length;
 
     // 14日の棒: その日に来た人の数(入口ごとに色を分ける)
@@ -167,6 +179,7 @@ export default function Admin() {
                         {tile('今日', new Set((logs || []).filter(r => dayOf(r.ts) === today).map(r => r.v)).size, '人')}
                         {tile('別の日にも来た', back, people.length ? `${Math.round((back / people.length) * 100)}%` : '')}
                         {tile('感想', notes.length, notes[0] ? `最新 ${ago(notes[0].ts)}` : 'まだ無し')}
+                        {tile('人と判定', people.filter(p => kindOf(p.rows).t === '人').length, `機械・機械かも ${people.filter(p => /機械/.test(kindOf(p.rows).t)).length} ・ 判定なし ${people.filter(p => kindOf(p.rows).t === '判定なし').length}`)}
                         {tile('旅で1体封じた', uniq(r => r.step === 'q_catch'), '人')}
                         {tile('3戦を勝ちきった', uniq(r => r.step === 'mvp_b3_win'), '人')}
                     </div>
@@ -213,7 +226,7 @@ export default function Admin() {
                                     <button onClick={() => setOpen(on ? null : p.v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', padding: '12px 14px', cursor: 'pointer', display: 'grid', gridTemplateColumns: '46px 1fr auto', gap: 12, alignItems: 'center', fontFamily: 'inherit', color: INK }}>
                                         <div style={{ width: 46, height: 46, borderRadius: 99, background: `linear-gradient(135deg, ${GOLD_L}, #10B981)`, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 15, fontFamily: 'Arial, sans-serif' }}>{p.no}</div>
                                         <div style={{ minWidth: 0 }}>
-                                            <div style={{ fontSize: 14, fontWeight: 900 }}>{p.no}人目 <span style={{ fontWeight: 600, color: SUB, fontSize: 12 }}>{p.dev} ・ {p.os} ・ {p.src}から</span></div>
+                                            <div style={{ fontSize: 14, fontWeight: 900 }}>{p.no}人目 <span style={{ fontWeight: 600, color: SUB, fontSize: 12 }}>{p.dev} ・ {p.os} ・ {p.src}から</span>{(() => { const k = kindOf(p.rows); return <span data-kind={k.t} title={k.why} style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 99, fontSize: 11, fontWeight: 900, color: '#fff', background: k.c }}>{k.t}</span>; })()}</div>
                                             <div style={{ fontSize: 12, color: '#57534e', marginTop: 2 }}>いちばん先: <b>{p.furthest}</b></div>
                                             <div style={{ marginTop: 4 }}>{p.areas.map(chip)}{p.notes.length ? <span style={{ fontSize: 11, fontWeight: 900, color: '#B45309', marginLeft: 2 }}>感想 {p.notes.length}</span> : null}</div>
                                         </div>
@@ -235,7 +248,7 @@ export default function Admin() {
                                                                 <span style={{ position: 'absolute', left: -17, top: 9, width: 8, height: 8, borderRadius: 99, background: AREA[r.area]?.c || SUB }} />
                                                                 <span style={{ color: '#a8a29e', fontFamily: 'Arial, sans-serif', marginRight: 8 }}>{hm(r.ts)}</span>
                                                                 <span style={{ color: AREA[r.area]?.c, fontWeight: 800, marginRight: 6 }}>{AREA[r.area]?.name}</span>
-                                                                {r.step === 'feedback' ? <b>「{r.note}」</b> : lab(r.step)}
+                                                                {r.step === 'feedback' || r.step === 'react' ? <b>「{r.note}」</b> : <>{lab(r.step)}{r.note ? <span style={{ color: '#78716c', marginLeft: 6, fontSize: 11.5, wordBreak: 'break-all' }}>{r.note}</span> : null}</>}
                                                             </div>
                                                         ))}
                                                     </div>

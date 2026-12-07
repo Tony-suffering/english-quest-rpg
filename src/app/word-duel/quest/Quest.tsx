@@ -2,6 +2,7 @@
 
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
+import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
@@ -311,6 +312,27 @@ function FlickPad({ choices, picked, right, onPick, children }: { choices: strin
 }
 
 /** 会話の場面。立ち絵・名前・吹き出し。押すと次の行。最後の行で onEnd */
+/** 押すだけの感想。同じ場所では1回だけ聞く */
+function Ask({ at }: { at: string }) {
+    const K = 'duel:quest:ask:v1';
+    const [st, setSt] = useState<'ask' | 'done' | 'gone'>(() => { try { return (JSON.parse(localStorage.getItem(K) || '[]') as string[]).includes(at) ? 'gone' : 'ask'; } catch { return 'ask'; } });
+    if (st === 'gone') return null;
+    const pick = (l: string) => {
+        react('quest', at, l);
+        try { const a: string[] = JSON.parse(localStorage.getItem(K) || '[]'); localStorage.setItem(K, JSON.stringify([...a, at])); } catch { /* 保存できなくても続く */ }
+        setSt('done'); window.setTimeout(() => setSt('gone'), 1600);
+    };
+    return (
+        <div data-ask={at} style={{ margin: '10px 0', padding: '10px 12px', borderRadius: 14, border: '1px solid rgba(246,200,95,.55)', background: 'rgba(11,9,7,.86)', textAlign: 'center' }}>
+            {st === 'done' ? <div style={{ fontSize: 13, color: '#FFF8E2', padding: '6px 0' }}>ありがとう。作者に届いた。</div> : <>
+                <div style={{ fontSize: 12.5, color: '#E8D9A8', marginBottom: 7 }}>ここまで、どうだった？(押すだけ)</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                    {['おもしろい', 'ふつう', 'わかりにくい'].map(l => <button key={l} onClick={() => pick(l)} style={{ flex: 1, padding: '8px 2px', borderRadius: 10, border: '1px solid rgba(246,200,95,.7)', background: 'rgba(255,255,255,.06)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>)}
+                </div>
+            </>}
+        </div>
+    );
+}
 function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
@@ -853,6 +875,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
+    // 離れたとき、どの画面だったかが足あとに残る
+    useEffect(() => {
+        const V: Record<string, string> = { title: '題の画面', pick: '相棒えらび', result: '出発点の画面', catch: '封じた画面', evolve: '進化の画面', dex: '図鑑', exam: 'バッジの試験', end: '大試験', words: 'ことば帳' };
+        const w = talk ? `台詞 ${talk.id}` : movie ? '主題歌の映像' : sk ? `野生との勝負(${fieldCur})` : enc ? '野生との出会い' : view === 'battle' ? `判定の1戦 ${bi * 2 + ci + 1}枚目 ${phase}` : view === 'field' ? `野原 ${fieldCur}` : V[view] || view;
+        trackWhere(w);
+    }, [view, talk, movie, sk, enc, bi, ci, phase, fieldCur]);
     // 画面が替わったら一番上から(前の画面のスクロール位置のまま、野原の目標や結果の見出しが切れていた。2026-12-07)
     useEffect(() => { document.getElementById('duel-quest')?.scrollTo(0, 0); }, [view]);
     // 背の低い画面: 外したあとの解説・次へ・必殺技のボタンが画面の下に隠れて止まっていた(2026-12-07 本人の画面で遊んで発見)。出たら見える所まで送る
@@ -1248,6 +1276,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             {party.length > 1 && <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 6 }}>仲間を押すと、戦う相棒(先頭)が入れ替わる。相手より強い属性なら 体力 +2</div>}
                         </div>
                         <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
+                        {party.length >= 3 && <Ask at="1体封じたあと" />}
                         <FeedbackButton area="quest" style={{ marginTop: 8 }} />
                         {how && (
                             <div data-how onClick={() => setHow(false)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(8,6,2,.88)', overflowY: 'auto', padding: '24px 18px' }}>
@@ -1572,6 +1601,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         </div>}
 
                         <button className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 10 }}>{land.name}の野原へ出る</button>
+                        <Ask at="判定のあと" />
                         <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>
                         <button className="q-ghost" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>
                         <button className="q-ghost" onClick={again}>判定の1戦を、もう一度</button>

@@ -1,6 +1,7 @@
 /**
  * WORD DUEL の足あと(1人ずつ)。旅・最初の3戦・本編(町)から呼ぶ。読むのは /word-duel/admin。
  * 送るもの: 端末の番号(この端末で作った乱数)、段の名前、入口、端末の種類、最初に来た所、感想の文。名前・メールは送らない。
+ * 自動で残るもの: 環境(画面の大きさ・言語・時間帯)、3回押した時点の印、離れた画面と秒数、押すだけの感想。機械か人かを見分けるため。
  * 送らない時: とにおラボ以外 / アドレスに ?me / 作者の端末(管理画面を1回開くと印が付く) / 機械で動かしているブラウザ。
  */
 export type Area = 'quest' | 'play' | 'town' | 'official';
@@ -51,10 +52,46 @@ function source(): string {
     return s;
 }
 
+// ── 自動で残るもの(本人 2026-12-07「来た人にフィードバックをのこさせないと成長はない。自動で全部」「ボットとかみきわめて」) ──
+let WHERE = '', AREA_NOW: Area = 'quest', MOVES = 0, TAPS = 0, KEYS = 0, T0 = 0, wired = false, lastLeave = 0;
+/** いま見ている画面の名前。離れたときに、どこで離れたかとして送る */
+export function trackWhere(s: string) { WHERE = s.slice(0, 80); }
+const secs = () => Math.round((Date.now() - (T0 || Date.now())) / 1000);
+const hands = () => `動かした${MOVES} 押した${TAPS}${KEYS ? ` 鍵${KEYS}` : ''}`;
+/** 機械か人かを見分ける材料: 画面の大きさ・言語・時間帯・自動操作の印 */
+function env(): string {
+    let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* 読めなければ空 */ }
+    return `画面${window.screen.width}x${window.screen.height} 窓${window.innerWidth}x${window.innerHeight} ・ ${navigator.language || '?'} ・ ${tz || '?'} ・ ${navigator.webdriver ? '自動操作' : '手動'}${document.referrer ? ` ・ 前 ${(() => { try { return new URL(document.referrer).hostname; } catch { return '?'; } })()}` : ''}`;
+}
+function raw(area: Area, step: string, note: string) {
+    try {
+        const body = JSON.stringify({ v: vid(), area, step, ...device(), src: source(), page: window.location.pathname.slice(0, 60), note: note.slice(0, 600) });
+        if (navigator.sendBeacon) navigator.sendBeacon('/duel-log', new Blob([body], { type: 'application/json' }));
+        else fetch('/duel-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => { /* 届かなくても続く */ });
+    } catch { /* 同上 */ }
+}
+function leave() {
+    if (!countable() || Date.now() - lastLeave < 15000) return;
+    lastLeave = Date.now();
+    raw(AREA_NOW, 'leave', `${WHERE || '?'} ・ ${secs()}秒 ・ ${hands()}`);
+}
+function wire() {
+    if (wired) return; wired = true; T0 = Date.now();
+    window.addEventListener('pointermove', e => { if (e.isTrusted && MOVES < 9999) MOVES++; }, { passive: true });
+    window.addEventListener('pointerdown', e => { if (e.isTrusted) { TAPS++; if (TAPS === 3 && countable()) raw(AREA_NOW, 'hand', `${secs()}秒で3回目 ・ ${hands()} ・ ${e.pointerType || '?'}`); } }, { passive: true });
+    window.addEventListener('keydown', e => { if (e.isTrusted) KEYS++; }, { passive: true });
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leave(); });
+}
+/** 押すだけの感想(同じ場所では1回)。at = どこで聞いたか */
+export function react(area: Area, at: string, label: string) { if (countable()) raw(area, 'react', `${at}: ${label}`); }
+
 /** 足あとを1つ送る。同じ段は10分に1回まで(連打や再読み込みで埋まらないように) */
 export function track(area: Area, step: string, note?: string): Promise<boolean> {
     try {
         if (!countable()) return Promise.resolve(false);
+        AREA_NOW = area; wire();
+        if (!sessionStorage.getItem('duel:env:v1')) { sessionStorage.setItem('duel:env:v1', '1'); raw(area, 'env', env()); }
         if (step !== 'feedback') {
             const last: Record<string, number> = JSON.parse(sessionStorage.getItem(LAST) || '{}');
             const key = `${area}:${step}`;
