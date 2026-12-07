@@ -124,7 +124,25 @@ export function buildMap(land: number) {
         boss: { x: gym.x, y: gym.y + 2 },
     };
     g[spots.elder.y][spots.elder.x] = ','; g[spots.rival.y][spots.rival.x] = '.'; g[spots.dan.y][spots.dan.x] = '.'; g[spots.boss.y][spots.boss.x] = '.';
-    return { g, start, gym, house, exit, cry, legend, town, spots };
+    // ことばの箱: 道から外れた所に3つ(上・中・下に1つずつ)。歩いて行ける所だけ
+    const taken = new Set([start, gym, house, exit, cry, legend, town, spots.elder, spots.rival, spots.dan, spots.boss].map(p => `${p.x},${p.y}`));
+    const pathCells = [...path].map(k => k.split(',').map(Number));
+    const boxes: P[] = [];
+    for (let band = 0; band < 3; band++) {
+        const y0 = 2 + Math.floor((H - 4) * band / 3), y1 = 2 + Math.floor((H - 4) * (band + 1) / 3);
+        for (const far of [4, 3, 2, 1]) {
+            const cand: P[] = [];
+            for (let y = y0; y < y1; y++) for (let x = 1; x < W - 1; x++) {
+                const t = g[y][x], k = `${x},${y}`;
+                if ((t !== ',' && t !== 'f') || path.has(k) || taken.has(k)) continue;
+                if (pathCells.some(([px, py]) => Math.abs(px - x) + Math.abs(py - y) < far)) continue;
+                if (!route(g, start, { x, y }).length) continue;
+                cand.push({ x, y });
+            }
+            if (cand.length) { const p = cand[Math.floor(r() * cand.length)]; boxes.push(p); taken.add(`${p.x},${p.y}`); break; }
+        }
+    }
+    return { g, start, gym, house, exit, cry, legend, town, spots, boxes };
 }
 
 const walkable = (t: Tile | undefined) => t !== undefined && t !== 'T' && t !== 'w' && t !== 'B';
@@ -149,7 +167,7 @@ function route(g: Tile[][], a: P, b: P, block?: Set<string>): P[] {
 
 const POS_KEY = 'duel:quest:pos:v1';
 
-export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEncounter, sfx, hint, paused, target, targetLabel }: {
+export default function WalkMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onEncounter, sfx, hint, paused, target, targetLabel }: {
     npcs?: Npc[];                                     // 地図に立つ人
     target?: Dest['at'] | 'grass';                    // いまの目的地。地図の上に光の柱、画面の外なら端に矢印、「目的地へ歩く」で自分で歩く
     targetLabel?: string;
@@ -160,6 +178,8 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEn
     onEncounter: (k?: string) => void;                // 草むらで飛び出したとき(k = 見えていた子。無ければ呼ぶ側が決める)
     wilds?: Wild[];                                   // 草むらに姿が見える子の候補
     onStep?: () => void;                              // 最初の1歩(足あと用)
+    boxes?: boolean[];                                // ことばの箱(3つ)。true = もう開けた
+    onBox?: (i: number) => void;
     sfx?: (n: string) => void;
     hint?: string;
 }) {
@@ -270,6 +290,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEn
         }, 1300);
         return () => window.clearInterval(t);
     }, [map]);
+    const boxRef = useRef(boxes); boxRef.current = boxes; const onBoxRef = useRef(onBox); onBoxRef.current = onBox;
     const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
     const tick = useCallback(() => {
         const n = walking.current.shift();
@@ -283,6 +304,8 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEn
         const t = map.g[n.y][n.x];
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfx?.('draw'); window.setTimeout(() => d.on(), 220); return; }
+        const bx = map.boxes.findIndex(b => b.x === n.x && b.y === n.y);
+        if (bx >= 0 && boxRef.current && !boxRef.current[bx]) { stop(); sfx?.('draw'); window.setTimeout(() => onBoxRef.current?.(bx), 200); return; }
         const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
         if (wd) { hit(wd); return; }
         if (t === 'g') {
@@ -364,6 +387,15 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEn
                     ); })}
                     {/* 手紙が来ている家 */}
                     {dests.house?.lit && <div style={{ position: 'absolute', left: map.house.x * TS + TS + 2, top: map.house.y * TS - 10, width: 18, height: 13, borderRadius: 2, background: '#FFFDF2', border: '2px solid #8A6A1C', zIndex: 70, pointerEvents: 'none', animation: 'wm-bob .8s ease-in-out infinite' }}><span style={{ position: 'absolute', left: 5, top: 2, width: 4, height: 4, borderRadius: '50%', background: '#B91C1C' }} /></div>}
+                    {/* ことばの箱 */}
+                    {boxes && map.boxes.map((b, i) => { const open = !!boxes[i]; return (
+                        <div key={`box${i}`} data-box={i} data-open={open ? 1 : 0} style={{ position: 'absolute', left: b.x * TS + 4, top: b.y * TS + 6, width: TS - 8, height: TS - 10, zIndex: 3 + b.y * 2, pointerEvents: 'none', opacity: open ? .55 : 1 }}>
+                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', borderRadius: 3, background: 'linear-gradient(180deg, #A8651F, #6E3F10)', border: '2px solid #3A2108', boxShadow: '0 3px 4px rgba(0,0,0,.45)' }} />
+                            <div style={{ position: 'absolute', left: -1, right: -1, top: open ? -7 : 0, height: '46%', borderRadius: '7px 7px 2px 2px', background: 'linear-gradient(180deg, #D08A34, #9A5A1A)', border: '2px solid #3A2108', transform: open ? 'rotate(-14deg)' : undefined, transformOrigin: '0 100%' }} />
+                            <div style={{ position: 'absolute', left: '50%', top: '34%', marginLeft: -4, width: 8, height: 9, borderRadius: 2, background: open ? '#8A6A1C' : '#F6C85F', border: '1px solid #3A2108' }} />
+                            {!open && <div style={{ position: 'absolute', left: '50%', top: -12, marginLeft: -4, width: 8, height: 8, background: '#FFF6C8', transform: 'rotate(45deg)', boxShadow: '0 0 8px #F6C85F', animation: 'wm-bob .8s ease-in-out infinite' }} />}
+                        </div>
+                    ); })}
                     {dests.cry && <Cry p={map.cry} d={dests.cry} />}
                     {dests.legend && <Shrine p={map.legend} d={dests.legend} />}
                     {/* 行き先の印 */}

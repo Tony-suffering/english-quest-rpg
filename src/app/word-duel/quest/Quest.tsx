@@ -24,7 +24,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number; box?: string[] }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -419,6 +419,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
+    /** ことばの箱を開けたところ */
+    const [box, setBox] = useState<{ w?: string; j?: string; l?: string; lj?: string; xp: number; n: number; evo: boolean } | null>(null);
     const [how, setHow] = useState(false);
     const [movie, setMovie] = useState(false);
     // 低い窓(ノートPCで窓を小さくしている人): 判定の1戦を1画面に収める。本人の窓 1024x532 で札と案内が切れていた(2026-12-07)
@@ -809,6 +811,24 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (curAu !== earSrc.current) hear(curAu);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [curAu, view]);
+    /** ことばの箱: その土地の帯の語を1つ見せて、相棒に経験。1つの土地に3つ、開けたら空 */
+    const openBox = (land: number, i: number) => {
+        if (!save || (save.box || []).includes(`${land}:${i}`)) return;
+        const pool = (wl || []).filter(x => x.b === land);
+        const w = pool.length ? pool[Math.floor(Math.random() * pool.length)] : undefined;
+        const nb = [...(save.box || []), `${land}:${i}`];
+        const { n, g } = grow({ ...save, box: nb }, 20);
+        persist(n); setGain(g); qc('q_box'); sx('win');
+        setBox({ w: w?.w, j: w?.j, l: w?.l, lj: w?.lj, xp: 20, n: nb.filter(k => k.startsWith(`${land}:`)).length, evo: !!g.evo });
+    };
+    /** 判定の結果を X に書く(書くのは本人。文を入れた投稿の画面を開くだけ) */
+    const shareX = () => {
+        if (!save) return;
+        qc('q_share');
+        const land = LANDS[BANDS.indexOf(save.start)] || LANDS[0];
+        const t = `WORD DUEL の判定の1戦、出発点は${save.start}点の帯「${land.name}」だった。相棒は${PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
+        window.open(`https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent('https://www.toniolab.com/word-duel/quest')}`, '_blank', 'noopener');
+    };
     const resetCatch = () => { setCst('aim'); setCtries(0); setCfly(null); setCdrag(null); };
     /** 鳴き声・手紙・覚醒のしめくくり: 経験と、封じた子 */
     const finishTrial = (x: Exam) => {
@@ -1211,7 +1231,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                             ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
-                            return <div className="q-map"><WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx}
+                            return <div className="q-map"><WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
@@ -1220,7 +1240,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
                             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
                                 <b style={{ fontSize: 13 }}>{land.name}にいる子</b>
-                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 封じた</span>
+                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 封じた ・ 箱 {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 4 }}>
                                 {[...pool, ...(leg ? [leg] : [])].map(k => {
@@ -1552,6 +1572,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* ── 出発点の土地 ── */}
+            {box && (
+                <div data-boxopen onClick={() => { const e = box.evo; setBox(null); if (e) setView('evolve'); }} style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'rgba(5,4,3,.72)' }}>
+                    <div style={{ width: '100%', maxWidth: 340, padding: '20px 18px 18px', borderRadius: 18, background: 'linear-gradient(180deg, #2A1F0E, #14100A)', border: `2px solid ${GOLD}`, boxShadow: '0 20px 60px rgba(0,0,0,.7)', textAlign: 'center', animation: 'q-in .35s both' }}>
+                        <div className="q-lbl">WORD BOX {box.n} / 3</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 2, margin: '4px 0 12px' }}>ことばの箱を開けた</div>
+                        {box.w ? <>
+                            <div style={{ fontFamily: 'Georgia, serif', fontWeight: 700, fontSize: 34, color: GOLD, lineHeight: 1.15 }}>{box.w}</div>
+                            <div style={{ fontSize: 17, fontWeight: 900, marginTop: 4 }}>{box.j}</div>
+                            {box.l && <p style={{ fontSize: 13.5, lineHeight: 1.6, color: '#FFF8E2', margin: '12px 0 2px', fontFamily: 'Georgia, serif' }}>{box.l}</p>}
+                            {box.lj && <p style={{ fontSize: 12, lineHeight: 1.6, color: '#C9BB94', margin: 0 }}>{box.lj}</p>}
+                        </> : <p style={{ fontSize: 13.5, color: '#E8D9A8' }}>古い札が1枚、入っていた。</p>}
+                        <div style={{ margin: '14px 0 12px', fontSize: 13, fontWeight: 900, color: '#86EFAC' }}>相棒の経験 +{box.xp}</div>
+                        <button className="q-cta">しまう</button>
+                    </div>
+                </div>
+            )}
             {view === 'result' && save && (() => {
                 const p = PARTNERS[save.el];
                 const si = BANDS.indexOf(save.start);
@@ -1605,6 +1641,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
                         <button className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 10 }}>{land.name}の野原へ出る</button>
                         <Ask at="判定のあと" />
+                        <button className="q-ghost" onClick={shareX} style={{ marginBottom: 10 }}>この結果を X に書く</button>
                         <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>
                         <button className="q-ghost" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>
                         <button className="q-ghost" onClick={again}>判定の1戦を、もう一度</button>

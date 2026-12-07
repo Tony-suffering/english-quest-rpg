@@ -31,7 +31,7 @@ const QUEST: Row[] = [['q_open', '旅を開いた'], ['q_pick', '相棒を選ん
 const QSIDE: Row[] = [['q_how', 'あそびかたを開いた'], ['q_words', 'ことば帳を開いた'], ['q_movie', '主題歌の映像'], ['q_share', '封じた子を見せた'], ['q_town', '町へ行った']];
 const MAIN: Row[] = [['open', '本編を開いた'], ['opening_done', '幕開けを見終えた'], ['tutor_done', '練習を終えた'], ['sort_done', '仕分けを終えた'], ['begin', '対戦を始めた'], ['match_start', '対戦が始まった'], ['day2', '別の日にも来た'], ['district_clear', '地区を1つ終えた']];
 const FUNNEL: Record<string, Row[]> = { play: PLAY, quest: QUEST, town: MAIN };
-const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ'], ['env', '環境'], ['hand', '手で3回押した'], ['leave', '離れた'], ['react', '押した感想'], ['q_lose_wild', '野生に負けた'], ['q_lose_gym', 'ジムに負けた'], ['q_lose_rival', 'ライバルに負けた'], ['q_fight_dan', '白紙団に挑んだ'], ['q_win_dan', '白紙団に勝った'], ['q_lose_dan', '白紙団に負けた']]);
+const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ'], ['env', '環境'], ['hand', '手で3回押した'], ['leave', '離れた'], ['react', '押した感想'], ['q_lose_wild', '野生に負けた'], ['q_lose_gym', 'ジムに負けた'], ['q_lose_rival', 'ライバルに負けた'], ['q_fight_dan', '白紙団に挑んだ'], ['q_win_dan', '白紙団に勝った'], ['q_lose_dan', '白紙団に負けた'], ['q_box', 'ことばの箱を開けた'], ['q_share', '結果を X に書くを押した']]);
 const lab = (s: string) => LABEL[s] || s;
 
 const jst = (t: number) => new Date(t + 9 * 3600 * 1000);
@@ -85,6 +85,10 @@ export default function Admin() {
         const m = new Map<string, string>();
         for (const r of [...(raw || [])].sort((a, b) => a.ts - b.ts)) { if (r.step === 'mine') m.set(r.v, '本人'); else if (r.step === 'notmine') m.delete(r.v); }
         for (const r of raw || []) if (/^claudecheck/.test(r.v)) m.set(r.v, '確認用');
+        // 印(環境・手で押した・離れた)を取り始める前の足あと(2026-12-07 23:30 より前)は、人とも本人とも確かめようがない。数には入れず、下の一覧に残す
+        const CUT = Date.UTC(2026, 11, 7, 14, 30); const last = new Map<string, number>();
+        for (const r of raw || []) last.set(r.v, Math.max(last.get(r.v) || 0, r.ts));
+        for (const [v, t] of last) if (t < CUT && !m.has(v)) m.set(v, '印の前');
         return m;
     }, [raw]);
     const guest = useMemo(() => (raw || []).filter(r => !own.has(r.v) && r.step !== 'mine' && r.step !== 'notmine'), [raw, own]);
@@ -234,7 +238,7 @@ export default function Admin() {
                         <div style={{ display: 'grid', gap: 10 }}>
                             {mineList.length > 0 && (
                                 <div data-mine-list style={{ border: `1px dashed ${LINE}`, borderRadius: 14, padding: '10px 14px', background: '#F8FAFC' }}>
-                                    <div style={{ fontSize: 12, fontWeight: 900, color: '#1D4ED8', marginBottom: 6 }}>数えない端末 ・ {mineList.length}(本人と確認用。上の数字には入っていない)</div>
+                                    <div style={{ fontSize: 12, fontWeight: 900, color: '#1D4ED8', marginBottom: 6 }}>数えない端末 ・ {mineList.length}(本人・確認用・印を取る前の足あと。上の数字には入っていない)</div>
                                     {mineList.map(m => (
                                         <div key={m.v} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#44403c', padding: '3px 0', flexWrap: 'wrap' }}>
                                             <span style={{ padding: '1px 8px', borderRadius: 99, fontSize: 11, fontWeight: 900, color: '#fff', background: m.who === '本人' ? '#1D4ED8' : '#78716c' }}>{m.who}</span>
