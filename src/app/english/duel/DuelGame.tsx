@@ -3249,9 +3249,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 zukan: [
                     { key: 'zukan', label: [JN ? 'カード図鑑' : '図鑑', 'Collection'], badge: String(allN), on: () => setView('zukan') },
                     JN ? { key: 'mondex', label: ['モンスター図鑑', 'Monsters'], badge: String(JN.party), on: () => { window.location.href = '/word-duel/quest?dex=1'; } } : { key: 'cards', label: ['カードの一覧', 'All cards'], on: () => setView('cards') },
-                    { key: 'fray', label: ['ほつれ直し', 'Mending'], badge: frayIds.length ? String(frayIds.length) : undefined, on: () => {
+                    { key: 'fray', label: [jw('ほつれ直し'), 'Mending'], badge: frayIds.length ? String(frayIds.length) : undefined, on: () => {
                         const due = frayIds.map(id => pool.find(c => c.id === id)).filter(Boolean) as CardSpec[];
-                        if (due.length) { frayHome.current = true; setFrayQ(due); } else openP('note', 'ほつれ直し', 'Mending', J('いま、ほつれている言葉はない。おぼえた言葉は、日がたつとここに出てくる。', 'Nothing to mend right now. Learned words come back here as days pass.'));
+                        if (due.length) { frayHome.current = true; setFrayQ(due); } else openP('note', jw('ほつれ直し'), 'Mending', J(jw('いま、ほつれている言葉はない。おぼえた言葉は、日がたつとここに出てくる。'), 'Nothing to mend right now. Learned words come back here as days pass.'));
                     } },
                 ],
                 daily: [

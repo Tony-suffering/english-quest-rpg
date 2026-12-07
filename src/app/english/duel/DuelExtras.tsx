@@ -157,7 +157,7 @@ export function Fray({ cards, choices, art, onResult, onGo, lang }: { cards: XCa
     return (
         <div data-act="fray" style={overlay}>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '22px 16px 40px', textAlign: 'center' }}>
-                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J('ほつれ直し', 'MENDING')}</div>
+                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 4, ...goldText }}>{J(jw('ほつれ直し'), 'MENDING')}</div>
                 <div style={{ fontSize: 13.5, color: '#D8CBA0', marginTop: 4 }}>{J(jw('前に糸にした言葉を、確かめる。すぐ当てた言葉は卒業して、もう出ない。'), 'A check on threads you sewed earlier. Answer fast and the word graduates for good.')}</div>
                 <div style={{ display: 'flex', gap: 5, justifyContent: 'center', margin: '14px 0 16px' }}>{cards.map((c, k) => <div key={c.id} style={{ width: 34, height: 5, borderRadius: 3, background: k < i ? GOLD : k === i ? '#FFF6C8' : 'rgba(255,255,255,0.2)' }} />)}</div>
                 {!done && cur && (

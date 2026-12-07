@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { renderMap, grassFeet, type Pal } from './MapArt';
 
 /**
  * 野原を歩く。本人(2026-12-07)「最初からいるんじゃなくて、精密な詳細なマップを歩いていると飛び出してくるんでしょ？そこがおもしろいんでしょ？目的地とかちゃんと作ってよ」。
@@ -14,9 +15,8 @@ type P = { x: number; y: number };
 export type Dest = { at: 'gym' | 'house' | 'exit' | 'cry' | 'legend' | 'town'; label: string; sub?: string; img?: string; lit?: boolean; locked?: boolean; on: () => void };
 
 const W = 18, H = 26;
-const TS = 46;   // 1マスの大きさ
+const TS = 32;   // 1マスの大きさ(16ドットの絵を2倍で出す)
 
-type Pal = { ground: string; dot: string; path: string; pathEdge: string; grass: string; grassDark: string; tip: string; tree: 'tree' | 'rock' | 'crag' | 'pine' | 'pillar'; leaf: string; leafDark: string; water: string; water2: string; flower: string };
 const PAL: Record<number, Pal> = {
     500: { ground: '#86B860', dot: '#9CC872', path: '#D9C08A', pathEdge: '#BFA36B', grass: '#3E8E3A', grassDark: '#2A6A2A', tip: '#7FD35A', tree: 'tree', leaf: '#2F7A34', leafDark: '#1D5223', water: '#4BA3C9', water2: '#7CC6E2', flower: '#F2D14B' },
     600: { ground: '#8FB0A2', dot: '#A4C2B4', path: '#B98E5E', pathEdge: '#8E6A42', grass: '#4E7F68', grassDark: '#355C4A', tip: '#9ED0B4', tree: 'rock', leaf: '#6E767E', leafDark: '#4A5158', water: '#2F6E96', water2: '#5C9CC4', flower: '#F4F1E8' },
@@ -25,95 +25,11 @@ const PAL: Record<number, Pal> = {
     900: { ground: '#CDBA88', dot: '#DCCB9E', path: '#E9DFC4', pathEdge: '#C7B48A', grass: '#86993F', grassDark: '#5F6E2A', tip: '#E8D27A', tree: 'pillar', leaf: '#C7A964', leafDark: '#8E7438', water: '#4B7EA2', water2: '#7FAED0', flower: '#F6C85F' },
 };
 
-const enc = (s: string) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
-function art(p: Pal) {
-    const groundDots = enc(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'><circle cx='9' cy='12' r='1.6' fill='${p.dot}'/><circle cx='31' cy='7' r='1.2' fill='${p.dot}'/><circle cx='24' cy='30' r='1.8' fill='${p.dot}'/><circle cx='40' cy='38' r='1.2' fill='${p.dot}'/><circle cx='6' cy='39' r='1' fill='${p.dot}'/></svg>`);
-    const tuft = (x: number, y: number, s: number) => `<g transform='translate(${x} ${y}) scale(${s})'><path d='M0 14 L3 0 L6 14 Z' fill='${p.grassDark}'/><path d='M5 14 L10 -2 L13 14 Z' fill='${p.grass}'/><path d='M11 14 L16 2 L18 14 Z' fill='${p.grassDark}'/><path d='M9 3 L10 -2 L11 3 Z' fill='${p.tip}'/><path d='M2.4 3 L3 0 L3.6 3 Z' fill='${p.tip}'/></g>`;
-    const grass = enc(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'>${tuft(0, 4, 1.1)}${tuft(23, 1, 1.15)}${tuft(9, 23, 1.25)}${tuft(28, 25, 1.1)}</svg>`);
-    const flower = enc(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'><g fill='${p.flower}'><circle cx='12' cy='14' r='2.6'/><circle cx='32' cy='30' r='2.6'/><circle cx='20' cy='36' r='2'/></g><g fill='#fff' opacity='.8'><circle cx='12' cy='14' r='1'/><circle cx='32' cy='30' r='1'/></g></svg>`);
-    const tree = p.tree === 'tree'
-        ? `<ellipse cx='23' cy='54' rx='17' ry='5' fill='rgba(0,0,0,.25)'/><rect x='19' y='38' width='8' height='16' rx='2' fill='#6B4A2A'/><circle cx='23' cy='24' r='19' fill='${p.leafDark}'/><circle cx='18' cy='20' r='13' fill='${p.leaf}'/><circle cx='29' cy='26' r='11' fill='${p.leaf}'/><circle cx='15' cy='15' r='4' fill='#fff' opacity='.18'/>`
-        : p.tree === 'pine'
-            ? `<ellipse cx='23' cy='55' rx='14' ry='4' fill='rgba(0,0,0,.2)'/><rect x='20' y='44' width='6' height='11' fill='#5A3E26'/><path d='M23 2 L38 26 L30 26 L42 46 L4 46 L16 26 L8 26 Z' fill='${p.leaf}'/><path d='M23 2 L38 26 L30 26 L42 46 L23 46 Z' fill='${p.leafDark}'/><path d='M23 2 L30 13 L16 13 Z M14 28 L32 28 L28 33 L18 33 Z M8 44 L38 44 L34 47 L12 47 Z' fill='#fff' opacity='.9'/>`
-            : p.tree === 'pillar'
-                ? `<ellipse cx='23' cy='55' rx='15' ry='4' fill='rgba(0,0,0,.25)'/><rect x='9' y='48' width='28' height='7' fill='${p.leafDark}'/><rect x='13' y='10' width='20' height='39' fill='${p.leaf}'/><rect x='13' y='10' width='5' height='39' fill='#fff' opacity='.25'/><rect x='27' y='10' width='6' height='39' fill='rgba(0,0,0,.18)'/><rect x='9' y='4' width='28' height='7' fill='${p.leafDark}'/><rect x='9' y='4' width='28' height='2' fill='#F6E7B0'/>`
-                : p.tree === 'crag'
-                    ? `<ellipse cx='23' cy='54' rx='19' ry='5' fill='rgba(0,0,0,.25)'/><path d='M4 52 L9 22 L19 10 L31 14 L41 30 L43 52 Z' fill='${p.leaf}'/><path d='M23 12 L31 14 L41 30 L43 52 L26 52 Z' fill='${p.leafDark}'/><path d='M10 24 L19 12 L22 20 Z' fill='#fff' opacity='.2'/>`
-                    : `<ellipse cx='23' cy='54' rx='18' ry='5' fill='rgba(0,0,0,.25)'/><path d='M5 52 C3 34 12 20 24 20 C37 20 44 34 42 52 Z' fill='${p.leaf}'/><path d='M24 20 C37 20 44 34 42 52 L26 52 Z' fill='${p.leafDark}'/><path d='M12 32 C14 26 19 24 23 24' stroke='#fff' stroke-opacity='.25' stroke-width='3' fill='none'/>`;
-    const treeImg = enc(`<svg xmlns='http://www.w3.org/2000/svg' width='46' height='58'>${tree}</svg>`);
-    return { groundDots, grass, flower, treeImg };
-}
-
-const rgba = (hex: string, a: number) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
-/** 地面を1枚の絵に描く: 土の色むら・道(ふち付きで角が丸い)・水辺・草むらの下地・土地ごとの模様 */
-function paint(cv: HTMLCanvasElement, g: Tile[][], pal: Pal, land: number) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = W * TS * dpr; cv.height = H * TS * dpr;
-    const c = cv.getContext('2d'); if (!c) return;
-    c.scale(dpr, dpr);
-    const r = mulberry(land * 31 + 5);
-    const is = (x: number, y: number, f: (t: Tile) => boolean) => g[y]?.[x] !== undefined && f(g[y][x]);
-    const m = (v: number) => v * TS + TS / 2;
-    const region = (f: (t: Tile) => boolean, w: number, style: string) => {
-        // 1回の線で全部描く(重ねて描くと、半透明の所に丸い跡が残る)
-        c.strokeStyle = style; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
-        c.beginPath();
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-            if (!is(x, y, f)) continue;
-            c.moveTo(m(x), m(y)); c.lineTo(m(x) + .01, m(y));
-            if (is(x + 1, y, f)) { c.moveTo(m(x), m(y)); c.lineTo(m(x + 1), m(y)); }
-            if (is(x, y + 1, f)) { c.moveTo(m(x), m(y)); c.lineTo(m(x), m(y + 1)); }
-        }
-        c.stroke();
-    };
-    const each = (f: (t: Tile) => boolean, fn: (x: number, y: number) => void) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (is(x, y, f)) fn(x * TS, y * TS); };
-    // 土
-    c.fillStyle = pal.ground; c.fillRect(0, 0, W * TS, H * TS);
-    for (let i = 0; i < 60; i++) {
-        const x = r() * W * TS, y = r() * H * TS, rad = 36 + r() * 90, light = r() < .55;
-        const gr = c.createRadialGradient(x, y, 0, x, y, rad);
-        gr.addColorStop(0, light ? rgba(pal.dot, .5) : 'rgba(0,0,0,.09)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    for (let i = 0; i < 1500; i++) {
-        const x = r() * W * TS, y = r() * H * TS;
-        c.fillStyle = r() < .5 ? rgba(pal.dot, .75) : 'rgba(0,0,0,.08)';
-        c.beginPath(); c.ellipse(x, y, .8 + r() * 1.8, .6 + r() * 1.2, 0, 0, Math.PI * 2); c.fill();
-    }
-    // 土地ごとの地面の模様
-    c.lineCap = 'round';
-    for (let i = 0; i < 700; i++) {
-        const x = r() * W * TS, y = r() * H * TS;
-        if (land === 500 || land === 900) { c.strokeStyle = rgba(pal.grassDark, .32); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x - 1.5, y - 5); c.moveTo(x, y); c.lineTo(x + .5, y - 6.5); c.moveTo(x + 3, y); c.lineTo(x + 2, y - 4.5); c.stroke(); }
-        else if (land === 700) { c.strokeStyle = 'rgba(120,84,30,.22)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 9, y - 3.5, x + 18, y); c.stroke(); }
-        else if (land === 800) { c.fillStyle = 'rgba(120,160,200,.22)'; c.beginPath(); c.ellipse(x, y, 5 + r() * 9, 1.6 + r() * 2, 0, 0, Math.PI * 2); c.fill(); if (i % 4 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 8, y - 6, 1.6, 1.6); } }
-        else { c.strokeStyle = 'rgba(40,60,56,.2)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, 5 + r() * 4, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-    }
-    // 木の下は暗い土
-    region(t => t === 'T', TS + 14, 'rgba(0,0,0,.07)');
-    // 草むらの下地
-    region(t => t === 'g', TS + 8, rgba(pal.grassDark, .28));
-    region(t => t === 'g', TS + 1, rgba(pal.grass, .5));
-    // 水辺: 岸 → 水 → 光
-    const isW = (t: Tile) => t === 'w';
-    region(isW, TS + 14, land === 800 ? 'rgba(150,180,205,.55)' : 'rgba(92,70,40,.35)');
-    region(isW, TS + 7, land === 800 ? '#DCEBF5' : rgba(pal.path, .9));
-    region(isW, TS + 1, pal.water);
-    each(isW, (x, y) => {
-        if (land === 800) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.1; c.beginPath(); const ax = x + r() * TS, ay = y + r() * TS; c.moveTo(ax, ay); c.lineTo(ax + 10 - r() * 20, ay + 8); c.lineTo(ax + 16 - r() * 30, ay + 15); c.stroke(); }
-        else for (let k = 0; k < 2; k++) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.6; const ax = x + 6 + r() * (TS - 22), ay = y + 8 + r() * (TS - 14); c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo(ax + 5, ay - 3, ax + 10, ay); c.stroke(); }
-    });
-    // 道: ふち → 道 → 明るい芯 → 小石や板の目
-    const isP = (t: Tile) => t === '.';
-    region(isP, TS + 7, 'rgba(0,0,0,.16)');
-    region(isP, TS + 3, pal.pathEdge);
-    region(isP, TS - 3, pal.path);
-    region(isP, TS - 22, 'rgba(255,255,255,.13)');
-    each(isP, (x, y) => {
-        if (land === 600) { c.strokeStyle = rgba(pal.pathEdge, .75); c.lineWidth = 1.3; for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(x + 5, y + k * 11.5); c.lineTo(x + TS - 5, y + k * 11.5); c.stroke(); } c.fillStyle = 'rgba(40,24,10,.5)'; c.fillRect(x + 8, y + 5, 2, 2); c.fillRect(x + TS - 10, y + 28, 2, 2); }
-        else if (land === 900) { c.strokeStyle = rgba(pal.pathEdge, .7); c.lineWidth = 1.2; c.strokeRect(x + 5, y + 5, TS / 2 - 6, TS / 2 - 6); c.strokeRect(x + TS / 2 + 1, y + TS / 2 + 1, TS / 2 - 6, TS / 2 - 6); }
-        else for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? rgba(pal.pathEdge, .6) : 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(x + 6 + r() * (TS - 12), y + 6 + r() * (TS - 12), 1.2 + r() * 2.2, 1 + r() * 1.4, r() * 3, 0, Math.PI * 2); c.fill(); }
-    });
+/** 絵を data URL に(相棒の足もとにかぶせる草) */
+function toUrl(img: ImageData): string {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    c.getContext('2d')?.putImageData(img, 0, 0);
+    return c.toDataURL();
 }
 
 function mulberry(a: number) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -144,6 +60,7 @@ export function buildMap(land: number) {
         return out;
     };
     const main = carve(start, { x: gym.x, y: gym.y + 1 }, .3);
+    main.forEach(p => { if (p.x + 1 < W - 1 && p.y > gym.y + 1) { g[p.y][p.x + 1] = '.'; path.add(`${p.x + 1},${p.y}`); } });   // 本道は2マス幅
     const mid = (f: number) => main[Math.floor(main.length * f)];
     carve(mid(.35), { x: house.x, y: house.y + 1 }, .15);
     carve(mid(.7), { x: exit.x + (exit.x === 1 ? 1 : -1), y: exit.y }, .2);
@@ -232,7 +149,8 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
 }) {
     const map = useMemo(() => buildMap(land), [land]);
     const pal = PAL[land] || PAL[500];
-    const A = useMemo(() => art(pal), [pal]);
+    const [feet, setFeet] = useState('');
+    useEffect(() => { setFeet(toUrl(grassFeet(pal))); }, [pal]);
     const [pos, setPos] = useState<P>(() => {
         try { const s = JSON.parse(localStorage.getItem(POS_KEY) || '{}')[land]; if (s && walkable(map.g[s.y]?.[s.x])) return s; } catch { /* 読めなければ入口から */ }
         return map.start;
@@ -253,7 +171,12 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
     const [VH] = useState(() => Math.round(Math.min(540, Math.max(380, (typeof window === 'undefined' ? 760 : window.innerHeight) * .56))));
     const cv = useRef<HTMLCanvasElement>(null);
     const hold = useRef<number | null>(null);
-    useEffect(() => { if (cv.current) paint(cv.current, map.g, pal, land); }, [map, pal, land]);
+    const cvTop = useRef<HTMLCanvasElement>(null);
+    useEffect(() => {
+        if (!cv.current || !cvTop.current) return;
+        const art = renderMap(map.g, W, H, pal, land, map);
+        for (const [el, img] of [[cv.current, art.base], [cvTop.current, art.top]] as const) { el.width = art.w; el.height = art.h; el.getContext('2d')?.putImageData(img, 0, 0); }
+    }, [map, pal, land]);
     useEffect(() => () => { if (hold.current) window.clearInterval(hold.current); }, []);
 
     useEffect(() => {
@@ -349,19 +272,13 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
                         const near = signs.map(s2 => s2.p).find(q => Math.abs(q.x - t.x) <= 2 && t.y <= q.y && t.y >= q.y - 3);
                         if (near) go(near);
                     }}>
-                    <canvas ref={cv} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, pointerEvents: 'none' }} />
+                    <canvas ref={cv} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, pointerEvents: 'none', imageRendering: 'pixelated' }} />
                     {/* 水のきらめき */}
-                    {map.g.map((row, y) => row.map((t, x) => t === 'w' && (x * 5 + y * 3) % 3 === 0 ? <span key={`s${x},${y}`} style={{ position: 'absolute', left: x * TS + 10 + (x * 13) % 18, top: y * TS + 12 + (y * 7) % 16, width: 12, height: 2.5, borderRadius: 2, background: '#fff', opacity: 0, animation: `wm-glint ${2.4 + (x % 3) * .7}s ease-in-out ${(x + y) % 5 * .5}s infinite`, pointerEvents: 'none' }} /> : null))}
-                    {/* 花・草むら */}
-                    {map.g.map((row, y) => row.map((t, x) => t === 'f' ? <div key={`f${x},${y}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS, height: TS, background: A.flower, pointerEvents: 'none' }} />
-                        : t === 'g' ? <div key={`g${x},${y}${rustle === `${x},${y}` ? stepN : ''}`} style={{ position: 'absolute', left: x * TS, top: y * TS - 6, width: TS, height: TS + 6, background: A.grass, backgroundSize: `${TS}px ${TS}px`, backgroundRepeat: 'no-repeat', backgroundPosition: '0 6px', scale: (x * 3 + y) % 2 ? '-1 1' : undefined, zIndex: 2 + y * 2 + 1, pointerEvents: 'none', transformOrigin: '50% 100%', animation: rustle === `${x},${y}` ? 'wm-rustle .45s ease-out' : (x * 7 + y * 3) % 5 === 0 ? `wm-sway ${3 + (x % 3)}s ease-in-out ${(y % 4) * .3}s infinite alternate` : undefined }} /> : null))}
-                    {/* 木・岩・柱 */}
-                    {map.g.map((row, y) => row.map((t, x) => t === 'T' ? <div key={`t${x},${y}`} style={{ position: 'absolute', left: x * TS + ((x * 73 + y * 131) % 3 - 1) * 3, top: y * TS - 16, width: TS, height: TS + 12, background: A.treeImg, backgroundSize: '100% 100%', zIndex: 2 + y * 2, pointerEvents: 'none', transformOrigin: '50% 100%', scale: String(.94 + ((x * 31 + y * 17) % 5) * .07) }} /> : null))}
-                    {/* 建物と目的地 */}
-                    <Gym p={map.gym} land={land} d={dests.gym} />
-                    <House p={map.house} d={dests.house} />
-                    <Exit p={map.exit} d={dests.exit} left={map.exit.x === 1} />
-                    {dests.town && <TownGate p={map.town} />}
+                    {map.g.map((row, y) => row.map((t, x) => t === 'w' && (x * 5 + y * 3) % 3 === 0 ? <span key={`s${x},${y}`} style={{ position: 'absolute', left: x * TS + 6 + (x * 13) % 14, top: y * TS + 8 + (y * 7) % 14, width: 8, height: 2, background: '#fff', opacity: 0, animation: `wm-glint ${2.4 + (x % 3) * .7}s ease-in-out ${(x + y) % 5 * .5}s infinite`, pointerEvents: 'none' }} /> : null))}
+                    {/* 踏んだ草むらが揺れる */}
+                    {rustle && feet && (() => { const [rx2, ry2] = rustle.split(',').map(Number); return <div key={`r${rustle}${stepN}`} style={{ position: 'absolute', left: rx2 * TS, top: ry2 * TS + TS - 22, width: TS, height: 16, backgroundImage: `url(${feet})`, backgroundSize: '100% 100%', imageRendering: 'pixelated', zIndex: 4 + ry2 * 2, pointerEvents: 'none', transformOrigin: '50% 100%', animation: 'wm-rustle .45s ease-out' }} />; })()}
+                    {/* 手紙が来ている家 */}
+                    {dests.house?.lit && <div style={{ position: 'absolute', left: map.house.x * TS + TS + 2, top: map.house.y * TS - 10, width: 18, height: 13, borderRadius: 2, background: '#FFFDF2', border: '2px solid #8A6A1C', zIndex: 70, pointerEvents: 'none', animation: 'wm-bob .8s ease-in-out infinite' }}><span style={{ position: 'absolute', left: 5, top: 2, width: 4, height: 4, borderRadius: '50%', background: '#B91C1C' }} /></div>}
                     {dests.cry && <Cry p={map.cry} d={dests.cry} />}
                     {dests.legend && <Shrine p={map.legend} d={dests.legend} />}
                     {/* 行き先の印 */}
@@ -377,12 +294,14 @@ export default function WalkMap({ land, walker, dests, onEncounter, sfx, hint, p
                         <div style={{ position: 'absolute', left: 12, right: 12, bottom: 2, height: 12, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.45), transparent 70%)' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={walker} alt="" width={TS + 16} height={TS + 16} style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-face})`, animation: stepN % 2 ? 'wm-stepA .165s ease-out' : 'wm-stepB .165s ease-out', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.5))' }} />
-                        {map.g[pos.y]?.[pos.x] === 'g' && <div style={{ position: 'absolute', left: 8, bottom: -8, width: TS, height: 24, background: A.grass, backgroundSize: `${TS}px ${TS}px`, backgroundRepeat: 'no-repeat', backgroundPosition: '0 100%' }} />}
+                        {map.g[pos.y]?.[pos.x] === 'g' && feet && <div style={{ position: 'absolute', left: 8, bottom: 6, width: TS, height: 16, backgroundImage: `url(${feet})`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }} />}
                         {bang && <div style={{ position: 'absolute', left: '50%', top: -26, marginLeft: -13, width: 26, height: 30, borderRadius: '50% 50% 50% 4px', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 20, lineHeight: '30px', textAlign: 'center', boxShadow: '0 3px 8px rgba(0,0,0,.5)', animation: 'wm-bang .3s cubic-bezier(.2,1.6,.4,1) both' }}>!</div>}
                     </div>
+                    {/* 木のてっぺん・屋根・門(相棒より上) */}
+                    <canvas ref={cvTop} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, pointerEvents: 'none', imageRendering: 'pixelated', zIndex: 60 }} />
                     {/* 目的地の札(いちばん上に) */}
                     {signs.map(s => (
-                        <div key={s.at} data-dest={s.at} style={{ position: 'absolute', left: s.p.x * TS + TS / 2, top: s.p.y * TS + (s.at === 'gym' ? -2.6 * TS : s.at === 'house' ? -1.9 * TS : s.at === 'exit' ? -48 : s.at === 'town' ? -1.75 * TS : -30), transform: 'translateX(-50%)', zIndex: 90, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '2px 9px', borderRadius: 99, background: s.d!.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(11,9,7,.86)', color: s.d!.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1px solid ${s.d!.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}`, fontSize: 11.5, fontWeight: 900, boxShadow: '0 3px 8px rgba(0,0,0,.45)', animation: s.d!.lit ? 'wm-goal 1.2s ease-in-out infinite' : undefined }}>
+                        <div key={s.at} data-dest={s.at} style={{ position: 'absolute', left: s.p.x * TS + TS / 2, top: s.p.y * TS + (s.at === 'gym' ? -3.5 * TS : s.at === 'house' ? -2.5 * TS : s.at === 'exit' ? -46 : s.at === 'town' ? -54 : -30), transform: 'translateX(-50%)', zIndex: 90, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '2px 9px', borderRadius: 99, background: s.d!.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'rgba(11,9,7,.86)', color: s.d!.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1px solid ${s.d!.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}`, fontSize: 11.5, fontWeight: 900, boxShadow: '0 3px 8px rgba(0,0,0,.45)', animation: s.d!.lit ? 'wm-goal 1.2s ease-in-out infinite' : undefined }}>
                             {s.d!.label}{s.d!.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d!.sub}</span>}
                         </div>
                     ))}
@@ -445,68 +364,6 @@ function MiniMap({ map, pos, pal, tp }: { map: ReturnType<typeof buildMap>; pos:
 
 const abs = (p: P, w: number, h: number, dy = 0): React.CSSProperties => ({ position: 'absolute', left: p.x * TS + TS / 2 - w / 2, top: p.y * TS + TS - h + dy, width: w, height: h, zIndex: 2 + p.y * 2, pointerEvents: 'none' });
 
-function Gym({ p, land, d }: { p: P; land: number; d?: Dest }) {
-    const badge: Record<number, string> = { 500: '森', 600: '港', 700: '塔', 800: '峠', 900: '城' };
-    const roof = land === 800 ? '#5B7FA0' : land === 600 ? '#2F6E96' : land === 700 ? '#B4532A' : land === 900 ? '#B8941E' : '#C2410C';
-    return (
-        <svg style={abs(p, TS * 5, TS * 3)} viewBox="0 0 230 138" aria-hidden>
-            <ellipse cx="115" cy="134" rx="108" ry="6" fill="rgba(0,0,0,.25)" />
-            <rect x="12" y="54" width="206" height="80" fill="#F3EAD3" stroke="#8A6A1C" strokeWidth="2" />
-            <rect x="12" y="54" width="206" height="10" fill="rgba(0,0,0,.08)" />
-            <path d="M2 58 L115 6 L228 58 Z" fill={roof} stroke="#3A2A10" strokeWidth="2" />
-            <path d="M115 6 L228 58 L115 58 Z" fill="rgba(0,0,0,.15)" />
-            {land === 800 && <path d="M8 56 L115 8 L222 56 L200 50 L115 14 L30 50 Z" fill="#fff" opacity=".9" />}
-            <circle cx="115" cy="36" r="14" fill="#F6C85F" stroke="#3A2A10" strokeWidth="2" />
-            <text x="115" y="42" textAnchor="middle" fontSize="16" fontWeight="900" fill="#2A1F08" fontFamily="serif">{badge[land] || '森'}</text>
-            {[30, 64, 152, 186].map(x => <rect key={x} x={x} y="72" width="18" height="22" fill="#7CB8D8" stroke="#8A6A1C" strokeWidth="1.5" />)}
-            <rect x="96" y="84" width="38" height="50" rx="3" fill={d?.locked ? '#3A2A10' : '#6B4A2A'} stroke="#3A2A10" strokeWidth="2" />
-            <rect x="96" y="84" width="38" height="50" rx="3" fill="url(#gl)" opacity={d?.locked ? 0 : .6} />
-            <defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F6C85F" /><stop offset="1" stopColor="transparent" /></linearGradient></defs>
-            <text x="115" y="72" textAnchor="middle" fontSize="11" fontWeight="900" fill="#8A6A1C" letterSpacing="3">GYM</text>
-        </svg>
-    );
-}
-function House({ p, d }: { p: P; d?: Dest }) {
-    return (
-        <svg style={abs(p, TS * 3, TS * 2.2)} viewBox="0 0 138 101" aria-hidden>
-            <ellipse cx="69" cy="98" rx="64" ry="4" fill="rgba(0,0,0,.22)" />
-            <rect x="12" y="44" width="114" height="54" fill="#F7EED6" stroke="#8A6A1C" strokeWidth="2" />
-            <path d="M4 48 L69 8 L134 48 Z" fill="#9A3412" stroke="#3A2A10" strokeWidth="2" />
-            <rect x="24" y="58" width="20" height="18" fill="#9BD0EA" stroke="#8A6A1C" strokeWidth="1.5" />
-            <rect x="56" y="62" width="26" height="36" fill="#6B4A2A" stroke="#3A2A10" strokeWidth="1.5" />
-            <rect x="98" y="60" width="16" height="22" rx="2" fill="#7F1D1D" />
-            {d?.lit && <g><rect x="94" y="48" width="24" height="16" fill="#FFFDF2" stroke="#8A6A1C" /><path d="M94 48 L106 58 L118 48" fill="none" stroke="#8A6A1C" /><circle cx="106" cy="58" r="3" fill="#B91C1C" /></g>}
-        </svg>
-    );
-}
-/** 町の門: 石の柱2本と、瓦の屋根、金の看板。くぐると町 */
-function TownGate({ p }: { p: P }) {
-    return (
-        <svg style={{ ...abs(p, TS * 2.4, TS * 1.9), zIndex: 3 + p.y * 2 }} viewBox="0 0 110 87" aria-hidden>
-            <ellipse cx="55" cy="84" rx="50" ry="4" fill="rgba(0,0,0,.25)" />
-            <rect x="10" y="30" width="16" height="54" rx="2" fill="#D9CDB0" stroke="#3A2A10" strokeWidth="2" />
-            <rect x="84" y="30" width="16" height="54" rx="2" fill="#D9CDB0" stroke="#3A2A10" strokeWidth="2" />
-            <rect x="10" y="44" width="16" height="4" fill="rgba(0,0,0,.14)" /><rect x="84" y="44" width="16" height="4" fill="rgba(0,0,0,.14)" />
-            <rect x="10" y="62" width="16" height="4" fill="rgba(0,0,0,.14)" /><rect x="84" y="62" width="16" height="4" fill="rgba(0,0,0,.14)" />
-            <rect x="26" y="40" width="58" height="44" fill="rgba(42,31,8,.5)" />
-            <rect x="26" y="40" width="58" height="44" fill="url(#tg)" />
-            <path d="M0 30 Q55 -2 110 30 L100 34 Q55 12 10 34 Z" fill="#1F5F4A" stroke="#3A2A10" strokeWidth="2" />
-            <path d="M55 12 Q82 16 100 34 L110 30 Q84 8 55 4 Z" fill="rgba(0,0,0,.18)" />
-            <rect x="30" y="24" width="50" height="15" rx="3" fill="#F6C85F" stroke="#3A2A10" strokeWidth="2" />
-            <text x="55" y="35.5" textAnchor="middle" fontSize="11" fontWeight="900" fill="#2A1F08" fontFamily="serif" letterSpacing="2">TOWN</text>
-            <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFF6C8" stopOpacity=".75" /><stop offset="1" stopColor="#F6C85F" stopOpacity=".1" /></linearGradient></defs>
-        </svg>
-    );
-}
-function Exit({ p, d, left }: { p: P; d?: Dest; left: boolean }) {
-    return (
-        <svg style={abs(p, TS, TS * 1.4)} viewBox="0 0 46 64" aria-hidden>
-            <rect x="21" y="20" width="4" height="44" fill="#6B4A2A" />
-            <path d={left ? 'M4 10 L12 2 L42 2 L42 18 L12 18 Z' : 'M4 2 L34 2 L42 10 L34 18 L4 18 Z'} fill={d?.locked ? '#57534E' : '#B8941E'} stroke="#3A2A10" strokeWidth="1.5" />
-            <path d={left ? 'M26 6 L18 10 L26 14' : 'M20 6 L28 10 L20 14'} stroke="#FFF6C8" strokeWidth="2.4" fill="none" />
-        </svg>
-    );
-}
 function Cry({ p, d }: { p: P; d: Dest }) {
     return (
         <div style={{ ...abs(p, TS, TS), zIndex: 3 + p.y * 2 }}>
