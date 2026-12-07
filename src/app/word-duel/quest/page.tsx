@@ -32,7 +32,8 @@ const title = 'WORD DUEL | TOEIC L&R の単語RPG';
 const description = '相棒と、TOEIC頻出990語の旅に出る。最初の1戦で、あなたの点数帯が決まる。登録なし・無料。';
 export const metadata: Metadata = {
     title, description, robots: { index: false, follow: false },
-    openGraph: { title, description, url: `${SITE}/word-duel/quest`, images: [{ url: `${SITE}/duel/lp/og.jpg`, width: 1200, height: 630 }] },
+    openGraph: { title, description, url: `${SITE}/word-duel/quest`, images: [{ url: `${SITE}/duel/lp/og-quest.jpg`, width: 1200, height: 630 }] },
+    twitter: { card: 'summary_large_image', title, description, images: [`${SITE}/duel/lp/og-quest.jpg`] },
 };
 
 export default function QuestPage() {

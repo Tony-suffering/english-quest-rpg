@@ -421,6 +421,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [fled, setFled] = useState<string | null>(null);
     const [how, setHow] = useState(false);
     const [movie, setMovie] = useState(false);
+    // 低い窓(ノートPCで窓を小さくしている人): 判定の1戦を1画面に収める。本人の窓 1024x532 で札と案内が切れていた(2026-12-07)
+    const [short, setShort] = useState(false);
+    useEffect(() => { const f = () => setShort(window.innerHeight < 720); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     // つかまえる: 白い札を指で投げて、野生を札に封じる
     const [cst, setCst] = useState<'aim' | 'fly' | 'seal' | 'done'>('aim');
     const [cdrag, setCdrag] = useState<{ x: number; y: number } | null>(null);
@@ -967,7 +970,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <button onClick={toggleMute} className="q-ghost" style={{ width: 'auto', padding: '5px 10px', fontSize: 11 }}>{mute ? '音 OFF' : '音 ON'}</button>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4, position: 'relative' }}>
-                        <img key={`w${wildHit}`} src={WILD.img} alt="" width={120} height={120} style={{ width: 120, height: 120, objectFit: 'contain', filter: wildHit && phase === 'hit' ? 'drop-shadow(0 0 16px #fff) brightness(1.8)' : 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : phase === 'hit' ? 'q-shake .45s .22s' : 'q-float 2.6s ease-in-out infinite' }} />
+                        <img key={`w${wildHit}`} src={WILD.img} alt="" width={120} height={120} style={{ width: short ? 60 : 120, height: short ? 60 : 120, objectFit: 'contain', filter: wildHit && phase === 'hit' ? 'drop-shadow(0 0 16px #fff) brightness(1.8)' : 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : phase === 'hit' ? 'q-shake .45s .22s' : 'q-float 2.6s ease-in-out infinite' }} />
                         {phase === 'hit' && <div key={`d${wildHit}`} style={{ position: 'absolute', right: 34, top: 10, fontFamily: serif, fontWeight: 900, fontSize: 34, color: '#FFF6C8', textShadow: `0 0 14px ${GOLD}, 0 2px 0 #000`, animation: 'q-pop 1.1s .2s both', pointerEvents: 'none' }}>-1</div>}
                     </div>
 
@@ -981,7 +984,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
 
                     {/* 札 */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 340, position: 'relative' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: short ? 196 : 340, position: 'relative' }}>
                         {/* 意味の玉。札をここへ投げる(押してもいい) */}
                         {card && ['ask', 'hit'].includes(phase) && order.length > 0 && (
                             <div style={{ position: 'absolute', left: 0, right: 0, top: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, zIndex: 3 }}>
@@ -990,19 +993,19 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     return (
                                         <button key={c} ref={el2 => { orbRefs.current[i] = el2; }} onClick={() => throwAt(i)} data-orb={i}
                                             className={`q-orb${aim === i ? ' on' : ''}${right ? ' right' : ''}${wrong ? ' wrong' : ''}`}
-                                            style={{ marginTop: i === 1 ? 0 : 26, fontSize: c.length > 7 ? 11.5 : c.length > 5 ? 12.5 : undefined, borderRadius: c.length > 7 ? 24 : undefined, animation: `q-orbin .45s ${i * .07}s both, q-float ${2.2 + i * .35}s ${.5 + i * .2}s ease-in-out infinite`, opacity: pick && !right && !wrong ? .25 : undefined }}>{c}</button>
+                                            style={{ marginTop: i === 1 ? 0 : short ? 12 : 26, fontSize: c.length > 7 ? 11.5 : c.length > 5 ? 12.5 : undefined, borderRadius: c.length > 7 ? 24 : undefined, animation: `q-orbin .45s ${i * .07}s both, q-float ${2.2 + i * .35}s ${.5 + i * .2}s ease-in-out infinite`, opacity: pick && !right && !wrong ? .25 : undefined }}>{c}</button>
                                     );
                                 })}
                             </div>
                         )}
                         {card && ['appear', 'ask', 'quiz', 'hit', 'miss'].includes(phase) && (
-                            <div key={card.id} data-answer={process.env.NODE_ENV !== 'production' ? card.ja : undefined} style={{ position: 'relative', marginTop: phase === 'miss' ? 0 : 96, zIndex: 4, animation: phase === 'hit' ? undefined : 'q-drop .55s cubic-bezier(.2,1.2,.4,1) both' }}>
+                            <div key={card.id} data-answer={process.env.NODE_ENV !== 'production' ? card.ja : undefined} style={{ position: 'relative', marginTop: phase === 'miss' ? 0 : short ? 60 : 96, zIndex: 4, animation: phase === 'hit' ? undefined : 'q-drop .55s cubic-bezier(.2,1.2,.4,1) both' }}>
                                 <div ref={cardRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
                                     style={{ cursor: phase === 'ask' ? 'grab' : 'default', touchAction: 'none', userSelect: 'none',
                                         transform: fly ? `translate(${fly.x}px, ${fly.y}px) scale(${fly.down ? .8 : .32}) rotate(${fly.down ? 0 : 540}deg)` : drag ? `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 14}deg) scale(${1 + Math.min(.08, Math.max(0, -drag.y) / 900)})` : 'none',
                                         transition: drag && !fly ? 'none' : fly ? 'transform .26s cubic-bezier(.3,.6,.4,1), opacity .2s .2s' : 'transform .3s cubic-bezier(.2,1.4,.4,1)',
                                         opacity: phase === 'hit' || (fly?.down) ? 0 : 1, filter: aim >= 0 ? `drop-shadow(0 0 18px ${GOLD})` : undefined }}>
-                                    <DuelCard spec={{ ...card.spec, ability: 'NONE', spell: undefined, ja: phase === 'miss' || phase === 'hit' ? card.spec.ja : '' }} w={phase === 'miss' ? 150 : 168} noCost />
+                                    <DuelCard spec={{ ...card.spec, ability: 'NONE', spell: undefined, ja: phase === 'miss' || phase === 'hit' ? card.spec.ja : '' }} w={short ? (phase === 'miss' ? 92 : 98) : phase === 'miss' ? 150 : 168} noCost />
                                 </div>
                                 {phase === 'hit' && <>
                                     <div style={{ position: 'absolute', left: '50%', top: '50%', width: 260, height: 5, background: 'linear-gradient(90deg, transparent, #FFF6C8, #fff, #FFF6C8, transparent)', boxShadow: `0 0 18px ${GOLD}`, animation: 'q-slash .5s forwards' }} />

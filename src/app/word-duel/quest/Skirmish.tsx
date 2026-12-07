@@ -24,6 +24,9 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
     say: (id: string) => void;
     sfx: (n: string) => void;
 }) {
+    // はじめの2回は、ゆっくり(20秒)。何をする画面か分かる前に時間切れで逃げられないように(2026-12-07 広告の初日)
+    const [slow] = useState(() => { try { const K = 'duel:quest:skn:v1', n = Number(localStorage.getItem(K) || 0); localStorage.setItem(K, String(n + 1)); return n < 2; } catch { return false; } });
+    const limit = slow ? 20000 : LIMIT;
     const [i, setI] = useState(0);
     const [pick, setPick] = useState<string | null | undefined>(undefined);   // undefined = まだ / null = 時間切れ
     const [right, setRight] = useState<string[]>([]);
@@ -57,7 +60,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
     useEffect(() => {
         if (!q || end) return;
         const v = window.setTimeout(() => say(q.id), 250);
-        timer.current = window.setTimeout(() => answer(null), LIMIT + 250);
+        timer.current = window.setTimeout(() => answer(null), limit + 250);
         return () => { window.clearTimeout(v); if (timer.current) window.clearTimeout(timer.current); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [i]);
@@ -105,7 +108,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                             {answered && !ok && q.line && <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.5, color: '#E8D9A8' }}>{q.line}<br /><span style={{ color: '#C9BB94' }}>{q.lineJa}</span></div>}
                             {/* 時間 */}
                             <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
-                                {!answered && <div style={{ height: '100%', background: GOLD, transformOrigin: '0 50%', animation: `sk-time ${LIMIT}ms linear .25s both` }} />}
+                                {!answered && <div style={{ height: '100%', background: GOLD, transformOrigin: '0 50%', animation: `sk-time ${limit}ms linear .25s both` }} />}
                             </div>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
@@ -131,7 +134,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={lead.img} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', filter: 'drop-shadow(0 3px 5px rgba(0,0,0,.6))' }} />
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8' }}>{lead.name}</span>
-                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>言葉を押すと、もう一度聞ける</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{slow ? `正しい意味を押す。${need}問当てれば勝ち` : '言葉を押すと、もう一度聞ける'}</span>
                 </div>
             </div>
         </div>

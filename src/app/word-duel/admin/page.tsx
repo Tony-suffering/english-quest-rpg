@@ -80,17 +80,28 @@ export default function Admin() {
 
     const today = dayOf(Date.now());
     const since = range === 'today' ? today : range === '7' ? dayOf(Date.now() - 6 * 864e5) : '0000';
-    const rows = useMemo(() => (logs || []).filter(r => dayOf(r.ts) >= since), [logs, since]);
+    const raw = logs;
+    const own = useMemo(() => {
+        const m = new Map<string, string>();
+        for (const r of [...(raw || [])].sort((a, b) => a.ts - b.ts)) { if (r.step === 'mine') m.set(r.v, '本人'); else if (r.step === 'notmine') m.delete(r.v); }
+        for (const r of raw || []) if (/^claudecheck/.test(r.v)) m.set(r.v, '確認用');
+        return m;
+    }, [raw]);
+    const guest = useMemo(() => (raw || []).filter(r => !own.has(r.v) && r.step !== 'mine' && r.step !== 'notmine'), [raw, own]);
+    const mineRows = useMemo(() => (raw || []).filter(r => own.has(r.v) && r.step !== 'mine' && r.step !== 'notmine'), [raw, own]);
+    const mark = (v: string, on: boolean) => fetch('/duel-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v, area: 'quest', step: on ? 'mine' : 'notmine', dev: '', os: '', src: '', page: '/word-duel/admin' }) }).then(() => load()).catch(() => { /* 読み直せば分かる */ });
+    const rows = useMemo(() => guest.filter(r => dayOf(r.ts) >= since), [guest, since]);
 
     const people: Person[] = useMemo(() => {
         const by = new Map<string, Log[]>();
-        for (const r of [...(logs || [])].sort((a, b) => a.ts - b.ts)) { if (!by.has(r.v)) by.set(r.v, []); by.get(r.v)!.push(r); }
+        for (const r of [...guest].sort((a, b) => a.ts - b.ts)) { if (!by.has(r.v)) by.set(r.v, []); by.get(r.v)!.push(r); }
         const list = [...by.entries()].sort((a, b) => a[1][0].ts - b[1][0].ts).map(([v, rs], i): Person => {
             const lastDev = rs[rs.length - 1];
             return { v, no: i + 1, first: rs[0].ts, last: rs[rs.length - 1].ts, rows: rs, dev: lastDev.dev, os: lastDev.os, src: rs[0].src, areas: [...new Set(rs.map(r => r.area))], days: [...new Set(rs.map(r => dayOf(r.ts)))], notes: rs.filter(r => (r.step === 'feedback' || r.step === 'react') && r.note), furthest: furthestOf(rs), minutes: playTime(rs) };
         });
         return list.filter(p => p.rows.some(r => dayOf(r.ts) >= since)).sort((a, b) => b.last - a.last);
-    }, [logs, since]);
+    }, [guest, since]);
+    const mineList = useMemo(() => { const by = new Map<string, Log[]>(); for (const r of [...mineRows].sort((a, b) => a.ts - b.ts)) { if (!by.has(r.v)) by.set(r.v, []); by.get(r.v)!.push(r); } return [...by.entries()].map(([v, rs]) => ({ v, who: own.get(v) || '', first: rs[0].ts, last: rs[rs.length - 1].ts, n: rs.length, far: furthestOf(rs) })).sort((a, b) => b.last - a.last); }, [mineRows, own]);
 
     const uniq = (f: (r: Log) => boolean) => new Set(rows.filter(f).map(r => r.v)).size;
     const tally = (key: 'dev' | 'src' | 'os') => { const m: Record<string, number> = {}; for (const p of people) m[p[key] || '不明'] = (m[p[key] || '不明'] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); };
@@ -102,12 +113,12 @@ export default function Admin() {
         const out: { d: string; total: number; parts: [string, number][] }[] = [];
         for (let i = 13; i >= 0; i--) {
             const d = dayOf(Date.now() - i * 864e5);
-            const rs = (logs || []).filter(r => dayOf(r.ts) === d);
+            const rs = guest.filter(r => dayOf(r.ts) === d);
             const parts = Object.keys(AREA).map(a => [a, new Set(rs.filter(r => r.area === a).map(r => r.v)).size] as [string, number]).filter(x => x[1]);
             out.push({ d, total: new Set(rs.map(r => r.v)).size, parts });
         }
         return out;
-    }, [logs]);
+    }, [guest]);
     const peak = Math.max(1, ...chart.map(c => c.parts.reduce((s, p) => s + p[1], 0)));
 
     const card: React.CSSProperties = { background: '#fff', border: `1px solid ${LINE}`, borderRadius: 18, padding: '16px 18px', marginBottom: 16, boxShadow: '0 1px 2px rgba(28,25,23,.04)' };
@@ -176,7 +187,7 @@ export default function Admin() {
                 {logs && <>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
                         {tile('来た人', people.length, range === 'all' ? '60日' : range === '7' ? '7日' : '今日')}
-                        {tile('今日', new Set((logs || []).filter(r => dayOf(r.ts) === today).map(r => r.v)).size, '人')}
+                        {tile('今日', new Set(guest.filter(r => dayOf(r.ts) === today).map(r => r.v)).size, '人')}
                         {tile('別の日にも来た', back, people.length ? `${Math.round((back / people.length) * 100)}%` : '')}
                         {tile('感想', notes.length, notes[0] ? `最新 ${ago(notes[0].ts)}` : 'まだ無し')}
                         {tile('人と判定', people.filter(p => kindOf(p.rows).t === '人').length, `機械・機械かも ${people.filter(p => /機械/.test(kindOf(p.rows).t)).length} ・ 判定なし ${people.filter(p => kindOf(p.rows).t === '判定なし').length}`)}
@@ -221,6 +232,19 @@ export default function Admin() {
                         <h2 style={h2}>1人ずつ ・ {people.length}人</h2>
                         {!people.length && <Empty text="まだ誰も来ていません(作者の端末と機械のブラウザは数えていません)。" />}
                         <div style={{ display: 'grid', gap: 10 }}>
+                            {mineList.length > 0 && (
+                                <div data-mine-list style={{ border: `1px dashed ${LINE}`, borderRadius: 14, padding: '10px 14px', background: '#F8FAFC' }}>
+                                    <div style={{ fontSize: 12, fontWeight: 900, color: '#1D4ED8', marginBottom: 6 }}>数えない端末 ・ {mineList.length}(本人と確認用。上の数字には入っていない)</div>
+                                    {mineList.map(m => (
+                                        <div key={m.v} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#44403c', padding: '3px 0', flexWrap: 'wrap' }}>
+                                            <span style={{ padding: '1px 8px', borderRadius: 99, fontSize: 11, fontWeight: 900, color: '#fff', background: m.who === '本人' ? '#1D4ED8' : '#78716c' }}>{m.who}</span>
+                                            <span style={{ fontFamily: 'Arial, sans-serif' }}>{m.v}</span>
+                                            <span style={{ color: SUB }}>{md(m.first)} {hm(m.first)} ・ {m.n}歩 ・ {m.far}</span>
+                                            {m.who === '本人' && <button onClick={() => mark(m.v, false)} style={{ border: 'none', background: 'none', color: SUB, textDecoration: 'underline', cursor: 'pointer', fontSize: 11.5, padding: 0, fontFamily: 'inherit' }}>数に戻す</button>}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                             {people.map(p => { const on = open === p.v; return (
                                 <div key={p.v} data-person={p.v} style={{ border: `1px solid ${on ? GOLD_L : LINE}`, borderRadius: 14, overflow: 'hidden', background: on ? '#FFFDF7' : '#fff' }}>
                                     <button onClick={() => setOpen(on ? null : p.v)} style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none', padding: '12px 14px', cursor: 'pointer', display: 'grid', gridTemplateColumns: '46px 1fr auto', gap: 12, alignItems: 'center', fontFamily: 'inherit', color: INK }}>
@@ -238,7 +262,7 @@ export default function Admin() {
                                     </button>
                                     {on && (
                                         <div style={{ padding: '4px 14px 14px 72px' }}>
-                                            <div style={{ fontSize: 11.5, color: SUB, marginBottom: 8 }}>初めて {md(p.first)} {hm(p.first)} ・ 端末の番号 {p.v}</div>
+                                            <div style={{ fontSize: 11.5, color: SUB, marginBottom: 8 }}>初めて {md(p.first)} {hm(p.first)} ・ 端末の番号 {p.v} <button data-mine={p.v} onClick={() => mark(p.v, true)} style={{ marginLeft: 8, border: `1px solid ${LINE}`, background: '#fff', borderRadius: 99, padding: '2px 10px', fontSize: 11.5, fontWeight: 800, color: '#1D4ED8', cursor: 'pointer', fontFamily: 'inherit' }}>これは自分(数えない)</button></div>
                                             {p.days.map(d => (
                                                 <div key={d} style={{ marginBottom: 8 }}>
                                                     <div style={{ fontSize: 12, fontWeight: 900, color: GOLD, margin: '6px 0 4px' }}>{d.slice(5).replace('-', '/')}</div>
