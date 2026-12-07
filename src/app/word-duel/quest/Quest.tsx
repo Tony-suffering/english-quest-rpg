@@ -1,5 +1,7 @@
 'use client';
 
+import { track, countable } from '@/lib/duel-track';
+import { FeedbackButton } from '../Feedback';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -22,7 +24,8 @@ type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; s
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
-        if (!/toniolab\.com$/.test(window.location.hostname) || /[?&]me\b/.test(window.location.search)) return;
+        track('quest', step);   // 1人ずつの足あと
+        if (!countable()) return;
         const K = 'duel:quest:sent:v1';
         const sent: string[] = JSON.parse(localStorage.getItem(K) || '[]');
         if (sent.includes(step)) return;
@@ -1068,6 +1071,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             {party.length > 1 && <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 6 }}>仲間を押すと、戦う相棒(先頭)が入れ替わる。相手より強い属性なら 体力 +2</div>}
                         </div>
                         <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
+                        <FeedbackButton area="quest" style={{ marginTop: 8 }} />
                         {how && (
                             <div data-how onClick={() => setHow(false)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(8,6,2,.88)', overflowY: 'auto', padding: '24px 18px' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, margin: '0 auto', animation: 'q-in .3s both' }}>

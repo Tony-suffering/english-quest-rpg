@@ -1,5 +1,7 @@
 'use client';
 
+import { track, countable } from '@/lib/duel-track';
+import { FeedbackButton } from '../Feedback';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DuelToken, DuelLeader, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
@@ -52,7 +54,8 @@ const loadSave = (): Save => { try { const s = JSON.parse(localStorage.getItem(K
 /** 段の名前を1つの端末から1回だけ送る。add は足す数(かかった秒など) */
 function send(step: string, add = 1) {
     try {
-        if (!/toniolab\.com$/.test(window.location.hostname) || /[?&]me\b/.test(window.location.search)) return;   // 手元と、作者の確認(?me)は数えない
+        track('play', step);   // 1人ずつの足あと(管理画面 /word-duel/admin)
+        if (!countable()) return;   // 手元・?me・作者の端末・機械のブラウザは数えない
         const sent: string[] = JSON.parse(localStorage.getItem(SENT) || '[]');
         if (sent.includes(step)) return;
         localStorage.setItem(SENT, JSON.stringify([...sent, step]));
@@ -697,6 +700,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
                         <button className="mvp-sub" data-act="share" onClick={share}>{copied ? 'リンクを写した' : '友だちに送る'}</button>
                     </div>
                     <div style={{ marginTop: 12 }}><button className="mvp-mini" data-act="log" onClick={() => setView('log')}>記録</button></div>
+                    <div style={{ marginTop: 12, maxWidth: 320, marginInline: 'auto' }}><FeedbackButton area="play" /></div>
                 </>, 0.9)}
 
                 {/* 記録(試してもらうとき用) */}

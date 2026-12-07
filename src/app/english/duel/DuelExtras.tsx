@@ -11,6 +11,7 @@
  * 記録は全部、端末の中(localStorage)。このファイルは iwasaki とトニオラボで同じものを置く。
  */
 
+import { track, countable } from '@/lib/duel-track';
 import { useEffect, useMemo, useState, useRef } from 'react';
 
 export type XCard = { id: string; word?: string; ja?: string; text: string; lineJa?: string; after?: string; band?: number; no: number | null; style?: string };
@@ -47,7 +48,8 @@ const onTonio = () => typeof window !== 'undefined' && /toniolab\.com$/.test(win
 /** 1つの端末で、1つの段につき1回だけ送る。送るのは段の名前だけ */
 export function countStep(step: string) {
     try {
-        if (!onTonio()) return;
+        track('town', step);   // 1人ずつの足あと(管理画面 /word-duel/admin)
+        if (!onTonio() || !countable()) return;
         const k = 'duel:count:v1';
         const sent = load<string[]>(k, []);
         if (sent.includes(step)) return;
