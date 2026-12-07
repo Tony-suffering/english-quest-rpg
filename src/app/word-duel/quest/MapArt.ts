@@ -240,10 +240,12 @@ export function renderMap(g: Tile[][], W: number, H: number, pal: Pal, land: num
             b(x + i, y + j, col);
         }
     };
-    const wall = (b: Put, x: number, y: number, w: number, h: number, c: C) => {
+    const wall = (b: Put, x: number, y: number, w: number, h: number, c: C, tex = 0) => {
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
             let col = j < 3 ? sh(c, -.22 + j * .06) : sh(c, (hash(x + (i >> 2), y + (j / 5 | 0), 3) - .5) * .05);
-            if (j % 5 === 4) col = sh(c, -.12);
+            if (j % 5 === 4) col = sh(c, tex === 1 ? -.32 : -.12);
+            if (tex === 1 && j % 5 === 0) col = sh(c, .16);
+            if (tex === 2 && j % 5 !== 4 && (i + ((j / 5 | 0) % 2) * 4) % 8 === 0) col = sh(c, -.13);
             if (j >= h - 3) col = (i + (j % 2) * 3) % 6 === 0 ? sh(STONE, -.3) : j === h - 3 ? sh(STONE, .15) : STONE;
             if (i === 0 || i === w - 1) col = BROWN_D;
             if (j === h - 1) col = sh(STONE, -.45);
@@ -260,18 +262,52 @@ export function renderMap(g: Tile[][], W: number, H: number, pal: Pal, land: num
             b(x + i, y + j, col);
         }
     };
-    {   // ジム: 幅5マス・奥行き3マス。扉のマスだけ歩ける
+    {   // ジム: 幅5マス・奥行き3マス。扉のマスだけ歩ける。土地ごとに建物がちがう(森=丸太小屋、港=帆柱のある船小屋、塔=時計塔、峠=石の山小屋、城=胸壁と見張り塔)
         const ox = (pts.gym.x - 2) * PX, oy = (pts.gym.y - 2) * PX, put = cutPut(oy);
+        const wallC: C = land === 500 ? [156, 108, 62] : land === 700 ? [228, 206, 160] : land === 800 ? [178, 188, 200] : land === 900 ? [224, 216, 198] : CREAM;
+        const gRoof: C = land === 500 ? [47, 122, 52] : roofC;
         for (let x = -2; x < 5 * PX + 4; x++) for (let y = 0; y < 5; y++) base.set(ox + x, oy + 3 * PX - 1 + y, [0, 0, 0], .2);
-        wall(put, ox + 2, oy + 18, 76, 30, CREAM);
-        roof(put, ox - 1, oy - 12, 82, 32, roofC, land === 800);
+        wall(put, ox + 2, oy + 18, 76, 30, wallC, land === 500 ? 1 : land === 600 ? 0 : 2);
+        if (land === 600) for (let i = 1; i < 75; i++) { put(ox + 2 + i, oy + 36, [47, 110, 150]); put(ox + 2 + i, oy + 37, [47, 110, 150]); }
+        if (land === 900) {
+            // 胸壁: 屋根のかわりに石の壁の上端と、でこぼこ
+            for (let j = 0; j < 30; j++) for (let i = 0; i < 82; i++) { const top2 = j < 6 && ((i / 6) | 0) % 2 === 1; if (top2) continue; put(ox - 1 + i, oy - 12 + j, i === 0 || i === 81 || j === 29 ? sh(STONE, -.5) : j === (((i / 6) | 0) % 2 ? 6 : 0) ? sh(STONE, .25) : (j % 6 === 5 || (i + ((j / 6 | 0) % 2) * 5) % 10 === 0) ? sh(STONE, -.2) : STONE); }
+            for (const tx of [-3, 71]) {
+                for (let j = 0; j < 48; j++) for (let i = 0; i < 14; i++) put(ox + tx + i, oy - 26 + j, i === 0 || i === 13 ? sh(STONE, -.5) : i < 4 ? sh(STONE, .2) : i > 9 ? sh(STONE, -.18) : j % 6 === 5 ? sh(STONE, -.2) : STONE);
+                for (let j = 0; j < 9; j++) for (let i = -j; i <= j; i++) put(ox + tx + 7 + i, oy - 35 + j, i === -j || i === j ? sh(gRoof, -.5) : i < 0 ? sh(gRoof, .2) : gRoof);
+                for (let j = 0; j < 7; j++) put(ox + tx + 7, oy - 42 + j, INK);
+                for (let j = 0; j < 4; j++) for (let i = 0; i < 6 - j; i++) put(ox + tx + 8 + i, oy - 42 + j, [200, 40, 40]);
+                for (let j = 0; j < 5; j++) for (let i = 0; i < 2; i++) put(ox + tx + 6 + i, oy - 10 + j * 0 + 2, INK);
+            }
+        } else roof(put, ox - 1, oy - 12, 82, 32, gRoof, land === 800);
         // 正面の切妻と、金の紋
-        for (let j = 0; j < 20; j++) for (let i = -j - 2; i <= j + 2; i++) { const e = i === -j - 2 || i === j + 2 || i === -j - 1 || i === j + 1; put(ox + 40 + i, oy - 2 + j, e ? sh(roofC, -.5) : j > 16 ? sh(CREAM, -.18) : CREAM); }
+        for (let j = 0; j < 20; j++) for (let i = -j - 2; i <= j + 2; i++) { const e = i === -j - 2 || i === j + 2 || i === -j - 1 || i === j + 1; put(ox + 40 + i, oy - 2 + j, e ? sh(gRoof, -.5) : j > 16 ? sh(wallC, -.18) : land === 500 ? sh(wallC, .1) : CREAM); }
         blob(put, ox + 40, oy + 9, 5.5, 5.5, [sh(GOLD, -.45), sh(GOLD, -.15), GOLD, [255, 246, 200]], 9, .1);
         put(ox + 40, oy + 7, INK); put(ox + 39, oy + 9, INK); put(ox + 40, oy + 9, INK); put(ox + 41, oy + 9, INK); put(ox + 40, oy + 11, INK); put(ox + 38, oy + 11, INK); put(ox + 42, oy + 11, INK);
+        if (land === 700) {
+            // 時計塔: 屋根の上にのびる塔と文字盤
+            for (let j = 0; j < 34; j++) for (let i = 0; i < 22; i++) put(ox + 29 + i, oy - 40 + j, i === 0 || i === 21 ? sh(wallC, -.55) : i < 5 ? sh(wallC, .15) : i > 16 ? sh(wallC, -.2) : (j % 5 === 4 || (i + ((j / 5 | 0) % 2) * 4) % 8 === 0) ? sh(wallC, -.14) : wallC);
+            for (let j = 0; j < 12; j++) for (let i = -j - 1; i <= j + 1; i++) put(ox + 40 + i, oy - 52 + j, i === -j - 1 || i === j + 1 || j === 11 ? sh(gRoof, -.5) : i < 0 ? sh(gRoof, .18) : gRoof);
+            blob(put, ox + 40, oy - 27, 8, 8, [INK, [228, 220, 196], [250, 244, 226], [255, 255, 255]], 4, .02);
+            for (let k = 0; k < 6; k++) put(ox + 40, oy - 27 - k, INK); for (let k = 0; k < 4; k++) put(ox + 40 + k, oy - 27, INK);
+            for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) put(ox + 40 + dx, oy - 27 + dy, [180, 60, 40]);
+            put(ox + 40, oy - 54, GOLD); put(ox + 40, oy - 53, GOLD);
+        }
+        if (land === 600) {
+            // 帆柱と旗
+            for (let j = 0; j < 30; j++) { put(ox + 66, oy - 40 + j, BROWN_D); put(ox + 67, oy - 40 + j, BROWN); }
+            for (let i = 0; i < 12; i++) { put(ox + 61 + i, oy - 30, BROWN_D); }
+            for (let j = 0; j < 7; j++) for (let i = 0; i < 11 - j; i++) put(ox + 68 + i, oy - 40 + j, j === 3 ? [255, 255, 255] : gRoof);
+            for (let j = 0; j < 14; j++) for (let i = 0; i < 10; i++) if (i <= j * .8 + 1) put(ox + 56 + (9 - i), oy - 28 + j, i === 0 ? sh(CREAM, -.2) : CREAM);
+        }
+        if (land === 800) {
+            for (let j = 0; j < 12; j++) for (let i = 0; i < 7; i++) put(ox + 58 + i, oy - 22 + j, i === 0 || i === 6 || j === 0 ? sh(STONE, -.5) : j < 3 ? [250, 252, 255] : (i + j) % 3 === 0 ? sh(STONE, -.2) : STONE);
+            for (let k = 0; k < 4; k++) blob(put, ox + 61 + k * 2, oy - 27 - k * 5, 2.5 + k * .8, 2 + k * .6, [[210, 218, 226], [226, 232, 238], [240, 244, 248], [255, 255, 255]], 30 + k, .1);
+        }
         window8(put, ox + 8, oy + 24); window8(put, ox + 20, oy + 24); window8(put, ox + 52, oy + 24); window8(put, ox + 64, oy + 24);
         door(put, ox + 32, oy + 26, 16, 22, true);
-        for (const bx of [28, 49]) { for (let j = 0; j < 12; j++) for (let i = 0; i < 3; i++) put(ox + bx + i, oy + 22 + j, j > 9 && i !== 1 ? CREAM : i === 0 ? sh(roofC, .2) : roofC); }   // 扉の両わきの旗
+        for (const bx of [28, 49]) { for (let j = 0; j < 12; j++) for (let i = 0; i < 3; i++) put(ox + bx + i, oy + 22 + j, j > 9 && i !== 1 ? wallC : i === 0 ? sh(gRoof, .2) : gRoof); }   // 扉の両わきの旗
+        if (land === 500) for (const bx of [3, 68]) blob(put, ox + bx + 4, oy + 43, 5, 4, L4, bx, .3);   // 丸太小屋のわきの茂み
     }
     {   // 住人の家: 幅3マス・奥行き2マス
         const ox = (pts.house.x - 1) * PX, oy = (pts.house.y - 1) * PX, put = cutPut(oy);
@@ -315,6 +351,50 @@ export function grassFeet(pal: Pal): ImageData {
     for (let x = 0; x < PX; x++) {
         const cx = x & 7, hgt = cx === 3 ? 8 : cx === 1 || cx === 6 ? 6 : cx === 4 ? 5 : 3;
         for (let j = 0; j < hgt; j++) b.set(x, 7 - j, j === hgt - 1 ? tip : cx === 2 || cx === 5 || cx === 0 || cx === 7 ? grassD : j < 2 ? grassD : sh(grass, .14));
+    }
+    return b.img();
+}
+
+export type Look = 'kai' | 'dan' | 'elder' | 'boss';
+/** 地図に立つ人。look で髪と服が変わる。elder は土地ごとの住人 */
+export function personSprite(look: Look, land = 500): ImageData {
+    const b = new Buf(16, 20);
+    const skin: C = [246, 208, 170], skinD = sh(skin, -.2);
+    const E: Record<number, { hair: C; top: C; legs: C; hat?: C; beard?: boolean }> = {
+        500: { hair: [150, 150, 150], top: [86, 140, 76], legs: [110, 80, 50], beard: true },
+        600: { hair: [60, 44, 30], top: [36, 78, 130], legs: [70, 70, 90], hat: [230, 230, 235] },
+        700: { hair: [140, 90, 40], top: [220, 130, 50], legs: [90, 70, 50] },
+        800: { hair: [40, 40, 50], top: [200, 50, 44], legs: [50, 60, 80], hat: [250, 250, 255] },
+        900: { hair: [80, 80, 90], top: [160, 168, 180], legs: [110, 116, 128], hat: [190, 196, 206] },
+    };
+    const S = look === 'kai' ? { hair: [150, 70, 30] as C, top: [40, 110, 200] as C, legs: [60, 60, 84] as C, hat: [214, 48, 48] as C }
+        : look === 'dan' ? { hair: [238, 238, 242] as C, top: [238, 238, 242] as C, legs: [150, 152, 162] as C }
+            : look === 'boss' ? { hair: [96, 86, 120] as C, top: [250, 250, 252] as C, legs: [250, 250, 252] as C }
+                : E[land] || E[500];
+    // 足と靴
+    for (const lx of [5, 9]) { b.rect(lx, 15, 2, 3, S.legs); b.rect(lx, 18, 2, 1, INK); }
+    if (look === 'boss') { b.rect(4, 15, 8, 4, S.top); for (let x = 4; x < 12; x += 2) b.set(x, 18, sh(S.top, -.2)); }
+    // 体と腕
+    b.rect(4, 10, 8, 5, S.top); b.rect(4, 14, 8, 1, sh(S.top, -.22)); b.rect(4, 10, 1, 5, sh(S.top, .18));
+    b.rect(3, 10, 1, 4, sh(S.top, -.1)); b.rect(12, 10, 1, 4, sh(S.top, -.2)); b.set(3, 14, skin); b.set(12, 14, skinD);
+    if (look === 'dan') { b.rect(7, 11, 2, 3, [255, 255, 255]); b.set(7, 14, [170, 170, 180]); b.set(8, 14, [170, 170, 180]); b.set(6, 12, [170, 170, 180]); b.set(9, 12, [170, 170, 180]); }
+    if (look === 'kai') { b.rect(7, 10, 2, 5, [250, 250, 250]); }
+    if (look === 'boss') { b.rect(7, 10, 2, 5, GOLD); }
+    // 顔
+    b.rect(4, 3, 8, 7, skin); b.rect(4, 9, 8, 1, skinD); b.rect(11, 4, 1, 5, skinD);
+    b.set(6, 6, INK); b.set(9, 6, INK); b.set(6, 5, look === 'boss' ? INK : skin); b.set(7, 8, skinD); b.set(8, 8, skinD);
+    // 髪
+    b.rect(4, 1, 8, 3, S.hair); b.rect(3, 2, 1, 4, S.hair); b.rect(12, 2, 1, 4, sh(S.hair, -.2)); b.rect(5, 1, 3, 1, sh(S.hair, .3)); b.set(4, 4, S.hair); b.set(11, 4, sh(S.hair, -.2));
+    if (look === 'dan') { b.rect(3, 2, 1, 8, S.hair); b.rect(12, 2, 1, 8, sh(S.hair, -.15)); b.rect(4, 4, 8, 1, sh(S.hair, -.12)); b.rect(5, 7, 6, 2, [70, 70, 84]); }   // 頭巾と口当て
+    if (look === 'boss') { b.rect(3, 2, 1, 11, S.hair); b.rect(12, 2, 1, 11, sh(S.hair, -.2)); }
+    const hat = (S as { hat?: C }).hat;
+    if (hat) { b.rect(4, 0, 8, 3, hat); b.rect(3, 3, 10, 1, sh(hat, -.25)); b.rect(5, 0, 3, 1, sh(hat, .35)); if (look === 'kai') b.rect(11, 3, 3, 1, hat); }
+    if ((S as { beard?: boolean }).beard) { b.rect(5, 8, 6, 2, [235, 235, 235]); b.rect(6, 10, 4, 1, [215, 215, 215]); }
+    // ふちどり
+    const d = new Uint8Array(16 * 20); for (let i = 0; i < 320; i++) d[i] = b.d[i * 4 + 3] ? 1 : 0;
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 16; x++) {
+        if (d[y * 16 + x]) continue;
+        if ((x > 0 && d[y * 16 + x - 1]) || (x < 15 && d[y * 16 + x + 1]) || (y > 0 && d[(y - 1) * 16 + x]) || (y < 19 && d[(y + 1) * 16 + x])) b.set(x, y, INK);
     }
     return b.img();
 }

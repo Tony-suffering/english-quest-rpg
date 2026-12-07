@@ -2,7 +2,7 @@
 
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
-import WalkMap, { type Dest } from './WalkMap';
+import WalkMap, { type Dest, type Npc } from './WalkMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
@@ -478,7 +478,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         setView('field');
                         if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => setBanner({ t: `${who(`g${land}`)}に押し返された`, k: Date.now() }), 100); if (ev) setView('evolve'); } }
                         else if (kind === 'rival') setTalk({ id: c.win ? 'rival_win' : 'rival_lose', then: after });
-                        else if (kind === 'dan') { if (c.win) setTalk({ id: 'dan_600_win', then: after }); else if (ev) setView('evolve'); }
+                        else if (kind === 'dan') { if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: after }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
                     }
     };
@@ -627,7 +627,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const i = Math.max(0, Math.min(4, Math.round((land - 500) / 100)));
         if (kind === 'gym') return { lv: 22 + i * 18, hp: 12 + i };
         if (kind === 'rival') return { lv: 16 + i * 18, hp: 11 + i };
-        if (kind === 'dan') return { lv: 40, hp: 13 };
+        if (kind === 'dan') return { lv: i === 0 ? 5 : 22 + i * 18, hp: i === 0 ? 8 : 12 + i };   // 森の新入りは弱い。港からは、その土地のジムと同じ重さ
         if (kind === 'boss') return { lv: 96, hp: 16 };
         // 野生: 半分しか知らない人でも森で勝てる強さから(ボットの実測: 体力10・階4 だと5割の人が3戦3敗、体力7で2戦2勝だが10ターンかかった)
         return { lv: i === 0 ? 1 : 4 + i * 14, hp: 6 + i };
@@ -849,10 +849,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const t = setTimeout(() => { const el = document.querySelector('[data-ops]'); if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 350);
         return () => clearTimeout(t);
     }, [phase]);
-    // 新しい土地で1体封じたら、ライバルが待っている(着いてすぐ襲うと、野原を見る前に戦いになる)
+    // 新しい土地に着いたら、その土地の空気を2行。ライバルと白紙団と住人は、地図の上に立っている(本人 2026-12-07「どんどんストーリーおもしろく」)
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
-        if (fieldCur >= 600 && caughtIn(fieldCur) >= 1 && !beaten(`rival${fieldCur}`) && !seenIt(`rival_${fieldCur}`)) scene(`rival_${fieldCur}`, `fight:rival:${fieldCur}`);
+        if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) scene(`arrive_${fieldCur}`);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, fieldCur, talk]);
 
@@ -1160,8 +1160,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
                                 ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
                             };
+                            const danOn = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
+                            const npcs: Npc[] = [
+                                { id: 'elder', at: 'elder', look: 'elder', label: who(`v${cur}`), alert: !seenIt(`v${cur}`), on: () => scene(`v${cur}`) },
+                                ...(cur >= 600 && !beaten(`rival${cur}`) ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
+                                ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
+                                ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
+                            ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
-                            return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} sfx={sx}
+                            return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} sfx={sx}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 onEncounter={() => { const w = pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
                         })()}
@@ -1188,8 +1195,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {(() => {
                             const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
                             if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
-                            if (cur >= 600 && seenIt(`rival_${cur}`) && !beaten(`rival${cur}`)) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
-                            if (cur === 600 && beaten('rival600') && !beaten('dan600')) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
+                            if (false as boolean) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
+                            if (false as boolean) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
                             if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ ${edgeTxt(BOSS_MON)} ・ 体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
                             if (beaten('boss900')) ev.push({ id: 'end', t: '王城の大試験', d: '本番と同じ200問', face: FACE.g900, on: () => setView('end') });
                             return ev.map(e => (
