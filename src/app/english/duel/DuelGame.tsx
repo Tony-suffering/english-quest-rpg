@@ -790,7 +790,7 @@ const DEMO_JA = [
 // 本人(2026-11-28)「丁寧なチュートリアルがないと絶対にわからない。なにをどうすればいいのかを丁寧に説明するチュートリアルを作って、デラックスに」。
 // 見るだけのデモ(上の DEMO_STEPS)とは別。決まった山で1戦ぶんを、案内のとおりに自分で押していく。
 // 押す場所だけを照らし、ちがう行動は受け付けない。相手の手は台本が動かす。行動は本番と同じ apply() を通る。
-type TStep = { lesson: number; kind: 'say' | 'do' | 'rival' | 'finish'; ja: string; en: string; jaPhone?: string; act?: Action; spot?: string; packOnly?: boolean; who?: string };   // who = しゃべる住人
+type TStep = { lesson: number; kind: 'say' | 'do' | 'rival' | 'finish'; ja: string; en: string; jaPhone?: string; act?: Action; spot?: string; packOnly?: boolean; who?: string; face?: string; name?: string };   // who = しゃべる住人
 const TUTOR_LESSONS: [string, string][] = [['札を出す', 'Play a card'], ['殴る', 'Attack'], ['速攻', 'Rush'], ['守護', 'Ward'], ['本番の前に', 'Before the real thing']];
 const TUTOR: TStep[] = [
     { lesson: 0, kind: 'say', who: 'midori', ja: '練習を1回だけやります。光っている所を押すだけ。1分で終わるはず。', en: 'One practice round. Just press whatever is glowing. It takes a minute. Probably.' },
@@ -817,6 +817,20 @@ const TUTOR: TStep[] = [
     { lesson: 4, kind: 'do', who: 'midori', act: { type: 'play', idx: 0 }, ja: '最後だ。「ひらめき」は出すと札を1枚引ける。押して出してみよう。', jaPhone: '最後だ。「ひらめき」は出すと札を1枚引ける。札を押して「場に出す」。', en: 'Last one. Insight draws you a card when it arrives. Play it.' },
     { lesson: 4, kind: 'say', who: 'midori', packOnly: true, ja: '本番では、相手が札を出すたびに「知ってる？」と聞かれる。知っている言葉は一撃で消え、糸になる。知らない言葉とは、戦いながら仲よくなろう。', en: 'In a real job, every time the rival plays a card you are asked if you know the word. Words you know vanish in one hit and become threads. Words you do not know, you learn by fighting them.' },
     { lesson: 4, kind: 'finish', who: 'gray', ja: '練習は終わりだ。雨は止まらなかったな。本番も、だいたいこんな調子だ。', en: 'Practice is over. The rain never stopped. The real thing goes about the same.' },
+];
+// 旅(/word-duel/quest)から来た人の練習。本人の通し遊び(2026-12-07)で、20手は長く、案内役が旅と別の4人だった。半分の10手にして、旅の人(ホサクとトワキ)が教える。守護とひらめきは本番で覚える
+const HOSAKU = { face: '/quest/haru.webp', name: 'ホサク' }, TOWAKI = { face: '/study-monster/rival.webp', name: 'トワキ' };
+const TUTOR_QUEST: TStep[] = [
+    { lesson: 0, kind: 'say', ...HOSAKU, spot: '[data-leader="1"]', ja: `まず練習を1回。光っている所を押すだけだ。上にいる相手の体力（${START_HP}）を0にすれば勝ち。`, en: 'One practice round. Just press what glows. Take the rival up there to zero and you win.' },
+    { lesson: 0, kind: 'do', ...HOSAKU, act: { type: 'play', idx: 0 }, ja: '光っている札を押して、場に出す。', jaPhone: '光っている札を押す。大きく出たら「場に出す」を押す。', en: 'Press the glowing card to play it.' },
+    { lesson: 0, kind: 'do', ...HOSAKU, act: { type: 'end' }, ja: '出したばかりの札は、次の番まで殴れない。右の丸いボタンで、番を相手に渡す。', en: 'A card that just landed cannot hit yet. Press the round button to end your turn.' },
+    { lesson: 1, kind: 'rival', ...TOWAKI, act: { type: 'play', idx: 0 }, ja: 'こっちも1枚出すよ。左下の青が攻撃、右下の赤が体力。', en: 'My turn. Blue is attack, red is health.' },
+    { lesson: 1, kind: 'rival', ...HOSAKU, act: { type: 'end' }, ja: '相手の番が終わった。自分の番が来るたびに、札を1枚引いて、エナジーが1増える。', en: 'The rival is done. Each turn you draw a card and gain one energy.' },
+    { lesson: 1, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 1, t: 2 }, ja: '光っている札は殴れる。自分の札を押して、次に相手の札を押す。', en: 'A glowing card can hit. Press your card, then theirs.' },
+    { lesson: 2, kind: 'do', ...HOSAKU, act: { type: 'play', idx: 0 }, ja: '「速攻」の札は、出したその番に殴れる。押して出す。', jaPhone: '「速攻」の札は、出したその番に殴れる。札を押して「場に出す」。', en: 'A Rush card can hit the turn it lands. Play it.' },
+    { lesson: 2, kind: 'do', ...HOSAKU, act: { type: 'attack', a: 3, t: null }, ja: '相手の場が空なら、本人を殴れる。いま出した札を押して、上の相手を押す。', en: 'Their side is empty, so hit the rival directly. Press your new card, then the rival.' },
+    { lesson: 4, kind: 'say', ...HOSAKU, packOnly: true, ja: '本番では、相手が札を出すたびに「知ってる？」と聞かれる。知っている言葉は一撃で倒せる。ときどき意味を確かめられるから、正直にな。', en: 'In a real duel you are asked whether you know each word. Known words fall in one hit. Sometimes you are asked the meaning, so be honest.' },
+    { lesson: 4, kind: 'finish', ...HOSAKU, ja: '練習は終わりだ。次が本番。', en: 'Practice is over. Now the real thing.' },
 ];
 const sameAct = (x: Action, y: Action) => x.type === y.type && (x.type === 'play' ? x.idx === (y as { idx: number }).idx : x.type === 'attack' ? x.a === (y as { a: number }).a && x.t === (y as { t: number | null }).t : true);
 function tutorGame(pool: CardSpec[]): Game {
@@ -1697,7 +1711,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     const tutorRef = useRef<{ expect: Action | null; pending: boolean; onMatched: (() => void) | null } | null>(null);
     const [nudge, setNudge] = useState(0);                                  // ちがう所を押したとき、案内を揺らす
     const [spot, setSpot] = useState<{ x: number; y: number; w: number; h: number } | null>(null);   // 照らす場所
-    const steps = useMemo(() => TUTOR.filter(st => !st.packOnly || !!pack), [pack]);
+    const [questTut, setQuestTut] = useState(false);   // 旅から来た人の練習(短い版)
+    const steps = useMemo(() => (questTut ? TUTOR_QUEST : TUTOR).filter(st => !st.packOnly || !!pack), [pack, questTut]);
     // 通信対戦。net = 部屋の状態、applied = ここまでに当てた行動の数(自分のも相手のも)
     const [net, setNet] = useState<{ code: string; role: 'host' | 'guest'; status: 'waiting' | 'playing' | 'error'; msg?: string } | null>(null);
     // 終わっていない通信対戦の部屋(自分が作った側)。最初の画面に「続きに戻る」を出す
@@ -1946,7 +1961,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         if (!qr || !qr.pending || !pack || !pool || !prog.placed || gameRef.current) return;
         qr.pending = false;
         // 初めての人は、本物の1戦の前に練習(光る所を押すだけ、1分)。終わりの画面から旅の1戦へ
-        if (!load<number>(TUTOR_DONE_KEY, 0) && pool.length >= 12) { qr.tutor = true; startTutor(); return; }
+        if (!load<number>(TUTOR_DONE_KEY, 0) && pool.length >= 12) { qr.tutor = true; setQuestTut(true); startTutor(); return; }
         rivalRef.current = null; epRef.current = null;
         begin(null, qr.lv || floorOf(prog));
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3891,10 +3906,10 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                         <div key={`${tutor.i}-${nudge}`} data-tutor={tutor.i} style={{ position: 'absolute', zIndex: 83, ...(portrait ? { left: 10, right: 10, ...(spot && spot.y + spot.h / 2 < SH * 0.5 ? { bottom: 12 } : { top: 44 }) } : { left: 12, top: 64, width: Math.min(430, SW * 0.33) }),   // スマホ: 照らしている場所と反対側に出す
                             background: 'linear-gradient(180deg, #FFFDF7, #FEF3C7)', border: '3px solid #D4AF37', borderRadius: 16, boxShadow: '0 14px 34px rgba(0,0,0,0.6), inset 0 0 0 1px #fff', padding: '12px 14px 12px', animation: nudge ? 'duel-nudge .4s ease' : 'duel-cap .35s ease-out' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                                <div key={st.who || 'midori'} style={{ width: 62, height: 62, borderRadius: 12, flexShrink: 0, backgroundImage: `url(/duel/story/${st.who || 'midori'}.webp)`, backgroundSize: 'cover', backgroundPosition: '50% 14%', border: '2px solid #D4AF37', boxShadow: '0 4px 10px rgba(0,0,0,0.35)', animation: 'duel-crest .35s cubic-bezier(.2,1.5,.4,1) both' }} />
+                                <div key={st.who || 'midori'} style={{ width: 62, height: 62, borderRadius: 12, flexShrink: 0, backgroundImage: `url(${st.face || `/duel/story/${st.who || 'midori'}.webp`})`, backgroundSize: 'cover', backgroundPosition: '50% 14%', border: '2px solid #D4AF37', boxShadow: '0 4px 10px rgba(0,0,0,0.35)', animation: 'duel-crest .35s cubic-bezier(.2,1.5,.4,1) both' }} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#8C6D0F' }}>{J(`練習 ${tutor.i + 1} /${steps.length}`, `PRACTICE ${tutor.i + 1} / ${steps.length}`)}　{TUTOR_LESSONS[st.lesson][lang === 'ja' ? 0 : 1]}</div>
-                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 18, color: INK, lineHeight: 1.2 }}>{STORY_CAST[st.who || 'midori']?.ja}</div>
+                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 18, color: INK, lineHeight: 1.2 }}>{st.name || STORY_CAST[st.who || 'midori']?.ja}</div>
                                 </div>
                                 {isDo && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#047857', borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{J('やってみよう', 'YOUR MOVE')}</span>}
                             </div>
@@ -4097,9 +4112,9 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
                 <div data-parry style={{ position: 'absolute', left: '50%', bottom: handPeek + 14, transform: 'translateX(-50%)', zIndex: 72, width: Math.min(SW - 20, 640), textAlign: 'center' }}>
                     {parry.done === undefined ? (
                         <>
-                            <div style={{ fontSize: 13, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)' }}>{parry.check ? (lang === 'ja' ? 'ほんとに？ 意味はどれ' : 'Sure? Pick the meaning') : (lang === 'ja' ? '見切れ — 攻撃を1削ぐ' : 'READ IT — cut 1 attack')}</div>
-                            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-                                {parry.choices.map(x => <button key={x} data-parry-choice={x === parry.spec.ja ? 'right' : 'wrong'} onClick={() => parryRes.current?.(x === parry.spec.ja)} style={{ border: '2px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: '#fff', fontWeight: 800, fontSize: 14, lineHeight: 1.35, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', maxWidth: 300, textAlign: 'left' }}>{x}</button>)}
+                            <div style={{ display: 'inline-block', fontSize: parry.check ? 15 : 13, fontWeight: 900, letterSpacing: 4, color: '#FFF2A8', textShadow: '0 1px 4px #000, 0 0 12px rgba(0,0,0,0.9)', ...(parry.check ? { background: 'rgba(8,6,2,0.92)', border: '1px solid rgba(246,200,95,0.55)', borderRadius: 99, padding: '5px 18px' } : {}) }}>{parry.check ? (lang === 'ja' ? 'ほんとに？ 意味はどれ' : 'Sure? Pick the meaning') : (lang === 'ja' ? '見切れ — 攻撃を1削ぐ' : 'READ IT — cut 1 attack')}</div>
+                            <div style={parry.check ? { display: 'flex', flexDirection: 'column', gap: 7, alignItems: 'center', marginTop: 6, padding: '10px 10px 12px', borderRadius: 16, background: 'rgba(8,6,2,0.82)', border: '1px solid rgba(246,200,95,0.55)' } : { display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+                                {parry.choices.map(x => <button key={x} data-parry-choice={x === parry.spec.ja ? 'right' : 'wrong'} onClick={() => parryRes.current?.(x === parry.spec.ja)} style={{ border: '2px solid #D4AF37', background: 'linear-gradient(180deg, rgba(42,31,8,0.95), rgba(20,14,4,0.97))', color: '#fff', fontWeight: 800, fontSize: parry.check ? 16 : 14, lineHeight: 1.35, borderRadius: 10, padding: parry.check ? '12px 14px' : '9px 14px', cursor: 'pointer', maxWidth: parry.check ? 360 : 300, width: parry.check ? '100%' : undefined, textAlign: parry.check ? 'center' : 'left' }}>{x}</button>)}
                             </div>
                         </>
                     ) : (
