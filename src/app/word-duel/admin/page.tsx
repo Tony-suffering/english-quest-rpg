@@ -27,11 +27,11 @@ const DOORS: { name: string; href: string; who: string; what: string }[] = [
     { name: '公式サイト', href: '/word-duel/official', who: '名前で調べて来た人', what: '世界観とお知らせ。お知らせは duel-news.ts に1行' },
 ];
 const PLAY: Row[] = [['mvp_open', 'リンクを開いた'], ['mvp_start', '「たたかう」を押した'], ['mvp_b1_win', '1戦目に勝った'], ['mvp_b2_win', '2戦目に勝った'], ['mvp_b3_win', '3戦目に勝った'], ['mvp_more', '自分から次の1戦'], ['mvp_full', '本編へ進んだ']];
-const QUEST: Row[] = [['q_open', '旅を開いた'], ['q_pick', '相棒を選んだ'], ['q_judge', '判定の1戦を終えた'], ['q_field', '野原に出た'], ['q_fight', '野生に挑んだ'], ['q_catch', '1体封じた'], ['q_catch5', '仲間が6体に'], ['q_fight_gym', 'ジムに挑んだ'], ['q_badge500', '森のバッジ'], ['q_badge600', '港町のバッジ'], ['q_badge700', '時計塔のバッジ'], ['q_badge800', '雪の峠のバッジ'], ['q_badge900', '王城のバッジ'], ['q_win_boss', '団長に勝った']];
+const QUEST: Row[] = [['q_open', '旅を開いた'], ['q_pick', '相棒を選んだ'], ['q_card1', '1枚目の札に答えた'], ['q_judge', '判定の1戦を終えた'], ['q_field', '野原に出た'], ['q_walk', '地図を歩いた'], ['q_meet', '野生に出会った'], ['q_fight', '野生に挑んだ'], ['q_catch', '1体封じた'], ['q_catch5', '仲間が6体に'], ['q_fight_gym', 'ジムに挑んだ'], ['q_badge500', '森のバッジ'], ['q_badge600', '港町のバッジ'], ['q_badge700', '時計塔のバッジ'], ['q_badge800', '雪の峠のバッジ'], ['q_badge900', '王城のバッジ'], ['q_win_boss', '団長に勝った']];
 const QSIDE: Row[] = [['q_how', 'あそびかたを開いた'], ['q_words', 'ことば帳を開いた'], ['q_movie', '主題歌の映像'], ['q_share', '封じた子を見せた'], ['q_town', '町へ行った']];
 const MAIN: Row[] = [['open', '本編を開いた'], ['opening_done', '幕開けを見終えた'], ['tutor_done', '練習を終えた'], ['sort_done', '仕分けを終えた'], ['begin', '対戦を始めた'], ['match_start', '対戦が始まった'], ['day2', '別の日にも来た'], ['district_clear', '地区を1つ終えた']];
 const FUNNEL: Record<string, Row[]> = { play: PLAY, quest: QUEST, town: MAIN };
-const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ']]);
+const LABEL: Record<string, string> = Object.fromEntries([...PLAY, ...QUEST, ...QSIDE, ...MAIN, ['feedback', '感想を送った'], ['feedback_open', '感想の窓を開いた'], ['q_fight_wild', '野生に挑んだ'], ['q_win_wild', '野生に勝った'], ['q_fight_gym', 'ジムに挑んだ'], ['q_win_gym', 'ジムに勝った'], ['q_fight_rival', 'ライバルに挑んだ'], ['q_win_rival', 'ライバルに勝った'], ['q_fight_boss', '団長に挑んだ'], ['q_lose_wild', '野生に負けた'], ['q_lose_gym', 'ジムに負けた'], ['q_lose_rival', 'ライバルに負けた'], ['q_fight_dan', '白紙団に挑んだ'], ['q_win_dan', '白紙団に勝った'], ['q_lose_dan', '白紙団に負けた']]);
 const lab = (s: string) => LABEL[s] || s;
 
 const jst = (t: number) => new Date(t + 9 * 3600 * 1000);

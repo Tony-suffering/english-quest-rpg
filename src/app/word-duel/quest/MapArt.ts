@@ -367,7 +367,7 @@ export function personSprite(look: Look, land = 500): ImageData {
         800: { hair: [40, 40, 50], top: [200, 50, 44], legs: [50, 60, 80], hat: [250, 250, 255] },
         900: { hair: [80, 80, 90], top: [160, 168, 180], legs: [110, 116, 128], hat: [190, 196, 206] },
     };
-    const S = look === 'kai' ? { hair: [150, 70, 30] as C, top: [40, 110, 200] as C, legs: [60, 60, 84] as C, hat: [214, 48, 48] as C }
+    const S = look === 'kai' ? { hair: [206, 210, 224] as C, top: [36, 46, 104] as C, legs: [26, 28, 44] as C }
         : look === 'dan' ? { hair: [238, 238, 242] as C, top: [238, 238, 242] as C, legs: [150, 152, 162] as C }
             : look === 'boss' ? { hair: [96, 86, 120] as C, top: [250, 250, 252] as C, legs: [250, 250, 252] as C }
                 : E[land] || E[500];
@@ -378,7 +378,7 @@ export function personSprite(look: Look, land = 500): ImageData {
     b.rect(4, 10, 8, 5, S.top); b.rect(4, 14, 8, 1, sh(S.top, -.22)); b.rect(4, 10, 1, 5, sh(S.top, .18));
     b.rect(3, 10, 1, 4, sh(S.top, -.1)); b.rect(12, 10, 1, 4, sh(S.top, -.2)); b.set(3, 14, skin); b.set(12, 14, skinD);
     if (look === 'dan') { b.rect(7, 11, 2, 3, [255, 255, 255]); b.set(7, 14, [170, 170, 180]); b.set(8, 14, [170, 170, 180]); b.set(6, 12, [170, 170, 180]); b.set(9, 12, [170, 170, 180]); }
-    if (look === 'kai') { b.rect(7, 10, 2, 5, [250, 250, 250]); }
+    if (look === 'kai') { b.rect(7, 10, 2, 5, [30, 30, 40]); b.rect(6, 10, 1, 5, GOLD); b.rect(9, 10, 1, 5, GOLD); b.rect(4, 14, 8, 1, GOLD); }
     if (look === 'boss') { b.rect(7, 10, 2, 5, GOLD); }
     // 顔
     b.rect(4, 3, 8, 7, skin); b.rect(4, 9, 8, 1, skinD); b.rect(11, 4, 1, 5, skinD);
@@ -387,6 +387,7 @@ export function personSprite(look: Look, land = 500): ImageData {
     b.rect(4, 1, 8, 3, S.hair); b.rect(3, 2, 1, 4, S.hair); b.rect(12, 2, 1, 4, sh(S.hair, -.2)); b.rect(5, 1, 3, 1, sh(S.hair, .3)); b.set(4, 4, S.hair); b.set(11, 4, sh(S.hair, -.2));
     if (look === 'dan') { b.rect(3, 2, 1, 8, S.hair); b.rect(12, 2, 1, 8, sh(S.hair, -.15)); b.rect(4, 4, 8, 1, sh(S.hair, -.12)); b.rect(5, 7, 6, 2, [70, 70, 84]); }   // 頭巾と口当て
     if (look === 'boss') { b.rect(3, 2, 1, 11, S.hair); b.rect(12, 2, 1, 11, sh(S.hair, -.2)); }
+    if (look === 'kai') { b.set(5, 0, S.hair); b.set(8, 0, S.hair); b.set(10, 0, sh(S.hair, -.15)); b.set(13, 3, sh(S.hair, -.2)); b.set(2, 3, S.hair); b.rect(4, 4, 3, 1, S.hair); }   // はねた銀髪
     const hat = (S as { hat?: C }).hat;
     if (hat) { b.rect(4, 0, 8, 3, hat); b.rect(3, 3, 10, 1, sh(hat, -.25)); b.rect(5, 0, 3, 1, sh(hat, .35)); if (look === 'kai') b.rect(11, 3, 3, 1, hat); }
     if ((S as { beard?: boolean }).beard) { b.rect(5, 8, 6, 2, [235, 235, 235]); b.rect(6, 10, 4, 1, [215, 215, 215]); }

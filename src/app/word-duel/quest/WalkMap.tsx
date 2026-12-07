@@ -149,7 +149,7 @@ function route(g: Tile[][], a: P, b: P, block?: Set<string>): P[] {
 
 const POS_KEY = 'duel:quest:pos:v1';
 
-export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter, sfx, hint, paused, target, targetLabel }: {
+export default function WalkMap({ land, walker, dests, npcs, wilds, onStep, onEncounter, sfx, hint, paused, target, targetLabel }: {
     npcs?: Npc[];                                     // 地図に立つ人
     target?: Dest['at'] | 'grass';                    // いまの目的地。地図の上に光の柱、画面の外なら端に矢印、「目的地へ歩く」で自分で歩く
     targetLabel?: string;
@@ -159,6 +159,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter,
     dests: Partial<Record<Dest['at'], Dest>>;
     onEncounter: (k?: string) => void;                // 草むらで飛び出したとき(k = 見えていた子。無ければ呼ぶ側が決める)
     wilds?: Wild[];                                   // 草むらに姿が見える子の候補
+    onStep?: () => void;                              // 最初の1歩(足あと用)
     sfx?: (n: string) => void;
     hint?: string;
 }) {
@@ -183,7 +184,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter,
     const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
     const since = useRef(0);                          // 前に飛び出してから草むらを歩いた数
     const frozen = useRef(false);
-    const [VH] = useState(() => Math.round(Math.min(540, Math.max(380, (typeof window === 'undefined' ? 760 : window.innerHeight) * .56))));
+    const [VH] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
     const cv = useRef<HTMLCanvasElement>(null);
     const hold = useRef<number | null>(null);
     const cvTop = useRef<HTMLCanvasElement>(null);
@@ -269,6 +270,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter,
         }, 1300);
         return () => window.clearInterval(t);
     }, [map]);
+    const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
     const tick = useCallback(() => {
         const n = walking.current.shift();
         if (!n || frozen.current) { timer.current = null; setGoal(null); return; }
@@ -277,6 +279,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter,
         const np = npcAt(n);
         if (np) { stop(); sfx?.('draw'); window.setTimeout(() => np.on(), 160); return; }   // 人にはぶつかって話す(マスには入らない)
         setPos(n); posRef.current = n; setStepN(s => s + 1);
+        if (!stepped.current) { stepped.current = true; onStepRef.current?.(); }
         const t = map.g[n.y][n.x];
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfx?.('draw'); window.setTimeout(() => d.on(), 220); return; }
@@ -336,7 +339,7 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, onEncounter,
     return (
         <div>
             <style>{WM_CSS}</style>
-            <div ref={box} data-walkmap style={{ position: 'relative', width: '100%', height: VH, overflow: 'hidden', borderRadius: 18, border: '2px solid rgba(246,200,95,.6)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)', background: pal.ground, touchAction: 'manipulation' }}>
+            <div ref={box} data-walkmap style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', borderRadius: 18, border: '2px solid rgba(246,200,95,.6)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)', background: pal.ground, touchAction: 'manipulation' }}>
                 <div style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, transform: `translate(${-camX}px, ${-camY}px)`, transition: 'transform .165s linear' }}
                     onClick={e => {
                         const rc = (e.currentTarget as HTMLDivElement).getBoundingClientRect();

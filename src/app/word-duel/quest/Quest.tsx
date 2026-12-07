@@ -211,6 +211,11 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-btn:hover { border-color: ${GOLD}; }
 .q-cta { display: block; width: 100%; box-sizing: border-box; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #F6C85F, #B8941E); color: #2A1F08; font-weight: 900; font-size: 18px; letter-spacing: 2px; border-radius: 14px; padding: 15px 20px; text-decoration: none; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; font-family: inherit; }
 .q-cta:active { transform: scale(.97); }
+@media (min-width: 980px) {
+  .q-field { max-width: 1040px !important; display: grid !important; grid-template-columns: minmax(0, 580px) 400px; justify-content: center; column-gap: 22px; align-content: start; }
+  .q-field > * { grid-column: 2; min-width: 0; }
+  .q-field > .q-map { grid-column: 1; grid-row: 1 / span 40; align-self: start; position: sticky; top: 14px; }
+}
 .q-ghost { display: block; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,246,200,.4); background: rgba(255,255,255,.04); color: #E8D9A8; font-weight: 700; font-size: 14px; border-radius: 12px; padding: 11px 14px; cursor: pointer; text-align: center; text-decoration: none; font-family: inherit; }
 @keyframes q-orbin { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
 @keyframes q-point { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -9px); } }
@@ -472,7 +477,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     const first = c.win && s.day !== today();
                     const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny, day: first ? today() : s.day }, c.win ? (first ? 90 : 30) : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
                     const ev = g.evo;
-                    if (c.win) qc(kind === 'wild' ? 'q_catch' : `q_win_${kind}`);
+                    if (c.win) qc(kind === 'wild' ? 'q_catch' : `q_win_${kind}`); else qc(`q_lose_${kind}`);
                     if ((n.party || []).length >= 6) qc('q_catch5');
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain({ ...g, daily: first });
@@ -553,6 +558,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (Math.abs(x) < 8 && Math.abs(y) < 8 && card) say(card.id);
     };
 
+    const mouse = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
     const begin = (e: El) => {
         qc('q_pick');
         setEl(e); setView('battle'); setBi(0); setCi(0); setOk([]); setMiss([]); setWildHp(10); setMyHp(20); setPhase('appear'); setP5pick(null);
@@ -562,6 +568,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const dontKnow = () => { if (!card) return; setPick(null); landMiss(); };
     const answer = (c: string) => {
         if (!card || pick) return;
+        qc('q_card1');
         setPick(c);
         if (c === card.ja) { sx('hit'); setOk(o => [...o, card.id]); setWildHp(h => Math.max(1, h - 1)); setWildHit(k => k + 1); setPhase('hit'); window.setTimeout(next, 1250); }
         else { window.setTimeout(() => setFly(null), 350); window.setTimeout(landMiss, 800); }
@@ -673,6 +680,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
     const meet = (k: string, shy: boolean, land: number) => {
+        qc('q_meet');
         if (enc || sk) return;
         sx('strike'); setEnc({ k, shy });
         const had = (save?.party || []).includes(k);
@@ -1010,8 +1018,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {phase === 'ask' && card && (
                             <div style={{ animation: 'q-in .3s both' }}>
                                 <p style={{ textAlign: 'center', fontSize: 14, margin: '0 0 6px', textShadow: '0 1px 4px #000' }}>{WILD.name}が <b style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 17, color: GOLD }}>{card.word}</b> を放った</p>
-                                <p className="q-hint">札をつかんで、意味の玉へ はじき返せ</p>
-                                <button className="q-ghost" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>見送る(下へはらっても同じ)</button>
+                                <p className="q-hint">{mouse ? '上の3つから、正しい意味を押す' : '札をつかんで、意味の玉へ はじき返せ'}</p>
+                                <button className="q-ghost" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>{mouse ? 'わからない(見送る)' : '見送る(下へはらっても同じ)'}</button>
                             </div>
                         )}
                         {phase === 'miss' && card && (
@@ -1094,7 +1102,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 return (
-                    <div style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+                    <div className="q-field" style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                         <div key={`bg${cur}`} style={{ ...bg(LAND_BG[cur] || LAND_BG[500], .05), animation: 'q-fade .6s both, q-kb 38s ease-in-out .6s infinite alternate' }} />
                         <LandFx key={`fx${cur}`} land={cur} />
                         {/* 土地をえらぶ */}
@@ -1167,15 +1175,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             const danOn = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
                             const npcs: Npc[] = [
                                 { id: 'elder', at: 'elder', look: 'elder', label: who(`v${cur}`), alert: !seenIt(`v${cur}`), on: () => scene(`v${cur}`) },
-                                ...(cur >= 600 && !beaten(`rival${cur}`) ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
+                                ...(cur >= 600 && !beaten(`rival${cur}`) && caughtIn(cur) >= 1 ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
                                 ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                             ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
-                            return <WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} sfx={sx}
+                            return <div className="q-map"><WalkMap key={`walk${cur}`} paused={!!sk || !!enc} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />;
+                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
                         })()}
                         {/* この土地の子: 封じた子は色つき、まだの子は影。集める楽しみを見える所に */}
                         <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
