@@ -104,11 +104,11 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 {/* 台: 当てるたびに1回まわる */}
                 {strip && strip.length >= 2 && <div style={{ marginTop: 14 }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                 {/* 野生 */}
-                <div style={{ flex: '1 1 0', minHeight: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ flex: '1 1 0', minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
                         <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: -4, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.6), transparent 70%)' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={monRef} src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 24vh)', height: 'min(170px, 24vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))` }} />
+                        <img ref={monRef} src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 20vh)', height: 'min(170px, 20vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))` }} />
                     </div>
                     <div style={{ marginTop: 6, padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: `1px solid ${mon.color}`, fontSize: 13, fontWeight: 800 }}>
                         {mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{mon.name} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
@@ -134,7 +134,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                                 const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                     : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
                                         : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                return <button key={c} data-sk-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: '14px 12px', color: '#fff', fontSize: 17, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
+                                return <button key={c} data-sk-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: 'min(14px, 1.4vh) 12px', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
                             })}
                         </div>
                     </div>

@@ -259,63 +259,64 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
             <style>{CSS}</style>
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(.5) saturate(1.1)' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.15), rgba(8,6,2,.5) 45%, rgba(8,6,2,.9) 70%)' }} />
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 14px 12px', boxSizing: 'border-box' }}>
+            <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => finish('flee')} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : 'やめる'}</button>
+                    {strip && strip.length >= 2 && <div style={{ marginLeft: 'auto' }}><Reels ref={reels} strip={strip} size={26} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || '野生'}</span>{dots(S.foe)}
                 </div>
 
                 {/* 相手 */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
                     {bar(f, false)}
                     <div key={f.u.id} style={{ flex: 'none', animation: f.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ display: 'block', width: 'min(132px, 19vh)', height: 'min(132px, 19vh)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
+                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ display: 'block', width: 'min(260px, 27vh, 50vw)', height: 'min(260px, 27vh, 50vw)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
                     </div>
                 </div>
-                {/* 台 */}
-                {strip && strip.length >= 2 && <div style={{ margin: '2px 0' }}><Reels ref={reels} strip={strip} size={34} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                 {/* こちら */}
+                <div style={{ flex: 1, minHeight: 0, maxHeight: 40 }} />
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginTop: 2 }}>
                     <div key={m.u.id} style={{ flex: 'none', animation: m.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ display: 'block', width: 'min(112px, 16vh)', height: 'min(112px, 16vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)` }} />
+                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)` }} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}><div style={{ textAlign: 'right', marginBottom: 4 }}>{dots(S.me)}</div>{bar(m, true)}</div>
                 </div>
 
+                <div style={{ flex: 1, minHeight: 0 }} />
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ marginTop: 8, padding: '9px 14px', minHeight: 22, borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札を投げて、封じる' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
+                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札を投げて、封じる' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
 
-                <div style={{ flex: 1, minHeight: 0, marginTop: 8, overflow: 'auto' }}>
+                <div style={{ flex: 'none', marginTop: 6, minHeight: 'max(150px, 24vh)' }}>
                     {phase === 'menu' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, animation: 'bt-up .2s ease-out both' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, animation: 'bt-up .2s ease-out both' }}>
                             {m.mv.map(mv => {
                                 const ty = types[mv.type], mlt = mult(mv.type, f.u.type);
                                 return (
-                                    <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv)} style={{ ...btn, borderColor: ty?.color || 'rgba(246,200,95,.75)' }}>
-                                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 1 }}>{mv.name}</span>
+                                    <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv)} style={{ ...btn, padding: 'min(16px, 1.5vh) 10px', minWidth: 0, borderColor: ty?.color || 'rgba(246,200,95,.75)' }}>
+                                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+                                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 16, whiteSpace: 'nowrap' }}>{mv.name}</span>
                                             <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{ty?.ja || '無'}</span>
                                             {mlt > 1 && mv.pow > 0 && <span style={{ fontSize: 10.5, fontWeight: 900, color: '#86EFAC' }}>よく効く</span>}
                                             {mlt < 1 && mv.pow > 0 && <span style={{ fontSize: 10.5, fontWeight: 900, color: '#FCA5A5' }}>効きにくい</span>}
-                                            <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 800, color: GOLD }}>{mv.pow > 0 ? `威力 ${mv.pow}` : '変化'}</span>
+                                            <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: GOLD, whiteSpace: 'nowrap' }}>{mv.pow > 0 ? mv.pow : '変化'}</span>
                                         </div>
-                                        <div style={{ fontSize: 11.5, color: '#C9BB94', marginTop: 2 }}>{mv.eff ? `${mv.note} ・ ${HOW[mv.hard]}` : mv.note}</div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.eff ? mv.note : mv.note}</div>
                                     </button>
                                 );
                             })}
-                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと入れ替える？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: '9px 12px', fontSize: 14, fontWeight: 800, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>入れ替える</button>
+                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと入れ替える？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>入れ替える</button>
                         </div>
                     )}
                     {(phase === 'team' || phase === 'forced') && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, animation: 'bt-up .2s ease-out both' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, animation: 'bt-up .2s ease-out both' }}>
                             {S.me.map((x, i) => {
                                 const off = x.hp <= 0 || i === S.mi;
                                 return (
-                                    <button key={x.u.id} data-bt-swap={i} disabled={off} onClick={() => void swap(i)} style={{ ...btn, display: 'flex', alignItems: 'center', gap: 10, opacity: off ? .4 : 1, borderColor: x.u.color }}>
+                                    <button key={x.u.id} data-bt-swap={i} disabled={off} onClick={() => void swap(i)} style={{ ...btn, padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 10, opacity: off ? .4 : 1, borderColor: x.u.color }}>
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={x.u.img} alt="" style={{ width: 46, height: 46, objectFit: 'contain', flex: 'none' }} />
+                                        <img src={x.u.img} alt="" style={{ width: 34, height: 34, objectFit: 'contain', flex: 'none' }} />
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <div style={{ fontWeight: 900, fontSize: 15 }}>{x.u.name} <span style={{ fontSize: 11, color: x.u.color }}>{x.u.el}</span> <span style={{ fontSize: 11.5, color: '#E8D9A8' }}>Lv {x.u.lv}</span></div>
                                             <div style={{ height: 6, borderRadius: 4, background: 'rgba(255,246,200,.16)', overflow: 'hidden', marginTop: 4 }}><div style={{ height: '100%', width: `${(x.hp / x.max) * 100}%`, background: x.hp / x.max > .5 ? '#22C55E' : x.hp / x.max > .2 ? '#EAB308' : '#EF4444' }} /></div>
@@ -324,30 +325,30 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
                                     </button>
                                 );
                             })}
-                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', padding: '8px 12px', fontSize: 13.5, fontWeight: 800 }}>もどる</button>}
+                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>もどる</button>}
                         </div>
                     )}
                     {phase === 'ask' && q && (
                         <div key={q.id + (mvNow?.id || '')} style={{ animation: 'bt-up .25s cubic-bezier(.2,1.3,.4,1) both' }}>
-                            <div style={{ position: 'relative', textAlign: 'center', padding: '9px 14px 13px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${GOLD}` }}>
+                            <div style={{ position: 'relative', textAlign: 'center', padding: '6px 12px 11px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${GOLD}` }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.tag}</div>
-                                <button data-bt-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.rev ? (q.prompt.length > 14 ? 19 : 24) : q.prompt.length > 14 ? 26 : 32, letterSpacing: 1, margin: '2px 0 0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.prompt}</button>
+                                <button data-bt-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.rev ? (q.prompt.length > 14 ? 17 : 21) : q.prompt.length > 14 ? 22 : 28, letterSpacing: 1, margin: '0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.prompt}</button>
                                 {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '当たり' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}
-                                {answered && !ok && q.line && <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.5, color: '#E8D9A8' }}>{q.line}<br /><span style={{ color: '#C9BB94' }}>{q.lineJa}</span></div>}
+                                {answered && !ok && q.line && <div style={{ marginTop: 2, fontSize: 11.5, lineHeight: 1.4, color: '#E8D9A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.line}</div>}
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
                                     {!answered && <div style={{ height: '100%', background: m.st.para ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `bt-time ${limit}ms linear .25s both` }} />}
                                 </div>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: q.rev ? '1fr 1fr' : '1fr', gap: 7, marginTop: 8 }}>
-                                {q.choices.map(c => {
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                                {q.choices.map((c, ci) => {
                                     const isRight = c === q.answer, mine = pick === c;
                                     const st: React.CSSProperties = !answered ? {} : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' } : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                    return <button key={c} data-bt-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ ...btn, textAlign: 'center', padding: q.choices.length > 3 ? '10px 10px' : '13px 12px', fontSize: q.rev ? 17 : 15.5, fontWeight: 800, lineHeight: 1.35, ...st }}>{c}</button>;
+                                    return <button key={c} data-bt-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ ...btn, minWidth: 0, textAlign: 'center', padding: '8px 8px', minHeight: 'max(46px, 7vh)', fontSize: q.rev ? 16 : c.length > 12 ? 12.5 : 14.5, fontWeight: 800, lineHeight: 1.25, gridColumn: q.choices.length % 2 === 1 && ci === q.choices.length - 1 ? '1 / -1' : undefined, ...st }}>{c}</button>;
                                 })}
                             </div>
                         </div>
                     )}
-                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '18px 0', fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝ち' : end === 'flee' ? '退いた' : '負け'}</div>}
+                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝ち' : end === 'flee' ? '退いた' : '負け'}</div>}
                 </div>
             </div>
         </div>

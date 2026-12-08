@@ -745,6 +745,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setBt(null); setEnc(null);
         settle({ ...save, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy });
     };
+    // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __fight?: typeof fight }).__fight = fight; });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
