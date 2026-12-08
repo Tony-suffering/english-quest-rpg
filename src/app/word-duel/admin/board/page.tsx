@@ -46,6 +46,13 @@ export default function Page() {
                     {(['done', 'check', 'doing', 'hold'] as const).map(k => <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: { done: '#34D399', check: '#FBBF24', doing: '#60A5FA', hold: '#D6D3D1' }[k] }} />{STATUS[k].name}</span>)}
                 </div>
             </section>
+            <section style={{ ...card, borderLeft: `6px solid ${GOLD}` }}>
+                <div style={h2}>統括(Claude)からの報告</div>
+                <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.8, whiteSpace: 'pre-wrap', color: data['r:chief'] ? INK : '#a8a29e' }}>{data['r:chief'] || 'まだ報告はありません。'}</p>
+                <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+                    {DEPTS.map(x => <Link key={x.id} href={`/word-duel/admin/d/${x.id}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr)', gap: 12, fontSize: 13.5, lineHeight: 1.65, textDecoration: 'none', color: INK }}><b style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ width: 8, height: 8, borderRadius: 99, background: x.color, flex: 'none' }} />{x.name}</b><span style={{ whiteSpace: 'pre-wrap', color: data[`r:${x.id}`] ? '#44403c' : '#a8a29e' }}>{data[`r:${x.id}`] ? data[`r:${x.id}`].split('\n')[0] : 'まだ動かしていない'}</span></Link>)}
+                </div>
+            </section>
             <section style={{ ...card, borderColor: '#E9D58A', background: '#FFFDF5' }}>
                 <div style={h2}>本人の確認待ち(見て・聞いて、良ければ完了、だめなら指示)</div>
                 {list(all.filter(x => x.r.s === 'check'), '確認待ちはありません。')}

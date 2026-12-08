@@ -29,6 +29,11 @@ export default function Page() {
                 </div>
             </section>
 
+            <section style={{ ...card, borderLeft: `6px solid ${GOLD}` }}>
+                <div style={h2}>統括(Claude)からの報告</div>
+                <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.8, whiteSpace: 'pre-wrap', color: data['r:chief'] ? INK : '#a8a29e' }}>{data['r:chief'] || 'まだ報告はありません。'}</p>
+            </section>
+
             <section style={card}>
                 <div style={h2}>総合ディレクターの方針(ここに書く)</div>
                 <textarea key={ready ? 'r' : 'l'} defaultValue={data['m:director'] || ''} onBlur={e => put('m:director', e.target.value.trim())} placeholder="このゲームをどうしたいか。全部門が読む。書いて、枠の外を押すと保存される"
@@ -55,6 +60,13 @@ export default function Page() {
                             </div>
                         );
                     })}
+                </div>
+            </section>
+
+            <section style={card}>
+                <div style={h2}>回し方(1巡)</div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                    {POLICY.loop.map(([a, b], i) => <div key={a} style={{ display: 'grid', gridTemplateColumns: '26px minmax(0, 150px) minmax(0, 1fr)', gap: 10, fontSize: 14, lineHeight: 1.7 }}><b style={{ color: GOLD }}>{i + 1}</b><b>{a}</b><span style={{ color: '#44403c' }}>{b}</span></div>)}
                 </div>
             </section>
 
