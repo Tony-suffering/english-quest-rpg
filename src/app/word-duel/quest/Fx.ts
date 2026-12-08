@@ -5,7 +5,7 @@
  *   burst:  その場ではじける(封じた・箱を開けた・勝った)
  * 属性ごとに弾と粒の形がちがう(炎=火の粉が上へ / 水=しずくが落ちる / 草=葉が回る / 雷=折れ線 / 氷=とがった欠片 / ほかは光の粒)。
  */
-export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light';
+export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light' | 'earth' | 'sky' | 'poison' | 'dark' | 'spirit';
 
 const PALETTE: Record<FxEl, [string, string, string]> = {
     fire: ['#FFF1B8', '#FF9A2E', '#E0341B'],
@@ -14,6 +14,11 @@ const PALETTE: Record<FxEl, [string, string, string]> = {
     thunder: ['#FFFFFF', '#FFE45C', '#F5A300'],
     ice: ['#FFFFFF', '#BDEBFF', '#6FB6E8'],
     light: ['#FFFFFF', '#FFF6C8', '#F6C85F'],
+    earth: ['#FFF0D0', '#C9925A', '#7A4B22'],
+    sky: ['#FFFFFF', '#CFE8FF', '#8FB8E8'],
+    poison: ['#F6D8FF', '#B45CF0', '#6B1FA8'],
+    dark: ['#C9B8FF', '#5B3FA0', '#1B1030'],
+    spirit: ['#FFFFFF', '#FFD6F3', '#F08AC8'],
 };
 /** 属性の名前(日本語でも英語でも)から */
 export const fxEl = (s?: string): FxEl => {
@@ -23,6 +28,11 @@ export const fxEl = (s?: string): FxEl => {
     if (/grass|草/.test(t)) return 'grass';
     if (/thunder|雷/.test(t)) return 'thunder';
     if (/ice|氷/.test(t)) return 'ice';
+    if (/earth|地|岩/.test(t)) return 'earth';
+    if (/sky|空|風/.test(t)) return 'sky';
+    if (/poison|毒/.test(t)) return 'poison';
+    if (/dark|闇/.test(t)) return 'dark';
+    if (/spirit|霊|光/.test(t)) return 'spirit';
     return 'light';
 };
 
@@ -52,6 +62,11 @@ const SHAPE: Record<FxEl, string> = {
     thunder: 'clip-path:polygon(40% 0,100% 0,60% 42%,90% 42%,20% 100%,42% 55%,10% 55%)',
     ice: 'clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)',
     light: 'border-radius:50%',
+    earth: 'clip-path:polygon(20% 10%,75% 0,100% 45%,80% 95%,25% 100%,0 55%)',
+    sky: 'border-radius:100% 0 100% 0 / 60% 0 60% 0',
+    poison: 'border-radius:50% 50% 45% 55% / 55% 45% 60% 40%',
+    dark: 'clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)',
+    spirit: 'clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)',
 };
 
 /** その場ではじける。power 1〜3 で粒の数と大きさが増える */
