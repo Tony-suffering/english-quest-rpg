@@ -1,0 +1,21 @@
+{
+  "id": "/word-duel/quest",
+  "name": "WORD DUEL | TOEIC 単語RPG",
+  "short_name": "WORD DUEL",
+  "description": "相棒と、TOEIC頻出990語の旅に出る。最初の1戦で、あなたの点数帯が決まる。",
+  "start_url": "/word-duel/quest?src=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0B0907",
+  "theme_color": "#0B0907",
+  "lang": "ja",
+  "dir": "ltr",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "/word-duel-app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/word-duel-app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/word-duel-app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
