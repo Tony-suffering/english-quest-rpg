@@ -6,7 +6,7 @@
  * 属性ごとに弾と粒の形がちがう(炎=火の粉が上へ / 水=しずくが落ちる / 草=葉が回る / 雷=折れ線 / 氷=とがった欠片 / ほかは光の粒)。
  */
 import { emit, ring as glRing, bolt as glBolt, beam, shot, rgb } from './FxGL';
-import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill } from './FxSound';
+import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill, sndEvolve } from './FxSound';
 type RGB = [number, number, number];
 export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light' | 'earth' | 'sky' | 'poison' | 'dark' | 'spirit';
 
@@ -670,4 +670,31 @@ export function ail(at: Element | null, k: 'burn' | 'poison' | 'para' | 'frozen'
     else if (k === 'poison') emit({ x: rx(), y: b.y + b.h * .25, n: 2, c: [rgb('#C084FC'), rgb('#7E22CE')], speed: [20, 70], ang: [260, 280], life: [.7, 1.2], size: [6, 13], grow: 6, g: -70, a: .7 });
     else if (k === 'para') { const x = rx(), y = ry(); glBolt(x - 20, y - 16, x + 18, y + 18, rgb('#FDE047'), 150, 2.5); emit({ x, y, n: 5, c: [rgb('#FEF9C3')], speed: [120, 320], life: [.12, .26], size: [1.5, 3], kind: 1 }); }
     else emit({ x: rx(), y: ry(), n: 3, c: [rgb('#E0F2FE'), WHITE], speed: [5, 40], life: [.5, 1], size: [3, 7], grow: -5, g: 60 });
+}
+/** 進化の場面(2.6秒の絵の入れ替わりに合わせる): 光が渦を巻いて集まり、鼓動が3回、はじけて柱が立ち、きらめきが降る */
+export function evolveFx(at: Element | null, el: FxEl) {
+    if (!at || still()) return; const [c0, c1, c2] = C3(el), P = () => mid(at);
+    sndEvolve();
+    dim('rgba(4,3,14,1)', 3000, .7);
+    // 渦を巻いて集まる(だんだん速く、近く)
+    for (let t = 0; t < 1560; t += 60) later(t, () => {
+        const p = P(), k = t / 1560, n = 5 + Math.round(k * 10);
+        for (let i = 0; i < n; i++) { const an = Math.random() * 6.28, d = p.w * (1.5 - k * .6) * (.7 + Math.random() * .5); emit({ x: p.x + Math.cos(an) * d, y: p.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * (1.6 + k * 1.6), d * (2 + k * 2)], ang: [an * 57.3 + 180 + 28, an * 57.3 + 180 + 28], life: [.34, .44], size: [4, 10], drag: .985 }); }
+        emit({ x: p.x, y: p.y + p.h * .45, n: 1 + Math.round(k * 3), c: [c0, WHITE], speed: [80, 300 + k * 300], ang: [262, 278], life: [.4, .9], size: [2, 4.5], g: -200, kind: 1, spread: p.w * .5 });
+    });
+    // 鼓動
+    [520, 940, 1280].forEach((t, i) => later(t, () => { const p = P(); glRing(p.x, p.y, i === 2 ? WHITE : c1, p.w * (1 + i * .35), 420, 5 + i * 2); glRing(p.x, p.y + p.h * .42, c0, p.w * (1.2 + i * .3), 460, 4, .3); }));
+    // はじける
+    later(1640, () => {
+        const p = P();
+        flash(PALETTE[el][0], 320); focusLines(p, PALETTE[el][0], 520);
+        const l = layer(); if (l) put(l, `width:${p.w * 1.1}px;height:${window.innerHeight * 1.2}px;margin:0 0 0 -${p.w * .55}px;background:linear-gradient(90deg,transparent,${PALETTE[el][1]} 22%,#fff 50%,${PALETTE[el][1]} 78%,transparent);mix-blend-mode:screen;transform-origin:50% 100%`,
+            [{ transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.1)`, opacity: 0 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(1)`, opacity: .95, offset: .18 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.7)`, opacity: .7, offset: .6 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(0)`, opacity: 0 }], 900, { easing: 'linear' });
+        glRing(p.x, p.y, WHITE, p.w * 3, 700, 12); glRing(p.x, p.y, c1, p.w * 4.2, 950, 6); glRing(p.x, p.y + p.h * .42, c0, p.w * 2.6, 800, 6, .3);
+        radial(p, c0, 48);
+        emit({ x: p.x, y: p.y, n: 160, c: [c0, c1, c2, WHITE], speed: [200, 1200], life: [.5, 1.4], size: [2.5, 7], g: 600, drag: .965, kind: 1 });
+        emit({ x: p.x, y: p.y, n: 46, c: [c0, c1, WHITE], speed: [40, 420], life: [.5, 1.2], size: [18, 46], grow: -22, drag: .9 });
+    });
+    // きらめきが降る
+    for (let t = 1900; t < 3600; t += 90) later(t, () => { const p = P(); emit({ x: p.x, y: p.y - p.h * .9, n: 4, c: [WHITE, c0, c1], speed: [10, 90], ang: [70, 110], life: [.9, 1.6], size: [3, 7], grow: -3, g: 120, spread: p.w * 1.6 }); });
 }

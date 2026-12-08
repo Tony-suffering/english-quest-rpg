@@ -13,7 +13,7 @@ import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import STORY from '@/data/quest-story.json';
-import { strike, burst, confetti, fxEl } from './Fx';
+import { strike, burst, confetti, fxEl, evolveFx } from './Fx';
 import Spin from '../spin/Spin';
 
 /**
@@ -779,7 +779,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setRes({ win, first, total, rows, next, go });
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __fight?: typeof fight }).__fight = fight; });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void }; w.__fight = fight; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -1623,7 +1623,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
                     <div style={bg('/study-monster/battle.webp', .6)} />
-                    <div style={{ position: 'relative', width: 220, height: 220 }}>
+                    <div data-evo ref={e => { if (e && !e.dataset.fx && gain.evo) { e.dataset.fx = '1'; const to = gain.evo.to; window.setTimeout(() => evolveFx(e, fxEl(tOf(to))), 30); } }} style={{ position: 'relative', width: 220, height: 220 }}>
                         <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s forwards' }} />
                         <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s forwards' }} />
                     </div>

@@ -76,3 +76,11 @@ export function sndKill(at = 0) {
     noise({ at: t + .3, dur: 1.1, type: 'lowpass', f0: 2600, f1: 60, gain: .5 }); tone({ at: t + .3, dur: .7, f0: 130, f1: 30, gain: .55 });
     for (let i = 0; i < 6; i++) noise({ at: t + .34 + i * .05, dur: .16, type: 'highpass', f0: 3000 + i * 600, gain: .12 });
 }
+/** 進化(上がっていく音 → 鼓動 → 開く和音) */
+export function sndEvolve() {
+    [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone({ at: i * .19, dur: .3, wave: 'triangle', f0: f, gain: .07 + i * .008 }));
+    noise({ at: 0, dur: 1.6, f0: 300, f1: 5000, q: 1.2, gain: .12, attack: 1.4 });
+    [.52, .94, 1.28].forEach(t => tone({ at: t, dur: .2, f0: 90, f1: 50, gain: .4 }));
+    noise({ at: 1.64, dur: 1, type: 'lowpass', f0: 3000, f1: 80, gain: .45 }); tone({ at: 1.64, dur: .6, f0: 140, f1: 40, gain: .5 });
+    [523, 659, 784, 1047, 1568].forEach((f, i) => tone({ at: 1.7 + i * .05, dur: 1.6, f0: f, gain: .07, attack: .04 }));
+}
