@@ -168,8 +168,14 @@ export function strike(from: Element | null, to: Element | null, el: FxEl, o: { 
                 [{ transform: `translate(${a.x}px,${a.y}px) scale(.4) rotate(${ang + 90}deg)`, opacity: 0 }, { transform: `translate(${a.x + dx * .15}px,${a.y + dy * .15 - 14}px) scale(1) rotate(${ang + 90}deg)`, opacity: .8, offset: .15 }, { transform: `translate(${b.x}px,${b.y}px) scale(.3) rotate(${ang + 90}deg)`, opacity: 0 }], T, { delay: d0 + i * 22, easing: 'cubic-bezier(.5,0,.9,.6)' });
         }
     }
+    // 光の粒と音(草むらの小さな戦い・判定の1戦でも、本戦と同じ重さで当たる)
+    if (!quiet) window.setTimeout(() => shot(a, b, [rgb(c0), rgb(c1), rgb(c2)], T, { size: 12 + power * 4, kind: 1, n: 5 }), d0);
+    sndCharge(0); sndWhoosh(d0, .3); sndBoom(d0 + T - 20, power); sndElement(el, d0 + T - 20);
     // 当たり
     window.setTimeout(() => {
+        const bb = mid(to), root = o.root ?? document.querySelector('[data-fx-root]');
+        glImpact(el, bb, power); punch(root, bb, power); if (power >= 3) { invert(70); radial(bb, rgb(c0)); }
+        window.setTimeout(() => hitStop([to, from], 50 + 30 * power), 0);
         burst(to, el, power, o.text);
         if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(2.2)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
         shake(o.root ?? document.querySelector('[data-fx-root]'), power);
@@ -182,6 +188,14 @@ export function confetti(el: FxEl = 'light', n = 46) {
     const l = layer(); if (!l || still()) return;
     const W = window.innerWidth, H = window.innerHeight;
     const cols = [...PALETTE[el], '#FFF6C8', '#F6C85F', '#FFFFFF'];
+    // 花火: 上のほうで3〜5発、色ちがいで開く
+    const fc = C3(el), gold: RGB = [246, 200, 95];
+    for (let k = 0; k < (n >= 40 ? 5 : 3); k++) window.setTimeout(() => {
+        const x = W * (.15 + Math.random() * .7), y = H * (.12 + Math.random() * .3), c = k % 2 ? [fc[0], fc[1], WHITE] : [gold, [255, 246, 200] as RGB, WHITE];
+        emit({ x, y, n: 46, c, speed: [140, 460], life: [.6, 1.2], size: [2.5, 5], g: 260, drag: .94, kind: 1 });
+        emit({ x, y, n: 16, c, speed: [40, 200], life: [.3, .7], size: [10, 22], grow: -14 });
+        glRing(x, y, c[0], 120, 420, 3); sndBoom(0, 1);
+    }, k * 170);
     for (let i = 0; i < n; i++) {
         const x = W * (.1 + Math.random() * .8), w = 6 + Math.random() * 7;
         put(l, `width:${w}px;height:${w * (1 + Math.random())}px;background:${cols[i % cols.length]};border-radius:${i % 3 ? 1 : 50}%`,
@@ -203,7 +217,7 @@ export function confetti(el: FxEl = 'light', n = 46) {
  */
 const el2 = (t: string) => document.createElement(t);
 function dim(color: string, ms: number, peak = .7) { const l = layer(); if (!l) return; put(l, `inset:0;width:100%;height:100%;background:${color}`, [{ opacity: 0 }, { opacity: peak, offset: .18 }, { opacity: peak, offset: .75 }, { opacity: 0 }], ms, { easing: 'linear' }); }
-function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .85 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
+function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .5 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
 function recoil(to: Element, dx: number, dy: number, power: number) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1, k = 14 + power * 6;
     (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
@@ -352,7 +366,7 @@ function glFinisher(el: FxEl, b: { x: number; y: number; w: number; h: number },
             glRing(b.x, foot, c1, 240 * s, 620, 7, .3);
             break;
         case 'thunder':   // 空じゅうに落ちる
-            for (let k = 0; k < 7; k++) later(k * 70, () => { const x = k % 2 ? b.x + R2(-60, 60) : R2(W * .1, W * .9); glBolt(x + R2(-80, 80), -20, x, k % 2 ? b.y : R2(H * .3, H * .7), k % 3 ? c1 : c0, 260, (4 + (k % 2) * 4) * s); if (k % 2) flash('#FFFBE0', 140); });
+            for (let k = 0; k < 7; k++) later(k * 70, () => { const x = k % 2 ? b.x + R2(-60, 60) : R2(W * .1, W * .9); glBolt(x + R2(-80, 80), -20, x, k % 2 ? b.y : R2(H * .3, H * .7), k % 3 ? c1 : c0, 260, (4 + (k % 2) * 4) * s); if (k === 1 || k === 5) flash('#FFFBE0', 140); });
             emit({ x: b.x, y: b.y, n: 80, c: [c0, c1, WHITE], speed: [300, 1100], life: [.2, .6], size: [2, 5], kind: 1, drag: .92 });
             for (let i = 0; i < 3; i++) later(i * 100, () => glRing(b.x, foot, c1, (200 + i * 80) * s, 480, 7 - i * 2, .3));
             break;
