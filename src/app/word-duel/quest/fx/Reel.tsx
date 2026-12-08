@@ -16,7 +16,8 @@ export default function Reel() {
     const me = useRef<HTMLImageElement>(null), foe = useRef<HTMLImageElement>(null), root = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null);
     const [label, setLabel] = useState('下のボタンを押す'), [busy, setBusy] = useState(false), [air, setAir] = useState<Air | ''>(''), [q, setQ] = useState(1);
     const stop = useRef(false);
-    useEffect(() => { sndForce(true); return () => sndForce(false); }, []);
+    const [synth, setSynth] = useState(false);
+    useEffect(() => { sndForce(synth); return () => sndForce(false); }, [synth]);
     useEffect(() => { if (!air) return; const iv = window.setInterval(() => ambient(air), 420); return () => window.clearInterval(iv); }, [air]);
     useEffect(() => { const iv = window.setInterval(() => setQ(fxQuality()), 1000); return () => window.clearInterval(iv); }, []);
 
@@ -59,6 +60,7 @@ export default function Reel() {
                 <div style={{ maxWidth: 560, margin: '0 auto', display: 'grid', gap: 8 }}>
                     <div ref={row} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {btn(busy ? '止める' : '全部を順に流す(約1分半)', all, true)}
+                        {btn(synth ? '合成の音: 鳴らす' : '合成の音: 切(ゲームでも切)', () => setSynth(v => !v), synth)}
                         {(['', 'leaf', 'sea', 'gear', 'snow', 'royal'] as const).map(a => btn(a ? `空気 ${({ leaf: '森', sea: '港', gear: '塔', snow: '峠', royal: '城' } as const)[a]}` : '空気なし', () => setAir(a), air === a))}
                     </div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

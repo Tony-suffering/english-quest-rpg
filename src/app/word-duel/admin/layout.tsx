@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
+import Shell from './Shell';
 
-export const metadata: Metadata = { title: 'WORD DUEL 管理', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'WORD DUEL 開発室', robots: { index: false, follow: false } };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-    return children;
+    return <Shell>{children}</Shell>;
 }

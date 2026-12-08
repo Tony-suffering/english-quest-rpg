@@ -473,7 +473,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening]);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);

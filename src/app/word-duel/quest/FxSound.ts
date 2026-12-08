@@ -7,7 +7,9 @@ let ac: AudioContext | null = null, nz: AudioBuffer | null = null, out: GainNode
 let force = false;
 /** 演出を見るページ用: 旅の設定に関係なく鳴らす */
 export const sndForce = (v: boolean) => { force = v; };
-const muted = () => { if (force) return false; try { return localStorage.getItem('duel:quest:mute:v1') === '1'; } catch { return true; } };
+// 本人(2026-12-09)「花火の音みたいなのはよけい。しょぼい」: 合成の音はゲームの中では鳴らさない。演出を見るページで試すときだけ(sndForce)。
+// 当たりの音は元からある録音の効果音(/duel/sfx)が鳴っている。ここを本物の音に入れ替えるのは、サウンド部門の課題。
+const muted = () => !force;
 function ctx(): AudioContext | null {
     if (typeof window === 'undefined' || muted()) return null;
     try {

@@ -197,7 +197,7 @@ export function confetti(el: FxEl = 'light', n = 46) {
         const x = W * (.15 + Math.random() * .7), y = H * (.12 + Math.random() * .3), c = k % 2 ? [fc[0], fc[1], WHITE] : [gold, [255, 246, 200] as RGB, WHITE];
         emit({ x, y, n: 46, c, speed: [140, 460], life: [.6, 1.2], size: [2.5, 5], g: 260, drag: .94, kind: 1 });
         emit({ x, y, n: 16, c, speed: [40, 200], life: [.3, .7], size: [10, 22], grow: -14 });
-        glRing(x, y, c[0], 120, 420, 3); sndBoom(0, 1);
+        glRing(x, y, c[0], 120, 420, 3);
     }, k * 170);
     for (let i = 0; i < n; i++) {
         const x = W * (.1 + Math.random() * .8), w = 6 + Math.random() * 7;
