@@ -92,6 +92,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const S = B.current;
     const [phase, setPhase] = useState<'intro' | 'menu' | 'ask' | 'act' | 'team' | 'forced' | 'end'>('intro');
     const [msg, setMsg] = useState('');
+    const [quitArm, setQuitArm] = useState(false);
+    useEffect(() => { if (!quitArm) return; const t = window.setTimeout(() => setQuitArm(false), 4000); return () => window.clearTimeout(t); }, [quitArm]);
     const [q, setQ] = useState<BQ | null>(null);
     const [pick, setPick] = useState<string | null | undefined>(undefined);
     const [mvNow, setMvNow] = useState<Move | null>(null);
@@ -313,7 +315,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button data-bt-flee onClick={() => finish('flee')} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : 'やめる'}</button>
+                    <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
                     {strip && strip.length >= 2 && <div style={{ marginLeft: 'auto' }}><Reels ref={reels} strip={strip} size={26} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || '野生'}</span>{dots(S.foe)}
                 </div>

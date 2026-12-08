@@ -473,7 +473,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt]);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);
@@ -984,7 +984,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             setTalk({ id: `gym_${exam.land}_win`, then: gain?.evo ? 'view:evolve' : undefined });
         } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
     };
-    const again = () => { try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
+    const [againArm, setAgainArm] = useState(false);
+    useEffect(() => { if (!againArm) return; const t = window.setTimeout(() => setAgainArm(false), 4000); return () => window.clearTimeout(t); }, [againArm]);
+    const again = () => { if (!againArm) { setAgainArm(true); return; } setAgainArm(false); try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
     useEffect(() => { if (view !== 'evolve') return; const a = window.setTimeout(() => sx('heal'), 500), b = window.setTimeout(() => sx('win'), 2500); return () => { window.clearTimeout(a); window.clearTimeout(b); }; }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
 
@@ -1054,7 +1056,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         <div id="duel-quest" style={shell}>
             <style>{DUEL_CSS}</style>
             <style>{CSS}</style>
-            {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 80, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 'min(22px, 5.4vw)', letterSpacing: 2, whiteSpace: 'nowrap', color: '#FFF6C8' }}>{banner.t}</div></div>}
+            {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 80, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 'min(22px, 5.4vw)', letterSpacing: 2, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.5, color: '#FFF6C8' }}>{banner.t}</div></div>}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
@@ -1845,7 +1847,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <button className="q-ghost" onClick={shareX} style={{ marginBottom: 10 }}>この結果を X に書く</button>
                         <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>
                         <button className="q-ghost" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>
-                        <button className="q-ghost" onClick={again}>判定の1戦を、もう一度</button>
+                        <button className="q-ghost" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すなら、もう一度押す' : '最初からやり直す(記録を消す)'}</button>
 
                         {/* この旅で出会うもの */}
                         <div className="q-lbl" style={{ margin: '28px 0 10px' }}>ON THE ROAD</div>
