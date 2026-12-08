@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { strike, burst, confetti, type FxEl } from './Fx';
+import { burst, confetti, cast, aura, type FxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
@@ -57,6 +57,7 @@ type F = { u: BUnit; hp: number; max: number; st: St; mv: Move[] };
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl));
+const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? 'tackle' : mv.id === 'big' ? 'big' : 'type');
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
 export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, onDone, say, sfx }: {
@@ -92,6 +93,8 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
+    // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
+    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, me: meRef, foe: foeRef }; });
     const ownerOf = owner ? `${owner}は` : '';
 
     const finish = (k: 'win' | 'lose' | 'flee') => {
@@ -139,11 +142,13 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         let dealt = 0, mlt = 1;
         if (mv.pow > 0) {
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
-            strike(foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current }); sfx('die'); re();
-            await sleep(650); await effect(mlt, false);
+            // 当たる瞬間まで待ってから、体力の棒を減らす
+            const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img });
+            await sleep(t); sfx('die'); re();
+            await sleep(560); await effect(mlt, false);
         }
         const em = applyEff(f, m, mv, dealt, false);
-        if (em) { if (mv.pow === 0 && foeRef.current) burst(foeRef.current, fxOf(mv.type), 2); re(); await tell(em, 800); }
+        if (em) { aura(mv.eff || '', foeRef.current, meRef.current, fxOf(mv.type)); re(); await tell(em, 900); }
     };
     const foeDown = async (): Promise<boolean> => {
         const f = E();
@@ -200,11 +205,12 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
             let crit = false;
             if (strip && strip.length >= 2 && reels.current) { const res = rollSlot(strip, .12, .2, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; }
             const r = hit(m, f, mv, crit, 1); dealt = r.dmg;
-            strike(meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current }); sfx('strike'); re();
-            await sleep(650); await effect(r.m, crit);
+            const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img });
+            await sleep(t); sfx('strike'); re();
+            await sleep(560); await effect(r.m, crit);
         }
         const em = applyEff(m, f, mv, dealt, true);
-        if (em) { if (mv.pow === 0 && meRef.current) burst(meRef.current, fxOf(mv.type), 2); re(); await tell(em, 800); }
+        if (em) { aura(mv.eff || '', meRef.current, foeRef.current, fxOf(mv.type)); re(); await tell(em, 900); }
         await endTurn(false);
     };
     const swap = async (i: number) => {
