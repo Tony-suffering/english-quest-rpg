@@ -4,7 +4,7 @@
  * 自動で残るもの: 環境(画面の大きさ・言語・時間帯)、3回押した時点の印、離れた画面と秒数、押すだけの感想。機械か人かを見分けるため。
  * 送らない時: とにおラボ以外 / アドレスに ?me / 作者の端末(管理画面を1回開くと印が付く) / 機械で動かしているブラウザ。
  */
-export type Area = 'quest' | 'play' | 'town' | 'official';
+export type Area = 'quest' | 'play' | 'town' | 'official' | 'spin';
 const OWNER = 'duel:owner:v1', VIDK = 'duel:vid:v1', SRCK = 'duel:src:v1', LAST = 'duel:track:last:v1';
 
 /** この端末を作者として覚える(以後は数えない)。管理画面が開いたときに呼ぶ */
