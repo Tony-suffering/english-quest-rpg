@@ -387,7 +387,8 @@ const HOW: { t: string; d: string }[] = [
     { t: '封じて仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たれば仲間になり、図鑑が1つ埋まる。' },
     { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに封じられる(Part 1・2 の形)。' },
     { t: '手紙を読む', d: '戦うたびに住人から手紙が1通。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
-    { t: '相棒を育てる', d: '勝つと先頭の子に経験。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力が増える。下の仲間を押すと先頭が入れ替わる。' },
+    { t: '相棒を育てる', d: '勝つと先頭の子に経験。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力が増える。' },
+    { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと、入れ替わる。' },
     { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替える。' },
     { t: 'ジムとバッジ', d: 'この土地で3種封じるとジムに挑める。勝ったらバッジの試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },
     { t: 'ことば帳', d: '野原の「ことば帳」に、いま覚える語(デッキ)と、990語の 覚えた・練習中・まだ が土地ごとに並ぶ。押すと例文と声。' },
@@ -420,6 +421,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const ear = useRef<HTMLAudioElement | null>(null);
     const earSrc = useRef('');
     const [caught, setCaught] = useState<Caught | null>(null);
+    const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
     const [bt, setBt] = useState<{ k: string; kind: Pend['kind']; land: number; shy: boolean; me: BUnit[]; foe: BUnit[]; owner: string; ask: (hard: 0 | 1 | 2) => BQ | null } | null>(null);   // 戦い(3体・技・入れ替え)
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
@@ -982,6 +984,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const caughtIn = (b: number) => new Set((save?.party || []).filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner').map(k => MON[k].m.line)).size;   // 相棒はかぞえない。進化しても減らないよう系統で数える
     /** 戦う相棒(隊の先頭)を入れ替える */
     const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}が先頭に`); };
+    /** 隊(先頭から3体)と控えを入れ替える */
+    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}が隊に入った`); };
     const shinyF = (k: string) => (save?.shiny || []).includes(k) ? SHINY : undefined;
     const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= (save.full ? 500 : save.start) || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
@@ -1368,23 +1372,46 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                     <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
                                     <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {hpOfLv(lv)}</span></span></div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
                                         <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝利は 経験 +90</b> : '勝つと経験 +30'}</div>
                                     </div>
                                 </div>
                             )}
-                            <div style={{ display: 'flex', gap: 5, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                                {party.slice(1).map(k => (
-                                    <button key={k} data-member={k} onClick={() => setLead(k)} title={`${MON[k]?.n}を先頭に`} style={{ position: 'relative', width: 40, height: 40, padding: 0, borderRadius: '50%', background: 'rgba(255,255,255,.08)', border: `1px solid ${MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
-                                        <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={38} height={38} style={{ width: 38, height: 38, objectFit: 'contain', filter: shinyF(k) }} />
-                                        <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
-                                    </button>
-                                ))}
-                                <button onClick={openWords} data-words className="q-ghost" style={{ width: 'auto', marginLeft: 'auto', padding: '5px 12px', fontSize: 12 }}>ことば帳</button>
+                            {/* 隊: 戦いに出る3体。先頭が最初に出る */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
+                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>隊</span>
+                                {[0, 1, 2].map(i => {
+                                    const k = party[i];
+                                    if (!k) return <div key={i} style={{ flex: 1, height: 50, borderRadius: 12, border: '1px dashed rgba(255,246,200,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, color: '#8F8468' }}>空き</div>;
+                                    return (
+                                        <button key={k} data-team={k} onClick={() => resPick ? swapIn(resPick, k) : i > 0 && setLead(k)} style={{ flex: 1, minWidth: 0, height: 50, padding: '0 6px', display: 'flex', alignItems: 'center', gap: 5, borderRadius: 12, background: i === 0 ? 'rgba(246,200,95,.16)' : 'rgba(255,255,255,.06)', border: `${resPick ? 2 : 1}px solid ${resPick ? '#FFF6C8' : i === 0 ? GOLD : MON[k]?.c || GOLD}`, boxShadow: resPick ? `0 0 12px ${GOLD}` : undefined, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt="" width={36} height={36} style={{ width: 36, height: 36, objectFit: 'contain', flex: 'none', filter: shinyF(k) }} />
+                                            <span style={{ minWidth: 0 }}>
+                                                <span style={{ display: 'block', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[k]?.n}</span>
+                                                <span style={{ display: 'block', fontSize: 10, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を、隊のだれと入れ替える？(隊の子を押す)` : 'ジムやライバルとは、この3体で戦う。押すと先頭になる'}</div>
+                            {/* 控え */}
+                            {party.length > 3 && (
+                                <div style={{ display: 'flex', gap: 5, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none' }}>控え</span>
+                                    {party.slice(3).map(k => (
+                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を隊に入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', filter: shinyF(k) }} />
+                                            <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            <div style={{ display: 'flex', gap: 6, marginTop: 10, justifyContent: 'flex-end' }}>
+                                <button onClick={openWords} data-words className="q-ghost" style={{ width: 'auto', padding: '5px 12px', fontSize: 12 }}>ことば帳</button>
                                 <button onClick={() => setView('dex')} className="q-ghost" style={{ width: 'auto', padding: '5px 12px', fontSize: 12 }}>図鑑 {party.length} / 151</button>
                             </div>
-                            {party.length > 1 && <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 6 }}>仲間を押すと、戦う相棒(先頭)が入れ替わる。相手より強い属性なら 体力 +2</div>}
                         </div>
                         <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
                         {party.length >= 3 && <Ask at="1体封じたあと" />}
