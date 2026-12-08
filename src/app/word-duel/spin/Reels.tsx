@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { slotFx } from '../quest/Fx';
 
 /**
  * スロットの台(窓が3つ)。単語スロット(/word-duel/spin)・旅の「言の葉スロット」・野生との勝負・判定の1戦で同じ台を回す。
@@ -37,6 +38,7 @@ const Reels = forwardRef<ReelsHandle, { strip: Sym[]; size?: number; cutin?: str
     const [win, setWin] = useState(false);
     const [slow, setSlow] = useState(false);
     const running = useRef(false);
+    const box = useRef<HTMLDivElement>(null);
     const timers = useRef<number[]>([]);
     useEffect(() => () => { timers.current.forEach(t => window.clearTimeout(t)); }, []);
     const wait = (ms: number) => new Promise<void>(r => { timers.current.push(window.setTimeout(r, ms)); });
@@ -53,20 +55,20 @@ const Reels = forwardRef<ReelsHandle, { strip: Sym[]; size?: number; cutin?: str
             await wait(fast ? 220 : 380); stop(1, res.reels[1]);
             const isReach = res.kind !== 'miss';
             if (!isReach) { await wait(fast ? 220 : 380); stop(2, res.reels[2]); await wait(120); running.current = false; return; }
-            setReach(true); setFlash('リーチ'); sfx?.('ward');
+            setReach(true); setFlash('リーチ'); sfx?.('ward'); slotFx(box.current, 'reach');
             await wait(fast ? 700 : 1000);
-            if (res.sup) { setSup(true); setSlow(true); setFlash('スーパーリーチ'); sfx?.('swing'); await wait(fast ? 1200 : 1900); }
+            if (res.sup) { setSup(true); setSlow(true); setFlash('スーパーリーチ'); sfx?.('swing'); slotFx(box.current, 'super'); await wait(fast ? 1200 : 1900); }
             else await wait(fast ? 500 : 800);
             // 復活は、いちど外れの絵で止めてから
             if (res.kind === 'jack' && res.revive) {
                 const off = strip.find(s => s.id !== res.reels[0].id) || res.reels[2];
                 stop(2, off); setReach(false); setSup(false); setFlash(null); sfx?.('die');
                 await wait(700);
-                setFlash('復活'); setReach(true); setSpin([false, false, true]); sfx?.('heal');
+                setFlash('復活'); setReach(true); setSpin([false, false, true]); sfx?.('heal'); slotFx(box.current, 'revive');
                 await wait(900);
             }
             stop(2, res.reels[2]); setSlow(false); setSup(false);
-            if (res.kind === 'jack') { setWin(true); setFlash(null); } else { setReach(false); setFlash(null); }
+            if (res.kind === 'jack') { setWin(true); setFlash(null); slotFx(box.current, 'jack'); } else { setReach(false); setFlash(null); }
             await wait(160);
             running.current = false;
             // 当たりの光は、少し残してから消す
@@ -76,7 +78,7 @@ const Reels = forwardRef<ReelsHandle, { strip: Sym[]; size?: number; cutin?: str
 
     const pad = compact ? 6 : 10, gap = compact ? 5 : 8;
     return (
-        <div data-reels data-reach={reach ? 1 : 0} style={{ position: 'relative', display: 'flex', gap, padding: pad, borderRadius: compact ? 14 : 20, background: 'linear-gradient(180deg, #3A2A10, #1A1206)', border: `${compact ? 2 : 3}px solid ${reach || win ? '#FFF6C8' : GOLD}`, boxShadow: reach || win ? `0 0 ${compact ? 22 : 40}px ${GOLD}, inset 0 0 24px rgba(246,200,95,.35)` : '0 10px 28px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.6)', animation: reach ? 'rl-beat .5s ease-in-out infinite' : undefined, width: 'fit-content', margin: '0 auto' }}>
+        <div ref={box} data-reels data-reach={reach ? 1 : 0} style={{ position: 'relative', display: 'flex', gap, padding: pad, borderRadius: compact ? 14 : 20, background: 'linear-gradient(180deg, #3A2A10, #1A1206)', border: `${compact ? 2 : 3}px solid ${reach || win ? '#FFF6C8' : GOLD}`, boxShadow: reach || win ? `0 0 ${compact ? 22 : 40}px ${GOLD}, inset 0 0 24px rgba(246,200,95,.35)` : '0 10px 28px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.6)', animation: reach ? 'rl-beat .5s ease-in-out infinite' : undefined, width: 'fit-content', margin: '0 auto' }}>
             <style>{CSS}</style>
             {shown.map((m, i) => {
                 const lit = (reach && i < 2) || win;

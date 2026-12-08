@@ -4,7 +4,7 @@
  * 音はこのページでは旅の設定に関係なく鳴らす(sndForce)。最初にボタンを押した時から鳴る。
  */
 import { useEffect, useRef, useState } from 'react';
-import { cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, evolveFx, sealFx, levelFx, type FxEl, type Air } from '../Fx';
+import { cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, evolveFx, sealFx, levelFx, slotFx, type FxEl, type Air } from '../Fx';
 import { sndForce } from '../FxSound';
 import { fxQuality } from '../FxGL';
 
@@ -87,6 +87,10 @@ export default function Reel() {
                         {solo('封じる', () => sealFx(foe.current, null, 'thunder'), 2800)}
                         {solo('進化', () => evolveFx(me.current, 'earth'), 4000)}
                         {solo('レベルアップの光', () => levelFx(row.current), 1200)}
+                        {solo('スロット リーチ', () => slotFx(row.current, 'reach'), 1200)}
+                        {solo('スロット スーパーリーチ', () => slotFx(row.current, 'super'), 1800)}
+                        {solo('スロット 復活', () => slotFx(row.current, 'revive'), 1400)}
+                        {solo('スロット 当たり', () => slotFx(row.current, 'jack'), 2600)}
                     </div>
                 </div>
             </div>

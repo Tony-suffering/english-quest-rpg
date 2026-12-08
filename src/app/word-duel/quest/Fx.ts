@@ -780,3 +780,19 @@ export function levelFx(at: Element | null) {
     for (let i = 0; i <= 10; i++) later(i * 22, () => emit({ x: r.left + (r.width * i) / 10, y: r.bottom - 4, n: 5, c: [G, WHITE], speed: [120, 420], ang: [255, 285], life: [.35, .8], size: [2, 4.5], g: 500, kind: 1 }));
     glRing(r.left + 33, y, G, 60, 460, 4);
 }
+/** スロットの台の光。リーチ = 輪と火花 / スーパーリーチ = 輪が重なって左右から光が走る / 復活 = 落雷 / 当たり = 金の大爆発と火花の雨 */
+export function slotFx(at: Element | null, k: 'reach' | 'super' | 'revive' | 'jack') {
+    if (!at || still()) return; const r = at.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, w = r.width, G: RGB = [255, 214, 110];
+    if (k === 'reach') { glRing(x, y, G, w * .9, 480, 5, .45); emit({ x, y: r.bottom, n: 22, c: [G, WHITE], speed: [120, 380], ang: [250, 290], life: [.4, .9], size: [2, 4.5], g: 300, kind: 1, spread: w * .45 }); return; }
+    if (k === 'super') {
+        sndCharge(0);
+        for (let i = 0; i < 5; i++) later(i * 230, () => { glRing(x, y, i % 2 ? WHITE : G, w * (1 + i * .18), 420, 4, .45); emit({ x: r.left - 30, y, n: 8, c: [G, WHITE], speed: [300, 700], ang: [-14, 14], life: [.25, .5], size: [2, 4], kind: 1, spread: r.height * .4 }); emit({ x: r.right + 30, y, n: 8, c: [G, WHITE], speed: [300, 700], ang: [166, 194], life: [.25, .5], size: [2, 4], kind: 1, spread: r.height * .4 }); });
+        return;
+    }
+    if (k === 'revive') { sndElement('thunder', 0); flash('#fff', 200); glBolt(x + (Math.random() - .5) * 80, -20, x, y, [253, 224, 71], 340, 6); glRing(x, y, WHITE, w * 1.4, 520, 8); emit({ x, y, n: 60, c: [G, WHITE, [253, 224, 71]], speed: [200, 800], life: [.3, .8], size: [2, 5], g: 600, kind: 1 }); return; }
+    sndBoom(0, 3); flash('#FFF6C8', 260); focusLines({ x, y }, '#F6C85F', 520);
+    glRing(x, y, WHITE, Math.max(160, w * 1.6), 600, 10); glRing(x, y, G, Math.max(260, w * 2.6), 860, 6); radial({ x, y }, G, 44);
+    emit({ x, y, n: 150, c: [G, WHITE, [253, 186, 116]], speed: [200, 1100], life: [.5, 1.4], size: [2.5, 7], g: 800, drag: .965, kind: 1 });
+    emit({ x, y, n: 30, c: [G, WHITE], speed: [40, 360], life: [.5, 1.1], size: [16, 40], grow: -20, drag: .9 });
+    for (let t = 200; t < 1800; t += 90) later(t, () => { const q = at.isConnected ? at.getBoundingClientRect() : r; emit({ x: q.left + Math.random() * q.width, y: q.top, n: 5, c: [G, WHITE], speed: [160, 520], ang: [240, 300], life: [.6, 1.1], size: [2.5, 6], g: 900, kind: 1 }); });
+}
