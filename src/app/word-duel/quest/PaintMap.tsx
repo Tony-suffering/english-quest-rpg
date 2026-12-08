@@ -268,7 +268,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
 
                     {/* ジムのあるじ(道の奥に立つ) */}
                     {dests.gym && (
-                        <div style={stand(PTS.gym, TS * 2.5, TS * 1.3)}>
+                        <div style={stand({ x: PTS.gym.x, y: PTS.gym.y - 1 }, TS * 2.5, TS * 1.3)}>
                             <div style={{ position: 'absolute', left: '-40%', right: '-40%', bottom: -TS * .3, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${dests.gym.locked ? 'rgba(255,255,255,.18)' : 'rgba(246,200,95,.6)'}, transparent 68%)`, animation: 'pm-pulse 1.8s ease-in-out infinite' }} />
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={`/quest/g${land}.webp`} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: `drop-shadow(0 3px 3px rgba(0,0,0,.6))${dests.gym.locked ? ' saturate(.5) brightness(.8)' : ''}`, animation: 'pm-breath 2.6s ease-in-out infinite' }} />
@@ -343,7 +343,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     {(npcs || []).map(n => { const p = SPOTS[n.at]; return <div key={`l${n.id}`} style={{ ...tag, left: Math.max(64, Math.min(worldW - 64, p.x * TS + TS / 2)), top: p.y * TS + TS + 3, background: n.red ? 'rgba(127,29,29,.92)' : 'rgba(11,9,7,.82)', border: `1px solid ${n.red ? '#FCA5A5' : 'rgba(246,200,95,.7)'}`, fontSize: 10.5 }}>{n.label}</div>; })}
                     {/* 目的地の札 */}
                     {signs.map(s => (
-                        <div key={s.at} data-dest={s.at} style={{ ...tag, left: Math.max(70, Math.min(worldW - 70, s.p.x * TS + TS / 2)), top: s.p.y * TS + (s.at === 'gym' ? -2.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
+                        <div key={s.at} data-dest={s.at} style={{ ...tag, left: Math.max(70, Math.min(worldW - 70, s.p.x * TS + TS / 2)), top: s.p.y * TS + (s.at === 'gym' ? -3.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
                             {s.d.label}{s.d.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d.sub}</span>}
                         </div>
                     ))}
