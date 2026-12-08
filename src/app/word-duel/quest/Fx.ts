@@ -633,3 +633,41 @@ export function summon(at: Element | null, el: FxEl) {
     for (let i = 0; i < 36; i++) { const an = Math.random() * 6.28, d = p.w * (.7 + Math.random() * .5); emit({ x: p.x + Math.cos(an) * d, y: p.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * 2.4, d * 3], ang: [an * 57.3 + 180, an * 57.3 + 180], life: [.3, .38], size: [5, 11], drag: .985 }); }
     later(300, () => { emit({ x: p.x, y: foot, n: 30, c: [WHITE, c0, c1], speed: [160, 520], ang: [-110, -70], life: [.35, .8], size: [5, 14], grow: -8, spread: p.w * .25 }); emit({ x: p.x, y: p.y, n: 20, c: [c0, WHITE], speed: [240, 600], life: [.2, .45], size: [2, 4], kind: 1 }); glRing(p.x, foot, c1, p.w, 520, 6, .3); glRing(p.x, foot, WHITE, p.w * 1.4, 640, 3, .3); });
 }
+/** 戦いに入る瞬間: 黒い画面を斜めの一閃が割って、左右に開く。strong = 人との勝負(線が増える) */
+export function encounter(el: FxEl, strong = false): number {
+    const l = layer(); if (!l) return 0; const W = window.innerWidth, H = window.innerHeight, [c0, c1] = PALETTE[el], [g0, g1] = C3(el);
+    if (still()) { put(l, 'inset:0;width:100%;height:100%;background:#07060c', [{ opacity: 1 }, { opacity: 0 }], 400, { easing: 'linear' }); return 400; }
+    const hold = strong ? 520 : 300, open = 440, all = hold + open, k = hold / all;
+    const half = (poly: string, tx: number, ty: number) => put(l, `inset:0;width:100%;height:100%;background:linear-gradient(135deg,#050409,#191226 55%,#050409);clip-path:${poly}`,
+        [{ transform: 'translate(0px,0px)' }, { transform: 'translate(0px,0px)', offset: k, easing: 'cubic-bezier(.7,0,.25,1)' }, { transform: `translate(${tx}px,${ty}px)` }], all, { easing: 'linear' });
+    half('polygon(0 0,101% 0,0 101%)', -W * .75, -H * .75); half('polygon(100% -1%,100% 100%,-1% 100%)', W * .75, H * .75);
+    // 黒の上を走る細い線
+    for (let i = 0; i < (strong ? 16 : 8); i++) { const y = Math.random() * H, w = W * (.3 + Math.random() * .5); put(l, `width:${w}px;height:${1 + Math.random() * 2}px;background:linear-gradient(90deg,transparent,${i % 2 ? c0 : '#fff'},transparent)`, [{ transform: `translate(${W}px,${y}px)`, opacity: .9 }, { transform: `translate(${-w}px,${y}px)`, opacity: .9 }], 200 + Math.random() * 160, { delay: Math.random() * (hold - 160), easing: 'linear' }); }
+    if (strong) { focusLines({ x: W / 2, y: H / 2 }, c0, hold); later(hold - 300, () => { beam(0, 0, W, H, g1, 240, 10); sndWhoosh(0, .2); }); }
+    sndWhoosh(hold - 170, .25); sndBoom(hold, strong ? 3 : 2);
+    later(hold - 130, () => beam(0, H, W, 0, g0, 320, strong ? 26 : 18));
+    later(hold, () => {
+        flash(c0, 240);
+        for (let i = 0; i <= 26; i++) { const t = i / 26; emit({ x: W * t, y: H * (1 - t), n: strong ? 7 : 4, c: [g0, g1, WHITE], speed: [120, 700], life: [.3, .8], size: [2, 5.5], g: 500, drag: .96, kind: 1 }); }
+        glRing(W / 2, H / 2, WHITE, Math.max(W, H) * .7, 520, 8);
+        rim(`${c1}aa`, 520);
+    });
+    return all;
+}
+/** 技を選んだ・決まった瞬間の構え。足もとに輪、下から粒、本体が光る */
+export function ready(at: Element | null, el: FxEl, strong = false) {
+    if (!at || still()) return; const b = mid(at), [c0, c1] = C3(el), fy = b.y + b.h * .42;
+    glRing(b.x, fy, c1, b.w * (strong ? 1.6 : 1.1), strong ? 520 : 400, strong ? 6 : 4, .32);
+    if (strong) glRing(b.x, fy, WHITE, b.w * 1.1, 380, 3, .32);
+    emit({ x: b.x, y: fy, n: strong ? 36 : 14, c: [c0, c1, WHITE], speed: [80, strong ? 460 : 240], ang: [255, 285], life: [.35, .85], size: [2, 5], g: -220, kind: 1, spread: b.w * .45 });
+    if (strong) emit({ x: b.x, y: b.y, n: 14, c: [c0, c1], speed: [20, 90], life: [.3, .6], size: [16, 34], grow: -30, a: .5, spread: b.w * .3 });
+    (at as HTMLElement).animate([{ filter: 'brightness(1)' }, { filter: `brightness(${strong ? 1.9 : 1.35}) drop-shadow(0 0 ${strong ? 18 : 9}px ${PALETTE[el][1]})`, offset: .35 }, { filter: 'brightness(1)' }], { duration: strong ? 520 : 360, easing: 'linear' });
+}
+/** かかっている間ずっと出る粒(やけど・毒・しびれ・凍り)。戦いの画面から一定の間隔で呼ぶ */
+export function ail(at: Element | null, k: 'burn' | 'poison' | 'para' | 'frozen') {
+    if (!at || still()) return; const b = mid(at); const rx = () => b.x + (Math.random() - .5) * b.w * .7, ry = () => b.y + (Math.random() - .4) * b.h * .6;
+    if (k === 'burn') emit({ x: rx(), y: b.y + b.h * .15, n: 3, c: [rgb('#FDBA74'), rgb('#F97316'), rgb('#FEF08A')], speed: [30, 120], ang: [255, 285], life: [.5, 1], size: [4, 10], grow: -6, g: -140, spread: b.w * .25 });
+    else if (k === 'poison') emit({ x: rx(), y: b.y + b.h * .25, n: 2, c: [rgb('#C084FC'), rgb('#7E22CE')], speed: [20, 70], ang: [260, 280], life: [.7, 1.2], size: [6, 13], grow: 6, g: -70, a: .7 });
+    else if (k === 'para') { const x = rx(), y = ry(); glBolt(x - 20, y - 16, x + 18, y + 18, rgb('#FDE047'), 150, 2.5); emit({ x, y, n: 5, c: [rgb('#FEF9C3')], speed: [120, 320], life: [.12, .26], size: [1.5, 3], kind: 1 }); }
+    else emit({ x: rx(), y: ry(), n: 3, c: [rgb('#E0F2FE'), WHITE], speed: [5, 40], life: [.5, 1], size: [3, 7], grow: -5, g: 60 });
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { burst, confetti, cast, aura, vanish, summon, type FxEl } from './Fx';
+import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, type FxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
@@ -103,7 +103,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
     // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
-    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, me: meRef, foe: foeRef }; });
+    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, encounter, ready, ail, me: meRef, foe: foeRef }; });
     const ownerOf = owner ? `${owner}は` : '';
 
     const finish = (k: 'win' | 'lose' | 'flee') => {
@@ -192,6 +192,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const doMove = async (mv: Move) => {
         if (phase !== 'menu' || done.current) return;
         const m = M(), f = E();
+        ready(meRef.current, fxOf(mv.type));
         const qq = ask(mv.hard);
         let ok = true;
         if (qq) {
@@ -209,6 +210,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         }
         setPhase('act'); setQ(null);
         if (!ok) { await tell(`${m.u.name}の ${mv.name}は 決まらなかった`, 800); await endTurn(true); return; }
+        ready(meRef.current, fxOf(mv.type), true);
         await tell(`${m.u.name}の ${mv.name}`, 420);
         let dealt = 0;
         if (mv.pow > 0) {
@@ -235,11 +237,26 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     };
     const answer = (c: string) => { if (pick === undefined && answerRef.current) answerRef.current(c); };
 
+    // かかっている状態は、粒でずっと見せる
+    useEffect(() => {
+        const iv = window.setInterval(() => {
+            if (done.current || document.hidden) return;
+            for (const [x, r] of [[M(), meRef], [E(), foeRef]] as const) {
+                if (!x || x.hp <= 0) continue;
+                if (x.st.dot) ail(r.current, x.st.dot.k);
+                if (x.st.frozen) ail(r.current, 'frozen'); else if (x.st.para && Math.random() < .6) ail(r.current, 'para');
+            }
+        }, 420);
+        return () => window.clearInterval(iv);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     useEffect(() => {
         alive.current = true;
         if (started.current) return; started.current = true;
         void (async () => {
-            window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 120);
+            const t0 = encounter(fxOf(E().u.type), kind !== 'wild');
+            window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), Math.max(120, t0 - 240));
+            await sleep(Math.max(0, t0 - 380));
             await tell(kind === 'wild' ? `野生の ${E().u.name}が 飛び出した` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);
             if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を 出した`, 900);
             summon(meRef.current, fxOf(M().u.type));
@@ -286,6 +303,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
             <style>{CSS}</style>
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.96) saturate(1.08)' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
+            <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => finish('flee')} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : 'やめる'}</button>
@@ -394,6 +412,7 @@ const CSS = `
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bt-enter { from { opacity: 0; transform: scale(.3); filter: brightness(4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes bt-down { 0% { opacity: 1; transform: none; } 30% { filter: brightness(2.4); } 100% { opacity: 0; transform: translateY(30px) scale(.7); } }
+@keyframes bt-cover { 0%, 70% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes bt-breathe { 0%,100% { transform: scaleX(-1) scaleY(1); } 50% { transform: scaleX(-1) scaleY(1.025) translateY(-1px); } }
 @keyframes bt-tint { 0%,100% { opacity: .38; } 50% { opacity: .62; } }
 @keyframes bt-flick { 0% { opacity: .15; } 100% { opacity: .6; } }
