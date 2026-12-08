@@ -48,7 +48,7 @@ const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);;
 /** 本編の対戦へ行く前に置く。戻ったら、何の戦いだったかで分ける */
 type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean; amt?: number };
 /** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
-type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[] };
+type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[]; evo?: string };
 type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
@@ -220,6 +220,7 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-cta { display: block; width: 100%; box-sizing: border-box; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #F6C85F, #B8941E); color: #2A1F08; font-weight: 900; font-size: 18px; letter-spacing: 2px; border-radius: 14px; padding: 15px 20px; text-decoration: none; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; font-family: inherit; }
 .q-cta:active { transform: scale(.97); }
 @keyframes q-res-bar { from { width: var(--p0); } }
+@keyframes q-res-evo { 0% { filter: brightness(8) saturate(0); transform: scale(.6); } 60% { filter: brightness(3); transform: scale(1.25); } 100% { filter: none; transform: none; } }
 @media (min-width: 980px) {
   .q-field { max-width: 1040px !important; display: grid !important; grid-template-columns: minmax(0, 580px) 400px; justify-content: center; column-gap: 22px; align-content: start; }
   .q-field > * { grid-column: 2; min-width: 0; }
@@ -757,16 +758,23 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         for (const x of party) {
             const fought = used.includes(x), add = fought ? total : Math.round(total / 2), x0 = mxp[x];
             const got = learned(tOf(x), lvOf(x0), lvOf(x0 + add));
-            rows.push({ id: x, add, x0, x1: x0 + add, fought, got });
-            if (x !== party[0]) mxp[x] = x0 + add;   // 先頭の子は settle の grow が足す(進化もそこで)
+            const row: ResRow = { id: x, add, x0, x1: x0 + add, fought, got };
+            rows.push(row);
+            if (x !== party[0]) {   // 先頭の子は settle の grow が足す(進化もそこで)
+                mxp[x] = x0 + add;
+                // 先頭でない子も、段の境目を越えたらその場で進化する(それまでは先頭に出すまで進化しなかった)
+                const st = MON[x]?.m.stage || 1, to = nextStage(x);
+                if (to && EVO[st] && lvOf(mxp[x]) >= EVO[st] && !party.includes(to)) { row.evo = to; mxp[to] = Math.max(mxp[x], mxp[to] || 0); delete mxp[x]; }
+            }
         }
+        const party2 = party.map(x => rows.find(r => r.id === x)?.evo || x);
         const L = cur.land, isNew = win && cur.kind === 'wild' && !party.includes(mid(cur.k));
         const cnt = caughtIn(L) + (isNew && MON[mid(cur.k)]?.m.land === L && !party.some(p => MON[p]?.m.line === MON[mid(cur.k)]?.m.line) ? 1 : 0);
         const hasBadge = (save.badges || []).includes(L);
         const next = cur.kind === 'gym' ? (win ? '次は 筆記の試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
             : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、先の土地へ')
                 : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 封じる。そろえばジムに挑める` : `次は ジムの${who(`g${L}`)}に挑む`;
-        const go = () => { setRes(null); settle({ ...save, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); };
+        const go = () => { setRes(null); settle({ ...save, party: party2, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); };
         setBt(null); setEnc(null);
         setRes({ win, first, total, rows, next, go });
     };
@@ -1247,7 +1255,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 return (
                                     <div key={r.id} data-res-row={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 12, background: 'rgba(255,246,200,.06)', border: `1px solid ${up ? GOLD : 'rgba(255,246,200,.14)'}`, animation: `q-in .35s ${.1 + i * .09}s both` }}>
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={monImg(r.id)} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', flex: 'none', filter: (save.shiny || []).includes(r.id) ? SHINY : undefined }} />
+                                        <img src={monImg(r.evo || r.id)} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', flex: 'none', filter: (save.shiny || []).includes(r.id) ? SHINY : undefined, animation: r.evo ? 'q-res-evo 1.2s .5s both' : undefined }} />
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                                                 <span style={{ fontWeight: 900, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[r.id]?.n}</span>
@@ -1261,6 +1269,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                                 +{r.add}
                                                 {r.got.length > 0 && <span style={{ color: GOLD, fontWeight: 900 }}> ・ 「{r.got.join('」「')}」を覚えた</span>}
                                                 {nm && <span> ・ Lv {nm.lv} で{nm.kind}「{nm.name}」</span>}
+                                                {r.evo && MON[r.evo] && <span style={{ color: GOLD, fontWeight: 900 }}> ・ {MON[r.evo].n}に 進化した</span>}
                                                 {evAt > 0 && l1 < evAt && <span> ・ Lv {evAt} で進化</span>}
                                                 {evAt > 0 && l1 >= evAt && i === 0 && <span style={{ color: GOLD, fontWeight: 900 }}> ・ 進化する</span>}
                                             </div>

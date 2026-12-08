@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { burst, confetti, cast, aura, type FxEl } from './Fx';
+import { burst, confetti, cast, aura, vanish, summon, type FxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
@@ -103,7 +103,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
     // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
-    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, me: meRef, foe: foeRef }; });
+    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, me: meRef, foe: foeRef }; });
     const ownerOf = owner ? `${owner}は` : '';
 
     const finish = (k: 'win' | 'lose' | 'flee') => {
@@ -161,12 +161,13 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     };
     const foeDown = async (): Promise<boolean> => {
         const f = E();
-        if (foeRef.current) burst(foeRef.current, fxOf(M().u.type), 3, 'とどめ'); sfx('win');
+        if (foeRef.current) burst(foeRef.current, fxOf(M().u.type), 3, 'とどめ'); vanish(foeRef.current, fxOf(f.u.type)); sfx('win');
         await tell(`${f.u.name}は たおれた`, 950);
-        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); await tell(`${ownerOf} ${E().u.name}を 出した`, 950); return true; }
+        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を 出した`, 950); return true; }
         finish('win'); return false;
     };
     const meDown = async (): Promise<boolean> => {
+        vanish(meRef.current, fxOf(M().u.type));
         await tell(`${M().u.name}は たおれた`, 950);
         if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらぶ'); return false; }
         finish('lose'); return false;
@@ -228,7 +229,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         if (!forced && phase !== 'team') return;
         setPhase('act');
         const old = M().u.name;
-        S.mi = i; if (!S.used.includes(M().u.id)) S.used.push(M().u.id); re(); sfx('draw');
+        S.mi = i; if (!S.used.includes(M().u.id)) S.used.push(M().u.id); re(); sfx('draw'); window.setTimeout(() => summon(meRef.current, fxOf(M().u.type)), 60);
         await tell(forced ? `いけ ${M().u.name}` : `${old}を下げて、${M().u.name}を出した`, 850);
         if (forced) toMenu(); else await endTurn(false);
     };
@@ -238,8 +239,10 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         alive.current = true;
         if (started.current) return; started.current = true;
         void (async () => {
+            window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 120);
             await tell(kind === 'wild' ? `野生の ${E().u.name}が 飛び出した` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);
             if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を 出した`, 900);
+            summon(meRef.current, fxOf(M().u.type));
             await tell(`いけ ${M().u.name}`, 700);
             toMenu();
         })();

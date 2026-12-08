@@ -1,0 +1,133 @@
+/**
+ * 光の粒の描き手(画面いっぱいの canvas 1枚、加算合成)。
+ * 本人(2026-12-08)「攻撃モーションとかビジュアルが圧倒的なだけ人はくる　本気で」。
+ * それまでの演出は div の図形を動かしていただけで、粒の量も光の重なりも出せなかった。
+ * ここは数百個の粒・尾を引く火花・煙・衝撃波の輪・枝分かれする稲妻・ビームを、1枚の canvas に毎フレーム描く。
+ * 外部ライブラリなし。粒が無くなったら描くのを止める。
+ */
+type RGB = [number, number, number];
+type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; grow: number; c: RGB; g: number; drag: number; kind: 0 | 1 | 2 | 3; a: number; w?: number };
+type Bolt = { pts: { x: number; y: number }[][]; life: number; max: number; c: RGB; w: number; x0: number; y0: number; x1: number; y1: number; seed: number };
+type Beam = { x0: number; y0: number; x1: number; y1: number; life: number; max: number; c: RGB; w: number };
+
+let cv: HTMLCanvasElement | null = null, cx: CanvasRenderingContext2D | null = null;
+let ps: P[] = [], bolts: Bolt[] = [], beams: Beam[] = [];
+let raf = 0, last = 0, dpr = 1;
+const glow = new Map<string, HTMLCanvasElement>();
+const MAXP = 1400;
+
+export const rgb = (hex: string): RGB => { const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h.slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function ensure(): boolean {
+    if (typeof document === 'undefined') return false;
+    if (!cv || !cv.isConnected) {
+        cv = document.createElement('canvas'); cv.id = 'q-fx-gl';
+        cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:901;pointer-events:none';
+        document.body.appendChild(cv); cx = cv.getContext('2d');
+    }
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    return !!cx;
+}
+/** 色ごとの光の玉(1回だけ描いて使い回す) */
+function sprite(c: RGB): HTMLCanvasElement {
+    const k = c.join(','); let s = glow.get(k);
+    if (!s) {
+        s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d')!;
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.14, `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`);
+        gr.addColorStop(.45, `rgba(${c[0]},${c[1]},${c[2]},.5)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64); glow.set(k, s);
+    }
+    return s;
+}
+function jag(x0: number, y0: number, x1: number, y1: number, amp: number, n: number) {
+    const pts = [{ x: x0, y: y0 }], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    for (let i = 1; i < n; i++) { const t = i / n, o = (Math.random() - .5) * amp * 2 * Math.sin(t * Math.PI); pts.push({ x: x0 + dx * t + nx * o, y: y0 + dy * t + ny * o }); }
+    pts.push({ x: x1, y: y1 }); return pts;
+}
+function mkBolt(b: Bolt) {
+    const main = jag(b.x0, b.y0, b.x1, b.y1, 34, 12); b.pts = [main];
+    for (let k = 0; k < 3; k++) { const i = 2 + Math.floor(Math.random() * 8), p = main[i], an = Math.random() * Math.PI * 2, l = 50 + Math.random() * 90; b.pts.push(jag(p.x, p.y, p.x + Math.cos(an) * l, p.y + Math.abs(Math.sin(an)) * l, 14, 5)); }
+}
+function frame(now: number) {
+    if (!cx || !cv) { raf = 0; return; }
+    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+    // 煙(ふつうの重ね方)を先に、光(加算)をあとに
+    for (let pass = 0; pass < 2; pass++) {
+        cx.globalCompositeOperation = pass ? 'lighter' : 'source-over';
+        for (const p of ps) {
+            if ((p.kind === 3) !== (pass === 0)) continue;
+            const t = p.life / p.max, al = p.a * (t < .12 ? t / .12 : 1 - Math.pow(Math.max(0, (t - .12) / .88), 1.6));
+            if (al <= 0) continue;
+            const sz = Math.max(.5, p.size + p.grow * p.life);
+            cx.globalAlpha = Math.min(1, al);
+            if (p.kind === 0 || p.kind === 3) { cx.drawImage(sprite(p.c), p.x - sz, p.y - sz, sz * 2, sz * 2); }
+            else if (p.kind === 1) { const k = .045; cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = sz; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * k, p.y - p.vy * k); cx.stroke(); cx.globalAlpha = Math.min(1, al * .9); cx.strokeStyle = '#fff'; cx.lineWidth = sz * .4; cx.stroke(); }
+            else { cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = (p.w || 6) * (1 - t * .8); cx.beginPath(); cx.ellipse(p.x, p.y, sz, sz * (p.vy || 1), 0, 0, Math.PI * 2); cx.stroke(); }
+        }
+    }
+    cx.globalCompositeOperation = 'lighter';
+    for (const b of beams) {
+        const t = b.life / b.max, al = t < .15 ? t / .15 : 1 - (t - .15) / .85, w = b.w * (.6 + .4 * Math.sin(b.life * 60)) * (t < .15 ? t / .15 : 1);
+        cx.lineCap = 'round';
+        for (const [k, a2, col] of [[2.6, .25, b.c], [1.4, .6, b.c], [.55, 1, [255, 255, 255] as RGB]] as [number, number, RGB][]) { cx.globalAlpha = Math.max(0, al * a2); cx.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx.lineWidth = w * k; cx.beginPath(); cx.moveTo(b.x0, b.y0); cx.lineTo(b.x1, b.y1); cx.stroke(); }
+    }
+    for (const b of bolts) {
+        const t = b.life / b.max; if (Math.floor(b.life * 28) !== b.seed) { b.seed = Math.floor(b.life * 28); mkBolt(b); }
+        const al = t > .6 ? 1 - (t - .6) / .4 : 1; cx.lineJoin = 'round'; cx.lineCap = 'round';
+        b.pts.forEach((pts, i) => {
+            for (const [k, a2, col] of [[3.2, .22, b.c], [1.5, .7, b.c], [.5, 1, [255, 255, 255] as RGB]] as [number, number, RGB][]) {
+                cx!.globalAlpha = Math.max(0, al * a2); cx!.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx!.lineWidth = b.w * k * (i ? .45 : 1);
+                cx!.beginPath(); pts.forEach((p, j) => (j ? cx!.lineTo(p.x, p.y) : cx!.moveTo(p.x, p.y))); cx!.stroke();
+            }
+        });
+    }
+    cx.globalAlpha = 1;
+    for (const p of ps) { p.life += dt; p.vx *= Math.pow(p.drag, dt * 60); p.vy = p.vy * Math.pow(p.drag, dt * 60) + (p.kind === 2 ? 0 : p.g * dt); if (p.kind !== 2) { p.x += p.vx * dt; p.y += p.vy * dt; } }
+    for (const b of bolts) b.life += dt; for (const b of beams) b.life += dt;
+    ps = ps.filter(p => p.life < p.max); bolts = bolts.filter(b => b.life < b.max); beams = beams.filter(b => b.life < b.max);
+    if (ps.length || bolts.length || beams.length) raf = requestAnimationFrame(frame); else { raf = 0; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+
+export type Emit = { x: number; y: number; n: number; c: RGB[]; speed?: [number, number]; ang?: [number, number]; life?: [number, number]; size?: [number, number]; grow?: number; g?: number; drag?: number; kind?: 0 | 1 | 3; spread?: number; a?: number };
+const R = (a: number, b: number) => a + Math.random() * (b - a);
+/** 粒をまく。ang は度(0 = 右、90 = 下) */
+export function emit(o: Emit) {
+    if (!ensure()) return; const n = still() ? Math.ceil(o.n / 4) : o.n;
+    for (let i = 0; i < n && ps.length < MAXP; i++) {
+        const an = R(o.ang?.[0] ?? 0, o.ang?.[1] ?? 360) * Math.PI / 180, sp = R(o.speed?.[0] ?? 40, o.speed?.[1] ?? 200), sr = o.spread || 0;
+        ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: o.c[i % o.c.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.kind ?? 0, a: o.a ?? 1 });
+    }
+    kick();
+}
+/** 衝撃波の輪。flat = 地面に寝かせる(縦をつぶす) */
+export function ring(x: number, y: number, c: RGB, to = 160, ms = 420, w = 8, flat = 1) {
+    if (!ensure()) return;
+    ps.push({ x, y, vx: 0, vy: flat, life: 0, max: ms / 1000, size: 8, grow: to / (ms / 1000), c, g: 0, drag: 1, kind: 2, a: 1, w }); kick();
+}
+/** 稲妻(枝つき。毎フレーム形が変わる) */
+export function bolt(x0: number, y0: number, x1: number, y1: number, c: RGB, ms = 260, w = 5) {
+    if (!ensure()) return; const b: Bolt = { pts: [], life: 0, max: ms / 1000, c, w, x0, y0, x1, y1, seed: -1 }; mkBolt(b); bolts.push(b); kick();
+}
+/** まっすぐな光線 */
+export function beam(x0: number, y0: number, x1: number, y1: number, c: RGB, ms = 380, w = 14) {
+    if (!ensure()) return; beams.push({ x0, y0, x1, y1, life: 0, max: ms / 1000, c, w }); kick();
+}
+/** a から b へ飛ぶ玉。尾を引く。bow = 弧のふくらみ(px)。着いたら done */
+export function shot(a: { x: number; y: number }, b: { x: number; y: number }, c: RGB[], ms: number, o: { bow?: number; size?: number; kind?: 0 | 1; n?: number; g?: number; done?: () => void } = {}) {
+    if (!ensure()) return; const t0 = performance.now(), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, bow = o.bow || 0;
+    let px = a.x, py = a.y;
+    const step = () => {
+        const t = Math.min(1, (performance.now() - t0) / ms), e = t * t, x = a.x + dx * e + nx * bow * Math.sin(t * Math.PI), y = a.y + dy * e + ny * bow * Math.sin(t * Math.PI);
+        const vx = (x - px) * 60, vy = (y - py) * 60; px = x; py = y;
+        emit({ x, y, n: o.n ?? 5, c, speed: [10, 70], life: [.18, .42], size: [(o.size || 14) * .5, o.size || 14], grow: -18, spread: 4, g: o.g ?? 0, kind: 0, a: .55 });
+        if (o.kind === 1) emit({ x, y, n: 2, c, speed: [Math.hypot(vx, vy) * .2, Math.hypot(vx, vy) * .5], ang: [Math.atan2(-vy, -vx) * 57.3 - 25, Math.atan2(-vy, -vx) * 57.3 + 25], life: [.15, .3], size: [2, 4], kind: 1 });
+        if (t < 1) requestAnimationFrame(step); else o.done?.();
+    };
+    requestAnimationFrame(step);
+}
