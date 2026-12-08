@@ -13,7 +13,7 @@ import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import STORY from '@/data/quest-story.json';
-import { strike, burst, confetti, fxEl, evolveFx } from './Fx';
+import { strike, burst, confetti, fxEl, evolveFx, sealFx, trailOf, levelFx } from './Fx';
 import Spin from '../spin/Spin';
 
 /**
@@ -779,7 +779,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setRes({ win, first, total, rows, next, go });
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void }; w.__fight = fight; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void }; w.__fight = fight; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -996,10 +996,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const mx = m.left + m.width / 2, my = m.top + m.height / 2;
         const xAt = cx + (dx / dy) * (my - cy);
         const hit = Math.abs(xAt - mx) < Math.max(56, m.width * .42);
-        sx('swing'); setCdrag(null); setCst('fly');
+        sx('swing'); setCdrag(null); setCst('fly'); trailOf(cCard.current, 400);
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) burst(cMon.current, 'light', 2); window.setTimeout(() => { setCst('done'); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .28 }, 'light', 3); confetti('light'); }, 1700); }
+            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .28 }, 'light', 3); confetti('light'); }, 1700); }
             else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
@@ -1253,7 +1253,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 const p0 = up ? 0 : (r.x0 - xpAt(l0)) / (xpAt(l0 + 1) - xpAt(l0)), p1 = (r.x1 - xpAt(l1)) / (xpAt(l1 + 1) - xpAt(l1));
                                 const nm = nextMove(tOf(r.id), l1), st = MON[r.id]?.m.stage || 1, evAt = nextStage(r.id) ? EVO[st] : 0;
                                 return (
-                                    <div key={r.id} data-res-row={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 12, background: 'rgba(255,246,200,.06)', border: `1px solid ${up ? GOLD : 'rgba(255,246,200,.14)'}`, animation: `q-in .35s ${.1 + i * .09}s both` }}>
+                                    <div key={r.id} data-res-row={r.id} ref={e => { if (e && up && !e.dataset.fx) { e.dataset.fx = '1'; window.setTimeout(() => levelFx(e), 750 + i * 140); } }} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 12, background: 'rgba(255,246,200,.06)', border: `1px solid ${up ? GOLD : 'rgba(255,246,200,.14)'}`, animation: `q-in .35s ${.1 + i * .09}s both` }}>
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={monImg(r.evo || r.id)} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', flex: 'none', filter: (save.shiny || []).includes(r.id) ? SHINY : undefined, animation: r.evo ? 'q-res-evo 1.2s .5s both' : undefined }} />
                                         <div style={{ flex: 1, minWidth: 0 }}>

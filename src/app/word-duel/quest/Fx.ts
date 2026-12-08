@@ -546,6 +546,11 @@ export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: 
         if (text && o.crit) focusLines(bb, c0, 460);
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
     }, at); };
+    if (kind !== 'big' && o.name && !still()) {
+        const tag = put(l, `padding:4px 12px;border-radius:99px;background:rgba(11,9,7,.88);border:1.5px solid ${c1};box-shadow:0 0 14px ${c1}88;font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:900;font-size:14px;letter-spacing:2px;color:${c0};white-space:nowrap`,
+            [{ transform: `translate(${a.x}px,${a.y - a.h * .62}px) translate(-50%,-50%) scale(.5)`, opacity: 0 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 8}px) translate(-50%,-50%) scale(1.08)`, opacity: 1, offset: .2 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 10}px) translate(-50%,-50%) scale(1)`, opacity: 1, offset: .75 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 22}px) translate(-50%,-50%) scale(1)`, opacity: 0 }], 760, { easing: 'linear' });
+        tag.textContent = o.name;
+    }
     if (kind === 'tackle' || el === 'light') {
         // 本体が相手まで突っこむ
         if (!still()) (from as HTMLElement).animate([{ translate: '0 0', scale: '1' }, { translate: `${-dx / len * 18}px ${-dy / len * 18}px`, scale: '.9', offset: .3 }, { translate: `${dx * .78}px ${dy * .78}px`, scale: '1.12', offset: .55 }, { translate: `${dx * .7}px ${dy * .7}px`, scale: '1', offset: .65 }, { translate: '0 0', scale: '1' }], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' });
@@ -746,4 +751,32 @@ export function grandEntry(at: Element | null, el: FxEl, root: Element | null): 
         rim(`${PALETTE[el][1]}cc`, 900);
     });
     return 2300;
+}
+/** 封じる(1.7秒): 当たった瞬間に白く光り、野生が光の粒になって札へ吸いこまれ、札が3回鼓動して、はじける */
+export function sealFx(mon: Element | null, card: Element | null, el: FxEl) {
+    if (!mon || still()) return; const [c0, c1, c2] = C3(el), M = () => mid(mon), Cd = () => (card && card.isConnected ? mid(card) : M());
+    const m = M(); flash('#fff', 160); glRing(m.x, m.y, WHITE, m.w * 1.6, 420, 8); radial(m, c0, 28); sndVanish(0);
+    for (let t = 0; t < 900; t += 40) later(t, () => {
+        const a = M(), b = Cd();
+        for (let i = 0; i < 9; i++) { const an = Math.random() * 6.28, d = a.w * (.5 + Math.random() * .7), x = b.x + Math.cos(an) * d, y = b.y + Math.sin(an) * d, life = .32 + Math.random() * .16, sp = d / life * 1.05, back = an * 57.3 + 180 + 24; emit({ x, y, n: 1, c: [c0, c1, WHITE], speed: [sp, sp], ang: [back, back], life: [life, life], size: [6, 14], drag: .99 }); }
+    });
+    [950, 1200, 1450].forEach((t, i) => later(t, () => { const b = Cd(); glRing(b.x, b.y, i === 2 ? WHITE : c1, b.w * (1.4 + i * .5), 380, 5); emit({ x: b.x, y: b.y, n: 12, c: [c0, WHITE], speed: [80, 280], life: [.2, .45], size: [2, 4], kind: 1 }); sndCharge(0); }));
+    later(1680, () => {
+        const b = Cd(); sndBoom(0, 3); flash(PALETTE[el][0], 260); focusLines(b, PALETTE[el][0], 480);
+        glRing(b.x, b.y, WHITE, b.w * 4, 700, 12); glRing(b.x, b.y, c1, b.w * 6, 950, 6); radial(b, c0, 44);
+        emit({ x: b.x, y: b.y, n: 140, c: [c0, c1, c2, WHITE], speed: [200, 1200], life: [.5, 1.3], size: [2.5, 7], g: 600, drag: .965, kind: 1 });
+        emit({ x: b.x, y: b.y, n: 40, c: [c0, c1, WHITE], speed: [40, 400], life: [.5, 1.1], size: [16, 40], grow: -20, drag: .9 });
+    });
+}
+/** 投げた札の尾(飛んでいるあいだ、札の位置に粒を残す) */
+export function trailOf(at: Element | null, ms = 380) {
+    if (!at || still()) return;
+    for (let t = 0; t < ms; t += 24) later(t, () => { if (!at.isConnected) return; const p = mid(at); emit({ x: p.x, y: p.y, n: 3, c: [WHITE, [253, 230, 138], [186, 230, 253]], speed: [10, 80], life: [.25, .5], size: [5, 12], grow: -14, spread: 8 }); });
+}
+/** 結果の表でレベルが上がった行: 光が横に走って、火花が立つ */
+export function levelFx(at: Element | null) {
+    if (!at || still()) return; const r = at.getBoundingClientRect(), y = r.top + r.height / 2, G: RGB = [255, 214, 110];
+    beam(r.left, y, r.right, y, G, 340, r.height * .32); sndAura(true, 0);
+    for (let i = 0; i <= 10; i++) later(i * 22, () => emit({ x: r.left + (r.width * i) / 10, y: r.bottom - 4, n: 5, c: [G, WHITE], speed: [120, 420], ang: [255, 285], life: [.35, .8], size: [2, 4.5], g: 500, kind: 1 }));
+    glRing(r.left + 33, y, G, 60, 460, 4);
 }
