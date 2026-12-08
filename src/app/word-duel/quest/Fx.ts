@@ -6,6 +6,7 @@
  * 属性ごとに弾と粒の形がちがう(炎=火の粉が上へ / 水=しずくが落ちる / 草=葉が回る / 雷=折れ線 / 氷=とがった欠片 / ほかは光の粒)。
  */
 import { emit, ring as glRing, bolt as glBolt, beam, shot, rgb } from './FxGL';
+import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura } from './FxSound';
 type RGB = [number, number, number];
 export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light' | 'earth' | 'sky' | 'poison' | 'dark' | 'spirit';
 
@@ -329,6 +330,67 @@ function glPattern(el: FxEl, a: { x: number; y: number }, b: { x: number; y: num
     }
 }
 const R2 = (a: number, b: number) => a + Math.random() * (b - a);
+/** 大技のしめ。属性ごとに別の絵(最後の一撃と同時に出す) */
+function glFinisher(el: FxEl, b: { x: number; y: number; w: number; h: number }, s: number) {
+    const [c0, c1, c2] = C3(el), W = window.innerWidth, H = window.innerHeight, foot = b.y + b.h * .4;
+    switch (el) {
+        case 'fire':   // 大爆発: 輪が3つ、火の粉が舞い上がり、黒い煙が残る
+            for (let i = 0; i < 3; i++) later(i * 90, () => glRing(b.x, b.y, i ? c1 : c0, (220 + i * 90) * s, 560, 10 - i * 3));
+            emit({ x: b.x, y: b.y, n: 90, c: [c0, c1, c2], speed: [200, 900], life: [.4, 1], size: [12 * s, 34 * s], grow: -22, drag: .9 });
+            for (let k = 0; k < 10; k++) later(k * 50, () => emit({ x: b.x, y: foot, n: 10, c: [c0, c1], speed: [200, 700], ang: [-150, -30], life: [.8, 1.6], size: [2, 5], g: -200, kind: 1, spread: 80 * s }));
+            later(200, () => emit({ x: b.x, y: b.y, n: 26, c: [[50, 34, 28], [30, 22, 20]], speed: [40, 200], ang: [-140, -40], life: [1, 1.9], size: [40 * s, 70 * s], grow: 40, kind: 3, a: .6, spread: 50 * s }));
+            break;
+        case 'water':   // 水柱が立って、雨が降る
+            for (let k = 0; k < 16; k++) later(k * 28, () => emit({ x: b.x, y: foot, n: 14, c: [c1, c2, c0], speed: [500, 1200], ang: [-97, -83], life: [.4, .8], size: [3, 7], g: 1500, kind: 1, spread: 26 * s }));
+            for (let k = 0; k < 10; k++) later(k * 40, () => emit({ x: b.x, y: foot, n: 5, c: [c1, c0], speed: [100, 400], ang: [-110, -70], life: [.4, .8], size: [16 * s, 32 * s], grow: -14, a: .6, spread: 20 * s }));
+            for (let k = 0; k < 40; k++) later(250 + k * 14, () => emit({ x: Math.random() * W, y: -10, n: 1, c: [c0, c1], speed: [900, 1300], ang: [80, 84], life: [.5, .8], size: [1.5, 3], kind: 1, drag: 1 }));
+            glRing(b.x, foot, c0, 260 * s, 700, 8, .3);
+            break;
+        case 'grass':   // 葉の渦が巻き上がる
+            for (let k = 0; k < 60; k++) later(k * 9, () => { const an = k * .5, r = (30 + k * 2.4) * s; emit({ x: b.x + Math.cos(an) * r, y: foot - k * 3.4 * s, n: 2, c: [c1, c2, c0], speed: [240, 420], ang: [an * 57.3 + 80, an * 57.3 + 100], life: [.4, .8], size: [3, 7], g: -300, kind: 1 }); });
+            emit({ x: b.x, y: b.y, n: 50, c: [c0, c1], speed: [100, 500], life: [.5, 1.1], size: [5, 12], g: -120, drag: .93 });
+            glRing(b.x, foot, c1, 240 * s, 620, 7, .3);
+            break;
+        case 'thunder':   // 空じゅうに落ちる
+            for (let k = 0; k < 7; k++) later(k * 70, () => { const x = k % 2 ? b.x + R2(-60, 60) : R2(W * .1, W * .9); glBolt(x + R2(-80, 80), -20, x, k % 2 ? b.y : R2(H * .3, H * .7), k % 3 ? c1 : c0, 260, (4 + (k % 2) * 4) * s); if (k % 2) flash('#FFFBE0', 140); });
+            emit({ x: b.x, y: b.y, n: 80, c: [c0, c1, WHITE], speed: [300, 1100], life: [.2, .6], size: [2, 5], kind: 1, drag: .92 });
+            for (let i = 0; i < 3; i++) later(i * 100, () => glRing(b.x, foot, c1, (200 + i * 80) * s, 480, 7 - i * 2, .3));
+            break;
+        case 'ice':   // 氷の破片が四方へ、雪が舞う
+            for (let i = 0; i < 40; i++) { const an = (360 / 40) * i; emit({ x: b.x, y: b.y, n: 1, c: [i % 2 ? c0 : c1], speed: [600, 1200], ang: [an, an], life: [.3, .5], size: [4, 9], kind: 1, drag: .93 }); }
+            emit({ x: b.x, y: b.y, n: 30, c: [[200, 238, 255]], speed: [30, 160], life: [1, 1.8], size: [40 * s, 70 * s], grow: 30, kind: 3, a: .45, spread: 40 * s });
+            for (let k = 0; k < 60; k++) later(k * 16, () => emit({ x: Math.random() * W, y: R2(-10, H * .3), n: 1, c: [WHITE, c0], speed: [60, 180], ang: [70, 110], life: [1, 1.8], size: [2, 6], drag: .99 }));
+            glRing(b.x, b.y, WHITE, 240 * s, 520, 6); glRing(b.x, foot, c1, 300 * s, 700, 5, .3);
+            break;
+        case 'earth':   // 地面が割れて、岩が噴き上がる
+            for (let k = 0; k < 5; k++) later(k * 40, () => glBolt(b.x - 260 * s + R2(-20, 20), foot + R2(-6, 14), b.x + 260 * s, foot + R2(-10, 20), k % 2 ? [255, 170, 60] : c1, 520, (5 - k * .6) * s));
+            for (let k = 0; k < 8; k++) later(k * 45, () => emit({ x: b.x + R2(-150, 150) * s, y: foot, n: 12, c: [c1, c2, c0], speed: [400, 1000], ang: [-110, -70], life: [.6, 1.1], size: [5, 12], g: 1900, kind: 1 }));
+            emit({ x: b.x, y: foot, n: 34, c: [[150, 120, 84], [100, 78, 52]], speed: [80, 420], ang: [-180, 0], life: [.9, 1.7], size: [34 * s, 64 * s], grow: 50, kind: 3, a: .7, spread: 120 * s });
+            later(60, () => emit({ x: b.x, y: foot, n: 40, c: [[255, 170, 60], [255, 220, 150]], speed: [100, 500], ang: [-120, -60], life: [.3, .7], size: [8, 20], grow: -14, spread: 140 * s }));
+            break;
+        case 'sky':   // 竜巻
+            for (let k = 0; k < 90; k++) later(k * 7, () => { const an = k * .7, hh = (k / 90) * 320 * s, r = (20 + hh * .34); emit({ x: b.x + Math.cos(an) * r, y: foot - hh, n: 1, c: [c0, c1, WHITE], speed: [500, 800], ang: [an * 57.3 + 85, an * 57.3 + 95], life: [.22, .4], size: [3, 6], kind: 1 }); });
+            emit({ x: b.x, y: b.y, n: 30, c: [c0, c1], speed: [40, 240], life: [.5, 1], size: [16 * s, 36 * s], grow: 10, a: .5 });
+            glRing(b.x, foot, c0, 260 * s, 620, 6, .3);
+            break;
+        case 'poison':   // 毒の沼が噴き出す
+            emit({ x: b.x, y: b.y, n: 44, c: [[150, 70, 210], [96, 30, 150], [60, 16, 100]], speed: [30, 260], life: [1, 2], size: [36 * s, 72 * s], grow: 34, kind: 3, a: .65, spread: 60 * s });
+            for (let k = 0; k < 12; k++) later(k * 50, () => emit({ x: b.x + R2(-90, 90) * s, y: foot, n: 6, c: [c0, c1], speed: [120, 420], ang: [-110, -70], life: [.6, 1.2], size: [6, 16], g: -160, drag: .94 }));
+            glRing(b.x, foot, c1, 250 * s, 760, 8, .3);
+            break;
+        case 'dark':   // 吸いこんでから、はじける
+            for (let i = 0; i < 90; i++) { const an = Math.random() * 6.28, d = 220 + Math.random() * 260; emit({ x: b.x + Math.cos(an) * d, y: b.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * 2.4, d * 2.8], ang: [an * 57.3 + 180, an * 57.3 + 180], life: [.32, .4], size: [3, 6], kind: 1, drag: .99 }); }
+            emit({ x: b.x, y: b.y, n: 20, c: [[30, 12, 60], [10, 4, 24]], speed: [0, 30], life: [.5, .7], size: [70 * s, 110 * s], grow: -120, kind: 3, a: .9 });
+            later(400, () => { emit({ x: b.x, y: b.y, n: 80, c: [c0, c1, WHITE], speed: [300, 1200], life: [.3, .8], size: [3, 6], kind: 1, drag: .93 }); emit({ x: b.x, y: b.y, n: 30, c: [c0, c1], speed: [100, 500], life: [.4, .9], size: [14 * s, 30 * s], grow: -16 }); for (let i = 0; i < 3; i++) later(i * 80, () => glRing(b.x, b.y, i ? c1 : c0, (200 + i * 90) * s, 520, 8 - i * 2)); invert(60); });
+            break;
+        case 'spirit':   // 天から光の柱
+            beam(b.x, -40, b.x, foot, c1, 900, 46 * s); beam(b.x, -40, b.x, foot, WHITE, 700, 16 * s);
+            for (let k = 0; k < 14; k++) later(k * 45, () => emit({ x: b.x, y: foot, n: 8, c: [c0, c1, WHITE], speed: [120, 520], ang: [-170, -10], life: [.5, 1.1], size: [5, 13], g: -200, spread: 30 * s }));
+            for (let i = 0; i < 3; i++) later(i * 120, () => glRing(b.x, foot, i ? c1 : WHITE, (180 + i * 90) * s, 640, 6, .3));
+            break;
+        default: break;
+    }
+}
 type CastO = { power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string };
 /** 属性ごとの動き。t0 = 始めるまでの待ち、s = 大きさ。返すのは当たる時刻(t0 から) */
 function pattern(l: HTMLElement, el: FxEl, a: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }, t0: number, s: number): number {
@@ -413,24 +475,24 @@ export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: 
     const [c0, c1, c2] = PALETTE[el];
     const power = Math.max(1, Math.min(3, o.power || 1));
     const root = o.root ?? document.querySelector('[data-fx-root]');
-    const land = (at: number, p: number, text?: string) => window.setTimeout(() => {
+    const land = (at: number, p: number, text?: string) => { sndBoom(at, p); if (text) sndElement(kind === 'tackle' ? '' : el, at); return window.setTimeout(() => {
         const bb = mid(to);
         burst(to, el, p, text); recoil(to, dx, dy, p); shake(root, p); punch(root, bb, p); glImpact(el, bb, p);
         hitStop([to, from], 50 + 30 * p);
         if (p >= 3) { invert(70); radial(bb, rgb(c0)); }
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
-    }, at);
+    }, at); };
     if (kind === 'tackle' || el === 'light') {
         // 本体が相手まで突っこむ
         if (!still()) (from as HTMLElement).animate([{ translate: '0 0', scale: '1' }, { translate: `${-dx / len * 18}px ${-dy / len * 18}px`, scale: '.9', offset: .3 }, { translate: `${dx * .78}px ${dy * .78}px`, scale: '1.12', offset: .55 }, { translate: `${dx * .7}px ${dy * .7}px`, scale: '1', offset: .65 }, { translate: '0 0', scale: '1' }], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' });
         if (!still()) for (let i = 0; i < 7; i++) { const w = 70 + Math.random() * 90, off = (Math.random() - .5) * 70; put(l, `width:${w}px;height:3px;margin:0 0 0 -${w / 2}px;background:linear-gradient(90deg,transparent,#fff,transparent)`, [{ transform: `translate(${a.x + dx * .2 - dy / len * off}px,${a.y + dy * .2 + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: 0 }, { transform: `translate(${a.x + dx * .6 - dy / len * off}px,${a.y + dy * .6 + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: .9, offset: .5 }, { transform: `translate(${b.x - dy / len * off}px,${b.y + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: 0 }], 260, { delay: 150 + i * 14, easing: 'linear' }); }
-        ghosts(from, dx * .78, dy * .78, c1);
+        ghosts(from, dx * .78, dy * .78, c1); sndWhoosh(120, .22);
         later(150, () => emit({ x: a.x, y: a.y + mid(from).h * .35, n: 14, c: [[200, 190, 160]], speed: [40, 200], ang: [150, 210], life: [.4, .8], size: [14, 30], grow: 30, kind: 3, a: .5 }));
         land(340, power, o.text);
         return 340;
     }
     if (kind === 'type') {
-        lunge(from, dx, dy);
+        lunge(from, dx, dy); sndCharge(0); sndWhoosh(150, .3);
         put(l, `width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:radial-gradient(circle,${c0},${c1} 45%,transparent 70%);mix-blend-mode:screen`, [{ transform: `translate(${a.x}px,${a.y}px) scale(1.7)`, opacity: 0 }, { transform: `translate(${a.x}px,${a.y}px) scale(.5)`, opacity: 1 }], 170);
         const sc = Math.max(1, Math.min(2, b.w / 100));
         dim('rgba(5,8,22,1)', 1000, .34);
@@ -440,7 +502,7 @@ export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: 
     }
     // 大技: 暗転 → 名前と本体の帯 → 大きな動きが3回当たる
     const W = window.innerWidth, H = window.innerHeight, pre = still() ? 200 : 780;
-    dim('rgba(4,3,12,1)', pre + 900, .78);
+    dim('rgba(4,3,12,1)', pre + 1700, .78); sndCutin(0); sndWhoosh(pre, .4);
     if (!still()) {
         const band = put(l, `width:${W * 1.3}px;height:${Math.min(170, H * .24)}px;margin:-${Math.min(85, H * .12)}px 0 0 -${W * .15}px;background:linear-gradient(90deg,transparent,${c2} 12%,${c1} 50%,${c2} 88%,transparent);box-shadow:0 0 40px ${c1};overflow:hidden`,
             [{ transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .14 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .84 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }], pre, { easing: 'linear' });
@@ -455,6 +517,7 @@ export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: 
     land(t1 - 130, 1); land(t1 - 10, 2);
     window.setTimeout(() => flash(c0, 260), t1 + 100);
     land(t1 + 120, 3, o.text);
+    later(t1 + 120, () => glFinisher(el, mid(to), sc));
     return t1 + 120;
 }
 
@@ -466,6 +529,7 @@ export function aura(eff: string, user: Element | null, target: Element | null, 
     const ring = (p: { x: number; y: number; w: number }, col: string) => put(l, `width:${p.w}px;height:${p.w}px;margin:-${p.w / 2}px;border-radius:50%;border:4px solid ${col};box-shadow:0 0 20px ${col}, inset 0 0 20px ${col}`, [{ transform: `translate(${p.x}px,${p.y}px) scale(.4)`, opacity: 0 }, { transform: `translate(${p.x}px,${p.y}px) scale(1)`, opacity: 1, offset: .35 }, { transform: `translate(${p.x}px,${p.y}px) scale(1.25)`, opacity: 0 }], 800);
     const PLUS = 'clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%)';
     const UP = 'clip-path:polygon(50% 0,100% 55%,68% 55%,68% 100%,32% 100%,32% 55%,0 55%)', DOWN = 'clip-path:polygon(50% 100%,100% 45%,68% 45%,68% 0,32% 0,32% 45%,0 45%)';
+    sndAura(['heal', 'drain', 'guard', 'haste', 'power'].includes(eff));
     const gc = C3(el), up = (p: { x: number; y: number; w: number; h: number }, c: RGB[], n = 34, g = -220) => emit({ x: p.x, y: p.y + p.h * .3, n, c, speed: [40, 240], ang: [-120, -60], life: [.6, 1.3], size: [5, 13], g, drag: .95, spread: p.w * .36 });
     switch (eff) {
         case 'heal': case 'drain': up(u, [[134, 239, 172], WHITE, [34, 197, 94]]); glRing(u.x, u.y + u.h * .4, [134, 239, 172], u.w, 600, 5, .3); break;
@@ -494,14 +558,14 @@ export function aura(eff: string, user: Element | null, target: Element | null, 
 
 /** 倒れた: 体が光の粒にほどけて上へ昇る */
 export function vanish(at: Element | null, el: FxEl) {
-    if (!at) return; const p = mid(at), [c0, c1] = C3(el);
+    if (!at) return; const p = mid(at), [c0, c1] = C3(el); sndVanish();
     emit({ x: p.x, y: p.y, n: 70, c: [WHITE, c0, c1], speed: [30, 220], ang: [-150, -30], life: [.6, 1.5], size: [4, 12], g: -260, drag: .95, spread: p.w * .32 });
     emit({ x: p.x, y: p.y, n: 26, c: [c0, WHITE], speed: [200, 620], life: [.25, .55], size: [2, 4], kind: 1, drag: .92 });
     glRing(p.x, p.y + p.h * .4, c1, p.w * 1.1, 600, 5, .3); glRing(p.x, p.y, WHITE, p.w * .9, 420, 3);
 }
 /** 出てきた: 光の粒が集まって、足もとに輪が開く */
 export function summon(at: Element | null, el: FxEl) {
-    if (!at) return; const p = mid(at), [c0, c1] = C3(el), foot = p.y + p.h * .4;
+    if (!at) return; const p = mid(at), [c0, c1] = C3(el), foot = p.y + p.h * .4; sndSummon();
     for (let i = 0; i < 36; i++) { const an = Math.random() * 6.28, d = p.w * (.7 + Math.random() * .5); emit({ x: p.x + Math.cos(an) * d, y: p.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * 2.4, d * 3], ang: [an * 57.3 + 180, an * 57.3 + 180], life: [.3, .38], size: [5, 11], drag: .985 }); }
     later(300, () => { emit({ x: p.x, y: foot, n: 30, c: [WHITE, c0, c1], speed: [160, 520], ang: [-110, -70], life: [.35, .8], size: [5, 14], grow: -8, spread: p.w * .25 }); emit({ x: p.x, y: p.y, n: 20, c: [c0, WHITE], speed: [240, 600], life: [.2, .45], size: [2, 4], kind: 1 }); glRing(p.x, foot, c1, p.w, 520, 6, .3); glRing(p.x, foot, WHITE, p.w * 1.4, 640, 3, .3); });
 }
