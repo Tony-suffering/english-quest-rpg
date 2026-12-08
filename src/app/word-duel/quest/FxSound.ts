@@ -4,7 +4,10 @@
  * 旅の音を切っている間(duel:quest:mute:v1 = 1)は鳴らさない。
  */
 let ac: AudioContext | null = null, nz: AudioBuffer | null = null, out: GainNode | null = null;
-const muted = () => { try { return localStorage.getItem('duel:quest:mute:v1') === '1'; } catch { return true; } };
+let force = false;
+/** 演出を見るページ用: 旅の設定に関係なく鳴らす */
+export const sndForce = (v: boolean) => { force = v; };
+const muted = () => { if (force) return false; try { return localStorage.getItem('duel:quest:mute:v1') === '1'; } catch { return true; } };
 function ctx(): AudioContext | null {
     if (typeof window === 'undefined' || muted()) return null;
     try {
