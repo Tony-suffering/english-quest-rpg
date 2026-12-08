@@ -69,3 +69,10 @@ export function sndCutin(at = 0) { noise({ at: S(at), dur: .6, f0: 300, f1: 3200
 export function sndSummon(at = 0) { tone({ at: S(at), dur: .3, f0: 300, f1: 1200, gain: .1 }); tone({ at: S(at) + .28, dur: .4, f0: 1568, gain: .08 }); noise({ at: S(at) + .28, dur: .3, type: 'highpass', f0: 5000, gain: .06 }); }
 export function sndVanish(at = 0) { tone({ at: S(at), dur: .6, f0: 900, f1: 180, gain: .1 }); noise({ at: S(at), dur: .6, type: 'highpass', f0: 3000, f1: 8000, gain: .07, attack: .1 }); }
 export function sndAura(good: boolean, at = 0) { if (good) [660, 880, 1320].forEach((f, i) => tone({ at: S(at) + i * .07, dur: .35, f0: f, gain: .08 })); else { tone({ at: S(at), dur: .4, wave: 'sawtooth', f0: 300, f1: 110, gain: .08 }); noise({ at: S(at), dur: .35, f0: 500, q: 4, gain: .1 }); } }
+/** とどめの一撃(止まる瞬間の低い音 → 遅れて砕ける) */
+export function sndKill(at = 0) {
+    const t = S(at);
+    tone({ at: t, dur: .32, f0: 60, f1: 44, gain: .55 }); tone({ at: t, dur: .28, wave: 'square', f0: 1800, f1: 2400, gain: .05 });
+    noise({ at: t + .3, dur: 1.1, type: 'lowpass', f0: 2600, f1: 60, gain: .5 }); tone({ at: t + .3, dur: .7, f0: 130, f1: 30, gain: .55 });
+    for (let i = 0; i < 6; i++) noise({ at: t + .34 + i * .05, dur: .16, type: 'highpass', f0: 3000 + i * 600, gain: .12 });
+}

@@ -152,7 +152,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         if (mv.pow > 0) {
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
             // 当たる瞬間まで待ってから、体力の棒を減らす
-            const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img });
+            const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img, eff: mlt > 1 ? 1 : mlt < 1 ? -1 : 0, kill: m.hp <= 0 });
             await sleep(t); sfx('die'); re();
             await sleep(560); await effect(mlt, false);
         }
@@ -215,7 +215,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
             let crit = false;
             if (strip && strip.length >= 2 && reels.current) { const res = rollSlot(strip, .12, .2, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; }
             const r = hit(m, f, mv, crit, 1); dealt = r.dmg;
-            const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img });
+            const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re();
             await sleep(560); await effect(r.m, crit);
         }

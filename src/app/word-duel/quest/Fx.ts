@@ -6,7 +6,7 @@
  * 属性ごとに弾と粒の形がちがう(炎=火の粉が上へ / 水=しずくが落ちる / 草=葉が回る / 雷=折れ線 / 氷=とがった欠片 / ほかは光の粒)。
  */
 import { emit, ring as glRing, bolt as glBolt, beam, shot, rgb } from './FxGL';
-import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura } from './FxSound';
+import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill } from './FxSound';
 type RGB = [number, number, number];
 export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light' | 'earth' | 'sky' | 'poison' | 'dark' | 'spirit';
 
@@ -113,13 +113,16 @@ export function burst(at: Element | { x: number; y: number }, el: FxEl = 'light'
 /** はねる文字(ダメージ・連続の数) */
 export function word(x: number, y: number, text: string, c0 = '#FFF6C8', c2 = '#B8841E', power = 1) {
     const l = layer(); if (!l) return;
-    const d = put(l, `transform-origin:50% 50%;font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:${26 + power * 8}px;line-height:1;letter-spacing:1px;color:${c0};white-space:nowrap;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.65),0 0 16px ${c2}`,
+    y = Math.max(y, 78 + power * 10); x = Math.max(60, Math.min(window.innerWidth - 60, x));
+    const d = put(l, `transform-origin:50% 50%;font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:${Math.round(26 + power * 8)}px;line-height:1;letter-spacing:1px;color:${c0};white-space:nowrap;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.65),0 0 16px ${c2}`,
         [{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.3) rotate(-10deg)`, opacity: 0 },
             { transform: `translate(${x}px,${y - 18}px) translate(-50%,-50%) scale(1.35) rotate(4deg)`, opacity: 1, offset: .22 },
             { transform: `translate(${x}px,${y - 24}px) translate(-50%,-50%) scale(1) rotate(0deg)`, opacity: 1, offset: .4 },
             { transform: `translate(${x}px,${y - 30}px) translate(-50%,-50%) scale(1) rotate(0deg)`, opacity: 1, offset: .75 },
             { transform: `translate(${x}px,${y - 62}px) translate(-50%,-50%) scale(.9)`, opacity: 0 }], 1000);
-    d.textContent = text;
+    // 1文字ずつ、ずれて跳ねる
+    if (still()) { d.textContent = text; return; }
+    [...text].forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch; s.style.cssText = 'display:inline-block;white-space:pre'; d.appendChild(s); s.animate([{ translate: '0 26px', scale: '.4 1.6', opacity: 0 }, { translate: '0 -14px', scale: '1.15 .9', opacity: 1, offset: .45 }, { translate: '0 3px', scale: '.96 1.06', offset: .7 }, { translate: '0 0', scale: '1 1' }], { duration: 300, delay: i * 34, fill: 'backwards', easing: 'ease-out' }); });
 }
 
 /** 画面をゆらす */
@@ -405,7 +408,50 @@ function glFinisher(el: FxEl, b: { x: number; y: number; w: number; h: number },
         default: break;
     }
 }
-type CastO = { power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string };
+type CastO = { power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string; /** 1 よく効いた / -1 効きがうすい */ eff?: number; crit?: boolean; /** この一撃で倒れる */ kill?: boolean };
+/** 集中線(当たった所へ向かって画面じゅうの線が集まる) */
+function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
+    const l = layer(); if (!l || still()) return;
+    for (let k = 0; k < 2; k++) put(l, `inset:0;width:100%;height:100%;background:repeating-conic-gradient(from ${k * 3.7}deg at ${b.x}px ${b.y}px,${k ? color : '#fff'} 0 ${k ? .7 : 1.1}deg,transparent ${k ? .7 : 1.1}deg ${k ? 5.3 : 8.7}deg);-webkit-mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${16 + k * 6}%,#000 62%);mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${16 + k * 6}%,#000 62%)`,
+        [{ opacity: 0 }, { opacity: .72, offset: .12 }, { opacity: .55, offset: .6 }, { opacity: 0 }], ms, { easing: 'linear', delay: k * 40 });
+}
+/** よく効いた: 二段目の波と、外へ飛ぶ火花 */
+function superHit(el: FxEl, b: { x: number; y: number; w: number; h: number }) {
+    const [c0, c1] = C3(el), k = Math.max(1, b.w / 110);
+    later(110, () => {
+        sndBoom(0, 2);
+        glRing(b.x, b.y, WHITE, 230 * k, 420, 9); glRing(b.x, b.y, c0, 330 * k, 620, 5);
+        radial(b, c0, 36);
+        emit({ x: b.x, y: b.y, n: 70, c: [c0, c1, WHITE], speed: [260, 980], life: [.35, .9], size: [2.5, 6], g: 900, drag: .96, kind: 1 });
+        emit({ x: b.x, y: b.y, n: 26, c: [c0, c1], speed: [60, 300], life: [.4, .9], size: [14 * k, 34 * k], grow: -18, drag: .9 });
+    });
+    later(230, () => glRing(b.x, b.y, c1, 420 * k, 700, 3));
+}
+/** 効きがうすい: はじかれて、くすんだ煙だけが残る */
+function weakHit(b: { x: number; y: number; w: number }) {
+    emit({ x: b.x, y: b.y, n: 12, c: [[150, 156, 170]], speed: [30, 150], life: [.5, 1], size: [16, 34], grow: 26, kind: 3, a: .45 });
+    emit({ x: b.x, y: b.y, n: 10, c: [[210, 214, 224]], speed: [300, 620], ang: [200, 340], life: [.2, .4], size: [2, 3.5], g: 1200, kind: 1 });
+}
+/** とどめ: 白く抜けて止まり、画面が寄って、遅れて砕ける */
+function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | null, b: { x: number; y: number; w: number; h: number }) {
+    const [c0, c1, c2] = C3(el), k = Math.max(1, b.w / 110);
+    sndKill(0);
+    if (!still()) {
+        (to as HTMLElement).animate([{ filter: 'brightness(9) saturate(0)' }, { filter: 'brightness(9) saturate(0)', offset: .72 }, { filter: 'brightness(1.6) saturate(1)' }], { duration: 430, easing: 'linear' });
+        if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement; h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
+    }
+    dim('rgba(0,0,0,1)', 620, .62); invert(90); focusLines(b, PALETTE[el][0], 560);
+    hitStop([to, from], 300);
+    glRing(b.x, b.y, WHITE, 120 * k, 300, 14);
+    later(300, () => {
+        flash(PALETTE[el][0], 220);
+        glRing(b.x, b.y, WHITE, 520 * k, 700, 10); glRing(b.x, b.y, c1, 700 * k, 900, 5);
+        radial(b, c0, 44);
+        emit({ x: b.x, y: b.y, n: 120, c: [c0, c1, c2, WHITE], speed: [200, 1300], life: [.5, 1.3], size: [2.5, 7], g: 800, drag: .965, kind: 1 });
+        emit({ x: b.x, y: b.y, n: 40, c: [c0, c1, WHITE], speed: [40, 420], life: [.5, 1.2], size: [18 * k, 46 * k], grow: -20, drag: .9 });
+        emit({ x: b.x, y: b.y, n: 16, c: [[40, 40, 52]], speed: [30, 160], life: [.8, 1.5], size: [30 * k, 60 * k], grow: 40, kind: 3, a: .5 });
+    });
+}
 /** 属性ごとの動き。t0 = 始めるまでの待ち、s = 大きさ。返すのは当たる時刻(t0 から) */
 function pattern(l: HTMLElement, el: FxEl, a: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }, t0: number, s: number): number {
     const [c0, c1, c2] = PALETTE[el];
@@ -490,10 +536,14 @@ export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: 
     const power = Math.max(1, Math.min(3, o.power || 1));
     const root = o.root ?? document.querySelector('[data-fx-root]');
     const land = (at: number, p: number, text?: string) => { sndBoom(at, p); if (text) sndElement(kind === 'tackle' ? '' : el, at); return window.setTimeout(() => {
-        const bb = mid(to);
-        burst(to, el, p, text); recoil(to, dx, dy, p); shake(root, p); punch(root, bb, p); glImpact(el, bb, p);
-        hitStop([to, from], 50 + 30 * p);
-        if (p >= 3) { invert(70); radial(bb, rgb(c0)); }
+        const bb = mid(to), weak = !!text && (o.eff || 0) < 0, sup = !!text && (o.eff || 0) > 0;
+        burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
+        if (text) word(bb.x, bb.y - bb.h * .45, text, weak ? '#D8DCE6' : c0, weak ? '#4B5263' : c2, weak ? .4 : p + (sup ? 1.4 : 0) + (o.crit ? 1 : 0));
+        if (text && o.kill) killBlow(el, to, from, root, bb); else hitStop([to, from], 50 + 30 * p + (sup ? 60 : 0));
+        if (p >= 3 && !(text && o.kill)) { invert(70); radial(bb, rgb(c0)); }
+        if (sup) superHit(el, bb);
+        if (weak) weakHit(bb);
+        if (text && o.crit) focusLines(bb, c0, 460);
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
     }, at); };
     if (kind === 'tackle' || el === 'light') {
