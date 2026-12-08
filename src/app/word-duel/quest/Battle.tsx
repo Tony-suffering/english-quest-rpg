@@ -252,19 +252,28 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const bar = (x: F, num: boolean) => {
         const p = x.hp / x.max, c = p > .5 ? '#22C55E' : p > .2 ? '#EAB308' : '#EF4444';
         return (
-            <div data-bt-plate style={{ minWidth: 0, flex: 1, padding: '7px 10px 8px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: `1px solid ${x.u.color}`, boxShadow: '0 6px 16px rgba(0,0,0,.5)' }}>
+            <div data-bt-plate style={{ minWidth: 0, flex: 1, padding: '7px 10px 8px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: `1px solid ${p <= .2 && x.hp > 0 ? '#EF4444' : x.u.color}`, boxShadow: '0 6px 16px rgba(0,0,0,.5)', animation: p <= .2 && x.hp > 0 ? 'bt-danger 1s ease-in-out infinite' : undefined }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span style={{ fontWeight: 900, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.u.name}</span>
                     <span style={{ fontSize: 11, fontWeight: 800, color: x.u.color }}>{x.u.el}</span>
                     <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#E8D9A8', fontWeight: 800 }}>Lv {x.u.lv}</span>
                 </div>
-                <div style={{ height: 8, borderRadius: 5, background: 'rgba(255,246,200,.16)', overflow: 'hidden', marginTop: 5 }}><div data-bt-hp={Math.round(p * 100)} style={{ height: '100%', width: `${p * 100}%`, background: c, transition: 'width .45s ease-out, background .3s' }} /></div>
+                <div style={{ position: 'relative', height: 9, borderRadius: 5, background: 'rgba(255,246,200,.16)', overflow: 'hidden', marginTop: 5 }}>
+                    <div aria-hidden style={{ position: 'absolute', inset: 0, width: `${p * 100}%`, background: '#FFF6C8', transition: 'width .7s .45s ease-in' }} />
+                    <div data-bt-hp={Math.round(p * 100)} style={{ position: 'absolute', inset: 0, width: `${p * 100}%`, background: `linear-gradient(180deg, rgba(255,255,255,.45), transparent 45%), ${c}`, transition: 'width .25s ease-out, background .3s' }} />
+                </div>
                 <div style={{ display: 'flex', gap: 4, marginTop: 4, minHeight: 15, alignItems: 'center' }}>
                     {tags(x.st).map(t => <span key={t} style={{ fontSize: 10, fontWeight: 900, padding: '0 6px', borderRadius: 99, background: 'rgba(185,28,28,.85)', color: '#fff' }}>{t}</span>)}
                     {num && <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: '#E8D9A8' }}>{x.hp} / {x.max}</span>}
                 </div>
             </div>
         );
+    };
+    /** 状態異常の色: 本体の形で抜いた色の膜をかぶせる(やけど=赤 / 毒=紫 / 凍り=水色 / しびれ=黄の点滅 / 守り=金のふち) */
+    const tint = (x: F, flip: boolean) => {
+        const c = x.st.frozen ? '#7DD3FC' : x.st.dot?.k === 'burn' ? '#F97316' : x.st.dot?.k === 'poison' ? '#A855F7' : x.st.para ? '#FDE047' : x.st.down ? '#312E81' : x.st.guard ? '#F6C85F' : x.st.up ? '#FB7185' : '';
+        if (!c || x.hp <= 0) return null;
+        return <div aria-hidden data-bt-tint style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: c, mixBlendMode: 'color', WebkitMaskImage: `url(${x.u.img})`, maskImage: `url(${x.u.img})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center', transform: flip ? 'scaleX(-1)' : undefined, animation: x.st.para && !x.st.frozen && !x.st.dot ? 'bt-flick .5s steps(2) infinite' : 'bt-tint 1.6s ease-in-out infinite' }} />;
     };
     const dots = (a: F[]) => <span style={{ display: 'inline-flex', gap: 4 }}>{a.map((x, i) => <span key={i} style={{ width: 11, height: 11, borderRadius: '50%', border: `2px solid ${GOLD}`, background: x.hp > 0 ? GOLD : 'transparent', opacity: x.hp > 0 ? 1 : .45 }} />)}</span>;
     const btn: React.CSSProperties = { border: '2px solid rgba(246,200,95,.75)', borderRadius: 14, background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))', color: '#fff', fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '10px 12px' };
@@ -287,7 +296,9 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
                     <div key={f.u.id} style={{ flex: 'none', position: 'relative', animation: f.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
+                        <div aria-hidden className="bt-ring" /><div aria-hidden className="bt-pillar" />
                         <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(260px, 27vh, 50vw)', height: 'min(260px, 27vh, 50vw)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
+                        {tint(f, false)}
                     </div>
                 </div>
                 {/* こちら */}
@@ -296,7 +307,9 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
                     <div key={m.u.id} style={{ flex: 'none', position: 'relative', animation: m.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
-                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)` }} />
+                        <div aria-hidden className="bt-ring" /><div aria-hidden className="bt-pillar" />
+                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)`, animation: 'bt-breathe 2.8s ease-in-out infinite' }} />
+                        {tint(m, true)}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}><div style={{ textAlign: 'right', marginBottom: 4 }}>{dots(S.me)}</div>{bar(m, true)}</div>
                 </div>
@@ -378,5 +391,13 @@ const CSS = `
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bt-enter { from { opacity: 0; transform: scale(.3); filter: brightness(4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes bt-down { 0% { opacity: 1; transform: none; } 30% { filter: brightness(2.4); } 100% { opacity: 0; transform: translateY(30px) scale(.7); } }
+@keyframes bt-breathe { 0%,100% { transform: scaleX(-1) scaleY(1); } 50% { transform: scaleX(-1) scaleY(1.025) translateY(-1px); } }
+@keyframes bt-tint { 0%,100% { opacity: .38; } 50% { opacity: .62; } }
+@keyframes bt-flick { 0% { opacity: .15; } 100% { opacity: .6; } }
+@keyframes bt-danger { 0%,100% { box-shadow: 0 6px 16px rgba(0,0,0,.5); } 50% { box-shadow: 0 0 18px 2px rgba(239,68,68,.75); } }
+.bt-ring { position: absolute; left: -10%; right: -10%; bottom: -12%; height: 44%; border-radius: 50%; border: 3px solid #FFF6C8; box-shadow: 0 0 18px #F6C85F, inset 0 0 18px #F6C85F; pointer-events: none; animation: bt-ring .7s ease-out both; }
+.bt-pillar { position: absolute; left: 22%; right: 22%; bottom: 4%; top: -40%; background: linear-gradient(0deg, rgba(255,246,200,.95), rgba(246,200,95,.5) 45%, transparent); filter: blur(6px); mix-blend-mode: screen; pointer-events: none; transform-origin: 50% 100%; animation: bt-pillar .6s ease-out both; }
+@keyframes bt-ring { 0% { transform: scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes bt-pillar { 0% { transform: scaleX(.2) scaleY(.2); opacity: 0; } 25% { transform: scaleX(1) scaleY(1); opacity: 1; } 100% { transform: scaleX(.05) scaleY(1.2); opacity: 0; } }
 @keyframes bt-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 `;

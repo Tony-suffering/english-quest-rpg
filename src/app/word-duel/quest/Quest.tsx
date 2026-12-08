@@ -7,7 +7,7 @@ import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import PaintMap from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
-import Battle, { learned, nextMove, type BUnit, type BQ } from './Battle';
+import Battle, { learned, nextMove, movesOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -1441,7 +1441,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ flex: 1 }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
-                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝利は 経験 +90</b> : '勝つと経験 +30'}</div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝ちは 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
+                                        {/* いま使える技と、次に覚える技。技は属性で決まる */}
+                                        <div data-moves style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 5 }}>
+                                            {movesOf(tOf(lead), lv).map(mv => <span key={mv.id} title={mv.note} style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 7px', borderRadius: 99, border: `1px solid ${mv.type === 'none' ? 'rgba(255,246,200,.35)' : MON[lead].c}`, color: '#FFF8E2', background: 'rgba(255,255,255,.06)' }}>{mv.name}{mv.pow > 0 ? <span style={{ color: GOLD, marginLeft: 4 }}>{mv.pow}</span> : null}</span>)}
+                                            {(() => { const nm = nextMove(tOf(lead), lv); return nm ? <span style={{ fontSize: 10.5, color: '#C9BB94' }}>Lv {nm.lv} で{nm.kind}「{nm.name}」</span> : null; })()}
+                                        </div>
                                     </div>
                                 </div>
                             )}
