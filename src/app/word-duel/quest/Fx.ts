@@ -223,7 +223,7 @@ function dim(color: string, ms: number, peak = .7) { const l = layer(); if (!l) 
 function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .5 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
 function recoil(to: Element, dx: number, dy: number, power: number) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1, k = 14 + power * 6;
-    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, scale: power >= 3 ? '.84 1.12' : power >= 2 ? '.93 1.05' : '1 1', filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
 }
 function lunge(from: Element, dx: number, dy: number, far = 30) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1;
@@ -697,4 +697,17 @@ export function evolveFx(at: Element | null, el: FxEl) {
     });
     // きらめきが降る
     for (let t = 1900; t < 3600; t += 90) later(t, () => { const p = P(); emit({ x: p.x, y: p.y - p.h * .9, n: 4, c: [WHITE, c0, c1], speed: [10, 90], ang: [70, 110], life: [.9, 1.6], size: [3, 7], grow: -3, g: 120, spread: p.w * 1.6 }); });
+}
+/** 勝った瞬間: 勝った子が跳ねて、足もとから光が噴き、画面の左右に火花の柱、斜めの光が走る。big = 人との勝負 */
+export function victory(at: Element | null, el: FxEl, big = false) {
+    const l = layer(); if (!l || !at || still()) return; const W = window.innerWidth, H = window.innerHeight, [c0, c1] = C3(el), GOLD: RGB = [255, 214, 110], p = mid(at);
+    (at as HTMLElement).animate([{ translate: '0 0', scale: '1 1' }, { translate: '0 6px', scale: '1.08 .9', offset: .1 }, { translate: '0 -34px', scale: '.95 1.08', offset: .3 }, { translate: '0 0', scale: '1.06 .94', offset: .5 }, { translate: '0 -18px', scale: '.98 1.04', offset: .68 }, { translate: '0 0', scale: '1 1' }], { duration: 900, easing: 'ease-out' });
+    put(l, `width:${W * .5}px;height:${H * 2}px;margin:-${H}px 0 0 0;background:linear-gradient(90deg,transparent,rgba(255,246,200,.5) 45%,#fff 50%,rgba(255,246,200,.5) 55%,transparent);mix-blend-mode:screen`, [{ transform: `translate(${-W * .7}px,${H / 2}px) rotate(24deg)`, opacity: .9 }, { transform: `translate(${W * 1.2}px,${H / 2}px) rotate(24deg)`, opacity: .9 }], 620, { easing: 'cubic-bezier(.4,0,.2,1)' });
+    glRing(p.x, p.y + p.h * .42, GOLD, p.w * 2.2, 700, 7, .3); glRing(p.x, p.y, WHITE, p.w * 1.6, 520, 5);
+    for (let t = 0; t < (big ? 1500 : 900); t += 70) later(t, () => {
+        const q = mid(at);
+        emit({ x: q.x, y: q.y + q.h * .42, n: 7, c: [GOLD, c0, WHITE], speed: [240, 620], ang: [250, 290], life: [.5, 1], size: [2.5, 6], g: 520, kind: 1, spread: q.w * .4 });
+        for (const x of [W * .08, W * .92]) emit({ x, y: H * .98, n: big ? 15 : 8, c: [GOLD, c1, WHITE], speed: [520, 1100], ang: [x < W / 2 ? 272 : 258, x < W / 2 ? 292 : 278], life: [.6, 1.2], size: [2.5, 6.5], g: 900, drag: .985, kind: 1 });
+    });
+    rim('rgba(246,200,95,.8)', 900);
 }

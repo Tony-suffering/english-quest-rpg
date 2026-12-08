@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, type FxEl } from './Fx';
+import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, type FxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
@@ -103,14 +103,15 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
     // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
-    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, encounter, ready, ail, me: meRef, foe: foeRef }; });
+    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, encounter, ready, ail, victory, me: meRef, foe: foeRef }; });
     const ownerOf = owner ? `${owner}は` : '';
 
     const finish = (k: 'win' | 'lose' | 'flee') => {
         if (done.current) return; done.current = true;
         if (timer.current) window.clearTimeout(timer.current);
         setEnd(k); setPhase('end'); setQ(null); sfx(k === 'win' ? 'win' : 'end');
-        if (k === 'win') window.setTimeout(() => confetti(fxOf(M().u.type), 40), 200);
+        if (k === 'win') { victory(meRef.current, fxOf(M().u.type), kind !== 'wild'); window.setTimeout(() => confetti(fxOf(M().u.type), 40), 200); }
+        else if (k === 'lose') rootRef.current?.animate([{ filter: 'none' }, { filter: 'grayscale(.9) brightness(.62)' }], { duration: 900, fill: 'forwards', easing: 'ease-out' });
         window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv)), k === 'win' ? 1500 : 1300);
     };
     const mult = (mt: string, target: string) => (mt === 'none' ? 1 : BEATS[mt]?.includes(target) ? 1.6 : BEATS[target]?.includes(mt) ? .65 : 1);
@@ -303,6 +304,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
             <style>{CSS}</style>
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.96) saturate(1.08)' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
+            {m.hp > 0 && m.hp / m.max <= .25 && !end && <div aria-hidden data-bt-low style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none', boxShadow: 'inset 0 0 130px 34px rgba(220,38,38,.6)', animation: 'bt-low 1.05s ease-in-out infinite' }} />}
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -412,6 +414,7 @@ const CSS = `
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bt-enter { from { opacity: 0; transform: scale(.3); filter: brightness(4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes bt-down { 0% { opacity: 1; transform: none; } 30% { filter: brightness(2.4); } 100% { opacity: 0; transform: translateY(30px) scale(.7); } }
+@keyframes bt-low { 0%, 100% { opacity: .3 } 50% { opacity: 1 } }
 @keyframes bt-cover { 0%, 70% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes bt-breathe { 0%,100% { transform: scaleX(-1) scaleY(1); } 50% { transform: scaleX(-1) scaleY(1.025) translateY(-1px); } }
 @keyframes bt-tint { 0%,100% { opacity: .38; } 50% { opacity: .62; } }
