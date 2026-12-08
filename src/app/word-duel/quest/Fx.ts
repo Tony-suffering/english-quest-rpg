@@ -711,3 +711,39 @@ export function victory(at: Element | null, el: FxEl, big = false) {
     });
     rim('rgba(246,200,95,.8)', 900);
 }
+/** その土地の空気。戦いのあいだ、一定の間隔で呼ぶ(1回に1〜3粒。目立たせない) */
+export type Air = 'leaf' | 'sea' | 'gear' | 'snow' | 'royal';
+export function ambient(air: Air) {
+    if (still() || document.hidden) return; const W = window.innerWidth, H = window.innerHeight, x = Math.random() * W;
+    if (air === 'leaf') { emit({ x, y: Math.random() * H * .6 - 10, n: 3, c: [[134, 239, 172], [74, 222, 128], [253, 224, 71]], speed: [50, 130], ang: [60, 120], life: [3, 5], size: [5, 10], g: 6, drag: .999, a: .9, spread: 30 }); if (Math.random() < .3) emit({ x, y: H * (.3 + Math.random() * .4), n: 1, c: [[254, 240, 138]], speed: [4, 18], life: [1.6, 2.6], size: [6, 10], drag: .99, a: 1 }); }
+    else if (air === 'sea') { emit({ x, y: H * (.45 + Math.random() * .55), n: 2, c: [[186, 230, 253], [125, 211, 252], WHITE], speed: [30, 90], ang: [250, 290], life: [2.4, 4], size: [4, 8], g: -8, drag: .999, a: .8, spread: 30 }); }
+    else if (air === 'gear') { emit({ x, y: Math.random() * H * .7, n: 2, c: [[253, 230, 138], [217, 119, 6]], speed: [4, 22], life: [2.4, 4], size: [3, 6], drag: .995, a: .9, spread: 20 }); if (Math.random() < .2) emit({ x, y: Math.random() * H * .5, n: 3, c: [[254, 243, 199]], speed: [80, 220], life: [.15, .3], size: [1.2, 2.2], kind: 1 }); }
+    else if (air === 'snow') { emit({ x, y: Math.random() * H * .6 - 10, n: 4, c: [WHITE, [224, 242, 254]], speed: [70, 170], ang: [70, 115], life: [3, 5], size: [3, 7], g: 4, drag: .999, a: .9, spread: 40, kind: 3 }); }
+    else { emit({ x, y: H * (.45 + Math.random() * .55), n: 2, c: [[253, 224, 71], [251, 191, 36], [254, 215, 170]], speed: [30, 90], ang: [255, 285], life: [2.5, 4.5], size: [3.5, 7], g: -10, drag: .999, a: .9, spread: 30 }); }
+}
+/** 伝説の相手が現れる: 空が暗くなり、光の柱と稲妻が3度落ち、波が広がる。返す数字 = かかるミリ秒 */
+export function grandEntry(at: Element | null, el: FxEl, root: Element | null): number {
+    const l = layer(); if (!l || !at) return 0; if (still()) { summon(at, el); return 300; }
+    const [c0, c1, c2] = C3(el), H = window.innerHeight, P = () => mid(at);
+    dim('rgba(3,2,10,1)', 2300, .82); sndCutin(0);
+    (at as HTMLElement).animate([{ opacity: 0, filter: 'brightness(0)' }, { opacity: 0, filter: 'brightness(0)', offset: .5 }, { opacity: 1, filter: 'brightness(0)', offset: .62 }, { opacity: 1, filter: 'brightness(0)', offset: .82 }, { opacity: 1, filter: 'brightness(3)', offset: .86 }, { opacity: 1, filter: 'brightness(1)' }], { duration: 2200, easing: 'linear' });
+    // 渦を巻いて集まる闇と光
+    for (let t = 0; t < 1100; t += 50) later(t, () => { const p = P(); for (let i = 0; i < 5; i++) { const an = Math.random() * 6.28, d = p.w * (1.9 - t / 1100); emit({ x: p.x + Math.cos(an) * d, y: p.y + Math.sin(an) * d, n: 1, c: [c0, c1, c2], speed: [d * 2.2, d * 2.8], ang: [an * 57.3 + 180 + 30, an * 57.3 + 180 + 30], life: [.36, .46], size: [5, 12], drag: .985 }); } });
+    [1100, 1400, 1700].forEach((t, i) => later(t, () => {
+        const p = P(), x = p.x + (i - 1) * p.w * .35;
+        sndElement('thunder', 0); sndBoom(0, 2 + (i === 2 ? 1 : 0));
+        glBolt(x + (Math.random() - .5) * 120, -20, x, p.y + p.h * .3, WHITE, 320, 7); glBolt(x + (Math.random() - .5) * 200, -20, x, p.y + p.h * .3, c0, 360, 5);
+        beam(x, -20, x, p.y + p.h * .45, c1, 380, 26 + i * 10);
+        flash(PALETTE[el][0], 180); shake(root, 2 + (i === 2 ? 1 : 0));
+        glRing(p.x, p.y + p.h * .42, c0, p.w * (2 + i * .8), 620, 7, .3);
+        emit({ x, y: p.y + p.h * .4, n: 40, c: [c0, c1, WHITE], speed: [200, 800], ang: [200, 340], life: [.3, .8], size: [2.5, 6], g: 900, kind: 1 });
+    }));
+    later(1880, () => {
+        const p = P(); focusLines(p, PALETTE[el][0], 520); invert(80);
+        glRing(p.x, p.y, WHITE, p.w * 3.4, 760, 12); glRing(p.x, p.y, c1, Math.max(window.innerWidth, H) * .9, 1000, 6);
+        radial(p, c0, 48);
+        emit({ x: p.x, y: p.y, n: 140, c: [c0, c1, c2, WHITE], speed: [200, 1200], life: [.5, 1.3], size: [2.5, 7], g: 500, drag: .965, kind: 1 });
+        rim(`${PALETTE[el][1]}cc`, 900);
+    });
+    return 2300;
+}

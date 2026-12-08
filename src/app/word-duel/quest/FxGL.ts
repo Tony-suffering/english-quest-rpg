@@ -15,6 +15,14 @@ let ps: P[] = [], bolts: Bolt[] = [], beams: Beam[] = [];
 let raf = 0, last = 0, dpr = 1;
 const glow = new Map<string, HTMLCanvasElement>();
 const MAXP = 1400;
+/**
+ * 重い端末では粒を減らす。粒が多いのにコマが落ちている(1コマ30ミリ秒より遅い)のが続いたら量を6割に、それでも遅ければさらに。
+ * 軽くなったら少しずつ戻す。その回の値は sessionStorage に置いて、次の戦いは最初から減らした量で始める。
+ */
+let q = 1, slowF = 0, fastF = 0, qRead = false;
+const readQ = () => { if (qRead) return; qRead = true; try { const v = Number(sessionStorage.getItem('duel:fx:q')); if (v >= .25 && v <= 1) q = v; } catch { /* 使えなければ 1 のまま */ } };
+const setQ = (v: number) => { q = Math.max(.25, Math.min(1, v)); slowF = 0; fastF = 0; try { sessionStorage.setItem('duel:fx:q', String(q)); } catch { /* 置けなくても動く */ } };
+export const fxQuality = () => q;
 
 export const rgb = (hex: string): RGB => { const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h.slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -26,7 +34,8 @@ function ensure(): boolean {
         cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:901;pointer-events:none';
         document.body.appendChild(cv); cx = cv.getContext('2d');
     }
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    readQ();
+    dpr = Math.min(q <= .5 ? 1 : 2, window.devicePixelRatio || 1);
     const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     return !!cx;
@@ -54,7 +63,12 @@ function mkBolt(b: Bolt) {
 }
 function frame(now: number) {
     if (!cx || !cv) { raf = 0; return; }
-    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+    const raw = now - last;
+    const dt = Math.min(.05, raw / 1000 || .016); last = now;
+    if (ps.length > 50 && raw > 0 && raw < 250 && !document.hidden) {
+        if (raw > 30) { slowF += 1; if (slowF >= 14) setQ(q * .6); }
+        else { slowF = Math.max(0, slowF - .25); fastF += 1; if (fastF >= 300 && q < 1) setQ(q * 1.25); }
+    }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
     // 煙(ふつうの重ね方)を先に、光(加算)をあとに
     for (let pass = 0; pass < 2; pass++) {
@@ -98,8 +112,8 @@ export type Emit = { x: number; y: number; n: number; c: RGB[]; speed?: [number,
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 /** 粒をまく。ang は度(0 = 右、90 = 下) */
 export function emit(o: Emit) {
-    if (!ensure()) return; const n = still() ? Math.ceil(o.n / 4) : o.n;
-    for (let i = 0; i < n && ps.length < MAXP; i++) {
+    if (!ensure()) return; const n = still() ? Math.ceil(o.n / 4) : Math.max(1, Math.round(o.n * q));
+    for (let i = 0; i < n && ps.length < MAXP * q; i++) {
         const an = R(o.ang?.[0] ?? 0, o.ang?.[1] ?? 360) * Math.PI / 180, sp = R(o.speed?.[0] ?? 40, o.speed?.[1] ?? 200), sr = o.spread || 0;
         ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: o.c[i % o.c.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.kind ?? 0, a: o.a ?? 1 });
     }

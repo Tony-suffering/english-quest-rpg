@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, type FxEl } from './Fx';
+import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
@@ -69,11 +69,15 @@ const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl)
 const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? 'tackle' : mv.id === 'big' ? 'big' : 'type');
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
-export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, onDone, say, sfx }: {
+export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx }: {
     me: BUnit[]; foe: BUnit[];
     kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss';
     owner?: string;
     bg: string;
+    /** その土地の空気(背景に流す粒) */
+    air?: Air;
+    /** 伝説の相手(登場が長い) */
+    grand?: boolean;
     types: Record<string, { ja: string; color: string }>;
     ask: (hard: 0 | 1 | 2) => BQ | null;
     strip?: Sym[];
@@ -103,7 +107,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
     // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
-    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, encounter, ready, ail, victory, me: meRef, foe: foeRef }; });
+    useEffect(() => { if (window.location.hostname === 'localhost') (window as unknown as { __fx?: unknown }).__fx = { cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, me: meRef, foe: foeRef }; });
     const ownerOf = owner ? `${owner}は` : '';
 
     const finish = (k: 'win' | 'lose' | 'flee') => {
@@ -242,6 +246,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     useEffect(() => {
         const iv = window.setInterval(() => {
             if (done.current || document.hidden) return;
+            if (air) ambient(air);
             for (const [x, r] of [[M(), meRef], [E(), foeRef]] as const) {
                 if (!x || x.hp <= 0) continue;
                 if (x.st.dot) ail(r.current, x.st.dot.k);
@@ -255,9 +260,9 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         alive.current = true;
         if (started.current) return; started.current = true;
         void (async () => {
-            const t0 = encounter(fxOf(E().u.type), kind !== 'wild');
-            window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), Math.max(120, t0 - 240));
-            await sleep(Math.max(0, t0 - 380));
+            const t0 = encounter(fxOf(E().u.type), kind !== 'wild' || !!grand);
+            if (grand) { await sleep(Math.max(0, t0 - 300)); await sleep(grandEntry(foeRef.current, fxOf(E().u.type), rootRef.current) - 300); }
+            else { window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), Math.max(120, t0 - 240)); await sleep(Math.max(0, t0 - 380)); }
             await tell(kind === 'wild' ? `野生の ${E().u.name}が 飛び出した` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);
             if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を 出した`, 900);
             summon(meRef.current, fxOf(M().u.type));
