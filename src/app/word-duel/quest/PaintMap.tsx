@@ -1,0 +1,416 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Dest, Npc, Wild } from './WalkMap';
+
+/**
+ * 描いた一枚絵の上を歩く地図(はじまりの森)。本人(2026-12-08)「ブラウザのまま、見た目を青木さんの水準まで上げる」。
+ * WalkMap と同じ受け口。ちがうのは見た目だけ: ドットの地図をやめて、描いた森の絵(/study-monster/map.webp)の上を、描いた主人公が歩く。相棒は後ろをついてくる。
+ * どこを歩けるかは、絵を 24×36 のマスに切って手で書いた(下の ROWS)。T = 木・岩・家・柵、w = 池、g = 背の高い草むら(野生が飛び出す)、. = 歩ける。
+ * 絵があるのは森だけ。ほかの土地は絵ができるまで WalkMap のまま。
+ */
+type P = { x: number; y: number };
+type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
+
+const W = 24, H = 36;
+const ART = '/study-monster/map.webp';
+const ROWS = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTT.TTTTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTT.TT.....TTTTTTTTT',
+    'TTTTTT..TT...TT...TTTTTT',
+    'T..TT.......TTTTTTTTTTTT',
+    'T.......T....T.TTTTTTTTT',
+    '.TTTTT.TT......TTTT....T',
+    '..........T.....TT...TTT',
+    'T.gggggggg.........TTTTT',
+    '.gggggggggg.......TTTTTT',
+    '.gggggggggg.....TTwwwTTT',
+    '.gggggggggg...TTwwwwwwTT',
+    '.gggggggggg....wwwwwwwTT',
+    '.gggggggggg...TwwwwwwwwT',
+    '.gggggggggg...TwwwwwwwwT',
+    'TT.gggggggg....TwwwwwwwT',
+    'T..ggggggg......TTwwTTTT',
+    'TT.gggggg........TwwTTTT',
+    'T..T................TT..',
+    '...TTTT.......T...TTTT..',
+    'T..TTTT.T.....T...TT....',
+    'T..TTTTT........T.....T.',
+    'T.TTTTTTT......TTT...TT.',
+    'T.TTTTTTT......TTT.T....',
+    'TTTTTTTTTT.....TT..T..TT',
+    'TTTTTTTTTTT.....TT....TT',
+    'TT.TTT..TT......T..TTTTT',
+    'TTT.....T......TT..TTTTT',
+    'T.TT...............TTTTT',
+    '...TTTTTTT....TTTTTTTTTT',
+    '.........T.......TT.TTTT',
+    '...TT...............TTTT',
+    '...TT...............TTTT',
+];
+const G = ROWS.map(r => r.split(''));
+const PTS = {
+    start: { x: 11, y: 33 }, gym: { x: 11, y: 3 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 3, y: 15 }, legend: { x: 21, y: 9 }, town: { x: 11, y: 35 },
+};
+const SPOTS: Record<Npc['at'], P> = { elder: { x: 13, y: 32 }, rival: { x: 13, y: 20 }, dan: { x: 5, y: 10 }, boss: { x: 12, y: 6 } };
+const BOXES: P[] = [{ x: 7, y: 7 }, { x: 22, y: 22 }, { x: 1, y: 34 }];
+const STAND: Record<string, string> = { elder: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp' };
+const HERO = '/study-monster/hero.webp';
+
+const walkable = (t: string | undefined) => t === '.' || t === 'g';
+function route(a: P, b: P, block?: Set<string>): P[] {
+    if (!walkable(G[b.y]?.[b.x])) return [];
+    const prev = new Map<string, string>(); const q: P[] = [a]; const key = (p: P) => `${p.x},${p.y}`; prev.set(key(a), '');
+    while (q.length) {
+        const c = q.shift()!;
+        if (c.x === b.x && c.y === b.y) break;
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+            const n = { x: c.x + dx, y: c.y + dy };
+            if (!walkable(G[n.y]?.[n.x]) || prev.has(key(n)) || (block?.has(key(n)) && !(n.x === b.x && n.y === b.y))) continue;
+            prev.set(key(n), key(c)); q.push(n);
+        }
+    }
+    if (!prev.has(key(b))) return [];
+    const out: P[] = []; let s = key(b);
+    while (s && s !== key(a)) { const [x, y] = s.split(',').map(Number); out.unshift({ x, y }); s = prev.get(s)!; }
+    return out;
+}
+
+const POS_KEY = 'duel:quest:ppos:v1';
+const STEP = 150;
+
+export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onEncounter, sfx, hint, paused, target, targetLabel, title }: {
+    npcs?: Npc[];
+    target?: Dest['at'] | 'grass';
+    targetLabel?: string;
+    paused?: boolean;
+    land: number;
+    walker: string;                                   // 後ろをついてくる相棒の絵
+    dests: Partial<Record<Dest['at'], Dest>>;
+    onEncounter: (k?: string) => void;
+    wilds?: Wild[];
+    onStep?: () => void;
+    boxes?: boolean[];
+    onBox?: (i: number) => void;
+    sfx?: (n: string) => void;
+    hint?: string;
+    title?: string;                                   // 土地の名前(左上の札)
+}) {
+    const [pos, setPos] = useState<P>(() => {
+        try { const s = JSON.parse(localStorage.getItem(POS_KEY) || '{}')[land]; if (s && walkable(G[s.y]?.[s.x])) return s; } catch { /* 読めなければ入口から */ }
+        return PTS.start;
+    });
+    const [tail, setTail] = useState<P>(() => ({ x: pos.x, y: Math.min(H - 1, pos.y + 1) }));   // 相棒は1歩うしろ
+    const [face, setFace] = useState(1);
+    const [stepN, setStepN] = useState(0);
+    const [bang, setBang] = useState(false);
+    const [goal, setGoal] = useState<P | null>(null);
+    const [vw, setVw] = useState(360);
+    const box = useRef<HTMLDivElement>(null);
+    const walking = useRef<P[]>([]);
+    const timer = useRef<number | null>(null);
+    const hold = useRef<number | null>(null);
+    const posRef = useRef(pos); posRef.current = pos;
+    const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
+    const since = useRef(0);
+    const frozen = useRef(false);
+    const [VH] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
+    const TS = Math.max(32, vw / W);                  // 1マス。広い画面では絵を横いっぱいに
+
+    useEffect(() => {
+        const el = box.current; if (!el) return;
+        const ro = new ResizeObserver(() => setVw(el.clientWidth)); ro.observe(el); setVw(el.clientWidth);
+        return () => ro.disconnect();
+    }, []);
+    useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); if (hold.current) window.clearInterval(hold.current); }, []);
+    useEffect(() => { try { const all = JSON.parse(localStorage.getItem(POS_KEY) || '{}'); all[land] = pos; localStorage.setItem(POS_KEY, JSON.stringify(all)); } catch { /* 保存できなくても歩ける */ } }, [pos, land]);
+
+    const destsRef = useRef(dests); destsRef.current = dests;
+    const destAt = (p: P): Dest | undefined => { const k = (Object.keys(PTS) as (keyof typeof PTS)[]).find(n => n !== 'start' && PTS[n].x === p.x && PTS[n].y === p.y); return k && k !== 'start' ? destsRef.current[k] : undefined; };
+    const npcRef = useRef(npcs); npcRef.current = npcs;
+    const npcAt = (p: P) => (npcRef.current || []).find(n => SPOTS[n.at].x === p.x && SPOTS[n.at].y === p.y);
+    const stop = () => { walking.current = []; if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } setGoal(null); };
+
+    // 草むらに姿が見える野生(3体まで)。ときどき隣の草むらへ動く。触れると、その子との出会い
+    const [roam, setRoam] = useState<Roam[]>([]);
+    const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
+    const wildsRef = useRef(wilds); wildsRef.current = wilds;
+    const rid = useRef(1);
+    const encRef = useRef(onEncounter); encRef.current = onEncounter;
+    const sfxRef = useRef(sfx); sfxRef.current = sfx;
+    const pop = useCallback((k?: string) => {
+        stop(); since.current = 0; frozen.current = true; setBang(true); sfxRef.current?.('swing');
+        window.setTimeout(() => { setBang(false); frozen.current = false; encRef.current(k); }, 650);
+    }, []);
+    const hit = useCallback((w: Roam) => { setRoam(rs => rs.filter(r => r.id !== w.id)); pop(w.k); }, [pop]);
+    const hitRef = useRef(hit); hitRef.current = hit;
+    useEffect(() => {
+        const spawn = (rs: Roam[]): Roam | null => {
+            const ws = wildsRef.current || []; if (!ws.length) return null;
+            const c = posRef.current, cand: P[] = [];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'g' && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y });
+            if (!cand.length) return null;
+            const p = cand[Math.floor(Math.random() * cand.length)], free = ws.filter(w => !rs.some(r => r.k === w.k)), from = free.length ? free : ws, w = from[Math.floor(Math.random() * from.length)];
+            return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1 };
+        };
+        const t = window.setInterval(() => {
+            if (document.hidden || pausedRef.current || frozen.current) return;
+            let rs = roamRef.current.slice();
+            if (rs.length < 3) { const n = spawn(rs); if (n) rs.push(n); }
+            rs = rs.map(r => {
+                if (Math.random() < .45) return r;
+                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => G[p.y]?.[p.x] === 'g' && !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
+                if (!opts.length) return r;
+                const p = opts[Math.floor(Math.random() * opts.length)];
+                return { ...r, ...p, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
+            });
+            roamRef.current = rs; setRoam(rs);
+            const c = posRef.current, on = rs.find(r => r.x === c.x && r.y === c.y);
+            if (on) hitRef.current(on);
+        }, 1300);
+        return () => window.clearInterval(t);
+    }, []);
+
+    const boxRef = useRef(boxes); boxRef.current = boxes; const onBoxRef = useRef(onBox); onBoxRef.current = onBox;
+    const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
+    const tick = useCallback(() => {
+        const n = walking.current.shift();
+        if (!n || frozen.current) { timer.current = null; setGoal(null); return; }
+        const c = posRef.current;
+        if (n.x !== c.x) setFace(n.x > c.x ? 1 : -1);
+        const np = npcAt(n);
+        if (np) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => np.on(), 160); return; }
+        setTail(c); setPos(n); posRef.current = n; setStepN(s => s + 1);
+        if (!stepped.current) { stepped.current = true; onStepRef.current?.(); }
+        const d = destAt(n);
+        if (d) { stop(); if (!d.locked) sfxRef.current?.('draw'); window.setTimeout(() => d.on(), 220); return; }
+        const bx = BOXES.findIndex(b => b.x === n.x && b.y === n.y);
+        if (bx >= 0 && boxRef.current && !boxRef.current[bx]) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onBoxRef.current?.(bx), 200); return; }
+        const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
+        if (wd) { hit(wd); return; }
+        if (G[n.y][n.x] === 'g') {
+            since.current += 1;
+            const p = since.current < 3 ? 0 : Math.min(1, .04 + since.current * .02);
+            if (since.current >= 16 || Math.random() < p) { pop(); return; }
+        }
+        timer.current = window.setTimeout(tick, STEP);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hit, pop]);
+
+    const go = useCallback((b: P) => {
+        if (frozen.current || pausedRef.current) return;
+        const r = route(posRef.current, b, new Set((npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)));
+        if (!r.length) return;
+        walking.current = r; setGoal(b);
+        if (!timer.current) timer.current = window.setTimeout(tick, 10);
+    }, [tick]);
+    const nudge = useCallback((dx: number, dy: number) => {
+        const c = posRef.current; const n = { x: c.x + dx, y: c.y + dy };
+        if (dx) setFace(dx);
+        if (!walkable(G[n.y]?.[n.x])) return;
+        go(n);
+    }, [go]);
+    useEffect(() => {
+        const k = (e: KeyboardEvent) => {
+            const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+            const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+            const v = m[e.key]; if (!v) return; e.preventDefault(); nudge(v[0], v[1]);
+        };
+        window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+    }, [nudge]);
+
+    const tp: P | null = (() => {
+        if (!target) return null;
+        if (target !== 'grass') return dests[target] ? PTS[target] : null;
+        let best: P | null = null, bd = 1e9;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'g') { const d = Math.abs(x - pos.x) + Math.abs(y - pos.y); if (d < bd) { bd = d; best = { x, y }; } }
+        return best;
+    })();
+    const worldW = W * TS, worldH = H * TS;
+    const camX = Math.max(0, Math.min(worldW - vw, pos.x * TS + TS / 2 - vw / 2));
+    const camY = Math.max(0, Math.min(worldH - VH, pos.y * TS + TS / 2 - VH / 2));
+    const tsx = tp ? tp.x * TS + TS / 2 - camX : 0, tsy = tp ? tp.y * TS + TS / 2 - camY : 0;
+    const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < 16 || tsy > VH - 16);
+    const onGrass = G[pos.y]?.[pos.x] === 'g';
+    const signs = (Object.keys(PTS) as (keyof typeof PTS)[]).filter(k => k !== 'start' && dests[k as Dest['at']]).map(k => ({ at: k as Dest['at'], p: PTS[k], d: dests[k as Dest['at']]! }));
+    const z = (y: number) => 10 + y * 2;
+    // 立ち絵: 足もとをマスの下に合わせて置く
+    const stand = (p: P, h: number, w: number): React.CSSProperties => ({ position: 'absolute', left: p.x * TS + TS / 2 - w / 2, top: p.y * TS + TS - h + 2, width: w, height: h, zIndex: z(p.y), pointerEvents: 'none' });
+    const inGrass = (p: P): React.CSSProperties => (G[p.y]?.[p.x] === 'g' ? { clipPath: 'inset(0 0 24% 0)' } : {});
+    const shadow = <div style={{ position: 'absolute', left: '14%', right: '14%', bottom: -3, height: TS * .34, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.5), transparent 70%)' }} />;
+    const mm = 3;   // 小さな地図の1マス
+
+    return (
+        <div>
+            <style>{CSS}</style>
+            <div ref={box} data-walkmap data-paint style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', borderRadius: 18, border: '2px solid rgba(246,200,95,.75)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)', background: '#1D3A1E', touchAction: 'manipulation' }}>
+                <div style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, transform: `translate(${-camX}px, ${-camY}px)`, transition: `transform ${STEP}ms linear` }}
+                    onClick={e => {
+                        const rc = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                        const t = { x: Math.floor((e.clientX - rc.left) / TS), y: Math.floor((e.clientY - rc.top) / TS) };
+                        if (walkable(G[t.y]?.[t.x])) { go(t); return; }
+                        // 歩けない所(家・木・立っている人)を押したら、いちばん近い歩けるマスへ
+                        let best: P | null = null, bd = 1e9;
+                        for (let y = t.y - 3; y <= t.y + 3; y++) for (let x = t.x - 3; x <= t.x + 3; x++) if (walkable(G[y]?.[x])) { const d = Math.abs(x - t.x) + Math.abs(y - t.y) * 1.2; if (d < bd && route(posRef.current, { x, y }).length) { bd = d; best = { x, y }; } }
+                        if (best) go(best);
+                    }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
+                    {/* 池のきらめき・滝のしぶき */}
+                    {[[17, 15], [19, 16], [20, 17.4], [18, 17.8], [21, 15.6], [16.4, 16.6], [19.6, 14.4]].map(([x, y], i) => <span key={`gl${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS * .34, height: 2, borderRadius: 2, background: '#fff', opacity: 0, animation: `pm-glint ${2.2 + (i % 3) * .7}s ease-in-out ${i * .45}s infinite`, pointerEvents: 'none' }} />)}
+                    <div style={{ position: 'absolute', left: 19.9 * TS, top: 13.3 * TS, width: TS * 1.3, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.75), transparent 68%)', animation: 'pm-mist 1.6s ease-in-out infinite', pointerEvents: 'none' }} />
+                    {/* 木もれ日の粒 */}
+                    {[[4, 6], [9, 12], [15, 9], [20, 20], [6, 22], [14, 28], [2, 31], [18, 33], [10, 3], [22, 11]].map(([x, y], i) => <span key={`mo${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: 5, height: 5, borderRadius: '50%', background: '#FFF6C8', boxShadow: '0 0 8px 2px rgba(255,246,200,.8)', opacity: 0, animation: `pm-mote ${5 + (i % 4)}s ease-in-out ${i * .8}s infinite`, zIndex: 300, pointerEvents: 'none' }} />)}
+
+                    {/* ジムのあるじ(道の奥に立つ) */}
+                    {dests.gym && (
+                        <div style={stand(PTS.gym, TS * 2.5, TS * 1.3)}>
+                            <div style={{ position: 'absolute', left: '-40%', right: '-40%', bottom: -TS * .3, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${dests.gym.locked ? 'rgba(255,255,255,.18)' : 'rgba(246,200,95,.6)'}, transparent 68%)`, animation: 'pm-pulse 1.8s ease-in-out infinite' }} />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/quest/g${land}.webp`} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: `drop-shadow(0 3px 3px rgba(0,0,0,.6))${dests.gym.locked ? ' saturate(.5) brightness(.8)' : ''}`, animation: 'pm-breath 2.6s ease-in-out infinite' }} />
+                        </div>
+                    )}
+                    {/* 立っている人 */}
+                    {(npcs || []).map(n => { const p = SPOTS[n.at]; return (
+                        <div key={n.id} data-npc={n.id} style={stand(p, TS * 2.3, TS * 1.25)}>
+                            {shadow}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={STAND[n.look] || STAND.elder} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.4s ease-in-out infinite' }} />
+                            {n.alert && <div style={{ position: 'absolute', left: '50%', top: -24, marginLeft: -11, width: 22, height: 24, borderRadius: '50% 50% 50% 3px', background: n.red ? '#B91C1C' : '#FFF6C8', color: n.red ? '#fff' : '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 16, lineHeight: '24px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob .8s ease-in-out infinite' }}>!</div>}
+                        </div>
+                    ); })}
+                    {/* 手紙が来ている家 */}
+                    {dests.house?.lit && <div style={{ position: 'absolute', left: PTS.house.x * TS + TS * .1, top: (PTS.house.y - 2.4) * TS, width: 26, height: 18, borderRadius: 3, background: '#FFFDF2', border: '2px solid #8A6A1C', zIndex: 400, pointerEvents: 'none', boxShadow: '0 0 12px #F6C85F', animation: 'pm-bob .8s ease-in-out infinite' }}><span style={{ position: 'absolute', left: 8, top: 4, width: 6, height: 6, borderRadius: '50%', background: '#B91C1C' }} /></div>}
+                    {/* ことばの箱 */}
+                    {boxes && BOXES.map((b, i) => { const open = !!boxes[i]; return (
+                        <div key={`box${i}`} data-box={i} data-open={open ? 1 : 0} style={{ position: 'absolute', left: b.x * TS + TS * .1, top: b.y * TS + TS * .16, width: TS * .8, height: TS * .72, zIndex: z(b.y), pointerEvents: 'none', opacity: open ? .6 : 1, filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.5))' }}>
+                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', borderRadius: 4, background: 'linear-gradient(180deg, #B8742A, #6E3F10)', border: '2px solid #3A2108' }} />
+                            <div style={{ position: 'absolute', left: -1, right: -1, top: open ? -7 : 0, height: '46%', borderRadius: '8px 8px 2px 2px', background: 'linear-gradient(180deg, #E0A040, #9A5A1A)', border: '2px solid #3A2108', transform: open ? 'rotate(-14deg)' : undefined, transformOrigin: '0 100%' }} />
+                            <div style={{ position: 'absolute', left: '50%', top: '34%', marginLeft: -4, width: 8, height: 9, borderRadius: 2, background: open ? '#8A6A1C' : '#F6C85F', border: '1px solid #3A2108' }} />
+                            {!open && <div style={{ position: 'absolute', left: '50%', top: -14, marginLeft: -4, width: 8, height: 8, background: '#FFF6C8', transform: 'rotate(45deg)', boxShadow: '0 0 10px 2px #F6C85F', animation: 'pm-bob .8s ease-in-out infinite' }} />}
+                        </div>
+                    ); })}
+                    {/* 鳴き声のする草むら */}
+                    {dests.cry && (
+                        <div style={{ ...stand(PTS.cry, TS * 1.2, TS * 1.2), clipPath: 'inset(0 0 22% 0)' }}>
+                            <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', boxShadow: '0 0 22px 4px rgba(134,239,172,.85)', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            {dests.cry.img && <img src={dests.cry.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'brightness(0) drop-shadow(0 0 6px rgba(134,239,172,.95))', animation: 'pm-peek 2.4s ease-in-out infinite' }} />}
+                        </div>
+                    )}
+                    {/* 伝説 */}
+                    {dests.legend && (
+                        <div style={stand(PTS.legend, TS * 2, TS * 2)}>
+                            <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.75), transparent 65%)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            {dests.legend.img && <img src={dests.legend.img} alt="" style={{ position: 'absolute', inset: 4, width: 'calc(100% - 8px)', height: 'calc(100% - 8px)', objectFit: 'contain', filter: 'drop-shadow(0 0 10px #F6C85F)', animation: 'pm-breath 3s ease-in-out infinite' }} />}
+                        </div>
+                    )}
+                    {/* 行き先の印 */}
+                    {goal && <div style={{ position: 'absolute', left: goal.x * TS + TS * .2, top: goal.y * TS + TS * .32, width: TS * .6, height: TS * .4, borderRadius: '50%', border: '3px solid #FFF6C8', boxShadow: '0 0 10px #F6C85F', zIndex: 5, animation: 'pm-pulse .8s ease-in-out infinite', pointerEvents: 'none' }} />}
+                    {tp && target !== 'grass' && (
+                        <div aria-hidden style={{ position: 'absolute', left: tp.x * TS - 6, top: tp.y * TS - 170, width: TS + 12, height: 216, zIndex: 380, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent, rgba(246,200,95,.16) 35%, rgba(255,246,200,.5))', borderRadius: '50% 50% 12px 12px / 30% 30% 12px 12px', animation: 'pm-pulse 1.5s ease-in-out infinite' }} />
+                        </div>
+                    )}
+                    {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
+                    {roam.map(r => (
+                        <div key={r.id} data-wild={r.k} style={{ ...stand(r, TS * 1.5, TS * 1.5), clipPath: 'inset(0 0 22% 0)', transition: 'left .5s ease-in-out, top .5s ease-in-out', animation: 'pm-pop .35s ease-out' }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) opacity(.72) drop-shadow(0 0 2px rgba(255,255,255,.9))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
+                        </div>
+                    ))}
+                    {/* 相棒(1歩うしろをついてくる) */}
+                    <div data-buddy style={{ ...stand(tail, TS * 1.35, TS * 1.35), ...inGrass(tail), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
+                        {G[tail.y]?.[tail.x] !== 'g' && shadow}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.5))' }} />
+                    </div>
+                    {/* 主人公 */}
+                    <div data-walker style={{ ...stand(pos, TS * 2.3, TS * 1.3), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
+                        {!onGrass && shadow}
+                        <div style={{ position: 'absolute', inset: 0, ...inGrass(pos) }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55))' }} />
+                        </div>
+                        {bang && <div style={{ position: 'absolute', left: '50%', top: -30, marginLeft: -14, width: 28, height: 32, borderRadius: '50% 50% 50% 4px', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, lineHeight: '32px', textAlign: 'center', boxShadow: '0 3px 8px rgba(0,0,0,.5)', animation: 'pm-bang .3s cubic-bezier(.2,1.6,.4,1) both' }}>!</div>}
+                    </div>
+                    {/* 人の名札 */}
+                    {(npcs || []).map(n => { const p = SPOTS[n.at]; return <div key={`l${n.id}`} style={{ ...tag, left: Math.max(64, Math.min(worldW - 64, p.x * TS + TS / 2)), top: p.y * TS + TS + 3, background: n.red ? 'rgba(127,29,29,.92)' : 'rgba(11,9,7,.82)', border: `1px solid ${n.red ? '#FCA5A5' : 'rgba(246,200,95,.7)'}`, fontSize: 10.5 }}>{n.label}</div>; })}
+                    {/* 目的地の札 */}
+                    {signs.map(s => (
+                        <div key={s.at} data-dest={s.at} style={{ ...tag, left: Math.max(70, Math.min(worldW - 70, s.p.x * TS + TS / 2)), top: s.p.y * TS + (s.at === 'gym' ? -2.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
+                            {s.d.label}{s.d.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d.sub}</span>}
+                        </div>
+                    ))}
+                </div>
+                {/* 雲の影・ふちの暗さ */}
+                <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 500, overflow: 'hidden' }}>
+                    {[0, 1].map(i => <div key={i} style={{ position: 'absolute', left: '-70%', top: `${6 + i * 44}%`, width: '80%', height: '40%', borderRadius: '50%', background: 'radial-gradient(rgba(10,30,20,.22), transparent 68%)', filter: 'blur(12px)', animation: `pm-cloud ${52 + i * 19}s linear ${-i * 23}s infinite` }} />)}
+                    <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 54px rgba(0,0,0,.45), inset 0 -34px 44px -20px rgba(0,0,0,.3)', borderRadius: 16 }} />
+                </div>
+                {/* 土地の名前 */}
+                {title && <div data-area style={{ position: 'absolute', left: 10, top: 10, zIndex: 520, pointerEvents: 'none', padding: '5px 14px 5px 12px', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.94), rgba(11,9,7,.9))', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.5)', color: '#FFF8E2', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 14, letterSpacing: 2 }}>{title}</div>}
+                {/* 小さな地図(同じ絵を縮めて出す) */}
+                <div aria-hidden style={{ position: 'absolute', right: 8, bottom: 8, width: W * mm, height: H * mm, borderRadius: 7, overflow: 'hidden', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.55)', zIndex: 520, pointerEvents: 'none', backgroundImage: `url(${ART})`, backgroundSize: '100% 100%' }}>
+                    {tp && <span style={{ position: 'absolute', left: tp.x * mm - 3, top: tp.y * mm - 3, width: 9, height: 9, borderRadius: '50%', border: '2px solid #FFF6C8', boxShadow: '0 0 6px #F6C85F', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />}
+                    {roam.map(r => <span key={r.id} style={{ position: 'absolute', left: r.x * mm, top: r.y * mm, width: 3, height: 3, borderRadius: '50%', background: '#FDE68A' }} />)}
+                    {(npcs || []).map(n => <span key={n.id} style={{ position: 'absolute', left: SPOTS[n.at].x * mm - 1, top: SPOTS[n.at].y * mm - 1, width: 5, height: 5, background: n.red ? '#F87171' : '#93C5FD', border: '1px solid #0B0907' }} />)}
+                    <span style={{ position: 'absolute', left: pos.x * mm - 2, top: pos.y * mm - 2, width: 7, height: 7, borderRadius: '50%', background: '#EF4444', border: '1.5px solid #fff', transition: `left ${STEP}ms linear, top ${STEP}ms linear` }} />
+                </div>
+                {tp && off && !(target === 'grass' && onGrass) && (() => {
+                    const cx2 = Math.max(30, Math.min(vw - 30, tsx)), cy2 = Math.max(34, Math.min(VH - 34, tsy));
+                    const ang = Math.atan2(tsy - VH / 2, tsx - vw / 2) * 180 / Math.PI + 90;
+                    return (
+                        <div data-arrow style={{ position: 'absolute', left: cx2, top: cy2, transform: 'translate(-50%, -50%)', zIndex: 530, pointerEvents: 'none', textAlign: 'center' }}>
+                            <div style={{ width: 40, height: 40, margin: '0 auto', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #F6C85F 55%, #8A6A1C)', border: '2px solid #3A2A10', boxShadow: '0 0 16px rgba(246,200,95,.9), 0 4px 10px rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'pm-pulse 1s ease-in-out infinite' }}>
+                                <svg width={20} height={20} viewBox="0 0 20 20" style={{ transform: `rotate(${ang}deg)` }}><path d="M10 2 L18 16 L10 12 L2 16 Z" fill="#2A1F08" /></svg>
+                            </div>
+                            {targetLabel && <div style={{ marginTop: 3, padding: '1px 8px', borderRadius: 99, background: 'rgba(11,9,7,.86)', color: '#FFF6C8', fontSize: 10.5, fontWeight: 900, whiteSpace: 'nowrap' }}>{targetLabel}</div>}
+                        </div>
+                    );
+                })()}
+                {hint && <div style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hint}</div>}
+            </div>
+            {/* 目的地へ歩く + 十字キー */}
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, margin: '8px 0 10px' }}>
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 170, minWidth: 0, minHeight: 60, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ歩く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 54px)', gridTemplateRows: 'repeat(2, 46px)', gap: 4 }}>
+                    {([['', 0, 0], ['up', 0, -1], ['', 0, 0], ['left', -1, 0], ['down', 0, 1], ['right', 1, 0]] as [string, number, number][]).map(([n, dx, dy], i) => n
+                        ? <button key={i} data-pad={n} aria-label={n}
+                            onPointerDown={e => { e.preventDefault(); nudge(dx, dy); if (hold.current) window.clearInterval(hold.current); hold.current = window.setInterval(() => nudge(dx, dy), STEP + 8); }}
+                            onPointerUp={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
+                            onPointerLeave={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
+                            onPointerCancel={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
+                            onContextMenu={e => e.preventDefault()}
+                            style={{ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', border: '1.5px solid rgba(246,200,95,.7)', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: '#F6C85F', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <svg width={18} height={18} viewBox="0 0 18 18" style={{ transform: `rotate(${n === 'up' ? 0 : n === 'right' ? 90 : n === 'down' ? 180 : 270}deg)` }}><path d="M9 3 L16 13 L2 13 Z" fill="currentColor" /></svg>
+                        </button>
+                        : <span key={i} />)}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const tag: React.CSSProperties = { position: 'absolute', transform: 'translateX(-50%)', zIndex: 390, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '1px 7px', borderRadius: 99, color: '#FFF8E2', fontWeight: 900, boxShadow: '0 2px 6px rgba(0,0,0,.5)' };
+
+const CSS = `
+@keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes pm-pop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
+@keyframes pm-breath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
+@keyframes pm-glint { 0%,100% { opacity: 0; transform: translateX(-4px) scaleX(.5); } 50% { opacity: .9; transform: none; } }
+@keyframes pm-mist { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: .85; transform: scale(1.1); } }
+@keyframes pm-mote { 0%,100% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .9; } 60% { opacity: .5; transform: translate(14px, -26px); } }
+@keyframes pm-cloud { from { transform: translateX(0); } to { transform: translateX(260%); } }
+@keyframes pm-stepA { 0% { translate: 0 0; } 50% { translate: 0 -5px; } 100% { translate: 0 0; } }
+@keyframes pm-stepB { 0% { translate: 0 0; } 50% { translate: 0 -4px; } 100% { translate: 0 0; } }
+@keyframes pm-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+@keyframes pm-pulse { 0%,100% { opacity: .65; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes pm-bang { from { opacity: 0; transform: translateY(8px) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes pm-peek { 0%,60%,100% { transform: translateY(10px); opacity: 0; } 70%,90% { transform: translateY(0); opacity: 1; } }
+`;

@@ -257,8 +257,8 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     return (
         <div data-battle data-phase={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'bt-in .25s ease-out both' }}>
             <style>{CSS}</style>
-            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(.5) saturate(1.1)' }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.15), rgba(8,6,2,.5) 45%, rgba(8,6,2,.9) 70%)' }} />
+            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.96) saturate(1.08)' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => finish('flee')} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : 'やめる'}</button>
@@ -269,17 +269,19 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
                 {/* 相手 */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
                     {bar(f, false)}
-                    <div key={f.u.id} style={{ flex: 'none', animation: f.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
+                    <div key={f.u.id} style={{ flex: 'none', position: 'relative', animation: f.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ display: 'block', width: 'min(260px, 27vh, 50vw)', height: 'min(260px, 27vh, 50vw)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
+                        <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
+                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(260px, 27vh, 50vw)', height: 'min(260px, 27vh, 50vw)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
                     </div>
                 </div>
                 {/* こちら */}
                 <div style={{ flex: 1, minHeight: 0, maxHeight: 40 }} />
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginTop: 2 }}>
-                    <div key={m.u.id} style={{ flex: 'none', animation: m.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
+                    <div key={m.u.id} style={{ flex: 'none', position: 'relative', animation: m.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)` }} />
+                        <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
+                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)` }} />
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}><div style={{ textAlign: 'right', marginBottom: 4 }}>{dots(S.me)}</div>{bar(m, true)}</div>
                 </div>

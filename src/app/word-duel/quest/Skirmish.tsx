@@ -85,8 +85,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     return (
         <div data-skirmish style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'sk-in .25s ease-out both' }}>
             <style>{SK_CSS}</style>
-            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center', filter: 'brightness(.42) saturate(1.1)' }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 26%, rgba(246,200,95,.16), transparent 46%), linear-gradient(180deg, rgba(8,6,2,.2), rgba(8,6,2,.86) 62%)' }} />
+            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.94) saturate(1.08)' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 26%, rgba(246,200,95,.16), transparent 46%), linear-gradient(180deg, rgba(8,6,2,.4), rgba(8,6,2,0) 10%, rgba(8,6,2,0) 34%, rgba(8,6,2,.8) 54%, rgba(8,6,2,.94) 68%)' }} />
             {answered && !ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(185,28,28,.35)', animation: 'sk-flash .5s ease-out both', pointerEvents: 'none' }} />}
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
