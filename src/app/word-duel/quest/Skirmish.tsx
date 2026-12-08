@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl } from './Fx';
+import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 
 /**
  * 一騎: 野生との短い勝負。本人(2026-12-07)「いちいち野生のモンスターとデュエルする必要はないよね？」「ラディカルに早く、スピーディに終わる仕組み」。
  * 地図の上でそのまま始まり、10〜20秒で終わる。野生が英単語を1つずつ投げる → 意味を3択(1問7秒)。
  * まだ封じていない子は先に2問当てれば勝ち(最大3問)、封じてある子は1問。2問外すと逃げられる。
+ * 当てるたびに、上の小さな台が1回まわる(2026-12-08)。野生の絵が3つそろうと「会心」で、その場で勝ち。
  * カードのデュエルは、ジム・ライバル・白紙団・団長・伝説だけに残す。設計は iwasaki の claudedocs/word-duel-rpg-plan.md「続き12」。
  */
 export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string };
@@ -15,12 +17,13 @@ const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const LIMIT = 7000;
 
-export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: {
+export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx }: {
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean };
     lead: { name: string; img: string; el?: string; color?: string };
     qs: SkQ[];
     need: number;                                    // 勝ちに要る正解の数(まだの子 2、封済 1)
     bg: string;
+    strip?: Sym[];                                   // 台に流れる絵。先頭が野生
     onDone: (win: boolean, right: string[], wrong: string[]) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
@@ -34,6 +37,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
     const [wrong, setWrong] = useState<string[]>([]);
     const [end, setEnd] = useState<'win' | 'lose' | 'flee' | null>(null);
     const timer = useRef<number | null>(null);
+    const reels = useRef<ReelsHandle | null>(null);
+    const [crit, setCrit] = useState(false);
     const monRef = useRef<HTMLImageElement | null>(null); const leadRef = useRef<HTMLImageElement | null>(null); const rootRef = useRef<HTMLDivElement | null>(null);
     const done = useRef(false);
     const q = qs[i];
@@ -56,10 +61,16 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
         if (ok) strike(leadRef.current, monRef.current, fxEl(lead.el), { power: r.length, text: r.length >= 2 ? `${r.length}連撃` : '命中', root: rootRef.current });
         else strike(monRef.current, leadRef.current, fxEl(mon.el), { power: 2, text: c === null ? '時間切れ' : 'ちがう', hurt: true, root: rootRef.current });
         const over = r.length >= need ? 'win' : w.length >= maxMiss || i + 1 >= qs.length ? 'lose' : null;
-        window.setTimeout(() => {
-            if (over) finish(over, r, w);
-            else { setPick(undefined); setI(i + 1); }
-        }, ok ? 1150 : 1900);
+        const go = (o: 'win' | 'lose' | null) => { if (o) finish(o, r, w); else { setPick(undefined); setI(i + 1); } };
+        // 当てたら台が1回まわる。野生の絵が3つそろえば会心(その場で勝ち)
+        if (ok && strip && strip.length >= 2 && reels.current) {
+            const res = rollSlot(strip, .14 + (r.length - 1) * .08, .22, strip[0]);
+            const t0 = Date.now();
+            void reels.current.run(res, true).then(() => {
+                if (res.kind === 'jack') { setCrit(true); if (monRef.current) burst(monRef.current, fxEl(lead.el), 3, '会心'); sfx('win'); window.setTimeout(() => go('win'), 500); }
+                else window.setTimeout(() => go(over), Math.max(0, 1150 - (Date.now() - t0)));
+            });
+        } else window.setTimeout(() => go(over), ok ? 1150 : 1900);
     };
     // 1問ごとに声と時間
     useEffect(() => {
@@ -90,6 +101,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                     </div>
                 </div>
 
+                {/* 台: 当てるたびに1回まわる */}
+                {strip && strip.length >= 2 && <div style={{ marginTop: 14 }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                 {/* 野生 */}
                 <div style={{ flex: '1 1 0', minHeight: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
@@ -128,7 +141,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                 )}
                 {end && (
                     <div style={{ textAlign: 'center', padding: '26px 0 40px', animation: 'sk-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end === 'win' ? '勝ち' : end === 'flee' ? '逃げた' : 'にげられた'}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end === 'win' ? (crit ? '会心の一撃' : '勝ち') : end === 'flee' ? '逃げた' : 'にげられた'}</div>
                         <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{end === 'win' ? (mon.had ? `${lead.name}に経験` : '白い札を投げて、封じる') : `${mon.name}は 草むらへ消えた`}</div>
                     </div>
                 )}
@@ -138,7 +151,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, onDone, say, sfx }: 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img ref={leadRef} src={lead.img} alt="" width={72} height={72} style={{ width: 72, height: 72, objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px ${lead.color || GOLD}88)` }} />
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8' }}>{lead.name}</span>
-                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{slow ? `正しい意味を押す。${need}問当てれば勝ち` : '言葉を押すと、もう一度聞ける'}</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{slow ? `正しい意味を押す。${need}問当てれば勝ち` : '当てると上の台が回る。3つそろえば会心'}</span>
                 </div>
             </div>
         </div>

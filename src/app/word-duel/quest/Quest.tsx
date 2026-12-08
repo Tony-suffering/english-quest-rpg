@@ -12,6 +12,7 @@ import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/ap
 import DEX from '@/data/monster-dex-lite.json';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl } from './Fx';
+import Spin from '../spin/Spin';
 
 /**
  * WORD DUEL の旅のはじまり。TOEIC の単語RPGの、開いてから最初の3分。
@@ -25,7 +26,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number; box?: string[] }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number; box?: string[]; full?: boolean }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -396,7 +397,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const all = judge.flat();
     const byId = (id: string) => all.find(c => c.id === id);
 
-    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words'>('title');
+    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words' | 'slot'>('title');
     const [enc, setEnc] = useState<{ k: string; shy: boolean } | null>(null);   // 野生を押した瞬間の、出会いの場面
     /** ことば帳: 990語の表(開いたときだけ読む)、いま見ている帯、開いている語 */
     const [wl, setWl] = useState<{ i: string; w: string; j: string; b: number; p: string; l: string; lj: string }[] | null>(null);
@@ -479,6 +480,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             if (s0 && s0.el && s0.start) {
                 // 前の記録(fire-1 など)を図鑑の番号へ
                 const s: Save = { ...s0, party: (s0.party || [LEADS[s0.el], WILD.id]).map(mid).filter((k, i, a) => MON[k] && a.indexOf(k) === i) };
+                // 物語はどの点数でも第1章から(本人 2026-12-08「どのレヴェルでも物語はしっかりできるように」)。バッジがまだ無い前の記録は、はじまりの森へ戻す
+                if (!s.full && s.start > 500 && !(s.badges || []).length) { s.full = true; s.land = 500; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 同上 */ } }
                 setSave(s); setEl(s.el); setView('result');
                 const c = JSON.parse(localStorage.getItem('duel:quest:caught:v1') || 'null') as Caught | null;
                 if (c && MON[mid(c.key)] && c.at > (s.caughtAt || 0)) {
@@ -633,7 +636,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         qc('q_judge');
         setFlash(k => k + 1); setWildHp(0); setPhase('win');
         window.setTimeout(() => { burst($fx('[data-fx-foe]') || { x: window.innerWidth / 2, y: window.innerHeight * .3 }, fxEl(el || ''), 3, 'とどめ'); confetti(fxEl(el || '')); }, 60);
-        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: startBand() };
+        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: 500, full: true };
         try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 保存できなくても続く */ }
         setSave(s);
         show(spell ? '必殺 ・ 詠唱成功' : '押し切った');
@@ -700,8 +703,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const by = new Map(words.map(x => [x.i, x]));
         const sh = <T,>(a: T[]) => a.map(x => ({ x, r: Math.random() })).sort((u, v) => u.r - v.r).map(u => u.x);
         const deck = (prog.deck && prog.deck.length ? prog.deck : bag(save)).filter(id => !known(id) && by.has(id));
-        const band = (ids[land] || []).filter(id => !known(id) && by.has(id));
-        const rest = (ids[land] || []).filter(id => by.has(id));
+        const band = (ids[wb(land)] || []).filter(id => !known(id) && by.has(id));
+        const rest = (ids[wb(land)] || []).filter(id => by.has(id));
         const picks = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k).slice(0, n);
         return picks.map(id => {
             const x = by.get(id)!;
@@ -819,7 +822,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** ことばの箱: その土地の帯の語を1つ見せて、相棒に経験。1つの土地に3つ、開けたら空 */
     const openBox = (land: number, i: number) => {
         if (!save || (save.box || []).includes(`${land}:${i}`)) return;
-        const pool = (wl || []).filter(x => x.b === land);
+        const pool = (wl || []).filter(x => x.b === wb(land));
         const w = pool.length ? pool[Math.floor(Math.random() * pool.length)] : undefined;
         const nb = [...(save.box || []), `${land}:${i}`];
         const { n, g } = grow({ ...save, box: nb }, 20);
@@ -832,9 +835,20 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (!save) return;
         qc('q_share');
         const land = LANDS[BANDS.indexOf(save.start)] || LANDS[0];
-        const t = `WORD DUEL の判定の1戦、出発点は${save.start}点の帯「${land.name}」だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
+        const t = `WORD DUEL の判定の1戦、${save.full ? `単語は${save.start}点の帯から` : `出発点は${save.start}点の帯「${land.name}」`}だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
         window.open(`https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent('https://www.toniolab.com/word-duel/quest')}`, '_blank', 'noopener');
     };
+    /** 言の葉スロットで3つそろった子。はじめての子は仲間に、もういる子は相棒の経験に */
+    const slotJack = (id: string) => {
+        let s: Save | null = null;
+        try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* 読めなければ何もしない */ }
+        if (!s) return;
+        const had = (s.party || []).includes(id);
+        const { n } = grow(s, 30, had ? undefined : id);
+        persist(n); qc('q_slot_jack');
+        if ((n.party || []).length >= 6) qc('q_catch5');
+    };
+    const openSlot = () => { qc('q_slot'); window.scrollTo(0, 0); if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot'); };
     const resetCatch = () => { setCst('aim'); setCtries(0); setCfly(null); setCdrag(null); };
     /** 鳴き声・手紙・覚醒のしめくくり: 経験と、封じた子 */
     const finishTrial = (x: Exam) => {
@@ -900,8 +914,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 戦う相棒(隊の先頭)を入れ替える */
     const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}が先頭に`); };
     const shinyF = (k: string) => (save?.shiny || []).includes(k) ? SHINY : undefined;
-    const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= save.start || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
-    const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.start) : 500;
+    const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= (save.full ? 500 : save.start) || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
+    const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
+    /** 土地 = 物語の章。出てくる単語の帯は、判定で決まった出発点より下には下がらない */
+    const wb = (land: number) => (save?.full ? Math.max(land, save.start) : land);
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
     // 離れたとき、どの画面だったかが足あとに残る
@@ -1119,7 +1135,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
-            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={LAND_BG[sk.land] || LAND_BG[500]} onDone={skDone} say={say} sfx={sx} />}
+            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
@@ -1259,6 +1275,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
                         {(() => {
                             const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
+                            ev.push({ id: 'slot', t: '言の葉スロット', d: `言葉を当てると回る。そろった子が仲間になる ・ この土地 ${caughtIn(cur)} / ${pool.length}`, mon: pool.find(k => !party.includes(k)) || lead, on: openSlot });
                             if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
                             if (false as boolean) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
                             if (false as boolean) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
@@ -1441,6 +1458,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* ── 図鑑 ── */}
+            {view === 'slot' && save && (() => {
+                const land = fieldCur;
+                return <Spin journey={{ band: wb(land), pool: poolOf(land), owned: save.party || [], lead: save.party?.[0], onJack: slotJack, onExit: () => { setView('field'); window.scrollTo(0, 0); } }} />;
+            })()}
             {view === 'words' && save && (() => {
                 let prog: { words?: Record<string, { ok?: string[]; miss?: number; seen?: number }>; deck?: string[] } = {};
                 try { prog = JSON.parse(localStorage.getItem(PROG) || '{}') || {}; } catch { /* 読めなければ空 */ }
@@ -1591,7 +1612,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {view === 'result' && save && (() => {
                 const p = PARTNERS[save.el];
-                const si = BANDS.indexOf(save.start);
+                const wi = BANDS.indexOf(save.start);
+                const si = save.full ? 0 : wi;
                 const land = LANDS[si] || LANDS[0];
                 const b = bag(save);
                 const shown = save.miss.map(byId).filter(Boolean) as QC[];
@@ -1602,7 +1624,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div className="q-lbl">YOUR START</div>
                             <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 64, lineHeight: 1.05, color: GOLD, textShadow: '0 4px 24px rgba(0,0,0,.8)', marginTop: 6 }}>{save.start}</div>
                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 3, marginTop: 2 }}>{land.name}</div>
-                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>あなたの単語は、{save.start}点の帯から。{si > 0 ? <><br />ここより下の帯は、もう見切れている。</> : <><br />いちばん最初の土地から、全部を拾っていく。</>}</p>
+                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>あなたの単語は、{save.start}点の帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初から全部たどる。<br />出てくる単語だけが、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切れている。</> : <><br />いちばん最初の土地から、全部を拾っていく。</>}</p>
                         </div>
 
                         {/* 土地のならび */}
