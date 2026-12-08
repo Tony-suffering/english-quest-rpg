@@ -7,7 +7,7 @@ import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import PaintMap from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
-import Battle, { learned, type BUnit, type BQ } from './Battle';
+import Battle, { learned, nextMove, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -46,7 +46,10 @@ function qc(step: string) {
 /** 日本の暦の日付(毎日の最初の勝利を数える) */
 const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);;
 /** 本編の対戦へ行く前に置く。戻ったら、何の戦いだったかで分ける */
-type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean };
+type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean; amt?: number };
+/** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
+type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[] };
+type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
 
@@ -216,6 +219,7 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-btn:hover { border-color: ${GOLD}; }
 .q-cta { display: block; width: 100%; box-sizing: border-box; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #F6C85F, #B8941E); color: #2A1F08; font-weight: 900; font-size: 18px; letter-spacing: 2px; border-radius: 14px; padding: 15px 20px; text-decoration: none; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; font-family: inherit; }
 .q-cta:active { transform: scale(.97); }
+@keyframes q-res-bar { from { width: var(--p0); } }
 @media (min-width: 980px) {
   .q-field { max-width: 1040px !important; display: grid !important; grid-template-columns: minmax(0, 580px) 400px; justify-content: center; column-gap: 22px; align-content: start; }
   .q-field > * { grid-column: 2; min-width: 0; }
@@ -423,6 +427,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const earSrc = useRef('');
     const [caught, setCaught] = useState<Caught | null>(null);
     const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
+    const [res, setRes] = useState<Res | null>(null);   // 戦いのあとの結果の札
     const [bt, setBt] = useState<{ k: string; kind: Pend['kind']; land: number; shy: boolean; me: BUnit[]; foe: BUnit[]; owner: string; ask: (hard: 0 | 1 | 2) => BQ | null } | null>(null);   // 戦い(3体・技・入れ替え)
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
@@ -512,7 +517,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     const shiny = c.win && kind === 'wild' && pd?.shiny && mid(pd.key) === key ? [...new Set([...(s.shiny || []), key])] : s.shiny;
                     // 毎日、最初の勝利は経験3倍
                     const first = c.win && s.day !== today();
-                    const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny, day: first ? today() : s.day }, c.win ? (first ? 90 : 30) : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
+                    const { n, g } = grow({ ...s, caughtAt: c.at, beat, shiny, day: first ? today() : s.day }, pd?.amt !== undefined && mid(pd.key) === key ? pd.amt : c.win ? (first ? 90 : 30) : 10, c.win && (kind === 'wild' || kind === 'boss') ? key : undefined);
                     const ev = g.evo;
                     if (c.win) qc(kind === 'wild' ? 'q_catch' : `q_win_${kind}`); else qc(`q_lose_${kind}`);
                     if ((n.party || []).length >= 6) qc('q_catch5');
@@ -729,7 +734,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
     };
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
-    const btDone = (win: boolean, right: string[], wrong: string[], used: string[]) => {
+    const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
         const cur = bt; if (!cur || !save) return;
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
@@ -742,11 +747,28 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         } catch { /* 書けなくても続く */ }
         const party = save.party || [];
         const mxp: Record<string, number> = Object.fromEntries(party.map(x => [x, xpIn(save, x)]));
-        const ups: string[] = [];
-        for (const x of used) if (x !== party[0] && mxp[x] !== undefined) { const l0 = lvOf(mxp[x]); mxp[x] += win ? 20 : 6; const l1 = lvOf(mxp[x]); if (l1 > l0) { const nw = learned(tOf(x), l0, l1); ups.push(`${MON[x]?.n} Lv ${l1}${nw.length ? ` ・ 「${nw.join('」「')}」を覚えた` : ''}`); } }
-        if (ups.length) window.setTimeout(() => show(ups.join(' / ')), 2600);
+        // 経験の配り方(本人 2026-12-08「経験値の振り分けとかもてきとーなのはしってる」):
+        //   倒した相手1体ごとに 8 + 相手のLv x 7。人が連れている相手は1.5倍。負けても、倒した分は入る(最低6)
+        //   戦いに出た子は全部、控えの子は半分。毎日の最初の勝ちは3倍
+        const first = win && save.day !== today();
+        const base = Math.max(6, Math.round(downed.reduce((a, lv) => a + 8 + lv * 7, 0) * (cur.kind === 'wild' ? 1 : 1.5)));
+        const total = base * (first ? 3 : 1);
+        const rows: ResRow[] = [];
+        for (const x of party) {
+            const fought = used.includes(x), add = fought ? total : Math.round(total / 2), x0 = mxp[x];
+            const got = learned(tOf(x), lvOf(x0), lvOf(x0 + add));
+            rows.push({ id: x, add, x0, x1: x0 + add, fought, got });
+            if (x !== party[0]) mxp[x] = x0 + add;   // 先頭の子は settle の grow が足す(進化もそこで)
+        }
+        const L = cur.land, isNew = win && cur.kind === 'wild' && !party.includes(mid(cur.k));
+        const cnt = caughtIn(L) + (isNew && MON[mid(cur.k)]?.m.land === L && !party.some(p => MON[p]?.m.line === MON[mid(cur.k)]?.m.line) ? 1 : 0);
+        const hasBadge = (save.badges || []).includes(L);
+        const next = cur.kind === 'gym' ? (win ? '次は 筆記の試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
+            : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、先の土地へ')
+                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 封じる。そろえばジムに挑める` : `次は ジムの${who(`g${L}`)}に挑む`;
+        const go = () => { setRes(null); settle({ ...save, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); };
         setBt(null); setEnc(null);
-        settle({ ...save, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy });
+        setRes({ win, first, total, rows, next, go });
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
     useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __fight?: typeof fight }).__fight = fight; });
@@ -1210,6 +1232,49 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 </div>
             )}
             {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={bt.land === 500 ? '/study-monster/battle.webp' : LAND_BG[bt.land] || LAND_BG[500]} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
+            {res && save && (
+                <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
+                    <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝ち' : '負け'}</span>
+                            <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の最初の勝ちで3倍' : ''}</span>
+                        </div>
+                        <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                            {res.rows.map((r, i) => {
+                                const l0 = lvOf(r.x0), l1 = lvOf(r.x1), up = l1 > l0;
+                                const p0 = up ? 0 : (r.x0 - xpAt(l0)) / (xpAt(l0 + 1) - xpAt(l0)), p1 = (r.x1 - xpAt(l1)) / (xpAt(l1 + 1) - xpAt(l1));
+                                const nm = nextMove(tOf(r.id), l1), st = MON[r.id]?.m.stage || 1, evAt = nextStage(r.id) ? EVO[st] : 0;
+                                return (
+                                    <div key={r.id} data-res-row={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 12, background: 'rgba(255,246,200,.06)', border: `1px solid ${up ? GOLD : 'rgba(255,246,200,.14)'}`, animation: `q-in .35s ${.1 + i * .09}s both` }}>
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={monImg(r.id)} alt="" width={46} height={46} style={{ width: 46, height: 46, objectFit: 'contain', flex: 'none', filter: (save.shiny || []).includes(r.id) ? SHINY : undefined }} />
+                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                                                <span style={{ fontWeight: 900, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[r.id]?.n}</span>
+                                                <span style={{ fontSize: 10.5, color: r.fought ? GOLD : '#9C9072', flex: 'none' }}>{r.fought ? '戦った' : '控え ・ 半分'}</span>
+                                                <span style={{ marginLeft: 'auto', flex: 'none', fontFamily: serif, fontWeight: 900, fontSize: 14, color: up ? GOLD : '#FFF8E2' }}>{up ? `Lv ${l0} → ${l1}` : `Lv ${l1}`}</span>
+                                            </div>
+                                            <div style={{ position: 'relative', height: 7, borderRadius: 99, background: 'rgba(0,0,0,.55)', margin: '5px 0 4px', overflow: 'hidden' }}>
+                                                <div style={{ position: 'absolute', inset: 0, width: `${Math.round(p1 * 100)}%`, borderRadius: 99, background: `linear-gradient(90deg,#7DD3FC,#38BDF8)`, ['--p0' as string]: `${Math.round(p0 * 100)}%`, animation: `q-res-bar .9s ${.35 + i * .09}s both cubic-bezier(.3,.7,.3,1)` }} />
+                                            </div>
+                                            <div style={{ fontSize: 11.5, color: '#C9BB94', lineHeight: 1.5 }}>
+                                                +{r.add}
+                                                {r.got.length > 0 && <span style={{ color: GOLD, fontWeight: 900 }}> ・ 「{r.got.join('」「')}」を覚えた</span>}
+                                                {nm && <span> ・ Lv {nm.lv} で{nm.kind}「{nm.name}」</span>}
+                                                {evAt > 0 && l1 < evAt && <span> ・ Lv {evAt} で進化</span>}
+                                                {evAt > 0 && l1 >= evAt && i === 0 && <span style={{ color: GOLD, fontWeight: 900 }}> ・ 進化する</span>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験は 倒した相手のLvで決まる。戦った子に全部、控えの子に半分。技は属性で決まり、Lv 3・7・12 で増える。</p>
+                        <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
+                        <button data-res-go className="q-cta" onClick={res.go}>つづける</button>
+                    </div>
+                </div>
+            )}
             {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
@@ -1324,7 +1389,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
                             const MapC = (cur === 500 ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 森は描いた一枚絵の上を歩く。ほかの土地は絵ができるまでドットの地図
-                            return <div className="q-map"><MapC title={land.name} key={`walk${cur}`} paused={!!sk || !!bt || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
+                            return <div className="q-map"><MapC title={land.name} key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
                                 hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;

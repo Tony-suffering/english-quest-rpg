@@ -52,6 +52,15 @@ export function learned(type: string, lv0: number, lv: number): string[] {
     return out;
 }
 
+/** 次に覚える技。育ちの見通しを見せるのに使う(Lv 3 = 変化の技 / Lv 7 = 大技 / Lv 12 = 上の技) */
+export function nextMove(type: string, lv: number): { lv: number; name: string; kind: string } | null {
+    const t = T[type] || T.fire;
+    if (lv < 3) return { lv: 3, name: t.e, kind: '変化の技' };
+    if (lv < 7) return { lv: 7, name: t.big, kind: '大技' };
+    if (lv < 12) return { lv: 12, name: t.a2, kind: '上の技' };
+    return null;
+}
+
 type St = { dot?: { k: 'burn' | 'poison'; f: number; t: number }; para?: number; frozen?: boolean; guard?: number; up?: { m: number; t: number }; down?: number };
 type F = { u: BUnit; hp: number; max: number; st: St; mv: Move[] };
 const GOLD = '#F6C85F';
@@ -68,7 +77,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
     types: Record<string, { ja: string; color: string }>;
     ask: (hard: 0 | 1 | 2) => BQ | null;
     strip?: Sym[];
-    onDone: (win: boolean, right: string[], wrong: string[], used: string[]) => void;
+    onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[]) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
 }) {
@@ -102,7 +111,7 @@ export default function Battle({ me, foe, kind, owner, bg, types, ask, strip, on
         if (timer.current) window.clearTimeout(timer.current);
         setEnd(k); setPhase('end'); setQ(null); sfx(k === 'win' ? 'win' : 'end');
         if (k === 'win') window.setTimeout(() => confetti(fxOf(M().u.type), 40), 200);
-        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used), k === 'win' ? 1500 : 1300);
+        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv)), k === 'win' ? 1500 : 1300);
     };
     const mult = (mt: string, target: string) => (mt === 'none' ? 1 : BEATS[mt]?.includes(target) ? 1.6 : BEATS[target]?.includes(mt) ? .65 : 1);
     const hit = (a: F, d: F, mv: Move, crit: boolean, scale: number) => {
