@@ -143,6 +143,18 @@ const grow = (s: Save, add: number, join?: string) => {
     if (evo) { mxp[evo.to] = Math.max(xp, mxp[evo.to] || 0); delete mxp[evo.from]; party = [evo.to, ...party.filter(k => k !== evo.from && k !== evo.to)]; }
     return { n: { ...s, party, xp: mxp[party[0]], mxp } as Save, g: { xp: add, lv0, lv, evo } };
 };
+/** 隊(先頭から3体)の、先頭でない子にも同じ経験を入れる。先頭は grow が足す。段の境目を越えたらその場で進化
+ *  本人 2026-12-09「経験を隊全員に」。野生との勝負で先頭しか育たず、森のジムに勝てない見込みだったため */
+const shareTeam = (s: Save, add: number): Save => {
+    const party = [...(s.party || [])];
+    const mxp: Record<string, number> = Object.fromEntries(party.map(k => [k, xpIn(s, k)]));
+    party.slice(1, 3).forEach(x => {
+        mxp[x] = (mxp[x] || 0) + add;
+        const st = MON[x]?.m.stage || 1, to = nextStage(x);
+        if (to && EVO[st] && lvOf(mxp[x]) >= EVO[st] && !party.includes(to)) { mxp[to] = Math.max(mxp[x], mxp[to] || 0); delete mxp[x]; party[party.indexOf(x)] = to; }
+    });
+    return { ...s, party, mxp };
+};
 /** 土地 = 点数帯。名前は下書き */
 const LANDS: { b: number; name: string }[] = [
     { b: 500, name: 'はじまりの森' }, { b: 600, name: '港町' }, { b: 700, name: '時計塔' }, { b: 800, name: '雪の峠' }, { b: 900, name: '王城' },
@@ -839,7 +851,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             }
         } catch { /* 書けなくても続く */ }
         setSk(null); setEnc(null);
-        settle(save, { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
+        const add = win ? (save.day !== today() ? 90 : 30) : 10;   // settle と同じ量
+        settle(shareTeam(save, add), { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
     };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     const goNext = (then?: string) => {

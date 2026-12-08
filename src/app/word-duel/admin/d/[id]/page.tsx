@@ -62,6 +62,10 @@ export default function Page() {
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12.5, color: SUB }}>
                     <span>課題 <b style={{ color: INK }}>{c.all}</b></span><span>優先度A・未完了 <b style={{ color: '#B91C1C' }}>{c.a}</b></span><span>確認待ち <b style={{ color: '#A16207' }}>{c.check}</b></span><span>作業中 <b style={{ color: '#1D4ED8' }}>{c.doing}</b></span><span>保留 <b>{c.hold}</b></span><span>完了 <b style={{ color: '#047857' }}>{c.done}</b></span>
                 </div>
+                {data[`o:${dept.id}`] && <div style={{ marginTop: 12, background: '#FFFDF5', border: '1px solid #E9D58A', borderRadius: 10, padding: '8px 10px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: GOLD, marginBottom: 4 }}>統括(Claude)から、この部門への指示</div>
+                    <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', color: INK }}>{data[`o:${dept.id}`]}</p>
+                </div>}
                 <div style={{ marginTop: 12, background: '#FAFAF9', border: `1px solid ${LINE}`, borderRadius: 10, padding: '8px 10px' }}>
                     <div style={{ fontSize: 12, fontWeight: 800, color: dept.color, marginBottom: 4 }}>{dept.lead}からの報告</div>
                     <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.75, whiteSpace: 'pre-wrap', color: data[`r:${dept.id}`] ? INK : '#a8a29e' }}>{data[`r:${dept.id}`] || 'まだ報告はありません。この部門はまだ動かしていません。'}</p>
