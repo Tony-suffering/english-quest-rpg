@@ -6,7 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
-import { playSfx, loadSfx } from '@/app/english/duel/DuelGame';
+import { playSfx, loadSfx, DuelCard, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
+import { wordSpec, type CardSpec } from '@/lib/duel';
 import { burst, word as fxWord, shake } from '../quest/Fx';
 import {
     type W, type Card, type Kind, type Owned, type Offer, type BossId, type Ctx, type Step,
@@ -68,7 +69,10 @@ const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : Math.round(n
 type Phase = 'title' | 'gate' | 'play' | 'quiz' | 'count' | 'won' | 'shop' | 'over' | 'clear';
 type Quiz = { cards: Card[]; at: number; choices: string[]; t0: number; picked: string | null; ok: Set<string>; fast: Set<string>; misses: number; forgiven: boolean };
 
-export default function Run() {
+/** 札を本編のカードにするための数: [コスト, レベル, 能力, 品詞, 英文の型, 画風, 箱の中の番号] */
+export type Meta = Record<string, [number, number, string, string, string, string, number]>;
+
+export default function Run({ meta }: { meta: Meta }) {
     const [all, setAll] = useState<W[] | null>(null);
     const [save, setSave] = useState<Save | null>(null);
     const [phase, setPhase] = useState<Phase>('title');
@@ -95,6 +99,7 @@ export default function Run() {
     const hpRef = useRef<HTMLDivElement>(null);
     const timer = useRef<number | null>(null);
 
+    if (save) primeDuelArt(['card-back', ...save.deck.map(w => `card-${w.i}`)]);
     const sx = useCallback((n: string) => { if (!mute) playSfx(n); }, [mute]);
 
     useEffect(() => {
@@ -348,19 +353,23 @@ export default function Run() {
     const chipBox = (v: number | string, c: string, c2: string) => <span style={{ minWidth: 78, display: 'inline-block', padding: '5px 10px', borderRadius: 12, background: `linear-gradient(180deg, ${c}, ${c2})`, color: '#fff', fontWeight: 900, fontSize: 26, textAlign: 'center', fontFamily: '"Arial Black", Arial, sans-serif', boxShadow: `inset 0 -4px 0 rgba(0,0,0,.28), 0 0 18px ${c}66`, textShadow: '0 2px 0 rgba(0,0,0,.35)' }}>{v}</span>;
     const btn = (on: boolean, bg: string): React.CSSProperties => ({ minHeight: 50, padding: '0 16px', borderRadius: 14, border: on ? '1px solid rgba(255,255,255,.5)' : '1px solid rgba(255,246,200,.15)', fontWeight: 900, fontSize: 17, letterSpacing: 2, fontFamily: serif, cursor: on ? 'pointer' : 'default', background: on ? `linear-gradient(180deg, ${bg}, ${bg}CC)` : 'rgba(20,14,8,.6)', color: on ? '#1A1206' : 'rgba(255,246,200,.35)', boxShadow: on ? '0 5px 0 rgba(0,0,0,.45), 0 0 16px rgba(246,200,95,.25)' : 'none' });
     const blind = boss === 'blind';
-    const cardView = (c: Card | W & { uid?: number }, on?: boolean, w = 74) => {
+    /** 本編と同じカード(990語ぶんの絵つき)。意味は問題になるので消す。能力・呪文の文字も消す(この遊びでは効かない) */
+    const specOf = (c: W): CardSpec => {
+        const m = meta[c.i];
+        const base = wordSpec({ id: c.i, word: c.w, pos: m?.[3] || 'noun', ja: c.j, level: m?.[1] || 1, ability: m?.[2] || 'NONE', band: c.b, cost: m?.[0], tone: '', toneJa: m?.[4] || '', style: m?.[5] || '', line: c.l || c.w, lineJa: c.lj || '' }, m?.[6] || 0);
+        return { ...base, ability: 'NONE', spell: undefined, ja: '', ...(blind ? { element: 'earth' } : {}) };
+    };
+    const cardView = (c: Card | W & { uid?: number }, on?: boolean, w = 84) => {
         const col = blind ? '#8A8A8A' : POS_COLOR[c.p];
         const len = c.w.replace(/[^A-Za-z]/g, '').length;
         const lit = count?.steps[Math.max(0, count.at - 1)]?.at === String((c as Card).uid);
-        const h = Math.round(w * 1.4), f = w / 74;
         return (
-            <div data-uid={(c as Card).uid} style={{ position: 'relative', width: w, height: h, borderRadius: 9 * f, padding: 3 * f, boxSizing: 'border-box', background: `linear-gradient(145deg, #FFF3C4, #C9982E 40%, #8A6418 60%, #F6D77A)`, boxShadow: lit ? `0 0 0 3px #fff, 0 0 26px ${GOLD}` : on ? `0 0 0 2px ${GOLD}, 0 0 22px ${GOLD}AA, 0 12px 20px rgba(0,0,0,.6)` : '0 6px 14px rgba(0,0,0,.6)', transition: 'box-shadow .15s' }}>
-                <div style={{ position: 'relative', width: '100%', height: '100%', borderRadius: 7 * f, overflow: 'hidden', background: `radial-gradient(circle at 50% 38%, #FFFDF3 0%, #F4E8C8 70%, #E6D3A2 100%)`, color: '#2A2112' }}>
-                    <div style={{ position: 'absolute', inset: 2 * f, border: `1px solid ${col}66`, borderRadius: 5 * f }} />
-                    <div style={{ position: 'absolute', left: 4 * f, top: 4 * f, width: 18 * f, height: 18 * f, borderRadius: '50%', background: `radial-gradient(circle at 35% 30%, #fff8, ${col} 55%)`, color: '#fff', fontSize: 11 * f, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px rgba(0,0,0,.4)' }}>{blind ? '?' : c.p}</div>
-                    <div style={{ position: 'absolute', right: 5 * f, top: 5 * f, fontSize: 12 * f, fontWeight: 900, color: '#8A6418', fontFamily: '"Arial Black", Arial, sans-serif' }}>{len}</div>
-                    <div style={{ position: 'absolute', left: 0, right: 0, top: '30%', padding: `0 ${3 * f}px`, textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: Math.min(15 * f, (w - 14) / (c.w.length * .66)), lineHeight: 1.1, whiteSpace: 'nowrap' }}>{c.w}</div>
-                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 18 * f, background: `linear-gradient(90deg, transparent, ${col}33, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10 * f, fontWeight: 900, color: '#5A4210' }}><span style={{ color: CHIP }}>+{chipsOf(c)}</span>&nbsp;{blind ? '' : POS_NAME[c.p]}</div>
+            <div data-uid={(c as Card).uid} style={{ position: 'relative', width: w, transform: lit ? 'scale(1.08)' : 'none', transition: 'transform .12s' }}>
+                <DuelCard spec={specOf(c)} w={w} noCost fx={lit || on ? 'chosen' : undefined} />
+                <div style={{ position: 'absolute', left: '50%', bottom: -9, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 3, padding: '2px 6px', borderRadius: 99, whiteSpace: 'nowrap', background: 'rgba(12,8,4,.92)', border: `1px solid ${col}`, boxShadow: '0 2px 6px rgba(0,0,0,.6)', fontSize: Math.max(9.5, w * .12), fontWeight: 900, zIndex: 3 }}>
+                    <span style={{ color: col }}>{blind ? '?' : c.p}</span>
+                    <span style={{ color: '#E8D9A8' }}>{len}字</span>
+                    <span style={{ color: '#7CC4FF' }}>+{chipsOf(c)}</span>
                 </div>
             </div>
         );
@@ -408,7 +417,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
 
     const wrap = (inner: React.ReactNode) => (
         <div ref={root} style={{ position: 'relative', minHeight: '100dvh', color: INK, fontFamily: '"Noto Sans JP", system-ui, sans-serif', overflowX: 'hidden', background: '#0B0907' }}>
-            <style>{CSS}</style>
+            <style>{DUEL_CSS + CSS}</style>
             <div aria-hidden style={{ position: 'fixed', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center 30%', transform: 'scale(1.06)', filter: fightBg ? 'blur(7px) brightness(.5)' : 'none' }} />
             <div aria-hidden style={{ position: 'fixed', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,4,.35) 0%, rgba(8,6,4,.15) 30%, rgba(8,6,4,.72) 62%, rgba(8,6,4,.94) 100%)' }} />
             <div style={{ position: 'relative', maxWidth: 560, margin: '0 auto', padding: '8px 10px 18px', boxSizing: 'border-box' }}>{inner}</div>
@@ -594,13 +603,13 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
     const showC = count ? count.steps[Math.max(0, count.at - 1)] : null;
     const el = TYPES[foe.type];
     const qc = quiz ? quiz.cards[quiz.at] : null;
-    const n = sorted.length, cw = n > 8 ? 70 : 84;
+    const n = sorted.length, cw = n > 8 ? 68 : 80;
     const hp = left / target;
     return wrap(
         <div>
             {top}
             {/* 舞台: 敵 */}
-            <div style={{ position: 'relative', height: 'min(33vh, 270px)', minHeight: 220, marginTop: 6, borderRadius: 18, overflow: 'hidden', border: '1px solid rgba(246,200,95,.5)', boxShadow: '0 10px 30px rgba(0,0,0,.6)', backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center 74%' }}>
+            <div style={{ position: 'relative', height: 'min(27vh, 230px)', minHeight: 180, marginTop: 6, borderRadius: 18, overflow: 'hidden', border: '1px solid rgba(246,200,95,.5)', boxShadow: '0 10px 30px rgba(0,0,0,.6)', backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center 74%' }}>
                 <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.25), transparent 35%, transparent 75%, rgba(0,0,0,.45))' }} />
                 <div ref={hpRef} style={{ ...glass, position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', width: 'min(88%, 360px)', padding: '6px 12px 8px', zIndex: 2, borderColor: boss ? 'rgba(248,113,113,.7)' : 'rgba(246,200,95,.45)' }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
@@ -616,7 +625,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 <div aria-hidden style={{ position: 'absolute', left: '50%', bottom: 8, width: 190, height: 34, marginLeft: -95, borderRadius: '50%', background: `radial-gradient(ellipse, ${el?.color || '#000'}66, rgba(0,0,0,.55) 45%, transparent 70%)` }} />
                 <div aria-hidden className="r-aura" style={{ position: 'absolute', left: '50%', bottom: 20, width: 240, height: 240, marginLeft: -120, borderRadius: '50%', background: `radial-gradient(circle, ${el?.color || '#fff'}44, transparent 65%)` }} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={foe.id + dealt} src={monArt(foe)} alt="" className={dmg >= target ? 'r-die' : 'r-foe'} style={{ position: 'absolute', left: '50%', bottom: 18, width: boss ? 210 : 180, height: boss ? 210 : 180, marginLeft: boss ? -105 : -90, objectFit: 'contain', filter: `drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 14px ${el?.color || '#000'}77)` }} />
+                <img key={foe.id + dealt} src={monArt(foe)} alt="" className={dmg >= target ? 'r-die' : 'r-foe'} style={{ position: 'absolute', left: '50%', bottom: 18, width: boss ? 170 : 150, height: boss ? 170 : 150, marginLeft: boss ? -85 : -75, objectFit: 'contain', filter: `drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 14px ${el?.color || '#000'}77)` }} />
                 {save.owned.length > 0 && <div style={{ position: 'absolute', left: 8, bottom: 8, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 2 }}>{save.owned.map(o => medal(o.id, o.n, 44))}</div>}
                 <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'grid', gap: 6, zIndex: 2, textAlign: 'center' }}>
                     <div style={{ ...glass, padding: '4px 10px', borderRadius: 12 }}><div style={{ fontSize: 10, color: '#BFD9FF' }}>手</div><b style={{ fontSize: 22, color: CHIP, fontFamily: '"Arial Black", Arial, sans-serif' }}>{hands}</b></div>
@@ -625,11 +634,11 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
             </div>
             {tipBox(false)}
             {/* 点の箱 */}
-            <div style={{ ...glass, marginTop: 6, padding: '8px 10px 10px', textAlign: 'center' }}>
+            <div style={{ ...glass, marginTop: 6, padding: '6px 10px 6px', textAlign: 'center' }}>
                 <div style={{ fontSize: 15, fontWeight: 900, minHeight: 22, fontFamily: serif, letterSpacing: 1 }}>
                     {count ? <><span key={count.kind} className="r-total">{KINDS[count.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[count.kind]}</span>{count.zero && <span style={{ color: '#FCA5A5', fontSize: 12 }}> ・ 最初の1手は数えない</span>}</>
                         : pre ? <><span key={pre.kind} className="r-total" style={{ color: pre.kind === 'one' ? INK : GOLD }}>{KINDS[pre.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[pre.kind]}</span> <span style={{ fontSize: 11, color: '#CFC3A0', fontFamily: 'inherit' }}>{KINDS[pre.kind].how}</span></>
-                            : <span style={{ color: '#CFC3A0', fontSize: 13, fontFamily: 'inherit' }}>同じ品詞・同じ頭文字・続く文字数で役になる(最大 {maxPlay}枚)</span>}
+                            : <span style={{ color: '#CFC3A0', fontSize: 13, fontFamily: 'inherit' }}>札をえらぶ(最大 {maxPlay}枚)</span>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
                     {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#4FB4FF', '#1C6FD6')}
@@ -642,7 +651,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 </div>
             </div>
             {/* 手札: 2段 x 4枚。単語が切れないように重ねない */}
-            <div key={dealt} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.ceil(n / 2)}, ${cw}px)`, justifyContent: 'center', columnGap: 6, rowGap: 10, marginTop: 18 }}>
+            <div key={dealt} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.ceil(n / 2)}, ${cw}px)`, justifyContent: 'center', columnGap: 6, rowGap: 16, marginTop: 10 }}>
                 {sorted.map((c, k) => {
                     const on = sel.includes(c.uid);
                     const dim = phase === 'count' && count && !count.ids.includes(c.uid + '');
