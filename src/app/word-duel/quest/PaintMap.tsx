@@ -338,7 +338,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const frozen = useRef(false);
     // 縦の長さ: 最初は画面の高さから決め、そのあと下のボタン(data-dock-btn)が画面の下に出ていたら、出た分だけ地図を縮める。余ったら元の高さまで戻す
     // (12/9 単語帳の札や「札が光っている」の帯が増えると、スマホでも PC でも下のボタンがスクロールしないと見えなくなっていた。上下の札の高さは場面で変わるので、決め打ちでなく測る)
-    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
+    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(600, Math.max(380, ih * .64))); });
     const [VH, setVH] = useState(VH0);
     useEffect(() => {
         const fit = () => {
@@ -680,11 +680,9 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         </div>
                     );
                 })()}
-                {hintNow && <div data-hint style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
-            </div>
-            {/* 目的地へ歩く。十字キーは外した(2026-12-09 本人「方向キーもいらない」)。地図を押すと歩く */}
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, margin: '8px 0 10px' }}>
-                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 320, minWidth: 0, minHeight: 56, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                {/* 目的地へ歩く: 地図の下端に重ねる(2026-12-09 地図の下に積むと地図が画面の4割しかなかった) */}
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                {hintNow && <div data-hint style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: tp && !(target === 'grass' && onGrass) ? 68 : 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
             </div>
         </div>
     );
