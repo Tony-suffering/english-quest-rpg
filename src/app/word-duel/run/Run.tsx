@@ -288,8 +288,10 @@ export default function Run({ meta }: { meta: Meta }) {
     const land = (total: number, kind: Kind) => {
         if (!save) return;
         const nd = dmg + total;
-        const big = total >= target * .5;
-        if (hpRef.current) { burst(hpRef.current, big ? 'fire' : 'light', big ? 1.6 : .9, total ? fmt(total) : '0'); shake(root.current, big ? 1.4 : .6); }
+        const share = total / Math.max(1, target - dmg);
+        const big = share >= .5;
+        if (hpRef.current) { burst(hpRef.current, share >= 1 ? 'fire' : big ? 'fire' : 'light', share >= 1 ? 2.2 : big ? 1.6 : .9, total ? fmt(total) : '0'); shake(root.current, share >= 1 ? 2.2 : big ? 1.4 : .6); }
+        if (share >= 1 && root.current) root.current.animate([{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 260, easing: 'ease-out' });
         sx(big ? 'strike' : 'swing');
         let s = save;
         if (total > s.best) s = { ...s, best: total, bestKind: kind };
@@ -298,9 +300,9 @@ export default function Run({ meta }: { meta: Meta }) {
         const rest = hand.filter(c => !sel.includes(c.uid));
         const h = hands - 1;
         setHands(h); setHandNo(n => n + 1); setSel([]);
+        if (nd >= target) { window.setTimeout(() => { setCount(null); win(s, h); }, 1100); return; }
         window.setTimeout(() => {
             setCount(null);
-            if (nd >= target) { window.setTimeout(() => win(s, h), 900); return; }
             if (h <= 0) { lose(s); return; }
             refill(rest, pile); setPhase('play'); sx('draw');
         }, 700);
@@ -681,6 +683,8 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
 
     /* ---------- 戦い ---------- */
     const showC = count ? count.steps[Math.max(0, count.at - 1)] : null;
+    const runTot = showC ? showC.c * showC.m : 0;
+    const fire = count && !count.zero && runTot > 0 && runTot >= target - dmg ? Math.min(3, runTot / Math.max(1, target - dmg)) : 0;
     const el = TYPES[foe.type];
     const qc = quiz ? quiz.cards[quiz.at] : null;
     const n = sorted.length, cw = n > 8 ? 68 : 80;
@@ -713,8 +717,9 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 </div>
             </div>
             {tipBox(false)}
-            {/* 点の箱 */}
-            <div style={{ ...glass, marginTop: 6, padding: '6px 10px 6px', textAlign: 'center' }}>
+            {/* 点の箱。数えている途中で倒せる点に届いたら炎が点く(超えた分だけ大きく) */}
+            <div data-run-score style={{ ...glass, marginTop: 6, padding: '6px 10px 6px', textAlign: 'center', position: 'relative', overflow: 'visible', ...(fire > 0 ? { border: '1px solid #FB923C', boxShadow: `0 0 ${14 + fire * 10}px #F97316` } : {}) }}>
+                {fire > 0 && <div aria-hidden data-run-fire={fire.toFixed(1)} className="r-fire" style={{ position: 'absolute', left: '8%', right: '8%', bottom: '38%', height: 34 + fire * 30, pointerEvents: 'none', zIndex: 0 }} />}
                 <div style={{ fontSize: 15, fontWeight: 900, minHeight: 22, fontFamily: serif, letterSpacing: 1 }}>
                     {count ? <><span key={count.kind} className="r-total">{KINDS[count.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[count.kind]}</span>{count.zero && <span style={{ color: '#FCA5A5', fontSize: 12 }}> ・ 最初の1手は数えない</span>}</>
                         : pre ? <><span key={pre.kind} className="r-total" style={{ color: pre.kind === 'one' ? INK : GOLD }}>{KINDS[pre.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[pre.kind]}</span> <span style={{ fontSize: 11, color: '#CFC3A0', fontFamily: 'inherit' }}>{KINDS[pre.kind].how}</span></>
@@ -722,12 +727,12 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 </div>
                 {!count && pre && <div data-run-pre style={{ fontSize: 12, fontWeight: 900, color: preTotal >= target - dmg ? '#86EFAC' : '#FDE68A', marginTop: 2 }}>全部当てれば {fmt(preTotal)}{preTotal >= target - dmg ? ' ・ これで倒せる' : ` ・ あと ${fmt(Math.max(0, target - dmg))}`}</div>}
                 {count && note && <div style={{ fontSize: 12, fontWeight: 900, color: '#FCA5A5', marginTop: 2 }}>{note}</div>}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
+                <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
                     {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#4FB4FF', '#1C6FD6')}
                     <b style={{ fontSize: 24, color: '#fff', fontFamily: '"Arial Black", Arial, sans-serif' }}>x</b>
                     {chipBox(showC ? showC.m : preBase ? preBase.m : 0, '#FF6B55', '#C8261A')}
                 </div>
-                {count && count.at >= count.steps.length && <div className="r-total" style={{ fontSize: 34, color: GOLD, marginTop: 4, fontFamily: '"Arial Black", Arial, sans-serif', textShadow: `0 0 18px ${GOLD}, 0 3px 0 #6B4A0E` }}>{fmt(count.total)}</div>}
+                {count && count.at >= count.steps.length && <div className="r-total r-roll" style={{ position: 'relative', zIndex: 1, fontSize: 34, color: GOLD, marginTop: 4, fontFamily: '"Arial Black", Arial, sans-serif', textShadow: `0 0 18px ${GOLD}, 0 3px 0 #6B4A0E` }}>{fmt(count.total)}</div>}
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 4, fontSize: 11.5, fontWeight: 800, color: '#CFC3A0' }}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={T + 'back.webp'} alt='' style={{ width: 14, height: 21, borderRadius: 2 }} />山札 {pile.length}</span><span style={{ color: save.streak >= 5 ? GOLD : '#CFC3A0' }}>連続で当てた {save.streak}</span>
                 </div>
@@ -810,6 +815,10 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
 }
 
 const CSS = `
+.r-fire { background: radial-gradient(ellipse at 50% 100%, rgba(255,240,180,.95) 0, rgba(251,146,60,.85) 30%, rgba(239,68,68,.55) 55%, transparent 72%); filter: blur(3px); transform-origin: 50% 100%; animation: r-fire .18s ease-in-out infinite alternate; mix-blend-mode: screen; }
+@keyframes r-fire { from { transform: scaleY(1) scaleX(1); opacity: .85 } to { transform: scaleY(1.18) scaleX(.94); opacity: 1 } }
+.r-roll { animation: r-roll .42s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes r-roll { 0% { transform: translateY(18px) scale(.6); opacity: 0; filter: blur(4px) } 100% { transform: none; opacity: 1; filter: none } }
 @keyframes r-deal { from { opacity: 0; transform: translateY(40px) rotate(-6deg) scale(.8); } to { opacity: 1; transform: none; } }
 .r-deal { animation: r-deal .32s cubic-bezier(.2,.8,.2,1.2) both; }
 @keyframes r-time { from { width: 100%; } to { width: 0%; } }
