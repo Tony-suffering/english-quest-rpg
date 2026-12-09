@@ -4,6 +4,8 @@
 // 出力: <out>/<場面>-<幅>x<高さ>.png と <out>/report.json。はみ出しが1つでもあれば終了コード1
 import fs from 'fs'; import os from 'os'; import path from 'path'; import puppeteer from 'puppeteer';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+// --fever: 確変中(画面のふちが金・上に 確変中 あとN)の重なりを見る
+const FEVER = process.argv.includes('--fever');
 const BASE = arg('--base', 'http://localhost:3027'), OUT = arg('--out', path.join(os.tmpdir(), 'duel-screens'));
 const ONLY = arg('--only', '');   // 例: --only field,book で場面をしぼる
 const SIZES = [[360, 640], [390, 844], [1008, 548], [1366, 657], [1920, 950]];
@@ -30,7 +32,7 @@ const page = await browser.newPage();
 for (const [w, h] of SIZES) {
     for (const [name, open] of SCENES.filter(([n]) => !ONLY || ONLY.split(',').includes(n))) {
         await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: w < 768, hasTouch: w < 768 });
-        if (!page.__seeded) { page.__seeded = 1; await page.evaluateOnNewDocument((seed) => { localStorage.setItem('duel:quest:v1', JSON.stringify(seed)); localStorage.setItem('duel:quest:mute:v1', '1'); window.open = () => null; }, SEED); }
+        if (!page.__seeded) { page.__seeded = 1; await page.evaluateOnNewDocument((seed, fever) => { localStorage.setItem('duel:quest:v1', JSON.stringify(seed)); localStorage.setItem('duel:quest:mute:v1', '1'); if (fever) localStorage.setItem('duel:pachi:v1', JSON.stringify({ pity: 0, fever: 3, jack: 1, spins: 1 })); window.open = () => null; }, SEED, FEVER); }
         try {
             await page.goto(BASE + '/word-duel/quest', { waitUntil: 'networkidle2', timeout: 90000 });
             await wait(4000);
