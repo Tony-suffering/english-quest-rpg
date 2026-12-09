@@ -384,9 +384,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 
                 <div style={{ flex: 1, minHeight: 0 }} />
                 {/* 台: 当てるたびにまわる。保留の色が上なほど そろいやすい */}
+                <div className="bt-slotmsg">
                 {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
                 <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
+                </div>
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
                     {phase === 'menu' && (
@@ -462,6 +464,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 }
 
 const CSS = `
+/* 背の低い画面(横長のノートPCなど)では、台を言葉の帯の左に並べて1段に収める */
+@media (max-height: 620px) { .bt-slotmsg { display: flex; align-items: center; gap: 8px; margin-top: 4px } .bt-slotmsg > [data-bt-slot] { margin: 0 !important; flex: none } .bt-slotmsg > [data-bt-msg] { flex: 1 !important; margin-top: 0 !important; min-width: 0 } }
 @keyframes bt-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bt-wordglow { 0%,100% { box-shadow: 0 0 10px rgba(246,200,95,.35); } 50% { box-shadow: 0 0 24px rgba(246,200,95,.8); } }
 @keyframes bt-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
