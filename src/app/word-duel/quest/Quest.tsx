@@ -84,7 +84,8 @@ const wordLv = (n: number) => Math.min(100, 1 + Math.floor(n / 10));
 const WLV_TITLE: [number, string][] = [[100, 'ことばの王'], [80, '大賢者'], [60, '賢者'], [40, '語り部'], [25, '言霊使い'], [10, 'ことば使い'], [1, '見習い']];
 const wlvTitle = (lv: number) => (WLV_TITLE.find(([l]) => lv >= l) || WLV_TITLE[WLV_TITLE.length - 1])[1];
 /** その子(または同じ進化の系統の子)に刻んだ言葉 */
-const wordOf = (carve: Record<string, { id: string; w: string; j: string }> | undefined, k: string) => { if (!carve) return undefined; if (carve[k]) return carve[k]; const ln = MON[mid(k)]?.m.line; const hit = Object.keys(carve).find(x => ln && MON[mid(x)]?.m.line === ln && MON[mid(x)]?.m.type === MON[mid(k)]?.m.type); return hit ? carve[hit] : undefined; };
+// 刻んだ言葉は外した(2026-12-09 本人「刻んだことばみたいのいらなくね？リザルトを永遠に答えつづけるとかばか？」)。古いセーブの carve は読まない
+const wordOf = (_carve: Record<string, { id: string; w: string; j: string }> | undefined, _k: string): { id: string; w: string; j: string } | undefined => undefined;
 const monImg = (k: string) => { const m = MON[mid(k)]?.m; return m?.art || `/monster/${mid(k)}.webp`; };
 const LEADS: Record<El, string> = { fire: 'm001', water: 'm004', grass: 'm007' };
 for (const e of Object.keys(LEADS) as El[]) PARTNERS[e].name = MON[LEADS[e]].n;
@@ -758,9 +759,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const missed = sh((save.miss || []).filter(id => by.has(id) && known(id)));
         const old = [...missed, ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id))), ...sh(words.filter(w => known(w.i)).map(w => w.i))].filter((id, k, a) => a.indexOf(id) === k).slice(0, 40);
         let n = 0, o = 0;
-        const next = () => (old.length >= 3 && (fresh.length === 0 || Math.random() < .65)) ? old[o++ % old.length] : (fresh.length ? fresh[n++ % fresh.length] : picks[n++ % picks.length]);
+        const pick1 = () => (old.length >= 3 && (fresh.length === 0 || Math.random() < .65)) ? old[o++ % old.length] : (fresh.length ? fresh[n++ % fresh.length] : picks[n++ % picks.length]);
+        // 同じ語が続かない: 直近8問に出た語は飛ばす(2026-12-09 本人「ベンダーばっかでてくる」)
+        const recent: string[] = [];
+        const next = () => { let id = pick1(); for (let t = 0; t < 12 && recent.includes(id); t++) id = pick1(); return id; };
+        let carvedAsked = false;
         return (hard, wordId) => {
-            const x = (wordId && by.get(wordId)) || by.get(next())!;
+            // 刻んだ語の技: その語を聞くのは1戦に1回だけ。2回目からは技の強さはそのまま、語はふつうに混ぜる
+            const useCarved = !!(wordId && by.get(wordId) && !carvedAsked && !recent.includes(wordId));
+            if (useCarved) carvedAsked = true;
+            const x = (useCarved ? by.get(wordId!) : undefined) || by.get(next())!;
+            recent.push(x.i); if (recent.length > 8) recent.shift();
             const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && y.w !== x.w), same = pool.filter(y => y.p === x.p);
             const others = sh(same.length >= 3 ? same : pool).slice(0, hard === 0 ? 2 : 3);
             const fr = !known(x.i);
@@ -828,14 +837,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
             : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')
                 : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
-        // まだ言葉を持たない隊の子に、この戦いで当てた語を1つ刻む(相棒も、戦えば自分の言葉を持つ)
-        let carve = save.carve || {}, carved: { k: string; w: string; j: string } | null = null;
-        if (win && right.length) {
-            const wById = new Map((wl || []).map(x => [x.i, x]));
-            const tgt = party2.find(x => !wordOf(carve, x));
-            const r = [...right].reverse().find(id => wById.has(id) && !Object.values(carve).some(c => c.id === id));
-            if (tgt && r) { const x = wById.get(r)!; carve = { ...carve, [tgt]: { id: r, w: x.w, j: x.j } }; carved = { k: tgt, w: x.w, j: x.j }; }
-        }
+        const carve = save.carve, carved: { k: string; w: string; j: string } | null = null;   // 刻んだ言葉は外した
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
         setBt(null); setEnc(null);
         setRes({ win, first, total, rows, next, go, carved });
@@ -1447,7 +1449,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                 ].find(x => !x.done);
                 // 寄り道のクエスト: 本筋の「いま」に加えて、いつも2つ見せる(2026-12-09 本人「いろんなクエストがある。導線がわかりやすい」)
-                const noWord = party.find(x => !wordOf(save.carve, x));
+                const noWord = undefined as string | undefined;
                 const danNow = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
                 const side = ([
                     danNow ? { id: 'dan', t: '白紙団を追い払う', d: '言葉を抜く連中', red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) } : null,
@@ -1598,7 +1600,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                             <span style={{ minWidth: 0 }}>
                                                 <span style={{ display: 'block', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[k]?.n}</span>
                                                 <span style={{ display: 'block', fontSize: 10, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
-                                                <span data-team-word style={{ display: 'block', fontSize: 10.5, fontFamily: 'Georgia, serif', fontWeight: 700, color: wordOf(save.carve, k) ? '#FFF6C8' : '#6F6650', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wordOf(save.carve, k)?.w || '言葉はまだ'}</span>
+                                                
                                             </span>
                                         </button>
                                     );
