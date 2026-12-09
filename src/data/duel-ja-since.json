@@ -1,0 +1,360 @@
+{
+ "made": "2026-12-09",
+ "model": "gpt-5.5",
+ "since": "afb521e",
+ "head": "5f81c7b",
+ "lines": 78,
+ "edits": [
+  {
+   "f": "PaintMap.tsx",
+   "before": "const hintNow = hint && zoneHere ? `${ZONE_NAME[zoneHere]}の中。${roam.some(r => r.dark) ? '歩き回るか、「?」の影に触れると勝負' : '歩き回ると、野生が飛び出す'}` : hint;",
+   "after": "const hintNow = hint && zoneHere ? `${ZONE_NAME[zoneHere]}を歩いている。${roam.some(r => r.dark) ? '歩き回るか、「?」の影に触れると勝負' : '歩くと野生が飛び出す'}` : hint;",
+   "why": "場所の説明を自然にした",
+   "safe": true,
+   "n": 0,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "{ t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むら・水辺・岩場では、そこに住む野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },",
+   "after": "{ t: '歩いて野生と出会う', d: '地図で行きたい所を押すか、下の矢印で歩こう。草むら・水辺・岩場では野生が飛び出す。英語が出たら、3つの意味から選ぶ。先に2問正解で勝ち(仲間にした子は1問)。' },",
+   "why": "説明調を短くゲーム向けにした",
+   "safe": false,
+   "n": 1,
+   "use": false,
+   "note": "コードが変わる"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "show(r.lap ? `単語帳 ${r.band}章 第${r.lap}周 完了 ・ 経験 +${r.xp}` : `単語帳 20語 ・ 経験 +${r.xp}`);",
+   "after": "show(r.lap ? `ことば帳 ${r.band}章 第${r.lap}周 クリア ・ 経験 +${r.xp}` : `ことば帳 20語 ・ 経験 +${r.xp}`);",
+   "why": "用語を統一し達成表示を自然にした",
+   "safe": true,
+   "n": 2,
+   "use": false,
+   "note": "単語帳(めくる札)とことば帳(990語の一覧)は別の物。混ぜない"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": ": cnt < UNLOCK ? `次は 草むら・水辺・岩場で、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;",
+   "after": ": cnt < UNLOCK ? `次は 草むら・水辺・岩場で、あと${UNLOCK - cnt}種 仲間にしよう。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;",
+   "why": "指示を自然な呼びかけにした",
+   "safe": true,
+   "n": 3,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": ": <span style={{ padding: '3px 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.4)', color: '#C9BB94', fontWeight: 800, fontSize: 11.5 }}>図鑑 No.{String(m.no).padStart(3, '0')} ・ 登録ずみ</span>}",
+   "after": ": <span style={{ padding: '3px 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.4)', color: '#C9BB94', fontWeight: 800, fontSize: 11.5 }}>図鑑 No.{String(m.no).padStart(3, '0')} ・ 登録済み</span>}",
+   "why": "表記を自然にした",
+   "safe": true,
+   "n": 4,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "<div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD, marginBottom: 6 }}>この戦いのことば{res.words.some(x => x.k === 'new') ? ` ・ 新しく ${res.words.filter(x => x.k === 'new').length}語` : ''}</div>",
+   "after": "<div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD, marginBottom: 6 }}>この勝負のことば{res.words.some(x => x.k === 'new') ? ` ・ 新しく ${res.words.filter(x => x.k === 'new').length}語` : ''}</div>",
+   "why": "バトル文脈の言い方にした",
+   "safe": true,
+   "n": 5,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "{ t: `草むら・水辺・岩場で あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },",
+   "after": "{ t: `草むら・水辺・岩場で あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にしよう`, s: '', done: gymOk },",
+   "why": "指示として自然にした",
+   "safe": true,
+   "n": 6,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "<span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>単語帳</span>",
+   "after": "<span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>ことば帳</span>",
+   "why": "世界観の用語に統一した",
+   "safe": true,
+   "n": 7,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };",
+   "after": "const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '野生のすみかへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のすみかへ' };",
+   "why": "行き先名をゲームらしくした",
+   "safe": true,
+   "n": 8,
+   "use": false,
+   "note": "「野生のいる所へ」は 12/9 に地図の担当が決めた文言"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}",
+   "after": "hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと野生が飛び出す。行き先を押して進もう' : undefined}",
+   "why": "説明を短く分かりやすくした",
+   "safe": true,
+   "n": 9,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "{ t: `草むら・水辺・岩場を歩いて、${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },",
+   "after": "{ t: `草むら・水辺・岩場で、${UNLOCK}種 仲間にしよう`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },",
+   "why": "目標文を自然な指示にした",
+   "safe": true,
+   "n": 10,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "<div style={{ fontSize: 12.5, color: '#E8D9A8' }}>金の絵札 {total} / {all.length || 990}枚 ・ 戦いで当てると金になる</div>",
+   "after": "<div style={{ fontSize: 12.5, color: '#E8D9A8' }}>金の絵札 {total} / {all.length || 990}枚 ・ 戦いで当てると金色になる</div>",
+   "why": "意味が通る表現にした",
+   "safe": true,
+   "n": 11,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "Quest.tsx",
+   "before": "<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginBottom: 4 }}><span>覚えた言葉</span><span style={{ color: '#FFF8E2' }}>{wlvUp.all} / {wl?.length || 990}</span></div>",
+   "after": "<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginBottom: 4 }}><span>覚えたことば</span><span style={{ color: '#FFF8E2' }}>{wlvUp.all} / {wl?.length || 990}</span></div>",
+   "why": "用語を統一した",
+   "safe": true,
+   "n": 12,
+   "use": false,
+   "note": "用語の表は「言葉を刻む」。ことばにしない"
+  },
+  {
+   "f": "Skirmish.tsx",
+   "before": "<div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.fresh && <span data-sk-new style={{ marginRight: 6, padding: '1px 7px', borderRadius: 99, background: GOLD, color: '#2A1F08', letterSpacing: 1 }}>NEW</span>}{shown}が 言葉を放った ・ {i + 1}問目</div>",
+   "after": "<div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.fresh && <span data-sk-new style={{ marginRight: 6, padding: '1px 7px', borderRadius: 99, background: GOLD, color: '#2A1F08', letterSpacing: 1 }}>NEW</span>}{shown}が ことばを放った ・ {i + 1}問目</div>",
+   "why": "用語を統一した",
+   "safe": true,
+   "n": 13,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "Skirmish.tsx",
+   "before": "{answered && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5', animation: 'sk-word .25s both' }}>{ok ? (q.fresh ? '新しい言葉を手に入れた' : '見切った') : pick === null ? '時間切れ' : 'ちがう'} ・ {q.ja}</div>}",
+   "after": "{answered && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5', animation: 'sk-word .25s both' }}>{ok ? (q.fresh ? '新しいことばを手に入れた' : '見切った') : pick === null ? '時間切れ' : 'ちがう'} ・ {q.ja}</div>}",
+   "why": "用語を統一した",
+   "safe": true,
+   "n": 14,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<button data-book-voice onClick={() => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* 保存できなくても切りかわる */ } }} style={{ ...ghost, padding: '5px 10px', fontSize: 11, color: voice ? GOLD : '#9C9072' }}>声 {voice ? 'あり' : 'なし'}</button>",
+   "after": "<button data-book-voice onClick={() => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* 保存できなくても切りかわる */ } }} style={{ ...ghost, padding: '5px 10px', fontSize: 11, color: voice ? GOLD : '#9C9072' }}>音声 {voice ? 'あり' : 'なし'}</button>",
+   "why": "UIとして分かりやすくした",
+   "safe": true,
+   "n": 15,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<span>知ってる {knownAll} / {chapter.length}語</span>",
+   "after": "<span>覚えた {knownAll} / {chapter.length}語</span>",
+   "why": "状態表示を自然にした",
+   "safe": true,
+   "n": 16,
+   "use": false,
+   "note": "知ってる(自分で払った)と覚えた(用語の表: もう出なくなった語)は別"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<span>第{lapNow}周 {doneN}/{chapter.length}{(bk.lap[band] || 0) > 0 ? ` ・ ${bk.lap[band]}周 済` : ''}</span>",
+   "after": "<span>第{lapNow}周 {doneN}/{chapter.length}{(bk.lap[band] || 0) > 0 ? ` ・ ${bk.lap[band]}周 クリア` : ''}</span>",
+   "why": "完了表示をゲームらしくした",
+   "safe": true,
+   "n": 17,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<button data-book-go=\"unknown\" disabled={!unk.length} onClick={() => startFlash(unk)} style={{ ...btn('#DC2626', 'linear-gradient(180deg, #7F1D1D, #450A0A)'), flex: 1.4, fontSize: 14, letterSpacing: 0, opacity: unk.length ? 1 : .35, cursor: unk.length ? 'pointer' : 'default' }}>知らないだけ {unk.length}</button>",
+   "after": "<button data-book-go=\"unknown\" disabled={!unk.length} onClick={() => startFlash(unk)} style={{ ...btn('#DC2626', 'linear-gradient(180deg, #7F1D1D, #450A0A)'), flex: 1.4, fontSize: 14, letterSpacing: 0, opacity: unk.length ? 1 : .35, cursor: unk.length ? 'pointer' : 'default' }}>知らない語だけ {unk.length}</button>",
+   "why": "ボタン文言を自然にした",
+   "safe": true,
+   "n": 18,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<button data-book-go=\"list\" onClick={() => { setScreen('list'); setPeek(new Set()); }} style={{ ...btn('rgba(255,246,200,.4)', 'rgba(11,9,7,.7)'), flex: 1, fontSize: 14.5, letterSpacing: 1 }}>一覧 赤シート</button>",
+   "after": "<button data-book-go=\"list\" onClick={() => { setScreen('list'); setPeek(new Set()); }} style={{ ...btn('rgba(255,246,200,.4)', 'rgba(11,9,7,.7)'), flex: 1, fontSize: 14.5, letterSpacing: 1 }}>一覧と赤シート</button>",
+   "why": "並列表現を自然にした",
+   "safe": false,
+   "n": 19,
+   "use": false,
+   "note": "コードが変わる"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div style={{ fontSize: 11, lineHeight: 1.6, color: '#9C9072', textAlign: 'center' }}>札は 右へ払う=知ってる ・ 左へ払う=知らない ・ テストは1語{TEST_SEC}秒</div>",
+   "after": "<div style={{ fontSize: 11, lineHeight: 1.6, color: '#9C9072', textAlign: 'center' }}>札は 右に送る=知ってる ・ 左に送る=知らない ・ テストは1語{TEST_SEC}秒</div>",
+   "why": "操作説明を自然にした",
+   "safe": true,
+   "n": 20,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "{gained.current > 0 && <div style={{ textAlign: 'center', fontSize: 12.5, color: '#E8D9A8' }}>{buddy ? `${buddy.name}に` : '相棒に'}わたす経験 +{gained.current} ・ とじると受け取る</div>}",
+   "after": "{gained.current > 0 && <div style={{ textAlign: 'center', fontSize: 12.5, color: '#E8D9A8' }}>{buddy ? `${buddy.name}に` : '相棒に'}経験値 +{gained.current} ・ とじると受け取る</div>}",
+   "why": "ゲーム内表記にした",
+   "safe": true,
+   "n": 21,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "{face === 'front' && <div style={{ textAlign: 'center', fontSize: 12, color: '#7A6A45', lineHeight: 1.65 }}>意味を思い浮かべてから 右か左へ<br /><span style={{ fontSize: 11 }}>札を押すと 声</span></div>}",
+   "after": "{face === 'front' && <div style={{ textAlign: 'center', fontSize: 12, color: '#7A6A45', lineHeight: 1.65 }}>意味を思い出してから 右か左へ<br /><span style={{ fontSize: 11 }}>札を押すと 声が出る</span></div>}",
+   "why": "案内を分かりやすくした",
+   "safe": true,
+   "n": 22,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<span style={{ fontSize: 11.5, color: '#C9BB94' }}>{i + 1} / {deck.length} ・ わたす経験 +{gained.current}</span>",
+   "after": "<span style={{ fontSize: 11.5, color: '#C9BB94' }}>{i + 1} / {deck.length} ・ 経験値 +{gained.current}</span>",
+   "why": "用語を自然にした",
+   "safe": true,
+   "n": 23,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "{face === 'unknown' && <button data-book-next onClick={() => step(i + 1)} style={btn(GOLD, 'linear-gradient(180deg, #F6C85F, #B8941E)', '#2A1F08')}>覚えた、次へ</button>}",
+   "after": "{face === 'unknown' && <button data-book-next onClick={() => step(i + 1)} style={btn(GOLD, 'linear-gradient(180deg, #F6C85F, #B8941E)', '#2A1F08')}>覚えたら次へ</button>}",
+   "why": "ボタン文言を自然にした",
+   "safe": true,
+   "n": 24,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<button data-book-back onClick={back} disabled={!hist.current.length} style={{ ...ghost, alignSelf: 'center', opacity: hist.current.length ? 1 : .3 }}>1枚もどる</button>",
+   "after": "<button data-book-back onClick={back} disabled={!hist.current.length} style={{ ...ghost, alignSelf: 'center', opacity: hist.current.length ? 1 : .3 }}>1枚戻る</button>",
+   "why": "表記を整えた",
+   "safe": true,
+   "n": 25,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#C9BB94' }}><span>{i + 1} / {qs.length}</span><span>当てた {runKnown.current.length}</span></div>",
+   "after": "<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#C9BB94' }}><span>{i + 1} / {qs.length}</span><span>正解 {runKnown.current.length}</span></div>",
+   "why": "テスト結果らしい表記にした",
+   "safe": true,
+   "n": 26,
+   "use": false,
+   "note": "用語の表は 当たり/はずれ。正解/不正解にしない"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div style={{ fontSize: 11, fontWeight: 900, color: '#9A1B1B' }}>{ans === '' ? '時間切れ' : 'ちがう'} ・ 正解 {q.x.j}</div>",
+   "after": "<div style={{ fontSize: 11, fontWeight: 900, color: '#9A1B1B' }}>{ans === '' ? '時間切れ' : '不正解'} ・ 正解 {q.x.j}</div>",
+   "why": "結果表示を明確にした",
+   "safe": true,
+   "n": 27,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div style={{ fontSize: 11, color: '#9C9072', textAlign: 'center', marginTop: 8 }}>赤い所を押すと意味 ・ 単語を押すと声</div>",
+   "after": "<div style={{ fontSize: 11, color: '#9C9072', textAlign: 'center', marginTop: 8 }}>赤いところを押すと意味 ・ 単語を押すと声が出る</div>",
+   "why": "説明を自然にした",
+   "safe": true,
+   "n": 28,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "{lapHit.current && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, color: GOLD, textShadow: `0 0 18px ${GOLD}` }}>{band}章 第{lapHit.current}周 完了 +{LAP_XP}</div>}",
+   "after": "{lapHit.current && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, color: GOLD, textShadow: `0 0 18px ${GOLD}` }}>{band}章 第{lapHit.current}周 クリア +{LAP_XP}</div>}",
+   "why": "達成表示をゲームらしくした",
+   "safe": true,
+   "n": 29,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div style={{ fontSize: 12, letterSpacing: 3, fontWeight: 900, color: GOLD }}>{runMode === 'test' ? '4択テスト' : 'めくった'} {list.length}語</div>",
+   "after": "<div style={{ fontSize: 12, letterSpacing: 3, fontWeight: 900, color: GOLD }}>{runMode === 'test' ? '4択テスト' : '札めくり'} {list.length}語</div>",
+   "why": "見出しを自然にした",
+   "safe": true,
+   "n": 30,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 28, color: '#4ADE80' }}>{list.length - ng.length}</div><div style={{ fontSize: 12, color: '#C9BB94' }}>{runMode === 'test' ? '当てた' : '知ってる'}</div></div>",
+   "after": "<div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 28, color: '#4ADE80' }}>{list.length - ng.length}</div><div style={{ fontSize: 12, color: '#C9BB94' }}>{runMode === 'test' ? '正解' : '知ってる'}</div></div>",
+   "why": "テスト結果の用語を整えた",
+   "safe": true,
+   "n": 31,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 28, color: '#F87171' }}>{ng.length}</div><div style={{ fontSize: 12, color: '#C9BB94' }}>{runMode === 'test' ? '外した' : '知らない'}</div></div>",
+   "after": "<div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 28, color: '#F87171' }}>{ng.length}</div><div style={{ fontSize: 12, color: '#C9BB94' }}>{runMode === 'test' ? '不正解' : '知らない'}</div></div>",
+   "why": "テスト結果の用語を整えた",
+   "safe": true,
+   "n": 32,
+   "use": false,
+   "note": "同上"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "{ng.length > 0 && <div style={{ fontSize: 12, lineHeight: 1.6, color: '#E8D9A8' }}>知らない語は、野原の戦いで「もう一度」として出てくる</div>}",
+   "after": "{ng.length > 0 && <div style={{ fontSize: 12, lineHeight: 1.6, color: '#E8D9A8' }}>知らない語は、野原の戦いの「もう一度」に出る</div>}",
+   "why": "説明調を短くした",
+   "safe": true,
+   "n": 33,
+   "use": true,
+   "note": "当ててよい"
+  },
+  {
+   "f": "WordBook.tsx",
+   "before": "<button data-book-done onClick={close} style={{ ...ghost, flex: 1, padding: '10px 0', borderColor: GOLD, color: GOLD }}>とじて経験 +{gained.current}</button>",
+   "after": "<button data-book-done onClick={close} style={{ ...ghost, flex: 1, padding: '10px 0', borderColor: GOLD, color: GOLD }}>とじて経験値 +{gained.current}</button>",
+   "why": "ゲーム内表記にした",
+   "safe": true,
+   "n": 34,
+   "use": true,
+   "note": "当ててよい"
+  }
+ ],
+ "rule": "use=true は当ててよい案(コードは変わらない)。当てるのはファイルの担当: Quest.tsx・Skirmish.tsx・PaintMap.tsx は本体、WordBook.tsx は単語帳の担当"
+}
