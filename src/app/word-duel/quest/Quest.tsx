@@ -7,6 +7,7 @@ import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
+import WordBook, { readBook, RUN as BOOK_RUN, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
@@ -452,6 +453,25 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setWTab(save?.land || save?.start || 500); setWOpen(null); setView('words'); window.scrollTo(0, 0);
         if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
     };
+    const openBook = (band: number) => {
+        qc('q_book');
+        if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
+        setBook(band);
+    };
+    /** 単語帳の1回が終わった: 経験を相棒へ。知らない語は戦いで「もう一度」に回す(progress の last=0) */
+    const bookDone = (r: BookResult) => {
+        setBook(null);
+        if (!save) return;
+        try {
+            const p = JSON.parse(localStorage.getItem(PROG) || 'null') || { words: {} };
+            p.words = p.words || {};
+            for (const id of r.unknown) { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.last = 0; p.words[id] = o; }
+            localStorage.setItem(PROG, JSON.stringify(p));
+        } catch { /* 書けなくても経験は入る */ }
+        const { n, g } = grow(save, r.xp);
+        persist(n); setGain(g); sx('win');
+        show(r.lap ? `単語帳 ${r.band}章 第${r.lap}周 完了 ・ 経験 +${r.xp}` : `単語帳 20語 ・ 経験 +${r.xp}`);
+    };
     const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null; daily?: boolean } | null>(null);
     const [seed, setSeed] = useState(0);   // 草むらを探すたびに変わる
     /** 会話。then = 終わったあと。'view:field' / 'fight:gym:600' / 'talk:finale>view:end' のように > でつなげる */
@@ -465,6 +485,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
     const [res, setRes] = useState<Res | null>(null);   // 戦いのあとの結果の札
     const [bt, setBt] = useState<{ k: string; kind: Pend['kind']; land: number; shy: boolean; me: BUnit[]; foe: BUnit[]; owner: string; ask: (hard: 0 | 1 | 2, wordId?: string) => BQ | null } | null>(null);   // 戦い(3体・技・入れ替え)
+    const [book, setBook] = useState<number | null>(null);   // 単語帳の周回を開いている章
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
@@ -1428,6 +1449,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
+            {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
             {sk && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
@@ -1516,6 +1538,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </button>
                                 ))}
                             </div>}
+                            {(() => {   // 単語帳が本体(2026-12-09 本人「単語帳の要素を入れたほうがいいのかな」→「作り始めて」)。いちばん目立つ所に置く
+                                const bk = readBook(), band = BANDS.includes(cur) ? cur : 500, n = wl ? wl.filter(w => w.b === band).length : 198, d = (bk.done[band] || []).length, lap = (bk.lap[band] || 0) + 1;
+                                return <button data-book-open onClick={() => openBook(band)} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
+                                    <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>単語帳</span>
+                                    <span style={{ flex: 1, minWidth: 0 }}>
+                                        <span style={{ display: 'block', fontSize: 12, fontWeight: 900 }}>{band}章 ・ 第{lap}周 {d}/{n}</span>
+                                        <span style={{ display: 'block', height: 5, borderRadius: 99, background: 'rgba(42,31,8,.25)', marginTop: 3, overflow: 'hidden' }}><span style={{ display: 'block', width: `${Math.max(2, (d / n) * 100)}%`, height: '100%', background: '#2A1F08' }} /></span>
+                                    </span>
+                                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{BOOK_RUN}語めくる<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></span>
+                                </button>;
+                            })()}
                         </div>
                         {(() => {
                             // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
