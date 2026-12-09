@@ -11,6 +11,7 @@ import DEX from '@/data/monster-dex-lite.json';
  * 絵があるのは森だけ。ほかの土地は絵ができるまで WalkMap のまま。
  */
 type P = { x: number; y: number };
+type Gem = { id: number; x: number; y: number; gold: boolean };
 type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
 
 const W = 24, H = 36;
@@ -293,7 +294,9 @@ function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
 const POS_KEY = 'duel:quest:ppos:v1';
 const STEP = 150;
 
-export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onEncounter, sfx, hint, paused, target, targetLabel, title }: {
+export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title }: {
+    /** 道に落ちている ことばの粒 を拾った(経験の数) */
+    onPick?: (xp: number) => void;
     npcs?: Npc[];
     target?: Dest['at'] | 'grass';
     targetLabel?: string;
@@ -407,6 +410,36 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         return () => window.clearInterval(t);
     }, []);
 
+    // ことばの粒(2026-12-09 本人「歩いてるときも、プレーしているあいだずっと隙を与えない」): 道の上にいつも6つ。2〜4歩先に次の粒が見えている
+    // 拾うと経験 +1(金は +5)。10歩以内に続けて拾うと連、5連ごとに +5。草むらなどの野生の場所には置かない(野生との出会いと混ぜない)
+    const [gems, setGems] = useState<Gem[]>([]);
+    const gemsRef = useRef<Gem[]>([]); gemsRef.current = gems;
+    const [picked, setPicked] = useState<{ k: number; t: string; chain: number; gold: boolean } | null>(null);
+    const chain = useRef({ n: 0, at: -99, step: 0 }); const gid = useRef(1);
+    const onPickRef = useRef(onPick); onPickRef.current = onPick;
+    const spawnGem = (c: P, taken: Gem[]): Gem | null => {
+        const busy = new Set([...taken.map(g => `${g.x},${g.y}`), ...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...(npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)]);
+        const opts: P[] = [];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.abs(x - c.x) + Math.abs(y - c.y); if (G[y][x] === '.' && !Z[y]?.[x] && d >= 2 && d <= 9 && !busy.has(`${x},${y}`)) opts.push({ x, y }); }
+        if (!opts.length) return null;
+        const p = opts[Math.floor(Math.random() * opts.length)];
+        return { id: gid.current++, x: p.x, y: p.y, gold: Math.random() < .12 };
+    };
+    useEffect(() => {
+        if (!onPick) return;
+        setGems(gs => { const keep = gs.filter(g => Math.abs(g.x - pos.x) + Math.abs(g.y - pos.y) <= 14); const out = [...keep]; for (let i = 0; i < 8 && out.length < 6; i++) { const g = spawnGem(pos, out); if (g) out.push(g); } return out.length === gs.length && keep.length === gs.length ? gs : out; });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pos, land, !!onPick]);
+    const pickGem = (g: Gem) => {
+        const c = chain.current; c.n = c.step - c.at <= 10 ? c.n + 1 : 1; c.at = c.step;
+        const five = c.n % 5 === 0, xp = (g.gold ? 5 : 1) + (five ? 5 : 0);
+        setGems(gs => gs.filter(x => x.id !== g.id));
+        setPicked({ k: Date.now(), t: `+${xp}`, chain: c.n, gold: g.gold || five });
+        sfxRef.current?.(g.gold || five ? 'heal' : 'click'); try { navigator.vibrate?.(g.gold || five ? [10, 20, 30] : 8); } catch { /* 震えない端末 */ }
+        onPickRef.current?.(xp);
+    };
+    useEffect(() => { if (!picked) return; const t = window.setTimeout(() => setPicked(null), 900); return () => window.clearTimeout(t); }, [picked]);
+
     const boxRef = useRef(boxes); boxRef.current = boxes; const onBoxRef = useRef(onBox); onBoxRef.current = onBox;
     const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
     const tick = useCallback(() => {
@@ -417,6 +450,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         const np = npcAt(n);
         if (np) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => np.on(), 160); return; }
         setTail(c); setPos(n); posRef.current = n; setStepN(s => s + 1);
+        chain.current.step += 1; { const gm = gemsRef.current.find(g => g.x === n.x && g.y === n.y); if (gm) pickGem(gm); }
         if (!stepped.current) { stepped.current = true; onStepRef.current?.(); }
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfxRef.current?.('draw'); window.setTimeout(() => d.on(), 220); return; }
@@ -552,6 +586,12 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                             {dests.legend.img && <img src={dests.legend.img} alt="" style={{ position: 'absolute', inset: 4, width: 'calc(100% - 8px)', height: 'calc(100% - 8px)', objectFit: 'contain', filter: 'drop-shadow(0 0 10px #F6C85F)', animation: 'pm-breath 3s ease-in-out infinite' }} />}
                         </div>
                     )}
+                    {/* ことばの粒 */}
+                    {gems.map(g => (
+                        <div key={g.id} data-gem={g.gold ? 'gold' : ''} style={{ position: 'absolute', left: g.x * TS + TS / 2 - (g.gold ? 9 : 6), top: g.y * TS + TS * .5 - (g.gold ? 9 : 6), width: g.gold ? 18 : 12, height: g.gold ? 18 : 12, zIndex: z(g.y) - 1, pointerEvents: 'none', animation: 'pm-gem 1.4s ease-in-out infinite', animationDelay: `${(g.id % 5) * .2}s` }}>
+                            <div style={{ position: 'absolute', inset: 0, rotate: '45deg', borderRadius: 3, background: g.gold ? 'linear-gradient(135deg, #FFF6C8, #F6C85F 50%, #B8841E)' : 'linear-gradient(135deg, #fff, #A7F3D0 55%, #34D399)', border: '1.5px solid #fff', boxShadow: `0 0 ${g.gold ? 14 : 8}px ${g.gold ? '#F6C85F' : '#6EE7B7'}` }} />
+                        </div>
+                    ))}
                     {/* 行き先の印 */}
                     {goal && <div style={{ position: 'absolute', left: goal.x * TS + TS * .2, top: goal.y * TS + TS * .32, width: TS * .6, height: TS * .4, borderRadius: '50%', border: '3px solid #FFF6C8', boxShadow: '0 0 10px #F6C85F', zIndex: 5, animation: 'pm-pulse .8s ease-in-out infinite', pointerEvents: 'none' }} />}
                     {tp && target !== 'grass' && (
@@ -589,6 +629,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                             <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55))' }} />
                         </div>
                         {bang && <div key={`gb${burst}`} aria-hidden style={{ position: 'absolute', left: '50%', bottom: TS * .2, width: 0, height: 0, zIndex: 4 }}>{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, d = TS * (1.1 + (i % 3) * .35); return <span key={i} style={{ position: 'absolute', left: -5, top: -3, width: 10, height: 6, borderRadius: '60% 0', background: i % 3 ? '#4CAF50' : '#A3E36B', ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d * .7 - TS * .6}px`, ['--r' as string]: `${i * 47}deg`, animation: 'pm-leaf .7s cubic-bezier(.15,.8,.3,1) both' } as React.CSSProperties} />; })}</div>}
+                        {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: picked.gold ? 20 : 15, color: picked.gold ? '#F6C85F' : '#A7F3D0', WebkitTextStroke: '1px #1C1917', textShadow: '0 2px 0 rgba(0,0,0,.5)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11, marginLeft: 4, color: '#fff' }}>{picked.chain}連</span> : null}</div>}
                         {bang && <div style={{ position: 'absolute', left: '50%', top: -30, marginLeft: -14, width: 28, height: 32, borderRadius: '50% 50% 50% 4px', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, lineHeight: '32px', textAlign: 'center', boxShadow: '0 3px 8px rgba(0,0,0,.5)', animation: 'pm-bang .3s cubic-bezier(.2,1.6,.4,1) both' }}>!</div>}
                     </div>
                     {/* 人の名札 */}
@@ -641,6 +682,8 @@ const tag: React.CSSProperties = { position: 'absolute', transform: 'translateX(
 
 const CSS = `
 @keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.4); } }
+@keyframes pm-pick { 0% { opacity: 0; translate: -50% 10px; scale: .5; } 20% { opacity: 1; translate: -50% -4px; scale: 1.25; } 40% { scale: 1; } 100% { opacity: 0; translate: -50% -30px; } }
 @keyframes pm-pop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
 @keyframes pm-breath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
 @keyframes pm-glint { 0%,100% { opacity: 0; transform: translateX(-4px) scaleX(.5); } 50% { opacity: .9; transform: none; } }
