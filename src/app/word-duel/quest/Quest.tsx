@@ -514,7 +514,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const audio = useRef<HTMLAudioElement | null>(null);
     /** 効果音(本編と同じ音)。音 OFF なら鳴らさない */
     const sx = (n: string) => { if (!mute) playSfx(n); };
-    /** その子の鳴き声(scripts/duel-cry-generate.mjs で作った1体1本) */
     // モンスターの鳴き声は外した(2026-12-09 本人「鳴き声削除で」)。音のファイル・作る道具も消した。戻すなら git の履歴から
     // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
     const want = useRef<string | null>(null);
@@ -1479,7 +1478,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <button data-wordcount onClick={openWords} style={{ flex: 'none', minHeight: 52, padding: '4px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(11,9,7,.92))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
                                 {/* 使命の札: 151体と990語の2つを集めきる。ことばLv は覚えた語の数そのもの(2026-12-09 本人「151体のコンプと990単語のコンプがミッション。わかりやすく視覚的に」) */}
                                 <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1, color: GOLD }}>ことばLv</span><span data-wlv style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 22, lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 10px ${GOLD}` }}>{wordLv(wordsGot.all)}</span></span>
-                                <span style={{ display: 'block', fontSize: 9.5, color: '#C9BB94', marginBottom: 2 }}>{wlvTitle(wordLv(wordsGot.all))} ・ 次まで {wordLv(wordsGot.all) >= 100 ? 0 : 10 - (wordsGot.all % 10)}語</span>
+                                <span style={{ display: 'block', fontSize: 9.5, color: '#C9BB94' }}>{wlvTitle(wordLv(wordsGot.all))} ・ 次まで {wordLv(wordsGot.all) >= 100 ? 0 : 10 - (wordsGot.all % 10)}語</span>
+                                {/* 次のLvまでの10粒: 1語覚えるたびに1粒灯る(990語は遠いので、目の前の10語を見せる) */}
+                                <span data-wlv-pips style={{ display: 'flex', justifyContent: 'center', gap: 3, margin: '2px 0 3px' }}>{Array.from({ length: 10 }, (_, i) => { const on = wordLv(wordsGot.all) >= 100 || i < wordsGot.all % 10; return <span key={i} style={{ width: 7, height: 7, borderRadius: 2, transform: 'rotate(45deg)', background: on ? GOLD : 'rgba(255,255,255,.14)', boxShadow: on ? `0 0 5px ${GOLD}` : 'none' }} />; })}</span>
                                 {([['ことば', wordsGot.all, wordsGot.total || 990, GOLD], ['図鑑', party.length, 151, '#7DD3FC']] as [string, number, number, string][]).map(([t, v, mx, c]) => (
                                     <span key={t} data-mission={t} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 800, color: '#E8D9A8', marginTop: 1 }}>
                                         <span style={{ width: 30, textAlign: 'left' }}>{t}</span>
