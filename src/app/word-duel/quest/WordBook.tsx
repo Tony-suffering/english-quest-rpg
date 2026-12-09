@@ -17,14 +17,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export type BookWord = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
-export type BookState = { m: Record<string, 0 | 1>; lap: Record<string, number>; done: Record<string, string[]> };
+export type BookState = { m: Record<string, 0 | 1>; lap: Record<string, number>; done: Record<string, string[]>; s: Record<string, number>; t: Record<string, number> };
+/** 復習の間隔(忘却曲線)。段階 0=知らない(すぐ)、1=1日後、2=3日後、3=7日後、4=14日後、5=30日後。知ってる で1段上がり、知らない で0に戻る */
+export const GAP_DAYS = [0, 1, 3, 7, 14, 30];
+const DAY = 864e5;
+export const isDue = (b: BookState, id: string, now = Date.now()) => {
+    if (b.m[id] === 0) return true;
+    const t = b.t[id]; if (t === undefined || b.m[id] === undefined) return false;
+    return now - t >= GAP_DAYS[Math.min(5, b.s[id] ?? 1)] * DAY - 3 * 36e5;   // 3時間の余裕(朝やって翌朝やれるように)
+};
+export const dueIds = (b: BookState, now = Date.now()) => Object.keys(b.m).filter(id => isDue(b, id, now));
 export const BOOK_KEY = 'duel:book:v1';
 export const BOOK_XP = 4, TEST_XP = 6, LAP_XP = 150, RUN = 20;
 const VOICE_KEY = 'duel:book:voice';
 const TEST_SEC = 3;   // mikan と同じ1語3秒
 export const readBook = (): BookState => {
-    try { const o = JSON.parse(localStorage.getItem(BOOK_KEY) || 'null'); if (o && o.m) return { m: o.m || {}, lap: o.lap || {}, done: o.done || {} }; } catch { /* 読めなければ空 */ }
-    return { m: {}, lap: {}, done: {} };
+    try { const o = JSON.parse(localStorage.getItem(BOOK_KEY) || 'null'); if (o && o.m) return { m: o.m || {}, lap: o.lap || {}, done: o.done || {}, s: o.s || {}, t: o.t || {} }; } catch { /* 読めなければ空 */ }
+    return { m: {}, lap: {}, done: {}, s: {}, t: {} };
 };
 const writeBook = (b: BookState) => { try { localStorage.setItem(BOOK_KEY, JSON.stringify(b)); } catch { /* 保存できなくても続く */ } };
 export type BookResult = { xp: number; known: string[]; unknown: string[]; lap: number | null; band: number };
@@ -70,11 +79,16 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     const stopAuto = () => { if (auto.current) { window.clearTimeout(auto.current); auto.current = null; } };
 
     // 1語の結果を本へ。周回の判定もここ
+    const byId = useMemo(() => new Map(words.map(w => [w.i, w])), [words]);
     const put = (id: string, v: 0 | 1, xp: number) => {
         const b = readBook();
+        const was = b.m[id], st = b.s[id] ?? 0;
         b.m[id] = v;
-        const d = new Set(b.done[band] || []); d.add(id); b.done[band] = [...d];
-        if (b.done[band].length >= chapter.length) { b.lap[band] = (b.lap[band] || 0) + 1; b.done[band] = []; lapHit.current = b.lap[band]; gained.current += LAP_XP; }
+        b.s[id] = v ? (was === undefined ? 1 : Math.min(5, st + 1)) : 0;
+        b.t[id] = Date.now();
+        const wb = byId.get(id)?.b ?? band, n = words.filter(w => w.b === wb).length;
+        const d = new Set(b.done[wb] || []); d.add(id); b.done[wb] = [...d];
+        if (b.done[wb].length >= n) { b.lap[wb] = (b.lap[wb] || 0) + 1; b.done[wb] = []; lapHit.current = b.lap[wb]; gained.current += LAP_XP; }
         writeBook(b); setBk(b);
         gained.current += xp; touched.current.add(id);
     };
@@ -87,12 +101,14 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
 
     // ---- めくる ----
     const [face, setFace] = useState<'front' | 'known' | 'unknown'>('front');
-    const hist = useRef<{ k: number; id: string; prev: 0 | 1 | undefined }[]>([]);
+    const hist = useRef<{ k: number; id: string; prev: 0 | 1 | undefined; ps?: number; pt?: number }[]>([]);
     const [drag, setDrag] = useState(0);
     const sx0 = useRef<number | null>(null);
     const x = deck[i];
-    const startFlash = (list: BookWord[]) => {
+    const [review, setReview] = useState(false);   // いまの回が 今日の復習 か
+    const startFlash = (list: BookWord[], rv = false) => {
         if (!list.length) return;
+        setReview(rv);
         stopAuto();
         runKnown.current = []; runUnknown.current = []; hist.current = [];
         setRunMode('flash'); setDeck(list); setI(0); setFace('front'); setDrag(0); setScreen('flash'); speak(list[0].i);
@@ -104,7 +120,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     };
     const pick = (v: 0 | 1) => {
         if (!x || face !== 'front') return;
-        hist.current.push({ k: i, id: x.i, prev: readBook().m[x.i] });
+        { const b0 = readBook(); hist.current.push({ k: i, id: x.i, prev: b0.m[x.i], ps: b0.s[x.i], pt: b0.t[x.i] }); }
         put(x.i, v, BOOK_XP);
         if (v) { runKnown.current.push(x.i); setFace('known'); sfx('strike'); auto.current = window.setTimeout(() => { auto.current = null; step(i + 1); }, 700); }
         else { runUnknown.current.push(x.i); setFace('unknown'); sfx('select'); }
@@ -114,14 +130,14 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
         if (!x) return;
         stopAuto();
         runKnown.current = runKnown.current.filter(id => id !== x.i); runUnknown.current.push(x.i);
-        const b = readBook(); b.m[x.i] = 0; writeBook(b); setBk(b);
+        const b = readBook(); b.m[x.i] = 0; b.s[x.i] = 0; writeBook(b); setBk(b);
         setFace('unknown');
     };
     // 1枚もどる(本の印も元に戻す。経験は戻さない)
     const back = () => {
         const h = hist.current.pop(); if (!h) return;
         stopAuto();
-        const b = readBook(); if (h.prev === undefined) delete b.m[h.id]; else b.m[h.id] = h.prev; writeBook(b); setBk(b);
+        const b = readBook(); if (h.prev === undefined) delete b.m[h.id]; else b.m[h.id] = h.prev; if (h.ps === undefined) delete b.s[h.id]; else b.s[h.id] = h.ps; if (h.pt === undefined) delete b.t[h.id]; else b.t[h.id] = h.pt; writeBook(b); setBk(b);
         runKnown.current = runKnown.current.filter(id => id !== h.id); runUnknown.current = runUnknown.current.filter(id => id !== h.id);
         setI(h.k); setFace('front'); setDrag(0);
     };
@@ -136,6 +152,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     const [left, setLeft] = useState(TEST_SEC);
     const startTest = (list: BookWord[]) => {
         if (!list.length) return;
+        setReview(false);
         stopAuto();
         const pool = chapter.length >= 4 ? chapter : words;
         const mk = (w: BookWord): Q => {
@@ -211,7 +228,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
                     : <button data-book-menu onClick={toMenu} style={ghost}>目次</button>}
                 <div style={{ flex: 1, textAlign: 'center' }}>
                     <div style={{ fontSize: 9.5, letterSpacing: 4, color: '#C9BB94' }}>WORD BOOK ・ TOEIC {band}</div>
-                    <div style={{ fontFamily: serif, fontSize: 15, fontWeight: 900, letterSpacing: 2, color: GOLD }}>{screen === 'menu' ? `${band}章 ・ 第${lapNow}周` : `No.${pad(sec * RUN + 1)}〜${pad(sec * RUN + cur.length)}`}</div>
+                    <div style={{ fontFamily: serif, fontSize: 15, fontWeight: 900, letterSpacing: 2, color: GOLD }}>{screen === 'menu' ? `${band}章 ・ 第${lapNow}周` : review ? '今日の復習' : `No.${pad(sec * RUN + 1)}〜${pad(sec * RUN + cur.length)}`}</div>
                 </div>
                 <button data-book-voice onClick={() => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* 保存できなくても切りかわる */ } }} style={{ ...ghost, padding: '5px 10px', fontSize: 11, color: voice ? GOLD : '#9C9072' }}>声 {voice ? 'あり' : 'なし'}</button>
             </div>
@@ -219,6 +236,17 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
             {/* 目次: 章 → 区切り → やり方 */}
             {screen === 'menu' && (
                 <div data-book-toc style={{ ...W, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                    {(() => {
+                        const due = dueIds(bk).map(id => byId.get(id)).filter((w): w is BookWord => !!w);
+                        // 知らない語を先に、そのあと間隔が来た語。1回20語まで
+                        const deckR = [...due.filter(w => bk.m[w.i] === 0), ...sh(due.filter(w => bk.m[w.i] === 1))].slice(0, RUN);
+                        const seen = Object.keys(bk.m).length;
+                        return <button data-book-review disabled={!due.length} onClick={() => startFlash(deckR, true)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, cursor: due.length ? 'pointer' : 'default', textAlign: 'left', fontFamily: 'inherit', color: due.length ? '#2A1F08' : '#C9BB94', border: `2px solid ${due.length ? GOLD : 'rgba(255,246,200,.2)'}`, background: due.length ? 'linear-gradient(135deg, #F6C85F, #B8941E)' : 'rgba(11,9,7,.6)', boxShadow: due.length ? '0 6px 18px rgba(0,0,0,.45)' : 'none' }}>
+                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2, flex: 'none' }}>今日の復習</span>
+                            <span style={{ flex: 1, fontSize: 11.5, lineHeight: 1.5, fontWeight: 700 }}>{due.length ? `${due.length}語 ・ 忘れかけた頃に出す(1日・3日・7日・14日・30日)` : seen ? '今日の分は終わり。次は明日' : 'めくった語が、ここに忘れかけた頃に戻ってくる'}</span>
+                            {due.length > 0 && <span style={{ flex: 'none', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 22 }}>{Math.min(RUN, due.length)}</span>}
+                        </button>;
+                    })()}
                     <div style={{ display: 'flex', gap: 4 }}>
                         {BANDS.map(b => <button key={b} data-book-band={b} onClick={() => setBand(b)} style={{ flex: 1, padding: '7px 0', borderRadius: 10, border: `1px solid ${b === band ? GOLD : 'rgba(255,246,200,.22)'}`, background: b === band ? 'rgba(120,90,20,.75)' : 'rgba(11,9,7,.6)', color: '#FFF8E2', fontFamily: serif, fontWeight: 900, fontSize: 14, cursor: 'pointer' }}>{b}</button>)}
                     </div>
@@ -274,7 +302,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={art(x.i)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', display: 'block', pointerEvents: 'none' }} />
                                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 55%, rgba(10,7,3,.92) 100%)' }} />
-                                <div style={{ position: 'absolute', top: 8, left: 10, fontFamily: serif, fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', textShadow: '0 1px 3px #000' }}>No.{pad(chapter.indexOf(x) + 1)}</div>
+                                <div style={{ position: 'absolute', top: 8, left: 10, fontFamily: serif, fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', textShadow: '0 1px 3px #000' }}>{review ? `${x.b} ・ ` : ''}No.{pad(words.filter(w => w.b === x.b).indexOf(x) + 1)}</div>
                                 {drag > 25 && <div style={{ position: 'absolute', top: 10, right: 12, padding: '3px 10px', border: '3px solid #16A34A', borderRadius: 8, color: '#16A34A', background: 'rgba(240,253,244,.9)', fontFamily: serif, fontWeight: 900, opacity: Math.min(1, drag / 70) }}>知ってる</div>}
                                 {drag < -25 && <div style={{ position: 'absolute', top: 10, left: 12, padding: '3px 10px', border: '3px solid #B91C1C', borderRadius: 8, color: '#B91C1C', background: 'rgba(254,242,242,.92)', fontFamily: serif, fontWeight: 900, opacity: Math.min(1, -drag / 70) }}>知らない</div>}
                                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center' }}>
@@ -386,7 +414,8 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
                         {ng.length > 0 && <div style={{ fontSize: 12, lineHeight: 1.6, color: '#E8D9A8' }}>知らない語は、野原の戦いで「もう一度」として出てくる</div>}
                         {ng.length > 0 && <button data-book-again onClick={() => startFlash(ng)} style={btn('#DC2626', 'linear-gradient(180deg, #7F1D1D, #450A0A)')}>知らない {ng.length}語をもう一度めくる</button>}
                         {runMode === 'flash' && <button data-book-totest onClick={() => startTest(list)} style={btn('#60A5FA', 'linear-gradient(180deg, #1E3A8A, #0F1E4A)')}>この{list.length}語を4択で確かめる</button>}
-                        {nextSec !== null && <button data-book-nextsec onClick={() => { setSec(nextSec); startFlash(secs[nextSec]); }} style={btn(GOLD, 'linear-gradient(180deg, #F6C85F, #B8941E)', '#2A1F08')}>次の20語へ(No.{pad(nextSec * RUN + 1)}〜)</button>}
+                        {review && dueIds(bk).length > 0 && <button data-book-review-more onClick={() => { const due = dueIds(bk).map(id => byId.get(id)).filter((w): w is BookWord => !!w); startFlash([...due.filter(w => bk.m[w.i] === 0), ...sh(due.filter(w => bk.m[w.i] === 1))].slice(0, RUN), true); }} style={btn(GOLD, 'linear-gradient(180deg, #F6C85F, #B8941E)', '#2A1F08')}>復習のつづき {dueIds(bk).length}語</button>}
+                        {!review && nextSec !== null && <button data-book-nextsec onClick={() => { setSec(nextSec); startFlash(secs[nextSec]); }} style={btn(GOLD, 'linear-gradient(180deg, #F6C85F, #B8941E)', '#2A1F08')}>次の20語へ(No.{pad(nextSec * RUN + 1)}〜)</button>}
                         <div style={{ display: 'flex', gap: 8 }}>
                             <button data-book-toc-back onClick={toMenu} style={{ ...ghost, flex: 1, padding: '10px 0' }}>目次へ</button>
                             <button data-book-done onClick={close} style={{ ...ghost, flex: 1, padding: '10px 0', borderColor: GOLD, color: GOLD }}>とじて経験 +{gained.current}</button>
