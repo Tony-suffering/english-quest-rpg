@@ -158,7 +158,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                                 const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                     : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
                                         : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                return <button key={c} data-sk-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: 'min(14px, 1.4vh) 12px', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
+                                return <button key={c} data-sk-choice={process.env.NODE_ENV !== 'production' ? (isRight ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない(画面のコードから答えが読めてしまう) */} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: 'min(14px, 1.4vh) 12px', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
                             })}
                         </div>
                     </div>

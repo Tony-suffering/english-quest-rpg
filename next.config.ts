@@ -29,7 +29,9 @@ const nextConfig: NextConfig = {
       // SCOREPASS 模試の音声と写真 (public/toeic)。差し替えるときはファイル名を変えるか、Cloudflare の古い版が消えるのを待つ
       { source: '/toeic/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
       { source: '/karuta/:dir(art|voice)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
-      { source: '/duel/:dir(art|art-s|voice|bgm|sfx|opening|story|lp)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
+      { source: '/duel/:dir(art|art-s|voice|bgm|sfx|opening|story|lp|3d)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
+      // 旅の子・背景・人物の絵(2026-12-09 開発室 craft-04.3)。指定が無いと4時間で Cloudflare が Vercel へ確かめに行っていた。描き直しは同じ名前で出すことがあるので、Cloudflare は1日にとどめる
+      { source: '/:dir(monster|study-monster|quest)/:path(.*\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     ];
   },
   images: {

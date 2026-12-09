@@ -1,0 +1,230 @@
+{
+ "made": "2026-12-09",
+ "base": "http://localhost:3033",
+ "view": "390x844",
+ "cases": [
+  {
+   "name": "野生(草むら)",
+   "files": [
+    {
+     "path": "/monster/m063.webp",
+     "kind": "絵",
+     "kb": 96.5,
+     "status": 200
+    },
+    {
+     "path": "/monster/m060.webp",
+     "kind": "絵",
+     "kb": 35.8,
+     "status": 200
+    },
+    {
+     "path": "/study-monster/fire-1.webp",
+     "kind": "絵",
+     "kb": 32.7,
+     "status": 200
+    },
+    {
+     "path": "/monster/m010.webp",
+     "kind": "絵",
+     "kb": 27.3,
+     "status": 200
+    },
+    {
+     "path": "/study-monster/dark-1.webp",
+     "kind": "絵",
+     "kb": 21.7,
+     "status": 200
+    }
+   ],
+   "sum": {
+    "絵": {
+     "n": 5,
+     "kb": 214
+    }
+   },
+   "totalKb": 214
+  },
+  {
+   "name": "ジム(森)",
+   "files": [
+    {
+     "path": "/study-monster/battle.webp",
+     "kind": "絵",
+     "kb": 252.4,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/c207a9e6afb89d83-s.woff2",
+     "kind": "コード",
+     "kb": 77.3,
+     "status": 200
+    },
+    {
+     "path": "/monster/m021.webp",
+     "kind": "絵",
+     "kb": 76.6,
+     "status": 200
+    },
+    {
+     "path": "/study-monster/fire-1.webp",
+     "kind": "絵",
+     "kb": 32.7,
+     "status": 200
+    },
+    {
+     "path": "/monster/m010.webp",
+     "kind": "絵",
+     "kb": 27.3,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/fea9bcfa8bc9e724-s.p.woff2",
+     "kind": "コード",
+     "kb": 24.4,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/5e4fd282c79e4e03-s.woff2",
+     "kind": "コード",
+     "kb": 23.6,
+     "status": 200
+    },
+    {
+     "path": "/study-monster/dark-1.webp",
+     "kind": "絵",
+     "kb": 21.7,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/402aea1c93bffd56-s.woff2",
+     "kind": "コード",
+     "kb": 21.4,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/94ceefe6a41c05ed-s.woff2",
+     "kind": "コード",
+     "kb": 20.6,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/0387f8ce862bc4d5-s.woff2",
+     "kind": "コード",
+     "kb": 19.8,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/7724ea87c94ed3fe-s.woff2",
+     "kind": "コード",
+     "kb": 19.5,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/ccef65aba66a6b6b-s.woff2",
+     "kind": "コード",
+     "kb": 19.3,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/666eb6e18c90b180-s.woff2",
+     "kind": "コード",
+     "kb": 17.2,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/804dc1a9c62565e9-s.woff2",
+     "kind": "コード",
+     "kb": 17.2,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/dca3fa46fc30cdd3-s.woff2",
+     "kind": "コード",
+     "kb": 16.5,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/4ee46c85e488cda3-s.woff2",
+     "kind": "コード",
+     "kb": 16.4,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/f7998e8fd2a3395d-s.woff2",
+     "kind": "コード",
+     "kb": 16.4,
+     "status": 200
+    },
+    {
+     "path": "/_next/static/media/e8b0a6e706ee1409-s.woff2",
+     "kind": "コード",
+     "kb": 13,
+     "status": 200
+    }
+   ],
+   "sum": {
+    "絵": {
+     "n": 5,
+     "kb": 410.7
+    },
+    "コード": {
+     "n": 14,
+     "kb": 322.6
+    }
+   },
+   "totalKb": 733.3
+  }
+ ],
+ "prod": [
+  {
+   "path": "/monster/m063.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/monster/m060.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/study-monster/fire-1.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/monster/m010.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/study-monster/dark-1.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/study-monster/battle.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  },
+  {
+   "path": "/monster/m021.webp",
+   "status": 200,
+   "cache": "public, max-age=14400, must-revalidate",
+   "cf": "REVALIDATED",
+   "vercel": "MISS"
+  }
+ ]
+}

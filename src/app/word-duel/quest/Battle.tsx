@@ -451,7 +451,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                 {q.choices.map((c, ci) => {
                                     const isRight = c === q.answer, mine = pick === c;
                                     const st: React.CSSProperties = !answered ? {} : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' } : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                    return <button key={c} data-bt-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ ...btn, minWidth: 0, textAlign: 'center', padding: '8px 8px', minHeight: 'max(46px, 7vh)', fontSize: q.rev ? 16 : c.length > 12 ? 12.5 : 14.5, fontWeight: 800, lineHeight: 1.25, gridColumn: q.choices.length % 2 === 1 && ci === q.choices.length - 1 ? '1 / -1' : undefined, ...st }}>{c}</button>;
+                                    return <button key={c} data-bt-choice={process.env.NODE_ENV !== 'production' ? (isRight ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない(画面のコードから答えが読めてしまう) */} disabled={answered} onClick={() => answer(c)} style={{ ...btn, minWidth: 0, textAlign: 'center', padding: '8px 8px', minHeight: 'max(46px, 7vh)', fontSize: q.rev ? 16 : c.length > 12 ? 12.5 : 14.5, fontWeight: 800, lineHeight: 1.25, gridColumn: q.choices.length % 2 === 1 && ci === q.choices.length - 1 ? '1 / -1' : undefined, ...st }}>{c}</button>;
                                 })}
                             </div>
                         </div>
