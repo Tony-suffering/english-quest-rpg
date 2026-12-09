@@ -13,7 +13,7 @@ import {
     type W, type Card, type Kind, type Owned, type Offer, type BossId, type Ctx, type Step,
     KINDS, KIND_ORDER, POS_NAME, POS_COLOR, charmOf, BOSSES, BOSS_IDS, FLOORS, STAGE_NAME,
     detect, kindBase, chipsOf, scoreHand, targetOf, prizeOf, stock, shuffle, pick,
-    settle, STAMPS, STAMP_IDS, type StampId, TAGS, TAG_IDS, type TagId, ASC, CHARMS,
+    settle, STAMPS, STAMP_IDS, type StampId, TAGS, TAG_IDS, type TagId, ASC, CHARMS, EVENTS, EVENT_IDS, type EventId,
 } from './rules';
 
 const KEY = 'duel:run:v2';
@@ -70,7 +70,7 @@ function logWord(id: string, ok: boolean) {
 }
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : Math.round(n).toLocaleString());
 
-type Phase = 'title' | 'gate' | 'play' | 'quiz' | 'count' | 'won' | 'shop' | 'over' | 'clear';
+type Phase = 'title' | 'gate' | 'play' | 'quiz' | 'count' | 'won' | 'event' | 'shop' | 'over' | 'clear';
 type Quiz = { cards: Card[]; at: number; choices: string[]; t0: number; picked: string | null; ok: Set<string>; fast: Set<string>; misses: number; forgiven: boolean };
 
 /** 札を本編のカードにするための数: [コスト, レベル, 能力, 品詞, 英文の型, 画風, 箱の中の番号] */
@@ -96,7 +96,11 @@ export default function Run({ meta }: { meta: Meta }) {
     const [pay, setPay] = useState<{ prize: number; interest: number; left: number; total: number } | null>(null);
     const [tip, setTip] = useState<string | null>(null);
     const [table, setTable] = useState(false);
-    const [deckView, setDeckView] = useState<'see' | 'cut' | 'stamp' | null>(null);
+    const [deckView, setDeckView] = useState<'see' | 'cut' | 'stamp' | 'send' | null>(null);
+    const [ev, setEv] = useState<EventId | null>(null);
+    /** 大将の戦利品: 5枚から2枚まで */
+    const [spoils, setSpoils] = useState<W[] | null>(null);
+    const [spoilSel, setSpoilSel] = useState<string[]>([]);
     const [pack, setPack] = useState<W[] | null>(null);
     const [discUsed, setDiscUsed] = useState(0);
     const [stampPick, setStampPick] = useState<{ k: number; stamp: StampId } | null>(null);
@@ -313,6 +317,7 @@ export default function Run({ meta }: { meta: Meta }) {
         const prize = prizeOf(s.stage), interest = Math.min(cap, Math.floor(s.money / 5));
         const total = prize + interest + handsLeft;
         setPay({ prize, interest, left: handsLeft, total });
+        if (s.stage === 2 && s.floor + 1 < FLOORS) { setSpoils(shuffle((all || []).filter(w => w.b === ADD_BAND[s.floor] && !s.deck.some(d => d.i === w.i))).slice(0, 5)); setSpoilSel([]); }
         const owned = s.owned.map(o => (charmOf(o.id).grow === 'win' ? { ...o, n: o.n + 1 } : o));
         put({ ...s, owned, money: s.money + total });
         setPhase('won');
@@ -329,16 +334,40 @@ export default function Run({ meta }: { meta: Meta }) {
         let s = save;
         const bossDown = s.stage === 2;
         if (bossDown) {
-            const add = shuffle((all || []).filter(w => w.b === ADD_BAND[s.floor] && !s.deck.some(d => d.i === w.i))).slice(0, 5);
-            s = { ...s, deck: [...s.deck, ...add] };
+            const add = (spoils || []).filter(w => spoilSel.includes(w.i));
+            s = { ...s, deck: [...s.deck, ...add] }; setSpoils(null);
             if (s.floor + 1 >= FLOORS) {
                 record(FLOORS + 1, s.best); keep(null); setSave(s); setPhase('clear'); sx('win');
                 const op = Math.min(ASC.length - 1, Math.max(opened, (s.asc || 0) + 1)); setOpened(op); setAscPick(op); try { localStorage.setItem(ASC_KEY, String(op)); } catch { /* 同上 */ }
                 return;
             }
         }
-        s = { ...s, shop: stock(s.owned, s.floor, s.asc || 0, s.sale), rerolls: 0, sale: false };
-        put(s); setPhase('shop'); sx('turn');
+        if (!bossDown && Math.random() < .5) { put(s); setEv(pick(EVENT_IDS)); setPhase('event'); sx('turn'); return; }
+        openShop(s);
+    };
+    const openShop = (s0: Save) => {
+        const s = { ...s0, shop: stock(s0.owned, s0.floor, s0.asc || 0, s0.sale), rerolls: 0, sale: false };
+        setEv(null); setDeckView(null); put(s); setPhase('shop'); sx('turn');
+    };
+    /** 出来事の選択。a = 上の選択肢 */
+    const evChoose = (a: boolean) => {
+        if (!save || !ev) return;
+        let s = save;
+        if (!a) { if (ev === 'lost') s = { ...s, money: s.money + 5 }; else if (ev === 'ledger') { const k = pick(KIND_ORDER.filter(x => x !== 'one')); s = { ...s, lv: { ...s.lv, [k]: s.lv[k] + 2 } }; setTip(`${KINDS[k].name} が Lv${s.lv[k]} になった`); } openShop(s); return; }
+        if (ev === 'boat') { setDeckView('send'); return; }
+        if (ev === 'blank') { const n = Math.max(0, Math.min(3, s.deck.length - 20)); const gone = new Set(shuffle(s.deck).slice(0, n).map(w => w.i)); s = { ...s, money: s.money + 10, deck: s.deck.filter(w => !gone.has(w.i)) }; setTip(`札が ${n}枚 白紙に戻った`); sx('swing'); }
+        if (ev === 'ledger') { const use = s.kindUse || {}; const k = (KIND_ORDER.filter(x => x !== 'one').sort((x, y) => (use[y] || 0) - (use[x] || 0))[0]) || 'pair'; s = { ...s, lv: { ...s.lv, [k]: s.lv[k] + 1 } }; setTip(`${KINDS[k].name} が Lv${s.lv[k]} になった`); sx('win'); }
+        if (ev === 'lost') { const free = s.deck.filter(w => !w.s); const t = pick(free.length ? free : s.deck); const st = pick(STAMP_IDS); s = { ...s, deck: s.deck.map(w => (w.i === t.i ? { ...w, s: st } : w)) }; setTip(`${t.w} に ${STAMPS[st].name}`); sx('win'); }
+        if (ev === 'bell') {
+            if (s.money < 5 || s.owned.length >= MAX_CHARMS) return;
+            const c = pick(CHARMS.filter(x => !s.owned.some(o => o.id === x.id)));
+            if (c) { s = { ...s, money: s.money - 5, owned: [...s.owned, { id: c.id, n: 0 }] }; setTip(`${c.name} が落ちてきた`); sx('win'); }
+        }
+        openShop(s);
+    };
+    const sendCard = (i: string) => {
+        if (!save || save.deck.length <= 20) return;
+        openShop({ ...save, money: save.money + 5, deck: save.deck.filter(w => w.i !== i) });
     };
     const nextFight = () => {
         if (!save) return;
@@ -590,8 +619,35 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
                     {Array.from({ length: 18 }).map((_, k) => <span key={k} className="r-coin" style={{ left: `${(k * 37) % 100}%`, animationDelay: `${(k % 6) * .12}s`, animationDuration: `${1.1 + (k % 4) * .2}s` }} />)}
                 </div>
-                {save.stage === 2 && <div style={{ fontSize: 13, color: '#E8D9A8', marginTop: 10 }}>主を倒した。山札に {ADD_BAND[save.floor]}点帯の単語が 5枚 加わる</div>}
-                <button data-run-shop onClick={toShop} style={{ ...btn(true, GOLD), width: '100%', maxWidth: 320, marginTop: 18, minHeight: 56 }}>{save.stage === 2 && save.floor + 1 >= FLOORS ? '塔の上へ' : '店へ'}</button>
+                {spoils && spoils.length > 0 && (
+                    <div data-run-spoils style={{ marginTop: 14 }}>
+                        <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, color: GOLD }}>大将の戦利品 ・ 2枚まで山札へ</div>
+                        <div style={{ fontSize: 12, color: '#CFC3A0', margin: '2px 0 8px' }}>{ADD_BAND[save.floor]}点帯の単語。取らなければ、山札は薄いまま</div>
+                        <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            {spoils.map(w => { const on = spoilSel.includes(w.i); return (
+                                <button key={w.i} data-spoil={w.i} data-on={on ? '1' : undefined} onClick={() => setSpoilSel(p => (on ? p.filter(x => x !== w.i) : p.length >= 2 ? [p[1], w.i] : [...p, w.i]))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', transform: on ? 'translateY(-10px)' : 'none', transition: 'transform .15s', filter: on ? `drop-shadow(0 0 10px ${GOLD})` : 'brightness(.8)' }}>{cardView(w, on, 62)}</button>
+                            ); })}
+                        </div>
+                    </div>
+                )}
+                <button data-run-shop onClick={toShop} data-pick={spoils ? spoilSel.length : undefined} style={{ ...btn(true, GOLD), width: '100%', maxWidth: 320, marginTop: 18, minHeight: 56 }}>{save.stage === 2 && save.floor + 1 >= FLOORS ? '塔の上へ' : '店へ'}</button>
+            </div>
+        );
+    }
+
+    /* ---------- 塔の出来事 ---------- */
+    if (phase === 'event' && ev) {
+        const E = EVENTS[ev];
+        const aOff = (ev === 'bell' && (save.money < 5 || save.owned.length >= MAX_CHARMS)) || ((ev === 'boat' || ev === 'blank') && save.deck.length <= 20);
+        return wrap(
+            <div data-run-event={ev} style={{ paddingTop: 30, maxWidth: 420, margin: '0 auto' }}>
+                <div style={{ fontSize: 12, letterSpacing: 6, color: GOLD, fontWeight: 900, textAlign: 'center' }}>{save.floor + 1}階 ・ 書庫の踊り場</div>
+                <h2 className="r-total" style={{ display: 'block', fontFamily: serif, fontSize: 30, margin: '6px 0 14px', textAlign: 'center', textShadow: `0 0 18px ${GOLD}, 0 2px 0 #000` }}>{E.title}</h2>
+                <div style={{ ...glass, padding: '16px 18px', fontFamily: serif, fontSize: 16, lineHeight: 1.9 }}>{E.text}</div>
+                <button data-ev-a disabled={aOff} onClick={() => evChoose(true)} style={{ ...btn(!aOff, GOLD), width: '100%', marginTop: 16, minHeight: 58 }}>{E.a}</button>
+                <button data-ev-b onClick={() => evChoose(false)} style={{ ...btn(true, 'rgba(255,255,255,.08)'), width: '100%', marginTop: 10, minHeight: 52, color: INK }}>{E.b}</button>
+                {aOff && <div style={{ fontSize: 12, color: '#CFC3A0', marginTop: 8, textAlign: 'center' }}>{ev === 'bell' ? (save.money < 5 ? '金が足りない' : `お守りは ${MAX_CHARMS}つまで`) : '山札は20枚より減らせない'}</div>}
+                {deckView && <DeckSheet />}
             </div>
         );
     }
@@ -794,7 +850,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
             <div onClick={() => { setDeckView(null); setStampPick(null); }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', zIndex: 55, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '84vh', overflowY: 'auto', background: '#170F22', borderTop: `2px solid ${GOLD}`, borderRadius: '18px 18px 0 0', padding: 14, boxSizing: 'border-box' }}>
                     <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <b style={{ fontFamily: serif, fontSize: 18 }}>{deckView === 'cut' ? '抜く札をえらぶ(金 2)' : deckView === 'stamp' && stampPick ? `${STAMPS[stampPick.stamp].name}を押す札をえらぶ` : `山札 ${save.deck.length}枚`}</b>
+                        <b style={{ fontFamily: serif, fontSize: 18 }}>{deckView === 'cut' ? '抜く札をえらぶ(金 2)' : deckView === 'send' ? '舟に乗せる札をえらぶ' : deckView === 'stamp' && stampPick ? `${STAMPS[stampPick.stamp].name}を押す札をえらぶ` : `山札 ${save.deck.length}枚`}</b>
                         <button onClick={() => setDeckView(null)} style={{ marginLeft: 'auto', minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: INK, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                     </div>
                     {deckView === 'stamp' && stampPick && <div style={{ fontSize: 12, color: STAMPS[stampPick.stamp].color, fontWeight: 900, marginTop: 4 }}>{STAMPS[stampPick.stamp].text}(この挑戦の間ずっと)</div>}
@@ -804,7 +860,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                     {order.map(p => (
                         <div key={p} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                             {save.deck.filter(w => w.p === p).map(w => (
-                                <button key={w.i} data-deck-word={w.i} onClick={() => (deckView === 'cut' ? cut(w.i) : deckView === 'stamp' ? applyStamp(w.i) : undefined)} style={{ minHeight: 34, padding: '0 9px', borderRadius: 8, border: `1px solid ${POS_COLOR[p]}`, background: w.s ? `${STAMPS[w.s].color}33` : 'rgba(255,255,255,.04)', boxShadow: w.s ? `inset 0 0 0 2px ${STAMPS[w.s].color}` : 'none', color: INK, fontSize: 13, fontWeight: 700, cursor: deckView === 'cut' || deckView === 'stamp' ? 'pointer' : 'default', fontFamily: 'inherit' }}>{w.w}{w.s ? ` ・ ${STAMPS[w.s].name.replace('の印', '')}` : ''}</button>
+                                <button key={w.i} data-deck-word={w.i} onClick={() => (deckView === 'cut' ? cut(w.i) : deckView === 'stamp' ? applyStamp(w.i) : deckView === 'send' ? sendCard(w.i) : undefined)} style={{ minHeight: 34, padding: '0 9px', borderRadius: 8, border: `1px solid ${POS_COLOR[p]}`, background: w.s ? `${STAMPS[w.s].color}33` : 'rgba(255,255,255,.04)', boxShadow: w.s ? `inset 0 0 0 2px ${STAMPS[w.s].color}` : 'none', color: INK, fontSize: 13, fontWeight: 700, cursor: deckView === 'cut' || deckView === 'stamp' ? 'pointer' : 'default', fontFamily: 'inherit' }}>{w.w}{w.s ? ` ・ ${STAMPS[w.s].name.replace('の印', '')}` : ''}</button>
                             ))}
                         </div>
                     ))}

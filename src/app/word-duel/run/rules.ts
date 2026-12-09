@@ -230,3 +230,14 @@ export function stock(owned: Owned[], floor: number, asc = 0, sale = false): Off
     const up = asc >= 3 ? 1 : 0;
     return out.map(o => ({ ...o, price: sale ? Math.max(1, Math.ceil((o.price + up) / 2)) : o.price + up }));
 }
+
+/* ---------- 塔の出来事(先鋒・中堅に勝ったあと、半分の確率) ---------- */
+export type EventId = 'boat' | 'blank' | 'ledger' | 'lost' | 'bell';
+export const EVENTS: Record<EventId, { title: string; text: string; a: string; b: string }> = {
+    boat: { title: '名送りの舟', text: '書庫の窓の下に、小さな舟がつないである。札を一枚乗せて流せば、その札は二度と戻らない。舟べりに、古い金貨が置いてある。', a: '札を一枚流す(金 +5)', b: '舟に触らない' },
+    blank: { title: '白紙団の取引', text: '白い服の男が、階段に腰かけている。「札を三枚、白く戻させてくれ。礼はする」', a: '渡す(金 +10・山札から3枚消える)', b: '断る' },
+    ledger: { title: '書庫番の帳面', text: 'ムクサの字で、誰がどの言葉をどう並べたかが、びっしり書きこまれている。', a: 'いちばん出した役を読む(その役 Lv+1)', b: '知らない役を読む(どれか1つ Lv+2)' },
+    lost: { title: '落とし物の札', text: '踊り場に、印の押された札が落ちている。持ち主の名前は、もう消えかけている。', a: '印だけ写す(山札の1枚に印)', b: '届け出る(金 +5)' },
+    bell: { title: '十三回目の鐘', text: '鳴るはずのない鐘の綱が、目の前に垂れている。引けば、何かが落ちてくる。', a: '綱を引く(金 5・お守りを1つ)', b: '引かない' },
+};
+export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
