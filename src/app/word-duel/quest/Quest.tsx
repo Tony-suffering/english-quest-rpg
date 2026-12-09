@@ -782,6 +782,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const foeTeam = (k: string, kind: Pend['kind'], land: number, shiny: boolean): BUnit[] => {
         const i = Math.max(0, BANDS.indexOf(land)), base = 1 + 2 * i, pool = poolOf(land).filter(x => x !== k);
         // 森のジムは切り札を1つ下げる(2026-12-09 検証の席 scripts/duel-gym-sim.mts: 正解7割・最短で 炎61/水35/草59% → 案Eで 79/63/80%)
+        // 水を選んだ人だけ、森のジムの1・2体目を ヨツリ(闇)・ワタリム(風) に。1体目のピリヌク(雷)が水に強すぎた(検証の席: 水 64% → 80%、炎・草は 79% のまま)
+        if (kind === 'gym' && land === 500 && save?.el === 'water' && pool[2]) return [unitOf(pool[1], base + 1), unitOf(pool[2], base + 1), unitOf(k, base + 2)];
         if (kind === 'gym') return [unitOf(pool[0] || k, base + 1), unitOf(pool[1] || k, base + 1), unitOf(k, base + (land === 500 ? 2 : 3))];
         if (kind === 'rival') return [unitOf(pool[2] || pool[0] || k, base), unitOf(k, base + 2)];
         if (kind === 'dan') return i === 0 ? [unitOf(k, 1)] : [unitOf(pool[3] || pool[0] || k, base), unitOf(k, base + 1)];
