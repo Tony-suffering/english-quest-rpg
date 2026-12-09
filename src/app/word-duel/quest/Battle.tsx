@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
+import { HEAT, useHold, afterSpin, afterMiss, HoldLamp } from './Pachi';
 
 /**
  * 旅の戦い(2026-12-08 本人「とにかくポケモンバトルに近づけてみて」)。
@@ -121,6 +122,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
     const [comboNow, setComboNow] = useState(0);
+    // 保留(Pachi.tsx): 問題ごとに点き、考えている間に色が上がる。当てたら、その色の確率で台がまわる
+    const hold = useHold(phase === 'ask' && q ? `${q.id}${S.right.length + S.wrong.length}` : null, comboNow, sfx);
+    const holdRef = useRef(hold); holdRef.current = hold;
+    const heatNow = useRef(0);
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
@@ -229,7 +234,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
             answerRef.current = null;
             if (!alive.current || done.current) return;
-            setPick(c); ok = c === qq.answer;
+            setPick(c); ok = c === qq.answer; heatNow.current = holdRef.current?.fin ?? 0; if (!ok) afterMiss();
             combo.current = ok ? combo.current + 1 : 0; setComboNow(combo.current);
             (ok ? S.right : S.wrong).push(qq.id); sfx(ok ? 'strike' : 'die');
             if (qq.rev) say(qq.id);
@@ -245,8 +250,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         let dealt = 0;
         if (mv.pow > 0) {
             let crit = false;
-            if (strip && strip.length >= 2 && reels.current) { const res = rollSlot(strip, .12, .2, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; }
-            const r = hit(m, f, mv, crit, comboMul(combo.current)); dealt = r.dmg;
+            let reach = false;
+            if (strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); }
+            // リーチ止まりでも 1.2倍(外れても手応えが残る)
+            const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re();
             await sleep(560); await effect(r.m, crit);
@@ -348,7 +355,6 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboMul(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
-                    {strip && strip.length >= 2 && <div style={{ marginLeft: 'auto' }}><Reels ref={reels} strip={strip} size={26} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || '野生'}</span>{dots(S.foe)}
                 </div>
 
@@ -377,6 +383,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 </div>
 
                 <div style={{ flex: 1, minHeight: 0 }} />
+                {/* 台: 当てるたびにまわる。保留の色が上なほど そろいやすい */}
+                {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
                 <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
 

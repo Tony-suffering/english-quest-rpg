@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
+import { HEAT, useHold, afterSpin, afterMiss, HoldLamp } from './Pachi';
 
 /**
  * 一騎: 野生との短い勝負。本人(2026-12-07)「いちいち野生のモンスターとデュエルする必要はないよね？」「ラディカルに早く、スピーディに終わる仕組み」。
@@ -63,6 +64,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
         if (kind === 'win') window.setTimeout(() => { const m = monRef.current; if (m) burst(m, fxEl(lead.el), 2, 'とどめ'); }, 380);
         window.setTimeout(() => onDone(kind === 'win', r, w), kind === 'win' ? 900 : 1100);
     };
+    // 保留: 問題が出るたびに点き、考えている間に色が上がることがある(Pachi.tsx)
+    const hold = useHold(q && !end && !nameless ? i : null, right.length, sfx);
     const answer = (c: string | null) => {
         if (pick !== undefined || !q || end) return;
         if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
@@ -77,13 +80,14 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
         const go = (o: 'win' | 'lose' | null) => { if (o) finish(o, r, w); else { setPick(undefined); setI(i + 1); } };
         // 当てたら台が1回まわる。野生の絵が3つそろえば会心(その場で勝ち)
         if (ok && !nameless && strip && strip.length >= 2 && reels.current) {
-            const res = rollSlot(strip, .14 + (r.length - 1) * .08, .22, strip[0]);
+            const fin = hold?.fin ?? 0, res = rollSlot(strip, HEAT[fin].pj, HEAT[fin].pr, strip[0]);
+            afterSpin(res.kind === 'jack');
             const t0 = Date.now();
             void reels.current.run(res, true).then(() => {
                 if (res.kind === 'jack') { setCrit(true); if (monRef.current) burst(monRef.current, fxEl(lead.el), 3, '会心'); sfx('win'); window.setTimeout(() => go('win'), 500); }
                 else window.setTimeout(() => go(over), Math.max(0, 1150 - (Date.now() - t0)));
             });
-        } else window.setTimeout(() => go(over), ok ? 1150 : 1900);
+        } else { if (!ok && !nameless) afterMiss(); window.setTimeout(() => go(over), ok ? 1150 : 1900); }
     };
     // 1問ごとに声と時間
     useEffect(() => {
@@ -118,7 +122,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 </div>
 
                 {/* 台: 当てるたびに1回まわる */}
-                {strip && strip.length >= 2 && !nameless && <div style={{ marginTop: 'min(14px, 1.5vh)' }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
+                {strip && strip.length >= 2 && !nameless && <div data-sk-slot style={{ marginTop: 'min(14px, 1.5vh)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold && !end ? <span data-sk-hold style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '4px 8px 4px 5px', borderRadius: 12, background: 'rgba(11,9,7,.82)' }}><HoldLamp heat={hold.shown} size={22} /></span> : null}</div>}
                 {/* 野生 */}
                 <div style={{ flex: '1 1 0', minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
