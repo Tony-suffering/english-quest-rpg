@@ -61,11 +61,37 @@ for (const r of got) {
     if (p) r.near = { id: p.a === r.id ? p.b : p.a, score: p.score, line: p.line };
 }
 const pairs = all.slice(0, 30);
+
+/** 151体以外で旅に出る絵(Quest.tsx・PaintMap.tsx・Battle.tsx の画像の道すじを grep して拾った。12/9)。use = どこに出るか */
+const STORY = JSON.parse(readFileSync(join(ROOT, 'src/data/quest-story.json'), 'utf8'));
+const lineCount = {}; for (const ls of Object.values(STORY.scenes)) for (const [w] of ls) lineCount[w] = (lineCount[w] || 0) + 1;
+const FACE = { haru: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp', g500: '/quest/g500.webp', g600: '/quest/g600.webp', g700: '/quest/g700.webp', g800: '/quest/g800.webp', g900: '/quest/g900.webp' };
+const SCENES = [
+    { kind: 'map', path: '/study-monster/map.webp', use: 'はじまりの森の地図(歩く一枚絵)。森の試験の背景も兼ねる' },
+    { kind: 'bg', path: '/study-monster/battle.webp', use: '戦い・鳴き声の試験・図鑑の背景(全部の土地で同じ1枚)' },
+    ...[600, 700, 800, 900].map(l => ({ kind: 'bg', path: `/quest/bg${l}.webp`, use: `${DEX.lands[l]}の背景(試験)` })),
+    { kind: 'person', path: '/study-monster/hero.webp', use: '主人公' },
+    ...Object.entries(FACE).map(([k, p]) => ({ kind: 'person', path: p, use: `${STORY.cast[k]?.name || k}(${String(STORY.cast[k]?.role || '').split('。')[0]})・台詞 ${lineCount[k] || 0}行` })),
+    ...Object.entries(STORY.cast).filter(([k, c]) => k !== 'narr' && !c.img).map(([k, c]) => ({ kind: 'person', path: null, use: `${c.name}(${String(c.role).split('。')[0]})・台詞 ${lineCount[k] || 0}行。顔の絵が無い` })),
+    { kind: 'card', path: '/duel/quest/blank.webp', use: '白い札(言葉を刻んで仲間にする場面)' },
+    ...[500, 600, 700, 800, 900].map(l => ({ kind: 'card', path: `/duel/quest/badge-${l}.webp`, use: `${DEX.lands[l]}のバッジ` })),
+    { kind: 'shop', path: '/duel/lp/og-quest.jpg', use: '旅を貼ったときの絵(OGP)' },
+];
+const scenes = [];
+for (const s of SCENES) {
+    const row = { ...s, has: !!s.path && existsSync(join(PUB, s.path)) };
+    if (row.has) { const meta = await sharp(join(PUB, s.path)).metadata(); row.w = meta.width; row.h = meta.height; row.kb = Math.round(statSync(join(PUB, s.path)).size / 1024); }
+    scenes.push(row);
+}
+/** 3D にした子(戦いの山場で使う) */
+const glb = DEX.mons.filter(m => existsSync(join(PUB, `duel/3d/mon/${m.id}.glb`))).map(m => m.id);
 const out = {
     made: new Date().toISOString().slice(0, 10),
     rule: '旅に出る絵 = 図鑑の art があればそれ、無ければ /monster/<id>.webp(Quest.tsx monImg と同じ)。近さ = 9x8 に縮めた濃淡の差 + 影(透明でない所)の差。0 なら同じ、128 が最大。小さい = 短い辺が 300 未満',
     mons: rows.map(({ tone, shape, ...r }) => r),
     pairs,
+    scenes,
+    glb,
 };
 writeFileSync(join(ROOT, 'src/data/duel-art-audit.json'), JSON.stringify(out, null, 1) + '\n');
 const miss = rows.filter(r => !r.has);

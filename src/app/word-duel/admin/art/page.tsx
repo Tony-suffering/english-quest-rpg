@@ -2,12 +2,14 @@
 /**
  * 151体の絵を一覧で見るページ(開発室 魅力 > 立ち絵の個性 の席、2026-12-09)。
  * 絵の事実(どの絵が旅に出るか・大きさ・重さ・いちばん近い子)は scripts/duel-art-audit.mjs が測って src/data/duel-art-audit.json に置く。
+ * 「人物・背景・札」「絵の決まりと足りない絵」は Other.tsx(元は src/data/duel-art-plan.ts)。
  * 本人が押す印は /duel-studio に g:<図鑑番号> で残る(redo = 描き直す / low = 質が低い / similar = 似すぎ / ok = よい)。
  */
 import { useMemo, useState } from 'react';
 import AUDIT from '@/data/duel-art-audit.json';
 import DEX from '@/data/monster-dex.json';
 import { GOLD, INK, LINE, SUB, useStore } from '../Shell';
+import Other from './Other';
 
 type Mon = { id: string; no: number; name: string; type: string; land: number; line: number; stage: number; rarity: string; shown: string; src: string; has: boolean; hasSmall: boolean; w?: number; h?: number; kb?: number; near?: { id: string; score: number; line: boolean } };
 type Pair = { a: string; b: string; same: boolean; tone: number; shape: number; score: number; line: boolean };
@@ -30,6 +32,7 @@ export default function Page() {
     const { data, put } = useStore();
     const [land, setLand] = useState<string>('500');
     const [only, setOnly] = useState<'all' | 'marked' | 'none' | 'small' | 'study'>('all');
+    const [view, setView] = useState<'mons' | 'other' | 'plan'>('mons');
     const [shadow, setShadow] = useState(false);
     const [copied, setCopied] = useState(false);
     const mark = (id: string) => (data[`g:${id}`] || '') as Mark | '';
@@ -56,9 +59,9 @@ export default function Page() {
         <div style={{ maxWidth: 1180, display: 'grid', gap: 14 }}>
             <header style={{ background: '#fff', border: `1px solid ${LINE}`, borderLeft: '6px solid #DB2777', borderRadius: 16, padding: '16px 18px' }}>
                 <div style={{ fontSize: 12, color: SUB, fontWeight: 800, letterSpacing: 1 }}>1体ずつの魅力 ・ 立ち絵の個性</div>
-                <h1 style={{ fontSize: 24, fontWeight: 900, margin: '2px 0 8px' }}>151体の絵</h1>
+                <h1 style={{ fontSize: 24, fontWeight: 900, margin: '2px 0 8px' }}>旅の絵</h1>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: '#44403c' }}>
-                    旅に出る絵をそのまま並べた。1体ずつ <b>描き直す・質が低い・似すぎ・よい</b> を押すと残る。「影だけ」にすると、色を抜いた形で見分けがつくかを見られる。
+                    旅に出る絵をそのまま並べた。151体は1体ずつ <b>描き直す・質が低い・似すぎ・よい</b> を押すと残る。「影だけ」にすると、色を抜いた形で見分けがつくかを見られる。
                 </p>
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12.5, color: SUB }}>
                     <span>絵がある <b style={{ color: INK }}>{A.mons.filter(m => m.has).length}</b> / 151</span>
@@ -69,6 +72,10 @@ export default function Page() {
                 <p style={{ margin: '8px 0 0', fontSize: 11.5, color: '#a8a29e', lineHeight: 1.6 }}>測った日 {A.made}。{A.rule}。測り直すときは node scripts/duel-art-audit.mjs</p>
             </header>
 
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {([['mons', '151体'], ['other', '人物・背景・札'], ['plan', '絵の決まりと足りない絵']] as const).map(([k, t]) => <button key={k} onClick={() => setView(k)} style={{ border: `2px solid ${view === k ? '#DB2777' : LINE}`, background: view === k ? '#FDF2F8' : '#fff', color: INK, borderRadius: 12, padding: '8px 16px', fontSize: 14, fontWeight: 900, cursor: 'pointer', fontFamily: 'inherit', minHeight: 40 }}>{t}</button>)}
+            </div>
+            {view !== 'mons' ? <Other view={view} /> : <>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 {[['500', T.lands['500']], ['600', T.lands['600']], ['700', T.lands['700']], ['800', T.lands['800']], ['900', T.lands['900']], ['all', '全部の土地']].map(([k, t]) => chip(land === k, t, () => setLand(k), `l${k}`))}
             </div>
@@ -115,6 +122,7 @@ export default function Page() {
                         </div>); })}
                 </div>
             </section>
+            </>}
         </div>
     );
 }
