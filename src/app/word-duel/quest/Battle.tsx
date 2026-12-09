@@ -64,6 +64,13 @@ const T: Record<string, { a: string; a2: string; a3: string; rush: string; e: st
  *   必殺技 = 正解で溜まる「気」を3つ使う。日本語から英語を当てる。カットイン
  */
 export const GAUGE = 3;
+/** Lv 12 で覚える別の属性の技。自分の苦手な属性に強い属性を選ぶ(1つの属性だけだと、苦手な相手には交代しか手がなかった) */
+export function coverOf(type: string): string {
+    const foes = Object.keys(BEATS).filter(k => BEATS[k].includes(type));
+    for (const w of foes) { const c = Object.keys(BEATS).find(k => k !== type && BEATS[k].includes(w)); if (c) return c; }
+    return Object.keys(BEATS).find(k => k !== type && !BEATS[type]?.includes(k)) || 'spirit';
+}
+export const COVER_LV = 12;
 export function movesOf(type: string, lv: number, word?: { id: string; w: string; j: string }): Move[] {
     const t = T[type] || T.fire;
     const wm: Move[] = word ? [{ id: 'word', name: word.w, type, pow: 110, hard: 0, note: `刻んだ言葉 ・ ${word.j} ・ 気1`, cost: 1 }] : [];   // 12/9 気を1つ使う(同じ語を毎回当てるだけのただの110だった)
@@ -71,6 +78,7 @@ export function movesOf(type: string, lv: number, word?: { id: string; w: string
     const rush: Move = { id: 'rush', name: t.rush, type, pow: 26, hard: 0, note: '3秒で3問 ・ 当てた数だけ殴る' };
     const eff: Move = { id: 'eff', name: t.e, type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
     const big: Move = { id: 'big', name: t.big, type, pow: 150, hard: 2, note: '気を3つ使う ・ 日本語から英語', cost: GAUGE };
+    if (lv >= COVER_LV) { const c = coverOf(type), tc = T[c] || T.fire; return [...wm, typ, { id: 'cover', name: tc.a2, type: c, pow: 80, hard: 1, note: '別の属性 ・ 苦手な相手を返す' }, rush, eff, big]; }
     if (lv >= 7) return [...wm, typ, rush, eff, big];
     if (lv >= 3) return [...wm, typ, rush, eff];
     return [...wm, typ, rush];
@@ -82,6 +90,7 @@ export function learned(type: string, lv0: number, lv: number): string[] {
     const t = T[type] || T.fire, out: string[] = [];
     if (lv0 < 3 && lv >= 3) out.push(t.e);
     if (lv0 < 7 && lv >= 7) out.push(t.big);
+    if (lv0 < COVER_LV && lv >= COVER_LV) out.push((T[coverOf(type)] || T.fire).a2);
     return out;
 }
 
@@ -90,6 +99,7 @@ export function nextMove(type: string, lv: number): { lv: number; name: string; 
     const t = T[type] || T.fire;
     if (lv < 3) return { lv: 3, name: t.e, kind: '変化の技' };
     if (lv < 7) return { lv: 7, name: t.big, kind: '必殺技' };
+    if (lv < COVER_LV) return { lv: COVER_LV, name: (T[coverOf(type)] || T.fire).a2, kind: '別の属性の技' };
     return null;
 }
 
@@ -152,6 +162,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     /** 答えの速さの判定: 0 NICE / 1 GREAT / 2 EXCELLENT(威力 x1.2) */
     const gradeRef = useRef(0);
     const [bold, setBold] = useState(false);
+    const intentRef = useRef<Move | null>(null);
+    const [intent, setIntent] = useState<Move | null>(null);
     const boldRef = useRef(false); boldRef.current = bold;
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
@@ -223,15 +235,22 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         await sleep(1150); setCut(null);
     };
     /** 相手の番。pen = こちらが外した(相手の一撃が重い) */
+    /** 相手の次の手(12/9 先に見せる。見えていれば交代や本気で読み合いになる) */
+    const pickFoe = (g: number): Move => {
+        const f = E();
+        const bigMv = g >= GAUGE ? f.mv.find(x => x.id === 'big') : undefined;
+        const effMv = f.mv.find(x => x.eff), atk = f.mv.filter(x => x.pow > 0 && !x.eff && !x.cost);
+        const useEff = effMv && Math.random() < .28 && !(effMv.eff === 'heal' && f.hp > f.max * .6) && !(effMv.eff === 'guard' && f.st.guard) && !((effMv.eff === 'haste' || effMv.eff === 'power') && f.st.up);
+        return bigMv || (useEff && effMv ? effMv : atk[Math.floor(Math.random() * atk.length)] || f.mv[0]);
+    };
     const foeAct = async (pen: boolean) => {
         const f = E(), m = M();
+        const plan = intentRef.current; intentRef.current = null; setIntent(null);
         if (f.st.frozen) { f.st.frozen = false; f.st.thaw = 2; re(); await tell(`${f.u.name}は 凍りついて動けない`); return; }
         if (f.st.para && Math.random() < .4) { await tell(`${f.u.name}は しびれて動けない`); return; }
         f.g = Math.min(GAUGE, f.g + 1);
-        const bigMv = f.mv.find(x => x.id === 'big' && f.g >= GAUGE);
-        const effMv = f.mv.find(x => x.eff), atk = f.mv.filter(x => x.pow > 0 && !x.eff && !x.cost);
-        const useEff = effMv && Math.random() < .28 && !(effMv.eff === 'heal' && f.hp > f.max * .6) && !(effMv.eff === 'guard' && f.st.guard) && !((effMv.eff === 'haste' || effMv.eff === 'power') && f.st.up);
-        let mv = bigMv || (useEff && effMv ? effMv : atk[Math.floor(Math.random() * atk.length)] || f.mv[0]);
+        let mv = plan && f.mv.includes(plan) && !(plan.id === 'big' && f.g < GAUGE) ? plan : pickFoe(f.g);
+        const bigMv = mv.id === 'big' && f.g >= GAUGE ? mv : undefined;
         if (mv.id === 'rush') mv = { ...mv, pow: 60 };
         if (bigMv) { f.g = 0; await cutIn(f, mv.name, true); }
         await tell(`${f.u.name}の ${mv.name}`, 520);
@@ -259,7 +278,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらべ'); return false; }
         finish('lose'); return false;
     };
-    const toMenu = () => { if (done.current) return; setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
+    const toMenu = () => { if (done.current) return; const f = E(); if (f.hp > 0) { intentRef.current = pickFoe(Math.min(GAUGE, f.g + 1)); setIntent(intentRef.current); } setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
     /** 1ターンのしめ: 相手の番 → やけど・毒 → 次の番へ */
     const endTurn = async (pen: boolean, foeDone = false) => {
         if (E().hp <= 0) { if (await foeDown()) toMenu(); return; }
@@ -488,7 +507,21 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 
                 {/* 相手 */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
-                    {bar(f, false)}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        {bar(f, false)}
+                        {intent && phase === 'menu' && f.hp > 0 && (() => {
+                            const big = intent.id === 'big', ty = types[intent.type], hurt = intent.pow > 0 ? mult(intent.type, m.u.type) : 1;
+                            return (
+                                <div data-bt-intent={intent.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, padding: '3px 9px', borderRadius: 8, fontSize: 11.5, fontWeight: 800, background: big ? 'rgba(127,29,29,.88)' : 'rgba(11,9,7,.8)', border: `1px solid ${big ? '#F87171' : 'rgba(255,246,200,.25)'}`, color: '#FFF8E2', animation: big ? 'bt-pulse 1s ease-in-out infinite' : 'bt-up .25s ease-out both' }}>
+                                    <span style={{ color: big ? '#FECACA' : '#C9BB94', letterSpacing: 1, flex: 'none' }}>{big ? '必殺が来る' : '次の手'}</span>
+                                    <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{intent.name}</b>
+                                    {ty && <span style={{ color: ty.color, flex: 'none' }}>{ty.ja}</span>}
+                                    {hurt > 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#FCA5A5' }}>こちらに効く</span>}
+                                    {hurt < 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#86EFAC' }}>こちらは平気</span>}
+                                </div>
+                            );
+                        })()}
+                    </div>
                     <div key={f.u.id} style={{ flex: 'none', position: 'relative', animation: f.hp <= 0 ? 'bt-down .7s ease-in both' : 'bt-enter .4s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
@@ -611,6 +644,7 @@ const CSS = `
 @keyframes bt-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bt-wordglow { 0%,100% { box-shadow: 0 0 10px rgba(246,200,95,.35); } 50% { box-shadow: 0 0 24px rgba(246,200,95,.8); } }
 @keyframes bt-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes bt-pulse { 0%,100% { box-shadow: 0 0 0 rgba(248,113,113,0); } 50% { box-shadow: 0 0 14px rgba(248,113,113,.8); } }
 @keyframes bt-stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-6deg); filter: blur(6px); } 60% { opacity: 1; transform: scale(.94) rotate(-3deg); filter: none; } 100% { opacity: 1; transform: scale(1) rotate(-3deg); } }
 @keyframes bt-new { from { opacity: 0; transform: translateY(-14px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
