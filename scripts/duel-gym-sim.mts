@@ -37,7 +37,7 @@ const mult = (mt: string, tg: string) => (mt === 'none' ? 1 : BEATS[mt]?.include
 const lvOf = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 12));
 
 /** 測る数値。いまの値が NOW */
-type Knobs = { name: string; gymLv: [number, number, number]; hpK: [number, number]; foeScale: number; missPen: number; winXp: number; firstXp: number };
+type Knobs = { name: string; waterTeam?: string[]; gymLv: [number, number, number]; hpK: [number, number]; foeScale: number; missPen: number; winXp: number; firstXp: number };
 const NOW: Knobs = { name: 'いま', gymLv: [2, 2, 4], hpK: [1.2, 1.5], foeScale: .85, missPen: 1.3, winXp: 30, firstXp: 90 };
 const PLANS: Knobs[] = [
     { ...NOW, name: '案A 切り札 Lv4→3' , gymLv: [2, 2, 3] },
@@ -45,6 +45,9 @@ const PLANS: Knobs[] = [
     { ...NOW, name: '案C 外した時の重さ 1.3→1.0', missPen: 1.0 },
     { ...NOW, name: '案D 野生の勝ち 30→45', winXp: 45 },
     { ...NOW, name: '案E 切り札3 + 体力1.0/1.2', gymLv: [2, 2, 3], hpK: [1.0, 1.2] },
+    // 水を選んだ人だけ、ジムの1・2体目を ヨツリ(闇)・ワタリム(風) に。雷のピリヌクを出さない(poolOf(500) の [1] と [2])
+    { ...NOW, name: '案E+水 1・2体目を闇・風に', gymLv: [2, 2, 3], hpK: [1.0, 1.2], waterTeam: ['dark', 'sky', 'grass'] },
+    { ...NOW, name: '案E+水 1・2体目を入れ替えるだけ(闇・雷)', gymLv: [2, 2, 3], hpK: [1.0, 1.2], waterTeam: ['dark', 'thunder', 'grass'] },
 ];
 
 const GYM = ['thunder', 'dark', 'grass'];   // poolOf(500) の先頭2つ(m010 ピリヌク・m013 ヨツリ)+ 切り札 m021 カシグラン
@@ -110,7 +113,7 @@ function pick(m: F, f: F): Move {
 
 function gym(p: number, me: { lv: number[]; types: string[] }, K: Knobs): boolean {
     const M = me.types.map((t, i) => mkF(t, me.lv[i], 1));
-    const E = GYM.map((t, i) => mkF(t, K.gymLv[i], i === 2 ? K.hpK[1] : K.hpK[0]));
+    const E = (me.types[0] === 'water' && K.waterTeam ? K.waterTeam : GYM).map((t, i) => mkF(t, K.gymLv[i], i === 2 ? K.hpK[1] : K.hpK[0]));
     let mi = 0, fi = 0;
     for (let turn = 0; turn < 200; turn++) {
         const m = M[mi], f = E[fi];
