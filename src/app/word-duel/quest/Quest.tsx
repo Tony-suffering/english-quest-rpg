@@ -244,6 +244,8 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-btn { display: block; width: 100%; box-sizing: border-box; border: 2px solid rgba(212,175,55,.75); background: rgba(20,16,10,.9); color: #FFF8E2; font-weight: 800; font-size: 16px; border-radius: 12px; padding: 13px 12px; cursor: pointer; text-align: center; font-family: inherit; transition: transform .1s, border-color .2s; }
 .q-btn:active { transform: scale(.97); }
 .q-btn:hover { border-color: ${GOLD}; }
+/* 横に広くて背の低い画面(ノートPC)では、寄り道と単語帳を同じ段に並べて野原の高さを空ける(2026-12-09 微修正係の測定: 1008x548 で86px はみ出し) */
+@media (min-width: 760px) and (max-height: 760px) { .q-side { flex: 1 1 0 !important; min-width: 0; } .q-book { flex: 0 0 320px !important; } }
 .q-cta { display: block; width: 100%; box-sizing: border-box; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #F6C85F, #B8941E); color: #2A1F08; font-weight: 900; font-size: 18px; letter-spacing: 2px; border-radius: 14px; padding: 15px 20px; text-decoration: none; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.55); cursor: pointer; font-family: inherit; }
 .q-cta:active { transform: scale(.97); }
 @keyframes q-res-bar { from { width: var(--p0); } }
@@ -1531,7 +1533,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </span>
                                 ))}
                             </button>
-                            {side.length > 0 && <div data-side style={{ display: 'grid', gridTemplateColumns: `repeat(${side.length}, minmax(0, 1fr))`, gap: 6, flexBasis: '100%' }}>
+                            {side.length > 0 && <div data-side className="q-side" style={{ display: 'grid', gridTemplateColumns: `repeat(${side.length}, minmax(0, 1fr))`, gap: 6, flexBasis: '100%' }}>
                                 {side.map(q => (
                                     <button key={q.id} data-side-q={q.id} onClick={() => { qc(`q_side_${q.id}`); q.on(); }} style={{ minWidth: 0, minHeight: 44, padding: '4px 8px', borderRadius: 10, border: `1px solid ${q.red ? '#EF4444' : 'rgba(246,200,95,.6)'}`, background: q.red ? 'linear-gradient(180deg, rgba(127,29,29,.9), rgba(11,9,7,.9))' : 'linear-gradient(180deg, rgba(90,68,16,.9), rgba(11,9,7,.9))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                                         <span style={{ display: 'block', fontSize: 12.5, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: q.red ? '#FCA5A5' : GOLD, marginRight: 4, fontSize: 10.5 }}>寄り道</span>{q.t}</span>
@@ -1541,7 +1543,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>}
                             {(() => {   // 単語帳が本体(2026-12-09 本人「単語帳の要素を入れたほうがいいのかな」→「作り始めて」)。いちばん目立つ所に置く
                                 const bk = readBook(), due = dueIds(bk).length, band = BANDS.includes(cur) ? cur : 500, n = wl ? wl.filter(w => w.b === band).length : 198, d = (bk.done[band] || []).length, lap = (bk.lap[band] || 0) + 1;
-                                return <button data-book-open onClick={() => openBook(band)} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
+                                return <button data-book-open className="q-book" onClick={() => openBook(band)} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
                                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>単語帳</span>
                                     <span style={{ flex: 1, minWidth: 0 }}>
                                         <span style={{ display: 'block', fontSize: 12, fontWeight: 900 }}>{band}章 ・ 第{lap}周 {d}/{n}</span>
