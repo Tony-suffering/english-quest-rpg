@@ -1,0 +1,115 @@
+{
+ "made": "2026-12-09",
+ "files": [
+  "Battle.tsx",
+  "Mon3D.tsx",
+  "page.tsx",
+  "PaintMap.tsx",
+  "Quest.tsx",
+  "Skirmish.tsx",
+  "WalkMap.tsx",
+  "quest-story.json",
+  "monster-charm.json"
+ ],
+ "counts": {
+  "仲間にする": {
+   "Quest.tsx": 5
+  },
+  "言葉を刻む": {
+   "Battle.tsx": 1,
+   "Quest.tsx": 2,
+   "Skirmish.tsx": 1,
+   "quest-story.json": 1
+  },
+  "封じる": {},
+  "封じた": {},
+  "封": {
+   "Quest.tsx": 1
+  },
+  "仲間になった": {
+   "Quest.tsx": 2
+  },
+  "当たり": {},
+  "はずれ": {
+   "Quest.tsx": 1,
+   "quest-story.json": 1
+  },
+  "命中": {
+   "Quest.tsx": 4,
+   "Skirmish.tsx": 1
+  },
+  "覚えた": {
+   "Quest.tsx": 9,
+   "quest-story.json": 2,
+   "monster-charm.json": 5
+  },
+  "見切った": {
+   "Quest.tsx": 3,
+   "Skirmish.tsx": 1
+  },
+  "覚えた札": {
+   "Quest.tsx": 1
+  },
+  "殿堂": {
+   "Quest.tsx": 1
+  },
+  "持ち札": {},
+  "デッキ": {
+   "Quest.tsx": 5,
+   "quest-story.json": 1
+  },
+  "戦い方": {},
+  "型": {
+   "Quest.tsx": 1,
+   "quest-story.json": 10
+  },
+  "点の単語": {},
+  "帯": {
+   "page.tsx": 1,
+   "Quest.tsx": 7
+  },
+  "点数帯": {
+   "page.tsx": 1,
+   "Quest.tsx": 1
+  },
+  "逃げる": {
+   "Battle.tsx": 1,
+   "Skirmish.tsx": 1
+  },
+  "あきらめる": {},
+  "やめる": {
+   "Battle.tsx": 2
+  },
+  "野原へ戻る": {
+   "Quest.tsx": 5
+  },
+  "しまう": {
+   "Quest.tsx": 1,
+   "monster-charm.json": 2
+  },
+  "もどる": {
+   "Battle.tsx": 1
+  },
+  "とじる": {
+   "Quest.tsx": 4
+  },
+  "つぎへ": {},
+  "つづける": {
+   "Quest.tsx": 1
+  },
+  "相棒": {
+   "page.tsx": 1,
+   "Quest.tsx": 21,
+   "quest-story.json": 12
+  },
+  "手持ち": {
+   "Quest.tsx": 6
+  },
+  "ことば帳": {
+   "Quest.tsx": 5
+  },
+  "図鑑": {
+   "Quest.tsx": 6
+  }
+ }
+}
