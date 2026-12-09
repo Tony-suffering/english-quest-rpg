@@ -548,16 +548,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 <div className="bt-slotmsg">
                 {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
+                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? '本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5' : `${M().u.name}は どうする？`); }} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? '本気 ON x1.5' : '本気 x1.5'}</button>}</div>
                 </div>
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
-                    {phase === 'menu' && (
-                        <button data-bt-bold aria-pressed={bold} onClick={() => setBold(b => !b)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 6, padding: '6px 12px', minHeight: 40, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #F97316)' : 'rgba(255,255,255,.06)', border: bold ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.55)', boxShadow: bold ? '0 0 16px #F97316' : 'none' }}>
-                            <b style={{ fontSize: 15, letterSpacing: 1, whiteSpace: 'nowrap', flex: 'none' }}>{bold ? '本気 ON' : '本気'}</b>
-                            <span style={{ fontSize: 11.5, fontWeight: 800, textAlign: 'left' }}>日本語から英語を選ぶ ・ 当てれば威力 x1.5</span>
-                        </button>
-                    )}
                     {phase === 'menu' && (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, animation: 'bt-up .2s ease-out both' }}>
                             {m.mv.map(mv0 => {
