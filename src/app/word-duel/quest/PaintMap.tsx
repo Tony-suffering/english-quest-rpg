@@ -528,7 +528,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     /** 札の横位置。見えている範囲に収め、右下の小さな地図の上には出さない(12/9 家の札が左で切れ、名札が小さな地図に隠れていた) */
     const fitX = (x: number, y: number, text: string, fs: number) => {
         const hw = (Array.from(text).reduce((a, c) => a + (c.charCodeAt(0) > 255 ? fs : fs * .6), 0) + 22) / 2;
-        const right = y - camY > VH - H * mm - 20 ? vw - W * mm - 14 : vw - 6;
+        const right = y - camY > VH - H * mm - 20 ? vw - W * mm - 14 : y - camY < 64 + TS * 3.2 ? vw - 132 : vw - 6;   // 上の端は今日の依頼の札をよける(札は点の3マス上に出る)
         return Math.max(camX + hw + 6, Math.min(camX + right - hw, x));
     };
 
@@ -606,9 +606,13 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     ))}
                     {/* 行き先の印 */}
                     {goal && <div style={{ position: 'absolute', left: goal.x * TS + TS * .2, top: goal.y * TS + TS * .32, width: TS * .6, height: TS * .4, borderRadius: '50%', border: '3px solid #FFF6C8', boxShadow: '0 0 10px #F6C85F', zIndex: 5, animation: 'pm-pulse .8s ease-in-out infinite', pointerEvents: 'none' }} />}
-                    {tp && target !== 'grass' && (
-                        <div aria-hidden style={{ position: 'absolute', left: tp.x * TS - 6, top: tp.y * TS - 170, width: TS + 12, height: 216, zIndex: 380, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent, rgba(246,200,95,.16) 35%, rgba(255,246,200,.5))', borderRadius: '50% 50% 12px 12px / 30% 30% 12px 12px', animation: 'pm-pulse 1.5s ease-in-out infinite' }} />
+                    {/* 行き先の光: 足もとの輪と細い光の筋(12/9 四角い板に見えていた。着いたら消す) */}
+                    {tp && target !== 'grass' && Math.abs(pos.x - tp.x) + Math.abs(pos.y - tp.y) > 1 && (
+                        <div aria-hidden style={{ position: 'absolute', left: tp.x * TS + TS / 2, top: tp.y * TS + TS * .75, width: 0, height: 0, zIndex: 4, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', left: -TS * .22, bottom: 0, width: TS * .44, height: TS * 4.2, background: 'linear-gradient(0deg, rgba(255,246,200,.85), rgba(246,200,95,.35) 40%, transparent)', filter: 'blur(3px)', mixBlendMode: 'screen', borderRadius: 99, animation: 'pm-ray 2.2s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .05, bottom: 0, width: TS * .1, height: TS * 3.2, background: 'linear-gradient(0deg, #FFFFFF, rgba(255,246,200,0))', mixBlendMode: 'screen', borderRadius: 99 }} />
+                            <div style={{ position: 'absolute', left: -TS * .75, top: -TS * .28, width: TS * 1.5, height: TS * .56, borderRadius: '50%', border: '2px solid rgba(255,246,200,.95)', boxShadow: '0 0 10px #F6C85F, inset 0 0 8px #F6C85F', animation: 'pm-ring 1.6s ease-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .5, top: -TS * .18, width: TS, height: TS * .36, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.75), transparent 70%)', mixBlendMode: 'screen' }} />
                         </div>
                     )}
                     {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
@@ -703,6 +707,8 @@ const CSS = `
 @keyframes pm-stepA { 0% { translate: 0 0; } 50% { translate: 0 -5px; } 100% { translate: 0 0; } }
 @keyframes pm-stepB { 0% { translate: 0 0; } 50% { translate: 0 -4px; } 100% { translate: 0 0; } }
 @keyframes pm-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+@keyframes pm-ray { 0%,100% { opacity: .55; transform: scaleY(.92); transform-origin: 50% 100%; } 50% { opacity: 1; transform: scaleY(1.05); transform-origin: 50% 100%; } }
+@keyframes pm-ring { from { opacity: 1; scale: .6; } to { opacity: 0; scale: 1.5; } }
 @keyframes pm-pulse { 0%,100% { opacity: .65; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
 @keyframes pm-bang { from { opacity: 0; transform: translateY(8px) scale(.3); } to { opacity: 1; transform: none; } }
 @keyframes pm-rustle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
