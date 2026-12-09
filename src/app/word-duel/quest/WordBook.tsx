@@ -22,7 +22,7 @@ export type BookState = { m: Record<string, 0 | 1>; lap: Record<string, number>;
 export const GAP_DAYS = [0, 1, 3, 7, 14, 30];
 const DAY = 864e5;
 export const isDue = (b: BookState, id: string, now = Date.now()) => {
-    if (b.m[id] === 0) return true;
+    if (b.m[id] === 0) return now - (b.t[id] ?? 0) >= 6e5;
     const t = b.t[id]; if (t === undefined || b.m[id] === undefined) return false;
     return now - t >= GAP_DAYS[Math.min(5, b.s[id] ?? 1)] * DAY - 3 * 36e5;   // 3時間の余裕(朝やって翌朝やれるように)
 };
@@ -82,22 +82,26 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     const byId = useMemo(() => new Map(words.map(w => [w.i, w])), [words]);
     const put = (id: string, v: 0 | 1, xp: number) => {
         const b = readBook();
-        const was = b.m[id], st = b.s[id] ?? 0;
+        const was = b.m[id], st = b.s[id] ?? 0, promote = was === undefined || was === 0 || isDue(b, id);
         b.m[id] = v;
-        b.s[id] = v ? (was === undefined ? 1 : Math.min(5, st + 1)) : 0;
-        b.t[id] = Date.now();
+        b.s[id] = v ? (was === undefined ? 1 : promote ? Math.min(5, st + 1) : st) : 0;
+        if (!v || promote) b.t[id] = Date.now();
         const wb = byId.get(id)?.b ?? band, n = words.filter(w => w.b === wb).length;
         const d = new Set(b.done[wb] || []); d.add(id); b.done[wb] = [...d];
         if (b.done[wb].length >= n) { b.lap[wb] = (b.lap[wb] || 0) + 1; b.done[wb] = []; lapHit.current = b.lap[wb]; gained.current += LAP_XP; }
         writeBook(b); setBk(b);
         gained.current += xp; touched.current.add(id);
     };
+    const closeRef = useRef<() => void>(() => {});
+    useEffect(() => { const h = () => closeRef.current(); window.addEventListener('pagehide', h); return () => window.removeEventListener('pagehide', h); }, []);
     const close = () => {
         stopAuto();
         if (gained.current <= 0) { onClose(); return; }
         const b = readBook(), ids = [...touched.current];
         onDone({ xp: gained.current, known: ids.filter(id => b.m[id] === 1), unknown: ids.filter(id => b.m[id] === 0), lap: lapHit.current, band });
+        gained.current = 0;
     };
+    closeRef.current = close;
 
     // ---- めくる ----
     const [face, setFace] = useState<'front' | 'known' | 'unknown'>('front');
@@ -105,7 +109,8 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     const [drag, setDrag] = useState(0);
     const sx0 = useRef<number | null>(null);
     const x = deck[i];
-    const [review, setReview] = useState(false);   // いまの回が 今日の復習 か
+    const [review, setReview] = useState(false);
+    const knownAt = useRef(0);   // いまの回が 今日の復習 か
     const startFlash = (list: BookWord[], rv = false) => {
         if (!list.length) return;
         setReview(rv);
@@ -122,12 +127,12 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
         if (!x || face !== 'front') return;
         { const b0 = readBook(); hist.current.push({ k: i, id: x.i, prev: b0.m[x.i], ps: b0.s[x.i], pt: b0.t[x.i] }); }
         put(x.i, v, BOOK_XP);
-        if (v) { runKnown.current.push(x.i); setFace('known'); sfx('strike'); auto.current = window.setTimeout(() => { auto.current = null; step(i + 1); }, 700); }
+        if (v) { runKnown.current.push(x.i); knownAt.current = Date.now(); setFace('known'); sfx('strike'); auto.current = window.setTimeout(() => { auto.current = null; step(i + 1); }, 1400); }
         else { runUnknown.current.push(x.i); setFace('unknown'); sfx('select'); }
     };
     // 知ってる と押したが、意味を見てちがった
     const oops = () => {
-        if (!x) return;
+        if (!x || Date.now() - knownAt.current < 350) return;
         stopAuto();
         runKnown.current = runKnown.current.filter(id => id !== x.i); runUnknown.current.push(x.i);
         const b = readBook(); b.m[x.i] = 0; b.s[x.i] = 0; writeBook(b); setBk(b);
@@ -136,7 +141,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     // 1枚もどる(本の印も元に戻す。経験は戻さない)
     const back = () => {
         const h = hist.current.pop(); if (!h) return;
-        stopAuto();
+        stopAuto(); gained.current = Math.max(0, gained.current - BOOK_XP);
         const b = readBook(); if (h.prev === undefined) delete b.m[h.id]; else b.m[h.id] = h.prev; if (h.ps === undefined) delete b.s[h.id]; else b.s[h.id] = h.ps; if (h.pt === undefined) delete b.t[h.id]; else b.t[h.id] = h.pt; writeBook(b); setBk(b);
         runKnown.current = runKnown.current.filter(id => id !== h.id); runUnknown.current = runUnknown.current.filter(id => id !== h.id);
         setI(h.k); setFace('front'); setDrag(0);

@@ -13,7 +13,7 @@ const GOLD = '#D9B24A';
 const PAPER = '#F6EEDB';
 const INK = '#2A2116';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", Georgia, serif';
-const PLAY = '/english/duel';
+const PLAY = '/word-duel/quest';   // 直接 旅へ(/english/duel を経由すると、白い読み込み画面と重い読み込みが初回にはさまっていた)
 
 type Demo = { id: string; word: string; ja: string; line: string; lineJa: string; style: string };
 const DEMO: Demo[] = [

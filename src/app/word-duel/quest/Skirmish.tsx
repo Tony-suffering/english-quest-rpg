@@ -52,6 +52,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
 
     const finish = (kind: 'win' | 'lose' | 'flee', r: string[], w: string[]) => {
         if (done.current) return; done.current = true;
+        if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }   // 逃げたあとに「時間切れ」が走っていた
         setEnd(kind);
         if (nameless && kind === 'win') {
             // 節目: 音を止めて暗くし、一拍おいてから名前を呼ぶ。ここだけ紙ふぶき
@@ -68,7 +69,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     // 保留: 問題が出るたびに点き、考えている間に色が上がることがある(Pachi.tsx)
     const hold = useHold(q && !end && !nameless ? i : null, right.length, sfx);
     const answer = (c: string | null) => {
-        if (pick !== undefined || !q || end) return;
+        if (done.current || pick !== undefined || !q || end) return;
         if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
         setPick(c);
         const ok = c === q.ja;
@@ -85,6 +86,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             afterSpin(res.kind === 'jack');
             const t0 = Date.now();
             void reels.current.run(res, true).then(() => {
+                if (done.current) return;
                 if (res.kind === 'jack') { setCrit(true); setJackN(Date.now()); if (monRef.current) burst(monRef.current, fxEl(lead.el), 3, '会心'); sfx('win'); window.setTimeout(() => go('win'), 1500); }
                 else window.setTimeout(() => go(over), Math.max(0, 1150 - (Date.now() - t0)));
             });
@@ -94,7 +96,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     useEffect(() => {
         if (!q || end) return;
         const v = window.setTimeout(() => say(q.id), 250);
-        timer.current = window.setTimeout(() => answer(null), limit + 250);
+        const tmo = () => { if (document.hidden) { timer.current = window.setTimeout(tmo, limit); return; } answer(null); }; timer.current = window.setTimeout(tmo, limit + 250);   // 画面を離れている間は時間切れにしない
         return () => { window.clearTimeout(v); if (timer.current) window.clearTimeout(timer.current); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [i]);
@@ -115,7 +117,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <button data-sk-flee onClick={() => finish('flee', right, wrong)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
+                    <button data-sk-flee disabled={pick !== undefined || !!end} onClick={() => { if (pick !== undefined || end) return; finish('flee', right, wrong); }} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, opacity: pick !== undefined ? .45 : 1, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
                     <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
                         <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: '#E8D9A8' }}>{nameless ? `${need}問で 名前を呼ぶ` : need === 1 ? '1問勝負' : '先に2問'}</span>
                         {Array.from({ length: need }, (_, k) => <span key={k} data-sk-pip={k < right.length ? 1 : 0} style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${GOLD}`, background: k < right.length ? `radial-gradient(circle at 35% 30%, #FFF6C8, ${GOLD} 60%, #8A6A1C)` : 'rgba(0,0,0,.45)', boxShadow: k < right.length ? `0 0 12px ${GOLD}` : undefined, transition: 'all .25s' }} />)}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
 import DEX from '@/data/monster-dex-lite.json';
 
@@ -374,11 +374,20 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const wildsRef = useRef(wilds); wildsRef.current = wilds;
     const rid = useRef(1);
     const encRef = useRef(onEncounter); encRef.current = onEncounter;
+    const mounted = useRef(true); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+    // 人・箱・行き先・鳴き声のマス(野生をここに出さない。人のマスには粒も描かない)
+    const taken = useMemo(() => new Set([...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...Object.values(SPOTS).map(p => `${p.x},${p.y}`)]), [PTS, BOXES, SPOTS]);
+    // 入口から歩いて行けるマス(行けないマスに粒が出て、拾えないまま残っていた)
+    const reach = useMemo(() => {
+        const ok = new Set<string>(), q: P[] = [PTS.start]; ok.add(`${PTS.start.x},${PTS.start.y}`);
+        while (q.length) { const c = q.shift()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c.x + dx, y = c.y + dy, k = `${x},${y}`; if (!ok.has(k) && walkable(G[y]?.[x])) { ok.add(k); q.push({ x, y }); } } }
+        return ok;
+    }, [G, PTS]);
     const sfxRef = useRef(sfx); sfxRef.current = sfx;
     const pop = useCallback((k?: string) => {
         // 飛び出す瞬間: 足もとの草がはじけ、地図が一瞬寄って白く光る。そのあと出会いの場面へ
         stop(); since.current = 0; frozen.current = true; setBang(true); setBurst(b => b + 1); sfxRef.current?.('swing');
-        window.setTimeout(() => { setBang(false); frozen.current = false; encRef.current(k); }, 900);
+        window.setTimeout(() => { if (!mounted.current) return; setBang(false); frozen.current = false; encRef.current(k); }, 900);
     }, []);
     const hit = useCallback((w: Roam) => { setRoam(rs => rs.filter(r => r.id !== w.id)); pop(w.k); }, [pop]);
     const hitRef = useRef(hit); hitRef.current = hit;
@@ -387,7 +396,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
             const ws = wildsRef.current || []; if (!ws.length) return null;
             const c = posRef.current, cand: P[] = [];
             const free = ws.filter(w => !rs.some(r => r.k === w.k)), from = free.length ? free : ws, w = from[Math.floor(Math.random() * from.length)], hs = homes(w.k);
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = Z[y][x]; if (z && hs.includes(z) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y }); }
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = Z[y][x]; if (z && hs.includes(z) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !taken.has(`${x},${y}`) && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y }); }
             if (!cand.length) return null;
             const p = cand[Math.floor(Math.random() * cand.length)];
             return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1 };
@@ -398,7 +407,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
             if (rs.length < 3) { const n = spawn(rs); if (n) rs.push(n); }
             rs = rs.map(r => {
                 if (Math.random() < .45) return r;
-                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => { const z = Z[p.y]?.[p.x]; return !!z && homes(r.k).includes(z); }).filter(p => !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
+                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => { const z = Z[p.y]?.[p.x]; return !!z && homes(r.k).includes(z) && !taken.has(`${p.x},${p.y}`); }).filter(p => !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
                 if (!opts.length) return r;
                 const p = opts[Math.floor(Math.random() * opts.length)];
                 return { ...r, ...p, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
@@ -420,7 +429,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const spawnGem = (c: P, taken: Gem[]): Gem | null => {
         const busy = new Set([...taken.map(g => `${g.x},${g.y}`), ...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...(npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)]);
         const opts: P[] = [];
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.abs(x - c.x) + Math.abs(y - c.y); if (G[y][x] === '.' && !Z[y]?.[x] && d >= 2 && d <= 9 && !busy.has(`${x},${y}`)) opts.push({ x, y }); }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.abs(x - c.x) + Math.abs(y - c.y); if (G[y][x] === '.' && !Z[y]?.[x] && d >= 2 && d <= 9 && reach.has(`${x},${y}`) && !busy.has(`${x},${y}`)) opts.push({ x, y }); }
         if (!opts.length) return null;
         const p = opts[Math.floor(Math.random() * opts.length)];
         return { id: gid.current++, x: p.x, y: p.y, gold: Math.random() < .12 };
@@ -444,7 +453,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
     const tick = useCallback(() => {
         const n = walking.current.shift();
-        if (!n || frozen.current) { timer.current = null; setGoal(null); return; }
+        if (!n || frozen.current || pausedRef.current) { walking.current = []; timer.current = null; setGoal(null); return; }
         const c = posRef.current;
         if (n.x !== c.x) setFace(n.x > c.x ? 1 : -1);
         const np = npcAt(n);
@@ -459,6 +468,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
         if (wd) { hit(wd); return; }
         const zn = Z[n.y]?.[n.x];
+        if (!zn) since.current = 0;
         if (zn) {
             since.current += 1;
             const p = since.current < 3 ? 0 : Math.min(1, .04 + since.current * .02);
@@ -470,6 +480,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
 
     const go = useCallback((b: P) => {
         if (frozen.current || pausedRef.current) return;
+        if (b.x === posRef.current.x && b.y === posRef.current.y) { const d = destAt(b); if (d) { sfxRef.current?.('draw'); d.on(); } return; }
         const r = route(G, posRef.current, b, new Set((npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)));
         if (!r.length) return;
         walking.current = r; setGoal(b);
@@ -484,7 +495,8 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     useEffect(() => {
         const k = (e: KeyboardEvent) => {
             const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
-            const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+            if (pausedRef.current) return;
+            const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
             const v = m[e.key]; if (!v) return; e.preventDefault(); nudge(v[0], v[1]);
         };
         window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -587,7 +599,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         </div>
                     )}
                     {/* ことばの粒 */}
-                    {gems.map(g => (
+                    {gems.filter(g => !npcAt(g)).map(g => (
                         <div key={g.id} data-gem={g.gold ? 'gold' : ''} style={{ position: 'absolute', left: g.x * TS + TS / 2 - (g.gold ? 9 : 6), top: g.y * TS + TS * .5 - (g.gold ? 9 : 6), width: g.gold ? 18 : 12, height: g.gold ? 18 : 12, zIndex: z(g.y) - 1, pointerEvents: 'none', animation: 'pm-gem 1.4s ease-in-out infinite', animationDelay: `${(g.id % 5) * .2}s` }}>
                             <div style={{ position: 'absolute', inset: 0, rotate: '45deg', borderRadius: 3, background: g.gold ? 'linear-gradient(135deg, #FFF6C8, #F6C85F 50%, #B8841E)' : 'linear-gradient(135deg, #fff, #A7F3D0 55%, #34D399)', border: '1.5px solid #fff', boxShadow: `0 0 ${g.gold ? 14 : 8}px ${g.gold ? '#F6C85F' : '#6EE7B7'}` }} />
                         </div>

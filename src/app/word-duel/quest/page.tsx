@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export default function QuestPage() {
-    const day = Math.floor(Date.now() / 864e5);
+    const day = Math.floor((Date.now() + 9 * 3600e3) / 864e5);   // 日本時間の0時で入れ替える
     const r = rngOf(day * 7919 + 17);
     // 判定の札: 点数帯ごとに2枚(名詞と形容詞。意味がはっきりしている語)
     const judge = BANDS.map(b => shuffle(CARDS.filter(c => c.band === b && (c.pos === 'noun' || c.pos === 'adjective')), r).slice(0, 2).map(c => toQC(c, r)));

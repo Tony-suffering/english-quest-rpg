@@ -111,7 +111,8 @@ export default function Spin({ journey }: { journey?: Journey }) {
         if (!w) { const c = pool.filter(x => !recent.current.includes(x.i)); w = rnd(c.length ? c : pool); }
         recent.current = [...recent.current, w.i].slice(-24);
         const same = pool.filter(x => x.i !== w!.i && x.j !== w!.j && x.p === w!.p), any = pool.filter(x => x.i !== w!.i && x.j !== w!.j);
-        const others = shuffle(same.length >= 2 ? same : any).slice(0, 2).map(x => x.j);
+        // 同じ意味の語が2つ並ばないように(submit / hand in など、同じ訳の語が帯の中にある)
+        const others = [...new Set(shuffle(same.length >= 2 ? same : any).map(x => x.j))].slice(0, 2);
         // 保留の色
         let heat: number;
         if (saveRef.current.pity + 1 >= CEIL) heat = 5;
@@ -183,7 +184,7 @@ export default function Spin({ journey }: { journey?: Journey }) {
             <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', padding: '10px 14px 26px', boxSizing: 'border-box' }}>
                 {/* 上: 帯・図鑑・音 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {journey ? <button data-exit onClick={journey.onExit} style={{ ...chip, borderColor: GOLD, color: GOLD }}>野原へ戻る</button> : (
+                    {journey ? <button data-exit disabled={phase === 'spin'} onClick={() => { if (phase !== 'spin') journey.onExit(); }} style={{ ...chip, borderColor: GOLD, color: GOLD, opacity: phase === 'spin' ? .45 : 1 }}>野原へ戻る</button> : (
                         <div style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0 }}>
                             {BANDS.map(b => <button key={b} onClick={() => setBand(b)} style={{ flex: 1, minWidth: 0, border: `1px solid ${b === save.band ? GOLD : 'rgba(255,246,200,.25)'}`, background: b === save.band ? 'rgba(246,200,95,.22)' : 'rgba(0,0,0,.35)', color: b === save.band ? GOLD : '#C9BB94', borderRadius: 99, padding: '5px 0', fontSize: 12, fontWeight: 900, cursor: 'pointer', fontFamily: 'inherit' }}>{b}</button>)}
                         </div>
@@ -240,7 +241,7 @@ export default function Spin({ journey }: { journey?: Journey }) {
                                 const st: React.CSSProperties = !pick ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                     : right ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
                                         : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                return <button key={c} data-choice={right ? 'right' : 'wrong'} disabled={!!pick} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: '14px 12px', color: '#fff', fontSize: 17, fontWeight: 800, lineHeight: 1.35, cursor: pick ? 'default' : 'pointer', fontFamily: 'inherit', ...st }}>{c}</button>;
+                                return <button key={c} data-choice={process.env.NODE_ENV !== 'production' ? (right ? 'right' : 'wrong') : undefined} disabled={!!pick} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: '14px 12px', color: '#fff', fontSize: 17, fontWeight: 800, lineHeight: 1.35, cursor: pick ? 'default' : 'pointer', fontFamily: 'inherit', ...st }}>{c}</button>;
                             })}
                         </div>
                         {phase === 'ask' && !pick && q.heat < 4 && save.coins >= UP_COST && <button data-heatup onClick={heatUp} style={{ ...chip, display: 'block', width: '100%', marginTop: 10, padding: '9px 10px', fontSize: 12.5, borderColor: HEAT[q.heat + 1].c, color: '#FFF8E2' }}>コイン {UP_COST}枚で、保留を {HEAT[q.heat + 1].ja} にあげる</button>}

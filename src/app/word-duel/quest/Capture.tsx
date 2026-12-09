@@ -74,7 +74,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
         u: [] as { x: number; y: number }[], ai: 0, vx: 0, vy: 0, moving: false, mx: 0, my: 0, t: 0, combo: 0, maxCombo: 0, hits: 0, mult: 1,
         dmg: (Math.min(95, bonus) / 100) * NEED[kind], shots: SHOTS, stop: 0, lastHit: 0, lastWall: 0, pegAt: [0, 0, 0, 0],
         used: [false, false, false], orb: { x: 0, y: 0, on: false }, ox: 0, oy: 0,
-        drag: null as null | { sx: number; sy: number; step: number }, ended: false, phase: 'aim', shotAt: 0,
+        drag: null as null | { sx: number; sy: number; step: number; id: number }, ended: false, phase: 'aim', shotAt: 0, ow: 0, oh: 0,
     });
 
     // 場の大きさ(スマホは画面いっぱい、PC は中央の柱)。上に名前、下に目盛りと隊
@@ -87,7 +87,13 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                 const xs = n === 1 ? [.5] : n === 2 ? [.32, .68] : [.2, .5, .8];
                 s.u = xs.map(k => ({ x: w * k, y: h * .84 }));
                 const o = ORBS[Math.floor(Math.random() * ORBS.length)]; s.orb = { x: w * o[0], y: h * o[1], on: true };
+            } else if (s.ow && (s.ow !== w || s.oh !== h)) {
+                // 向きを変えた・画面を分けた: 立っている子と光の玉を同じ割合で置き直し、場の中に収める(場の外に残って見えなくなっていた)
+                const kx = w / s.ow, ky = h / s.oh, r = 27, cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+                s.u.forEach(p => { p.x = cl(p.x * kx, r, w - r); p.y = cl(p.y * ky, r, h - r); });
+                s.orb.x *= kx; s.orb.y *= ky;
             }
+            s.ow = w; s.oh = h;
         };
         fit(); window.addEventListener('resize', fit);
         return () => { window.removeEventListener('resize', fit); timers.current.forEach(t => window.clearTimeout(t)); };
@@ -104,12 +110,15 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
     const pctOf = () => Math.min(100, Math.round((S.current.dmg / NEED[kind]) * 100));
 
     const toSlot = () => {
-        const s = S.current; if (s.ended) return; s.ended = true; s.phase = 'slot';
+        const s = S.current; if (s.ended) return; s.ended = true; s.phase = 'slot'; s.moving = false; s.drag = null; clearAim();
         const pct = pctOf();
-        setPhase('slot'); sfx('turn');
-        const p = sure || pct >= 100 ? 1 : Math.max(.08, pct / 100 * .92);
+        setPhase('slot'); setCombo(0); sfx('turn');
+        // 表示どおり「目盛り = 当たりの確率」(0% のときだけ下限 8%)
+        const p = sure || pct >= 100 ? 1 : Math.max(.08, pct / 100);
         const want = { id: foe.id, img: foe.img };
-        const res = rollSlot([want, ...strip.filter(x => x.id !== foe.id)], p, .7, want);
+        const pool = [want, ...strip.filter(x => x.id !== foe.id)];
+        if (pool.length < 2) pool.push({ id: `_${team[0]?.id || 'x'}`, img: team[0]?.img || foe.img });   // 絵が1種だけだと外れでも3つそろって見える
+        const res = rollSlot(pool, p, .7, want);
         later(520, () => {
             void reels.current?.run(res).then(() => {
                 const out = (caught: boolean): CapRes => ({ caught, slot: res.kind, gauge: pct, hits: s.hits, maxCombo: s.maxCombo });
@@ -138,7 +147,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
     useEffect(() => {
         if (!size.w) return;
         let raf = 0, prev = performance.now();
-        const add = (v: number) => { const s = S.current; s.dmg += v; const pct = pctOf(); setGauge(pct); if (pct >= 100 && !s.ended) { s.moving = false; later(280, toSlot); } };
+        const add = (v: number) => { const s = S.current; s.dmg += v; const pct = pctOf(); setGauge(pct); if (pct >= 100 && !s.ended && s.phase === 'aim') { s.moving = false; s.phase = 'full'; s.drag = null; clearAim(); later(280, toSlot); } };   // 満タンの瞬間に入力を閉じる(回転の裏でもう1投撃てていた)
         const hitMon = (nx: number, ny: number, speed: number, now: number) => {
             const s = S.current, g = G.current;
             if (now - s.lastHit < 90) return;
@@ -157,7 +166,13 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
             monEl.current?.querySelector('img')?.animate([{ scale: '1 1', filter: 'brightness(2.4)' }, { scale: `${1 + .1 * power} ${1 - .1 * power}`, filter: 'brightness(1.5)', offset: .3 }, { scale: '1 1', filter: 'none' }], { duration: 260, easing: 'ease-out' });
             add(v);
         };
-        const newOrb = () => { const s = S.current, { w, h } = SZ.current, o = ORBS[Math.floor(Math.random() * ORBS.length)]; s.orb = { x: w * o[0], y: h * o[1], on: true }; if (orbEl.current) orbEl.current.style.display = ''; };
+        // 次の光の玉は、隊の子の近くには置かない(弾いた瞬間に勝手に2倍が付いていた)
+        const newOrb = () => {
+            const s = S.current, { w, h } = SZ.current, g = G.current;
+            const ok = ORBS.filter(([a, b]) => s.u.every(p => Math.hypot(p.x - w * a, p.y - h * b) > g.r * 2 + g.or + 6));
+            const list = ok.length ? ok : ORBS, o = list[Math.floor(Math.random() * list.length)];
+            s.orb = { x: w * o[0], y: h * o[1], on: true }; if (orbEl.current) orbEl.current.style.display = '';
+        };
         const endShot = () => {
             const s = S.current;
             s.moving = false; s.combo = 0; s.mult = 1; s.shots--; s.used = [false, false, false]; s.vx = s.vy = 0;
@@ -207,8 +222,8 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                         const p = abs(s.orb.x, s.orb.y); burst(p, 'light', 2, '2倍'); ring(p.x, p.y, GLD, 130, 420, 7); sfx('heal'); buzz([10, 20, 30]);
                     }
                     // 立っている仲間: 触れると野生へ撃つ(1投に1回ずつ)
-                    for (let k = 0; k < s.u.length; k++) {
-                        if (k === s.ai || s.used[k]) continue; const mp = s.u[k], m = team[k];
+                    for (let k = 0; k < s.u.length && now - s.shotAt > 150; k++) {   // 弾いた直後は数えない(隣で止まっていた子にただで撃たせない)
+                        if (k === s.ai || s.used[k] || !team[k]) continue; const mp = s.u[k], m = team[k];
                         if (Math.hypot(b.x - mp.x, b.y - mp.y) < g.r * 2) {
                             s.used[k] = true; const a = abs(mp.x, mp.y), t2 = abs(s.mx, s.my), c = rgb(m.color);
                             beam(a.x, a.y, t2.x, t2.y, c, 380, 18); ring(a.x, a.y, c, 100, 320, 6);
@@ -251,11 +266,12 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
     const clearAim = () => { aimEl.current?.setAttribute('points', ''); arrowEl.current?.setAttribute('points', ''); if (powEl.current) powEl.current.style.width = '0%'; };
     const down = (e: React.PointerEvent) => {
         const s = S.current; if (s.phase !== 'aim' || s.moving || s.shots <= 0 || s.ended) return;
+        if (s.drag) return;   // 2本目の指は無視する
         try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* 古い端末 */ }
-        s.drag = { sx: e.clientX, sy: e.clientY, step: 0 }; s.ox = s.oy = 0; setHint(false);
+        s.drag = { sx: e.clientX, sy: e.clientY, step: 0, id: e.pointerId }; s.ox = s.oy = 0; setHint(false);
     };
     const move = (e: React.PointerEvent) => {
-        const s = S.current, g = G.current, b = s.u[s.ai]; if (!s.drag || !b) return;
+        const s = S.current, g = G.current, b = s.u[s.ai]; if (!s.drag || !b || e.pointerId !== s.drag.id) return;
         const { dx, dy, len, p } = pull(e); const { w, h } = SZ.current;
         const ux = len ? dx / len : 0, uy = len ? dy / len : 0;
         s.ox = -ux * p * 26; s.oy = -uy * p * 26;   // 弾く子は指の方へ少し引かれる
@@ -279,21 +295,26 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
         aimEl.current?.setAttribute('points', pts.join(' '));
     };
     const up = (e: React.PointerEvent) => {
-        const s = S.current, b = s.u[s.ai]; if (!s.drag || !b) return;
-        const { dx, dy, len, p } = pull(e); s.drag = null; clearAim();
-        if (len < 22) return;   // 短すぎる引きは取り消し
+        const s = S.current, b = s.u[s.ai]; if (!s.drag || !b || e.pointerId !== s.drag.id) return;
+        const { dx, dy, len, p } = pull(e); s.drag = null; clearAim(); s.ox = s.oy = 0;
+        if (len < 22 || s.phase !== 'aim' || s.ended || s.moving) return;   // 短すぎる引き・満タン後・回転中は撃たない
+
         const sp = 520 + p * 1500; s.vx = (dx / len) * sp; s.vy = (dy / len) * sp; s.moving = true; s.stop = 0; s.shotAt = performance.now();
         sfx('swing'); buzz(22);
         const a = abs(b.x, b.y); ring(a.x, a.y, WHITE, 70 + p * 70, 280, 6);
     };
+    // 戻るジェスチャ・通知・着信で指が奪われたときは、撃たずに取り消す(勝手に1投減っていた)
+    const cancel = (e: React.PointerEvent) => { const s = S.current; if (!s.drag || e.pointerId !== s.drag.id) return; s.drag = null; s.ox = s.oy = 0; clearAim(); };
+    // とばす: 旅では仲間になるのは決まっているので、いつでも回転へ
+    const skip = () => { const s = S.current; if (s.ended || s.phase === 'full') return; buzz(10); toSlot(); };
 
     const { w, h, x, y } = size, g = geo;
     const full = gauge >= 100 || sure;
     const reelSize = Math.max(64, Math.min(96, Math.floor((w - 70) / 3)));
     const turn = (SHOTS - shots) % n;
     return (
-        <div data-cap data-cap-phase={phase} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-            style={{ position: 'fixed', inset: 0, zIndex: z, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', overflow: 'hidden', background: dark ? `radial-gradient(ellipse at 50% 34%, ${foe.color}33, rgba(6,5,2,.5) 46%, rgba(4,3,1,.9) 86%), url(${bg}) center/cover` : `radial-gradient(ellipse at 50% 40%, rgba(255,255,255,0) 40%, rgba(255,251,235,.75) 100%), url(${bg}) center/cover`, fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', color: ink, cursor: phase === 'aim' ? 'grab' : 'default' }}>
+        <div data-cap data-cap-phase={phase} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={e => e.preventDefault()}
+            style={{ position: 'fixed', inset: 0, zIndex: z, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', overflow: 'hidden', background: dark ? `radial-gradient(ellipse at 50% 34%, ${foe.color}33, rgba(6,5,2,.5) 46%, rgba(4,3,1,.9) 86%), url(${bg}) center/cover` : `radial-gradient(ellipse at 50% 40%, rgba(255,255,255,0) 40%, rgba(255,251,235,.75) 100%), url(${bg}) center/cover`, fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', color: ink, cursor: phase === 'aim' ? 'grab' : 'default' }}>
             <style>{CSS}</style>
             {/* 上: 相手の名札と、残りの回数 */}
             <div style={{ position: 'absolute', left: x + 10, width: Math.max(0, w - 20), top: 8, height: 42, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box', borderRadius: 14, background: dark ? 'rgba(11,9,7,.82)' : 'rgba(255,255,255,.9)', border: `1.5px solid ${GOLD}`, boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>
@@ -301,6 +322,8 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                 <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{foe.name}</span>
                 <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none' }}>{foe.el} Lv{foe.lv}</span>
                 <span data-cap-shots={shots} style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, fontWeight: 900, color: sub }}>あと <b style={{ fontSize: 20, color: dark ? '#F6C85F' : '#A16207' }}>{shots}</b> 回</span>
+                {!seal && phase === 'aim' && <button type="button" data-cap-skip onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={skip}
+                    style={{ pointerEvents: 'auto', flex: 'none', minWidth: 44, height: 32, padding: '0 10px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: dark ? 'rgba(246,200,95,.14)' : '#FFFBEB', color: ink, fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>とばす</button>}
             </div>
 
             {/* 場 */}
@@ -319,7 +342,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                     </div>)}
                     <div ref={orbEl} data-cap-orb style={{ position: 'absolute', left: 0, top: 0, width: g.or * 2, height: g.or * 2, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff, #A7F3D0 45%, #10B981)', border: '2px solid #fff', boxShadow: '0 0 16px 4px #34D399', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900, color: '#065F46', pointerEvents: 'none' }}>2倍</div>
                     {/* 野生 */}
-                    <div ref={monEl} data-cap-mon style={{ position: 'absolute', left: 0, top: 0, width: g.R * 2, height: g.R * 2, willChange: 'transform', zIndex: 2 }}>
+                    <div ref={monEl} data-cap-mon style={{ position: 'absolute', left: 0, top: 0, width: g.R * 2, height: g.R * 2, willChange: 'transform', zIndex: 2, pointerEvents: 'none' }}>
                         <div style={{ position: 'absolute', inset: -4, borderRadius: '50%', border: `3px dashed ${foe.color}`, opacity: .7, animation: 'cp-spin 9s linear infinite' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={foe.img} alt="" draggable={false} style={{ position: 'absolute', inset: '-14%', width: '128%', height: '128%', objectFit: 'contain', filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }} />
@@ -327,7 +350,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                     {phase === 'aim' && <div ref={weakEl} style={{ position: 'absolute', left: 0, top: 0, width: 26, height: 26, borderRadius: '50%', background: 'radial-gradient(circle, #fff 22%, #FDE047 23%, #FDE047 44%, #DC2626 45%, #DC2626 70%, #fff 71%)', boxShadow: '0 0 16px 5px #FDE047', animation: 'cp-blink .5s ease-in-out infinite', pointerEvents: 'none', zIndex: 3 }} />}
                     {/* 隊の子(弾く子・立っている子) */}
                     {team.map((m, k) => (
-                        <div key={k} ref={e => { unitEl.current[k] = e; }} data-cap-unit={k} className="cp-unit" style={{ position: 'absolute', left: 0, top: 0, width: g.r * 2, height: g.r * 2, willChange: 'transform', zIndex: 5 }}>
+                        <div key={k} ref={e => { unitEl.current[k] = e; }} data-cap-unit={k} className="cp-unit" style={{ position: 'absolute', left: 0, top: 0, width: g.r * 2, height: g.r * 2, willChange: 'transform', zIndex: 5, pointerEvents: 'none' }}>
                             <div className="cp-go" style={{ position: 'absolute', left: '50%', top: -24, translate: '-50% 0', padding: '1px 9px', borderRadius: 99, background: 'linear-gradient(180deg,#F59E0B,#DC2626)', border: '2px solid #fff', color: '#fff', fontSize: 11, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap' }}>GO</div>
                             <div className="cp-ring" style={{ position: 'absolute', inset: -7, borderRadius: '50%', border: `3px solid ${GOLD}` }} />
                             <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: `radial-gradient(circle at 35% 28%, #fff, ${m.color}55 70%, ${m.color}aa)`, border: `3px solid ${m.color}`, boxShadow: `0 0 0 2px #fff, 0 5px 0 rgba(0,0,0,.28), 0 0 14px ${m.color}aa`, overflow: 'hidden' }}>
@@ -336,7 +359,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                             </div>
                         </div>
                     ))}
-                    {combo >= 2 && <div data-cap-combo key={combo} style={{ position: 'absolute', right: 14, top: h * .44, textAlign: 'right', pointerEvents: 'none', animation: 'cp-pop .22s cubic-bezier(.2,1.6,.4,1) both', zIndex: 6 }}>
+                    {combo >= 2 && phase === 'aim' && <div data-cap-combo key={combo} style={{ position: 'absolute', right: 14, top: h * .44, textAlign: 'right', pointerEvents: 'none', animation: 'cp-pop .22s cubic-bezier(.2,1.6,.4,1) both', zIndex: 6 }}>
                         <div style={{ fontFamily: '"Arial Black", Arial, sans-serif', fontSize: 40 + Math.min(24, combo * 3), lineHeight: 1, fontWeight: 900, color: '#F6C85F', WebkitTextStroke: '2px #7C2D12', textShadow: '0 4px 0 rgba(0,0,0,.3)' }}>{combo}<span style={{ fontSize: 18 }}> HIT</span></div>
                         <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1, color: '#fff', WebkitTextStroke: '.5px #7C2D12', textShadow: '0 1px 3px #000' }}>×{(1 + (combo - 1) * .15).toFixed(2)}</div>
                     </div>}

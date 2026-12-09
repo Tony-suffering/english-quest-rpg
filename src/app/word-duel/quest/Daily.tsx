@@ -129,12 +129,13 @@ export default function Daily({ onClose, onReward, sfx }: { onClose: () => void;
     const open = (id: string | 'gold') => {
         if (opening) return;
         const gold = id === 'gold', r = roll(gold), n = read();
+        if (n.day !== s.day) { setS(n); return; }
         if (gold) { if (n.gold) return; n.gold = true; } else { if (n.open.includes(id)) return; n.open.push(id); }
         if (r.k === 'shiny') n.charm.shiny = (n.charm.shiny || 0) + 1;
         if (r.k === 'rare') n.charm.rare = (n.charm.rare || 0) + 1;
-        write(n); setS(n);
+        write(n); setS(n); onReward(r);
         sfx('draw'); setOpening({ gold, stage: 'shake', r });
-        window.setTimeout(() => { setOpening(o => o && { ...o, stage: 'open' }); sfx(r.tier === 3 ? 'win' : 'strike'); onReward(r); window.dispatchEvent(new Event('duel-daily')); }, 1100);
+        window.setTimeout(() => { setOpening(o => o && { ...o, stage: 'open' }); sfx(r.tier === 3 ? 'win' : 'strike'); window.dispatchEvent(new Event('duel-daily')); }, 1100);
     };
     const left = (() => { const now = Date.now() + 9 * 3600e3, end = (Math.floor(now / 864e5) + 1) * 864e5; const m = Math.floor((end - now) / 6e4); return `${Math.floor(m / 60)}時間${m % 60}分`; })();
     return (

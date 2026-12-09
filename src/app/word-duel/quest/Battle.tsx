@@ -70,7 +70,7 @@ export function nextMove(type: string, lv: number): { lv: number; name: string; 
     return null;
 }
 
-type St = { dot?: { k: 'burn' | 'poison'; f: number; t: number }; para?: number; frozen?: boolean; guard?: number; up?: { m: number; t: number }; down?: number };
+type St = { dot?: { k: 'burn' | 'poison'; f: number; t: number }; para?: number; frozen?: boolean; thaw?: number; guard?: number; up?: { m: number; t: number }; down?: number };
 type F = { u: BUnit; hp: number; max: number; st: St; mv: Move[] };
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
@@ -121,9 +121,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean; combo: number } | null>(null);
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
+    const qn = useRef(0);   // 出題の番号(保留の鍵)
     const [comboNow, setComboNow] = useState(0);
     // 保留(Pachi.tsx): 問題ごとに点き、考えている間に色が上がる。当てたら、その色の確率で台がまわる
-    const hold = useHold(phase === 'ask' && q ? `${q.id}${S.right.length + S.wrong.length}` : null, comboNow, sfx);
+    const hold = useHold(phase === 'ask' && q ? `${q.id}:${qn.current}` : null, comboNow, sfx);
     const holdRef = useRef(hold); holdRef.current = hold;
     const heatNow = useRef(0);
     const [jackN, setJackN] = useState(0);   // 大当たりの演出
@@ -161,7 +162,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             case 'heal': heal(a.max * .4); return `${a.u.name}の 体力が回復した`;
             case 'drain': heal(dealt / 2); return `${a.u.name}は 体力を吸いとった`;
             case 'para': if (d.hp > 0) { d.st.para = 3; return mine ? `${d.u.name}は しびれた` : `${d.u.name}は しびれた ・ 持ち時間が半分`; } return '';
-            case 'freeze': if (d.hp > 0) { if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 持ち時間が半分`; } return '';
+            case 'freeze': if (d.hp > 0) { if (mine && d.st.thaw) return `${d.u.name}は 凍りかけて すぐ溶けた`; if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 持ち時間が半分`; } return '';
             case 'guard': a.st.guard = 3; return `${a.u.name}は 守りを固めた`;
             case 'haste': a.st.up = { m: 1.5, t: 3 }; return `${a.u.name}は 追い風に乗った`;
             case 'power': a.st.up = { m: 1.3, t: 4 }; heal(a.max * .2); return `${a.u.name}に 力がみなぎった`;
@@ -174,7 +175,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     /** 相手の番。pen = こちらが外した(相手の一撃が重い) */
     const foeAct = async (pen: boolean) => {
         const f = E(), m = M();
-        if (f.st.frozen) { f.st.frozen = false; re(); await tell(`${f.u.name}は 凍りついて動けない`); return; }
+        if (f.st.frozen) { f.st.frozen = false; f.st.thaw = 2; re(); await tell(`${f.u.name}は 凍りついて動けない`); return; }
         if (f.st.para && Math.random() < .4) { await tell(`${f.u.name}は しびれて動けない`); return; }
         const effMv = f.mv.find(x => x.eff), atk = f.mv.filter(x => x.pow > 0 && !x.eff);
         const useEff = effMv && Math.random() < .28 && !(effMv.eff === 'heal' && f.hp > f.max * .6) && !(effMv.eff === 'guard' && f.st.guard) && !((effMv.eff === 'haste' || effMv.eff === 'power') && f.st.up);
@@ -204,7 +205,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらべ'); return false; }
         finish('lose'); return false;
     };
-    const toMenu = () => { setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
+    const toMenu = () => { if (done.current) return; setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
     /** 1ターンのしめ: 相手の番 → やけど・毒 → 次の番へ */
     const endTurn = async (pen: boolean) => {
         if (E().hp <= 0) { if (await foeDown()) toMenu(); return; }
@@ -215,9 +216,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             if (x.st.para) { x.st.para -= 1; if (!x.st.para) delete x.st.para; }
             if (x.st.guard) { x.st.guard -= 1; if (!x.st.guard) delete x.st.guard; }
             if (x.st.down) { x.st.down -= 1; if (!x.st.down) delete x.st.down; }
+            if (x.st.thaw) { x.st.thaw -= 1; if (!x.st.thaw) delete x.st.thaw; }
             if (x.st.up) { x.st.up.t -= 1; if (x.st.up.t <= 0) delete x.st.up; }
         }
-        if (E().hp <= 0) { if (await foeDown()) toMenu(); return; }
+        // やけど・毒で両方が同時に倒れたら、相手の次を出したあと、こちらの交代も必ず通す(体力0の子で技を選べていた)
+        if (E().hp <= 0) { const more = await foeDown(); if (!more || done.current) return; if (M().hp <= 0) { await meDown(); return; } toMenu(); return; }
         if (M().hp <= 0) { await meDown(); return; }
         toMenu();
     };
@@ -229,9 +232,9 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         let ok = true;
         if (qq) {
             const lim = (slow ? 20000 : mv.hard === 2 ? 12000 : 9000) * (m.st.para ? .5 : 1);
-            setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 正解で発動`);
+            qn.current += 1; setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 正解で発動`);
             if (!qq.rev) window.setTimeout(() => { if (alive.current) say(qq.id); }, 250);
-            const c = await new Promise<string | null>(res => { answerRef.current = res; timer.current = window.setTimeout(() => res(null), lim + 250); });
+            const c = await new Promise<string | null>(res => { answerRef.current = res; const tmo = () => { if (document.hidden) { timer.current = window.setTimeout(tmo, lim); return; } res(null); }; timer.current = window.setTimeout(tmo, lim + 250); });
             if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
             answerRef.current = null;
             if (!alive.current || done.current) return;
@@ -429,7 +432,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     </button>
                                 );
                             })}
-                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>もどる</button>}
+                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', minHeight: 44, padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>もどる</button>}
                         </div>
                     )}
                     {phase === 'ask' && q && (
@@ -442,7 +445,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     <div data-bt-miss-line style={{ marginTop: 6, padding: '7px 9px', borderRadius: 10, background: 'rgba(255,246,200,.07)', textAlign: 'left' }}>
                                         <div style={{ fontFamily: serif, fontSize: 14, lineHeight: 1.45, color: '#FFF8E2' }}>{splitWord(q.line, q.word).map((p, i) => i % 2 ? <b key={i} style={{ color: GOLD, textDecoration: 'underline', textUnderlineOffset: 3 }}>{p}</b> : <span key={i}>{p}</span>)}</div>
                                         {q.lineJa && <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45, color: '#C9BB94' }}>{q.lineJa}</div>}
-                                        <button data-bt-goon onClick={() => goOn.current?.()} style={{ display: 'block', margin: '7px auto 2px', padding: '6px 22px', borderRadius: 99, border: `1px solid ${GOLD}`, background: 'rgba(120,90,20,.6)', color: '#FFF8E2', fontWeight: 900, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>わかった</button>
+                                        <button data-bt-goon onClick={() => goOn.current?.()} style={{ display: 'block', margin: '7px auto 2px', minHeight: 44, padding: '6px 26px', borderRadius: 99, border: `1px solid ${GOLD}`, background: 'rgba(120,90,20,.6)', color: '#FFF8E2', fontWeight: 900, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>わかった</button>
                                     </div>
                                 )}
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
