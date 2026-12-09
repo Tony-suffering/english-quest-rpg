@@ -1632,7 +1632,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             ));
                         })()}
                         {/* 下: 引き出し4つ。押す所は44以上 */}
-                        <div data-dock style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, margin: '4px 0 10px' }}>
+                        <div data-dock style={{ position: 'relative', zIndex: 2, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, margin: '4px 0 10px' }}>
                             {([['team', '手持ち', lead ? monImg(lead) : ''], ['slot', 'スロット', ''], ['dex', `${BADGE[cur]}の子 ${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, ''], ['menu', 'メニュー', '']] as [string, string, string][]).map(([k, t, img]) => (
                                 <button key={k} data-dock-btn={k} onClick={() => k === 'slot' ? openSlot() : setSheet(k as 'team' | 'dex' | 'menu')} style={{ minHeight: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '4px 2px', borderRadius: 14, border: `1.5px solid ${k === 'slot' ? GOLD : 'rgba(255,246,200,.35)'}`, background: k === 'slot' ? 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(11,9,7,.92))' : 'rgba(11,9,7,.86)', color: '#FFF8E2', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
                                     {img ? <img src={img} alt="" width={26} height={26} style={{ width: 26, height: 26, objectFit: 'contain' }} /> : null}
