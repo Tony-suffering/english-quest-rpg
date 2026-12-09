@@ -20,6 +20,15 @@ const LAND = {
 - Lower-left: a fisherman's cottage with blue-grey slate roof, nets drying on a rack, a small fence.
 - Path: pale sand and old cobblestones. Edges blocked by rocks, cliffs, stacked crates, palm-like coastal shrubs, and low stone walls.
 - Colors: sunny, teal sea, sandy beige, slate blue roofs, warm wood. Bright midday.`,
+    // 時計塔の町に住む野生は 霊・毒・雷・闇 が多く、水はいない。地・火(岩場)は少し。だから草むらを広く、岩場を右下に、水は細い水路だけ
+    700: `This land is an old clock-tower town at dusk ("Clock Tower"). Replace the forest feel with an old European stone town:
+- Top center (goal): a tall stone clock tower with a big glowing clock face and a heavy arched door at the end of the path, iron lamps on both sides.
+- Left-middle: an overgrown abandoned garden of very tall wild grass with old broken statues and leaning iron fence posts, dense and tall, clearly walkable grass where wild monsters hide.
+- Right-middle: a narrow stone canal with a small arched stone bridge instead of a pond (thin water only).
+- Lower-right: a collapsed wall area of rubble, broken stone blocks and scattered bricks, clearly a rocky open area you can walk on.
+- Lower-left: a bell-ringer's small cottage with dark red tile roof, a small bell on a post, a little fence.
+- Path: worn cobblestones. Edges blocked by tall stone town houses, walls, iron fences and dark trees.
+- Colors: dusk, violet and deep blue sky light, warm orange lamp glow, grey stone, dark red roofs. Slightly mysterious but not dark: everything must stay clearly readable.`,
 };
 if (!LAND[land]) { console.error('この土地の文がまだ無い:', land); process.exit(1); }
 

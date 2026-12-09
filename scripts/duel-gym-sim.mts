@@ -40,6 +40,11 @@ const lvOf = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 12));
 type Knobs = { name: string; waterTeam?: string[]; gymLv: [number, number, number]; hpK: [number, number]; foeScale: number; missPen: number; winXp: number; firstXp: number };
 const OLD: Knobs = { name: '前(12/9 朝)', gymLv: [2, 2, 4], hpK: [1.2, 1.5], foeScale: .85, missPen: 1.3, winXp: 30, firstXp: 90 };
 const NOW: Knobs = { ...OLD, name: 'いま(案E+水、本番)', gymLv: [2, 2, 3], hpK: [1.0, 1.2], waterTeam: ['dark', 'sky', 'grass'] };
+// コンボを入れたぶん森のジムを戻す案(12/9 午後、Luna Occulta の依頼)。fg を付けると いま・F・G だけ測る
+const BACK: Knobs[] = [
+    { ...NOW, name: '案F 体力 1.1/1.3', hpK: [1.1, 1.3] },
+    { ...NOW, name: '案G 体力 1.1/1.4', hpK: [1.1, 1.4] },
+];
 const PLANS: Knobs[] = [
     { ...OLD, name: '案A 切り札 Lv4→3' , gymLv: [2, 2, 3] },
     { ...OLD, name: '案B 体力 1.2/1.5→1.0/1.2', hpK: [1.0, 1.2] },
@@ -152,7 +157,7 @@ function gym(p: number, me: { lv: number[]; types: string[] }, K: Knobs): boolea
 const N = Number(process.argv.find(a => /^\d+$/.test(a)) || 8000);
 const ACC = [.5, .6, .7, .8, .9];
 const EXTRA = [0, 2, 5];
-const sets = process.argv.includes('try') ? [NOW, ...PLANS] : [NOW];
+const sets = process.argv.includes('fg') ? [NOW, ...BACK] : process.argv.includes('try') ? [NOW, ...PLANS] : [NOW];
 const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(4);
 for (const K of sets) {
     console.log(`\n== ${K.name}${COMBO ? ' [コンボあり]' : ' [コンボなし]'}  (切り札 Lv${K.gymLv[2]}・体力 x${K.hpK.join('/')}・外した時 x${K.missPen}・野生の勝ち ${K.winXp})`);
