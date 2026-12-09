@@ -492,7 +492,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                                 <span style={{ color: CHIP, fontWeight: 900 }}>{b.c}</span>x<span style={{ color: MULT, fontWeight: 900 }}>{b.m}</span>
                             </div>;
                         })}
-                        <div style={{ fontSize: 12, color: '#CFC3A0', marginTop: 8 }}>札の力 = 文字数 + 帯(500点帯=1 ... 900点帯=5)。意味を当てた札だけが数える。</div>
+                        <div style={{ fontSize: 12, color: '#CFC3A0', marginTop: 8 }}>札のチップ = 文字数 + 帯(500点帯=1 〜 900点帯=5)。意味を当てた札だけが点になる。</div>
                         <button onClick={() => setTable(false)} style={{ ...btn(true, GOLD), width: '100%', marginTop: 10 }}>とじる</button>
                     </div>
                 </div>
@@ -556,7 +556,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                     })}
                 </div>
                 <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(248,113,113,.12)', border: '1px solid rgba(248,113,113,.4)', fontSize: 13 }}>
-                    <b style={{ color: '#FCA5A5' }}>主の掟 ・ {BOSSES[fb].name}</b> ・ {BOSSES[fb].text}
+                    <b style={{ color: '#FCA5A5' }}>大将の掟 ・ {BOSSES[fb].name}</b> ・ {BOSSES[fb].text}
                 </div>
                 <div style={{ marginTop: 12 }}>{charmRow(false)}</div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
@@ -627,7 +627,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                                 <div style={{ fontSize: 10, fontWeight: 900, color: d ? GOLD : '#34D399' }}>{d ? 'お守り' : '役の巻物'}</div>
                                 <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, margin: '2px 0' }}>{d ? d.name : `${KINDS[o.t === 'scroll' ? o.kind : 'one'].name} Lv+1`}</div>
                                 <div style={{ fontSize: 12, color: '#E8D9A8', lineHeight: 1.4 }}>
-                                    {d ? d.text : o.t === 'scroll' ? `${KINDS[o.kind].name}(${KINDS[o.kind].how})が +${KINDS[o.kind].up[0]}力 +${KINDS[o.kind].up[1]}倍` : ''}
+                                    {d ? d.text : o.t === 'scroll' ? `${KINDS[o.kind].name}(${KINDS[o.kind].how})が チップ+${KINDS[o.kind].up[0]} 倍率+${KINDS[o.kind].up[1]}` : ''}
                                 </div>
                                 <div style={{ marginTop: 6, fontWeight: 900, color: can ? '#FDE68A' : '#9A8F72' }}>{o.sold ? '買った' : `金 ${o.price}`}</div>
                             </button>

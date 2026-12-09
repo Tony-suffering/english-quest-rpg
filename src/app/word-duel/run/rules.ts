@@ -11,10 +11,10 @@
 export type StampId = 'gold' | 'red' | 'blue' | 'glass';
 /** 札に押す印。山札の札そのものが強くなる(その挑戦の間ずっと) */
 export const STAMPS: Record<StampId, { name: string; text: string; color: string }> = {
-    gold: { name: '金の印', text: '当てると 金 +2', color: '#F6C85F' },
-    red: { name: '赤の印', text: '当てると +6倍', color: '#F0503C' },
-    blue: { name: '青の印', text: '当てると +30力', color: '#3BA4F5' },
-    glass: { name: '硝子の印', text: '当てると 倍 x2。4回に1回 割れて山札から消える', color: '#C7F0FF' },
+    gold: { name: '金の印', text: '当てると 金+2', color: '#F6C85F' },
+    red: { name: '赤の印', text: '当てると 倍率+6', color: '#F0503C' },
+    blue: { name: '青の印', text: '当てると チップ+30', color: '#3BA4F5' },
+    glass: { name: '硝子の印', text: '当てると 倍率×2。4回に1回割れて山札から消える', color: '#C7F0FF' },
 };
 export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
 export type W = { i: string; w: string; j: string; b: number; p: string; l?: string; lj?: string; s?: StampId };
@@ -23,17 +23,17 @@ export type Card = W & { uid: number };
 export type Kind = 'one' | 'pair' | 'two' | 'three' | 'step' | 'head' | 'house' | 'four' | 'five';
 export const KIND_ORDER: Kind[] = ['one', 'pair', 'two', 'three', 'step', 'head', 'house', 'four', 'five'];
 export const KINDS: Record<Kind, { name: string; c: number; m: number; how: string; up: [number, number] }> = {
-    one: { name: 'ひとつ', c: 5, m: 1, how: '役なし。一番長い1枚だけが数える', up: [10, 1] },
-    pair: { name: '対', c: 10, m: 2, how: '同じ品詞が2枚', up: [15, 1] },
-    two: { name: '二対', c: 20, m: 2, how: '同じ品詞の対が2組', up: [20, 1] },
-    three: { name: '三つ', c: 30, m: 3, how: '同じ品詞が3枚', up: [20, 2] },
-    step: { name: '階段', c: 30, m: 4, how: '文字数が1つずつ続く5枚(例 5・6・7・8・9文字)', up: [30, 3] },
-    head: { name: '頭そろい', c: 35, m: 4, how: '同じ頭文字が3枚', up: [15, 2] },
-    house: { name: '組', c: 40, m: 4, how: '同じ品詞3枚 + 別の品詞2枚', up: [25, 2] },
-    four: { name: '四つ', c: 60, m: 7, how: '同じ品詞が4枚', up: [30, 3] },
-    five: { name: '五つ', c: 100, m: 8, how: '同じ品詞が5枚', up: [35, 3] },
+    one: { name: 'ハイカード', c: 5, m: 1, how: '役なし。一番長い1枚だけで計算', up: [10, 1] },
+    pair: { name: 'ワンペア', c: 10, m: 2, how: '同じ品詞が2枚', up: [15, 1] },
+    two: { name: 'ツーペア', c: 20, m: 2, how: '同じ品詞のペアが2組', up: [20, 1] },
+    three: { name: 'スリーカード', c: 30, m: 3, how: '同じ品詞が3枚', up: [20, 2] },
+    step: { name: 'ストレート', c: 30, m: 4, how: '文字数が1つずつ続く5枚(例 5・6・7・8・9文字)', up: [30, 3] },
+    head: { name: 'イニシャルフラッシュ', c: 35, m: 4, how: '同じ頭文字が3枚', up: [15, 2] },
+    house: { name: 'フルハウス', c: 40, m: 4, how: '同じ品詞3枚 + 別の品詞2枚', up: [25, 2] },
+    four: { name: 'フォーカード', c: 60, m: 7, how: '同じ品詞が4枚', up: [30, 3] },
+    five: { name: 'ファイブカード', c: 100, m: 8, how: '同じ品詞が5枚', up: [35, 3] },
 };
-export const POS_NAME: Record<string, string> = { 動: '動詞', 名: '名詞', 形: '形容詞', 副: '副詞', 句: '句' };
+export const POS_NAME: Record<string, string> = { 動: '動詞', 名: '名詞', 形: '形容詞', 副: '副詞', 句: '熟語' };
 export const POS_COLOR: Record<string, string> = { 動: '#F87171', 名: '#60A5FA', 形: '#34D399', 副: '#C084FC', 句: '#F6C85F' };
 
 /** 1枚の力: 文字数 + 帯(500=1 … 900=5) */
@@ -92,74 +92,74 @@ export type CharmDef = {
 };
 const posIs = (p: string[]) => (c: Card): boolean => p.includes(c.p);
 export const CHARMS: CharmDef[] = [
-    { id: 'noun', name: '名詞の印', text: '当てた名詞の札 1枚ごとに +3倍', price: 5, tier: 1, card: c => (c.p === '名' ? { m: 3 } : null) },
-    { id: 'verb', name: '動詞の印', text: '当てた動詞の札 1枚ごとに +3倍', price: 5, tier: 1, card: c => (c.p === '動' ? { m: 3 } : null) },
-    { id: 'adj', name: '形容の印', text: '当てた形容詞・副詞の札 1枚ごとに +4倍', price: 5, tier: 1, card: c => (posIs(['形', '副'])(c) ? { m: 4 } : null) },
-    { id: 'phr', name: '句の印', text: '当てた句の札 1枚ごとに +40力', price: 5, tier: 1, card: c => (c.p === '句' ? { c: 40 } : null) },
-    { id: 'long', name: '長い言葉', text: '当てた 9文字以上の札に +25力', price: 4, tier: 1, card: c => (len(c) >= 9 ? { c: 25 } : null) },
-    { id: 'short', name: '短い言葉', text: '当てた 6文字以下の札に +4倍', price: 4, tier: 1, card: c => (len(c) <= 6 ? { m: 4 } : null) },
-    { id: 'high', name: '上の帯', text: '当てた 800点帯以上の札 1枚ごとに 倍 x1.5', price: 7, tier: 2, card: c => (c.b >= 800 ? { x: 1.5 } : null) },
-    { id: 'fast', name: '早押し', text: '2秒以内に当てた札に +15力', price: 5, tier: 1, card: (c, x) => (x.fast.has(c.i) ? { c: 15 } : null) },
-    { id: 'lucky', name: '当たりくじ', text: '札を当てるたび 4回に1回 +10倍', price: 5, tier: 1, card: () => (Math.random() < .25 ? { m: 10 } : null) },
-    { id: 'pair', name: '対の灯', text: '同じ品詞2枚以上が入る役なら +8倍', price: 4, tier: 1, hand: x => (['pair', 'two', 'three', 'house', 'four', 'five'].includes(x.kind) ? { m: 8 } : null) },
-    { id: 'trio', name: '三つの灯', text: '三つ・組・四つ・五つなら 倍 x2', price: 7, tier: 2, hand: x => (['three', 'house', 'four', 'five'].includes(x.kind) ? { x: 2 } : null) },
-    { id: 'bell', name: '頭そろいの鈴', text: '頭そろいなら 倍 x3', price: 7, tier: 2, hand: x => (x.kind === 'head' ? { x: 3 } : null) },
-    { id: 'stair', name: '階段の灯', text: '階段なら 倍 x3', price: 7, tier: 2, hand: x => (x.kind === 'step' ? { x: 3 } : null) },
-    { id: 'clean', name: '満点の札', text: '出した札を全部当てたら 倍 x2', price: 8, tier: 3, hand: x => (x.played.length >= 3 && x.misses === 0 ? { x: 2 } : null) },
-    { id: 'last', name: '最後の一手', text: 'その戦いの最後の手なら 倍 x3', price: 6, tier: 2, hand: x => (x.lastHand ? { x: 3 } : null) },
-    { id: 'streak', name: '当て続けの数珠', text: '続けて当てた数(この挑戦の中)だけ +倍', price: 6, tier: 2, hand: x => (x.streak > 0 ? { m: x.streak } : null) },
-    { id: 'bank', name: '貯金箱', text: '持ち金 5 ごとに +2倍', price: 5, tier: 1, hand: x => (x.money >= 5 ? { m: Math.floor(x.money / 5) * 2 } : null) },
-    { id: 'seed', name: '育つ苗', text: '戦いに勝つたびに +3倍 ずつ増える', price: 6, tier: 2, grow: 'win', hand: (_x, n) => (n > 0 ? { m: n * 3 } : null) },
-    { id: 'trash', name: '捨て札の糧', text: '札を捨てるたびに +1倍 ずつ増える', price: 6, tier: 2, grow: 'discard', hand: (_x, n) => (n > 0 ? { m: n } : null) },
-    { id: 'spring', name: '力の泉', text: 'いつも +40力', price: 4, tier: 1, hand: () => ({ c: 40 }) },
-    { id: 'well', name: '倍の泉', text: 'いつも +6倍', price: 5, tier: 1, hand: () => ({ m: 6 }) },
-    { id: 'glove', name: '大きな手', text: '手札が 1枚 増える', price: 6, tier: 2, hs: 1 },
-    { id: 'bin', name: '屑かご', text: '捨てられる回数が 1 増える', price: 5, tier: 1, ds: 1 },
-    { id: 'extra', name: '予備の一手', text: '戦いの手番が 1 増える', price: 7, tier: 3, hands: 1 },
-    { id: 'safe', name: '外し保険', text: '1手に1枚、外した札も当たりとして数える(覚え直しの印は付く)', price: 7, tier: 3, forgive: true },
-    { id: 'bag', name: '利子袋', text: '利子の上限が 5 から 10 になる', price: 5, tier: 2, cap: 5 },
-    { id: 'vowel', name: '五つの音', text: '当てた札の母音(a・i・u・e・o)1つごとに +4力', price: 4, tier: 1, card: c => ({ c: (c.w.match(/[aeiou]/gi) || []).length * 4 }) },
-    { id: 'eight', name: '八の輪', text: '当てた 8文字の札に +8倍', price: 5, tier: 1, card: c => (len(c) === 8 ? { m: 8 } : null) },
-    { id: 'low', name: '最初の帯', text: '当てた 500点帯の札に +20力 +2倍', price: 4, tier: 1, card: c => (c.b === 500 ? { c: 20, m: 2 } : null) },
-    { id: 'rich', name: '成金の冠', text: '持ち金が 20 以上なら 倍 x2', price: 7, tier: 2, hand: x => (x.money >= 20 ? { x: 2 } : null) },
-    { id: 'skip', name: '飛び石', text: '戦いを飛ばすたびに 倍 x0.5 ずつ増える(x1 から)', price: 6, tier: 2, grow: 'skip', hand: (_x, n) => (n > 0 ? { x: 1 + n * .5 } : null) },
-    { id: 'one', name: '一点突破', text: '1枚だけ出したら 倍 x5', price: 6, tier: 2, hand: x => (x.played.length === 1 ? { x: 5 } : null) },
-    { id: 'full', name: '満員の宝箱', text: '5枚出したら +15倍', price: 5, tier: 1, hand: x => (x.played.length >= 5 ? { m: 15 } : null) },
-    { id: 'nodisc', name: '無駄なし', text: 'その戦いで1回も捨てていなければ 倍 x2', price: 6, tier: 2, hand: x => (x.discUsed === 0 ? { x: 2 } : null) },
-    { id: 'first', name: '先手', text: 'その戦いの最初の手なら +50力 +10倍', price: 5, tier: 1, hand: x => (x.firstHand ? { c: 50, m: 10 } : null) },
-    { id: 'eye', name: '印の目利き', text: '当てた札に印があれば 倍 x1.5', price: 7, tier: 2, card: c => (c.s ? { x: 1.5 } : null) },
-    { id: 'gild', name: '金箔', text: '当てた札が金の印なら さらに +8倍', price: 4, tier: 1, card: c => (c.s === 'gold' ? { m: 8 } : null) },
-    { id: 'glassx', name: '割れた心', text: '硝子の札が割れるたびに 倍 x0.75 ずつ増える(x1 から)', price: 6, tier: 2, grow: 'glass', hand: (_x, n) => (n > 0 ? { x: 1 + n * .75 } : null) },
-    { id: 'mirror', name: '写し鏡', text: '最初に当てた札を もう1回 数える', price: 8, tier: 3, mirror: true },
-    { id: 'crown', name: '塔の王冠', text: 'いつも 倍 x1.5', price: 9, tier: 3, hand: () => ({ x: 1.5 }) },
+    { id: 'noun', name: '名詞の紋章', text: '当てた名詞の札1枚ごとに 倍率+3', price: 5, tier: 1, card: c => (c.p === '名' ? { m: 3 } : null) },
+    { id: 'verb', name: '動詞の紋章', text: '当てた動詞の札1枚ごとに 倍率+3', price: 5, tier: 1, card: c => (c.p === '動' ? { m: 3 } : null) },
+    { id: 'adj', name: '修飾の紋章', text: '当てた形容詞・副詞の札1枚ごとに 倍率+4', price: 5, tier: 1, card: c => (posIs(['形', '副'])(c) ? { m: 4 } : null) },
+    { id: 'phr', name: '熟語の紋章', text: '当てた熟語の札1枚ごとに チップ+40', price: 5, tier: 1, card: c => (c.p === '句' ? { c: 40 } : null) },
+    { id: 'long', name: 'ロングワード', text: '当てた9文字以上の札に チップ+25', price: 4, tier: 1, card: c => (len(c) >= 9 ? { c: 25 } : null) },
+    { id: 'short', name: 'ショートワード', text: '当てた6文字以下の札に 倍率+4', price: 4, tier: 1, card: c => (len(c) <= 6 ? { m: 4 } : null) },
+    { id: 'high', name: '上級者の紋', text: '当てた800点帯以上の札1枚ごとに 倍率×1.5', price: 7, tier: 2, card: c => (c.b >= 800 ? { x: 1.5 } : null) },
+    { id: 'fast', name: '電光石火', text: '2秒以内に当てた札に チップ+15', price: 5, tier: 1, card: (c, x) => (x.fast.has(c.i) ? { c: 15 } : null) },
+    { id: 'lucky', name: '幸運くじ', text: '札を当てるたび4回に1回 倍率+10', price: 5, tier: 1, card: () => (Math.random() < .25 ? { m: 10 } : null) },
+    { id: 'pair', name: 'ペアの灯', text: '同じ品詞2枚以上が入る役なら 倍率+8', price: 4, tier: 1, hand: x => (['pair', 'two', 'three', 'house', 'four', 'five'].includes(x.kind) ? { m: 8 } : null) },
+    { id: 'trio', name: '大役の灯', text: 'スリーカード・フルハウス・フォーカード・ファイブカードなら 倍率×2', price: 7, tier: 2, hand: x => (['three', 'house', 'four', 'five'].includes(x.kind) ? { x: 2 } : null) },
+    { id: 'bell', name: 'イニシャルの鈴', text: 'イニシャルフラッシュなら 倍率×3', price: 7, tier: 2, hand: x => (x.kind === 'head' ? { x: 3 } : null) },
+    { id: 'stair', name: 'ストレートの灯', text: 'ストレートなら 倍率×3', price: 7, tier: 2, hand: x => (x.kind === 'step' ? { x: 3 } : null) },
+    { id: 'clean', name: '全問正解', text: '出した札を全部当てたら 倍率×2', price: 8, tier: 3, hand: x => (x.played.length >= 3 && x.misses === 0 ? { x: 2 } : null) },
+    { id: 'last', name: 'とどめの一手', text: 'その戦いの最後の手なら 倍率×3', price: 6, tier: 2, hand: x => (x.lastHand ? { x: 3 } : null) },
+    { id: 'streak', name: '連続正解の数珠', text: 'この挑戦中の連続正解の数だけ 倍率+', price: 6, tier: 2, hand: x => (x.streak > 0 ? { m: x.streak } : null) },
+    { id: 'bank', name: '貯金箱', text: '持ち金5ごとに 倍率+2', price: 5, tier: 1, hand: x => (x.money >= 5 ? { m: Math.floor(x.money / 5) * 2 } : null) },
+    { id: 'seed', name: '伸び盛りの苗', text: '戦いに勝つたびに 倍率+3ずつ増える', price: 6, tier: 2, grow: 'win', hand: (_x, n) => (n > 0 ? { m: n * 3 } : null) },
+    { id: 'trash', name: '捨て札の糧', text: '札を捨てるたびに 倍率+1ずつ増える', price: 6, tier: 2, grow: 'discard', hand: (_x, n) => (n > 0 ? { m: n } : null) },
+    { id: 'spring', name: '活力の泉', text: 'いつも チップ+40', price: 4, tier: 1, hand: () => ({ c: 40 }) },
+    { id: 'well', name: '倍率の泉', text: 'いつも 倍率+6', price: 5, tier: 1, hand: () => ({ m: 6 }) },
+    { id: 'glove', name: '大きな手', text: '手札が1枚増える', price: 6, tier: 2, hs: 1 },
+    { id: 'bin', name: '捨て札箱', text: '捨てられる回数が1増える', price: 5, tier: 1, ds: 1 },
+    { id: 'extra', name: '追加の一手', text: '戦いの手番が1増える', price: 7, tier: 3, hands: 1 },
+    { id: 'safe', name: '外し保険', text: '1手に1枚まで 外した札も当たりとして数える(覚え直しには入る)', price: 7, tier: 3, forgive: true },
+    { id: 'bag', name: '利子袋', text: '利子の上限が5から10になる', price: 5, tier: 2, cap: 5 },
+    { id: 'vowel', name: '母音の護符', text: '当てた札の母音(a・i・u・e・o)1つごとに チップ+4', price: 4, tier: 1, card: c => ({ c: (c.w.match(/[aeiou]/gi) || []).length * 4 }) },
+    { id: 'eight', name: '八文字の輪', text: '当てた8文字の札に 倍率+8', price: 5, tier: 1, card: c => (len(c) === 8 ? { m: 8 } : null) },
+    { id: 'low', name: '基礎の紋', text: '当てた500点帯の札に チップ+20 倍率+2', price: 4, tier: 1, card: c => (c.b === 500 ? { c: 20, m: 2 } : null) },
+    { id: 'rich', name: '成金の冠', text: '持ち金が20以上なら 倍率×2', price: 7, tier: 2, hand: x => (x.money >= 20 ? { x: 2 } : null) },
+    { id: 'skip', name: '飛び石', text: '戦いを飛ばすたびに 倍率×0.5ずつ増える(×1から)', price: 6, tier: 2, grow: 'skip', hand: (_x, n) => (n > 0 ? { x: 1 + n * .5 } : null) },
+    { id: 'one', name: '一点突破', text: '1枚だけ出したら 倍率×5', price: 6, tier: 2, hand: x => (x.played.length === 1 ? { x: 5 } : null) },
+    { id: 'full', name: '満員の宝箱', text: '5枚出したら 倍率+15', price: 5, tier: 1, hand: x => (x.played.length >= 5 ? { m: 15 } : null) },
+    { id: 'nodisc', name: '無駄なし', text: 'その戦いで1回も捨てていなければ 倍率×2', price: 6, tier: 2, hand: x => (x.discUsed === 0 ? { x: 2 } : null) },
+    { id: 'first', name: '先手必勝', text: 'その戦いの最初の手なら チップ+50 倍率+10', price: 5, tier: 1, hand: x => (x.firstHand ? { c: 50, m: 10 } : null) },
+    { id: 'eye', name: '印の目利き', text: '当てた札に印があれば 倍率×1.5', price: 7, tier: 2, card: c => (c.s ? { x: 1.5 } : null) },
+    { id: 'gild', name: '金箔仕上げ', text: '当てた札が金の印なら さらに 倍率+8', price: 4, tier: 1, card: c => (c.s === 'gold' ? { m: 8 } : null) },
+    { id: 'glassx', name: '割れた心', text: '硝子の札が割れるたびに 倍率×0.75ずつ増える(×1から)', price: 6, tier: 2, grow: 'glass', hand: (_x, n) => (n > 0 ? { x: 1 + n * .75 } : null) },
+    { id: 'mirror', name: '映し鏡', text: '最初に当てた札をもう1回数える', price: 8, tier: 3, mirror: true },
+    { id: 'crown', name: '塔の王冠', text: 'いつも 倍率×1.5', price: 9, tier: 3, hand: () => ({ x: 1.5 }) },
 ];
 export const charmOf = (id: string) => CHARMS.find(c => c.id === id)!;
 
 export type BossId = 'noVerb' | 'noNoun' | 'half' | 'small' | 'four' | 'blind' | 'halfM' | 'first';
 export const BOSSES: Record<BossId, { name: string; text: string }> = {
-    noVerb: { name: '動かぬ主', text: '動詞の札は 力にならない' },
-    noNoun: { name: '名を奪う主', text: '名詞の札は 力にならない' },
-    half: { name: '急かす主', text: '答える時間が 半分' },
-    small: { name: '握りつぶす主', text: '手札が 6枚' },
-    four: { name: '狭める主', text: '出せるのは 4枚まで' },
-    blind: { name: '霧の主', text: '札の品詞が 見えない' },
-    halfM: { name: '咎める主', text: '1枚外すごとに 倍が半分' },
-    first: { name: '待たせる主', text: '最初の1手は 数えない' },
+    noVerb: { name: '静止の主', text: '動詞の札はチップにならない' },
+    noNoun: { name: '無名の主', text: '名詞の札はチップにならない' },
+    half: { name: '急かす主', text: '答える時間が半分になる' },
+    small: { name: '握りつぶす主', text: '手札が6枚になる' },
+    four: { name: '狭める主', text: '出せるのは4枚までになる' },
+    blind: { name: '霧の主', text: '札の品詞が見えない' },
+    halfM: { name: '咎める主', text: '1枚外すごとに倍率が半分になる' },
+    first: { name: '待たせる主', text: '最初の1手は計算に入らない' },
 };
 export const BOSS_IDS = Object.keys(BOSSES) as BossId[];
 
 /** 目標点(階ごと)。小 x1、大 x1.5、主 x2 */
 export const FLOOR_BASE = [200, 600, 1500, 3200, 6000, 11000, 19000, 32000];
 export const FLOORS = FLOOR_BASE.length;
-export const STAGE_NAME = ['小', '大', '主'];
+export const STAGE_NAME = ['先鋒', '中堅', '大将'];
 /** 塔の段。登りきるたびに次の段が開く。段ごとに重ねてきびしくなる */
 export const ASC = [
     { name: '一の段', text: 'ふつう' },
-    { name: '二の段', text: '敵の体力 x1.3' },
-    { name: '三の段', text: 'さらに 捨てる回数 -1' },
-    { name: '四の段', text: 'さらに 店の品が 金 +1' },
-    { name: '五の段', text: 'さらに 手番 -1' },
-    { name: '六の段', text: 'さらに 敵の体力 x1.3' },
+    { name: '二の段', text: '敵の体力×1.3' },
+    { name: '三の段', text: 'さらに 捨てる回数-1' },
+    { name: '四の段', text: 'さらに 店の品が金+1' },
+    { name: '五の段', text: 'さらに 手番-1' },
+    { name: '六の段', text: 'さらに 敵の体力×1.3' },
 ];
 export const ascTarget = (a: number) => (a >= 1 ? 1.3 : 1) * (a >= 5 ? 1.3 : 1);
 export const targetOf = (floor: number, stage: number, asc = 0) => Math.round(FLOOR_BASE[Math.min(FLOORS - 1, floor)] * [1, 1.5, 2][stage] * ascTarget(asc));
@@ -168,11 +168,11 @@ export const prizeOf = (stage: number) => [3, 4, 5][stage];
 /** 小・大の戦いを飛ばすともらえる しおり。報酬の金は無くなる */
 export type TagId = 'money' | 'scroll' | 'stamp' | 'charm' | 'sale';
 export const TAGS: Record<TagId, { name: string; text: string }> = {
-    money: { name: '金のしおり', text: '金 +8' },
-    scroll: { name: '巻物のしおり', text: 'いちばん使った役が Lv+1' },
-    stamp: { name: '印のしおり', text: '山札の札 2枚に 印がつく' },
-    charm: { name: 'お守りのしおり', text: 'お守りを1つ もらう(空きがあれば)' },
-    sale: { name: '値引きのしおり', text: '次の店が 全部 半額' },
+    money: { name: '金運のしおり', text: '金+8' },
+    scroll: { name: '修練のしおり', text: 'いちばん使った役が Lv+1' },
+    stamp: { name: '印集めのしおり', text: '山札の札2枚に印がつく' },
+    charm: { name: 'お守りのしおり', text: 'お守りを1つもらう(空きがあれば)' },
+    sale: { name: '値切りのしおり', text: '次の店の商品が全部半額' },
 };
 export const TAG_IDS = Object.keys(TAGS) as TagId[];
 
