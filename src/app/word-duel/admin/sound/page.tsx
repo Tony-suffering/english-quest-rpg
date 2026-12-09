@@ -1,7 +1,7 @@
 'use client';
 /**
  * 音の試聴(開発室 サウンドの課題2「曲と効果音を1つずつ鳴らせる試聴」)。
- * 旅で鳴る曲・効果音・鳴き声を1つずつ鳴らし、本人が耳で「よい / だめ」を付ける。印は /duel-studio の e:<種類>:<名前> に残る。
+ * 旅で鳴る曲と効果音を1つずつ鳴らし、本人が耳で「よい / だめ」を付ける。印は /duel-studio の e:<種類>:<名前> に残る。
  * 「どこで鳴るか」は 2026-12-09 に Quest.tsx・Battle.tsx・Skirmish.tsx を読んで書いた事実。旅の側を変えたら、ここも書きかえる。
  */
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +42,6 @@ export default function SoundPage() {
     const { data, put, ready } = useStore();
     const cur = useRef<HTMLAudioElement | null>(null);
     const [on, setOn] = useState('');
-    const [cry, setCry] = useState(1);
     const stop = () => { const a = cur.current; if (a) { a.pause(); a.currentTime = 0; } cur.current = null; setOn(''); };
     useEffect(() => () => { cur.current?.pause(); }, []);
     const play = (key: string, src: string, vol = 1, loop = false) => {
@@ -83,7 +82,6 @@ export default function SoundPage() {
             </div>
         );
     };
-    const cid = `m${String(cry).padStart(3, '0')}`;
     return (
         <div style={{ maxWidth: 820, margin: '0 auto', padding: '24px 16px 80px', color: INK }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, margin: '0 0 6px', letterSpacing: '.05em' }}>音の試聴</h1>
@@ -97,17 +95,6 @@ export default function SoundPage() {
             {head('効果音', SFX.map(x => `sfx:${x.n}`), '音量は旅と同じ割合(本編の設定 x0.8)。win が6役以上、die が3役を兼ねている。')}
             <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden' }}>
                 {SFX.map(x => row(`sfx:${x.n}`, x.n, x.where, `/duel/sfx/${x.n}.mp3`, (x.vol || 1) * .8, false))}
-            </div>
-
-            {head('鳴き声', Array.from({ length: 151 }, (_, i) => `cry:m${String(i + 1).padStart(3, '0')}`), '151体。出会いの場面で鳴る。番号を変えて1体ずつ。')}
-            <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: `1px solid ${LINE}` }}>
-                    <button onClick={() => { stop(); setCry(c => Math.max(1, c - 1)); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 10, border: `1px solid ${LINE}`, background: '#fff', fontWeight: 800, cursor: 'pointer' }} aria-label="前の子">前</button>
-                    <input type="number" min={1} max={151} value={cry} onChange={e => { stop(); setCry(Math.max(1, Math.min(151, Number(e.target.value) || 1))); }} style={{ width: 80, minHeight: 44, borderRadius: 10, border: `1px solid ${LINE}`, padding: '0 10px', fontSize: 15, fontWeight: 800 }} />
-                    <button onClick={() => { stop(); setCry(c => Math.min(151, c + 1)); }} style={{ minWidth: 44, minHeight: 44, borderRadius: 10, border: `1px solid ${LINE}`, background: '#fff', fontWeight: 800, cursor: 'pointer' }} aria-label="次の子">次</button>
-                    <span style={{ fontSize: 12, color: SUB }}>だめを付けた子: {Array.from({ length: 151 }, (_, i) => `m${String(i + 1).padStart(3, '0')}`).filter(k => data[`e:cry:${k}`] === 'ng').join(' ') || 'なし'}</span>
-                </div>
-                {row(`cry:${cid}`, cid, '出会いの場面', `/duel/cry/${cid}.mp3`, 1, false)}
             </div>
             <p style={{ fontSize: 12, color: SUB, marginTop: 18, lineHeight: 1.8 }}>無音になっている所(素材が無い): 戦いの入り、技の溜め・属性ごとの当たり、回復・守り・毒、レベルアップ、ボタンを押した音。ここに無い音は、まだ鳴らない。</p>
         </div>
