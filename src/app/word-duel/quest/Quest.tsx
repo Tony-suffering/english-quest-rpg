@@ -53,7 +53,7 @@ type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key
 /** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
 type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[]; evo?: string };
 type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
-type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[] };
+type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
 
@@ -830,7 +830,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
     };
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
-    const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
+    const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = [], left = 1) => {
         const cur = bt; if (!cur || !save) return;
         const words: ResWord[] = [];
         try {
@@ -880,7 +880,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const carve = save.carve;   // 刻んだ言葉は外した(古いセーブの値はそのまま持ち回るだけ)
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
         setBt(null); setEnc(null);
-        setRes({ win, first, total, rows, next, go, words });
+        const near = !win && left <= .35 ? Math.max(1, Math.round(left * 100)) : undefined;
+        const retry = !win ? () => { go(); window.setTimeout(() => fight(cur.k, cur.kind, cur.land, cur.shy), 450); } : undefined;
+        setRes({ win, first, total, rows, next, go, words, near, retry });
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', words.filter(x => x.k === 'new').length)], 900);
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
@@ -1407,7 +1409,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
                     <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝利' : '敗北'}</span>
+                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : res.near ? '#FCA5A5' : '#C9BB94' }}>{res.win ? '勝利' : res.near ? '惜しい' : '敗北'}</span>
                             <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の初勝利で3倍' : ''}</span>
                         </div>
                         {/* この戦いのことば: 初めて当てた語・取り返した語・外した語(また出る)。戦いの結果は経験だけでなく、ことばで見せる(2026-12-09 本質) */}
@@ -1458,7 +1460,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             })}
                         </div>
                         <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
-                        <button data-res-go className="q-cta" onClick={res.go}>つづける</button>
+                        {res.near && <div data-res-near style={{ margin: '0 0 8px', padding: '8px 12px', borderRadius: 12, background: 'rgba(127,29,29,.45)', border: '1px solid #F87171', fontSize: 14, fontWeight: 900, textAlign: 'center' }}>あと一撃だった ・ 相手の体力 残り{res.near}%</div>}
+                        {res.retry && <button data-res-retry className="q-cta" onClick={res.retry} style={{ marginBottom: 8, background: res.near ? 'linear-gradient(180deg, #F87171, #B91C1C)' : undefined, color: res.near ? '#FFF8E2' : undefined }}>{res.near ? 'すぐにもう一度' : 'もう一度 挑む'}</button>}
+                        <button data-res-go className="q-cta" onClick={res.go} style={res.retry ? { background: 'rgba(11,9,7,.6)', color: '#FFF8E2', border: '1px solid rgba(255,246,200,.35)', boxShadow: 'none' } : undefined}>{res.retry ? '野原へ戻る' : 'つづける'}</button>
                     </div>
                 </div>
             )}

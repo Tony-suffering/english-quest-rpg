@@ -159,8 +159,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 )}
                 {end && (
                     <div style={{ textAlign: 'center', padding: '26px 0 40px', animation: 'sk-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{nameless && end === 'win' ? '' : end === 'win' ? (crit ? '会心の一撃' : '勝利') : end === 'flee' ? '逃げた' : '逃げられた'}</div>
-                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{nameless && end === 'win' ? '' : end === 'win' ? (mon.had ? `${lead.name}が経験値を得た` : '白い札に言葉を刻む') : nameless ? `名前は まだ戻らない。${shown}は 草むらへ消えた` : `${mon.name}は 草むらへ消えた`}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{nameless && end === 'win' ? '' : end === 'win' ? (crit ? '会心の一撃' : '勝利') : end === 'flee' ? '逃げた' : need > 1 && right.length === need - 1 ? '惜しい' : '逃げられた'}</div>
+                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{nameless && end === 'win' ? '' : end === 'win' ? (mon.had ? `${lead.name}が経験値を得た` : '白い札に言葉を刻む') : nameless ? `名前は まだ戻らない。${shown}は 草むらへ消えた` : need > 1 && right.length === need - 1 && end === 'lose' ? `あと1問だった。${mon.name}は 草むらへ消えた。また会える` : `${mon.name}は 草むらへ消えた`}</div>
                     </div>
                 )}
 

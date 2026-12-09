@@ -90,7 +90,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     types: Record<string, { ja: string; color: string }>;
     ask: (hard: 0 | 1 | 2, wordId?: string) => BQ | null;
     strip?: Sym[];
-    onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[]) => void;
+    onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[], left?: number) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
 }) {
@@ -108,6 +108,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [mvNow, setMvNow] = useState<Move | null>(null);
     const [limit, setLimit] = useState(10000);
     const [end, setEnd] = useState<'win' | 'lose' | 'flee' | null>(null);
+    const [near, setNear] = useState(0);   // 惜しい負けの、相手の残り体力(%)
     const [slow] = useState(() => { try { const K = 'duel:quest:btn:v1', n = Number(localStorage.getItem(K) || 0); localStorage.setItem(K, String(n + 1)); return n < 2; } catch { return false; } });
     const alive = useRef(true), started = useRef(false), done = useRef(false);
     const answerRef = useRef<((c: string | null) => void) | null>(null);
@@ -133,7 +134,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         setEnd(k); setPhase('end'); setQ(null); sfx(k === 'win' ? 'win' : 'end');
         if (k === 'win') { victory(meRef.current, fxOf(M().u.type), kind !== 'wild'); window.setTimeout(() => confetti(fxOf(M().u.type), 40), 200); }
         else if (k === 'lose') rootRef.current?.animate([{ filter: 'none' }, { filter: 'grayscale(.9) brightness(.62)' }], { duration: 900, fill: 'forwards', easing: 'ease-out' });
-        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv)), k === 'win' ? 1500 : 1300);
+        // 惜しい負け(2026-12-09 アディクティブに): 相手が最後の1体で、体力が3割5分以下なら「あと一撃」
+        const alive = S.foe.filter(x => x.hp > 0), left = alive.length === 1 ? alive[0].hp / alive[0].max : 1;
+        if (k === 'lose' && left <= .35) setNear(Math.max(1, Math.round(left * 100)));
+        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv), left), k === 'win' ? 1500 : k === 'lose' && left <= .35 ? 2300 : 1300);
     };
     const mult = (mt: string, target: string) => (mt === 'none' ? 1 : BEATS[mt]?.includes(target) ? 1.6 : BEATS[target]?.includes(mt) ? .65 : 1);
     const hit = (a: F, d: F, mv: Move, crit: boolean, scale: number) => {
@@ -442,7 +446,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             </div>
                         </div>
                     )}
-                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝利' : end === 'flee' ? '撤退' : '敗北'}</div>}
+                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝利' : end === 'flee' ? '撤退' : near ? '惜しい' : '敗北'}{near > 0 && end === 'lose' && <div data-bt-near style={{ marginTop: 4, fontSize: 15, letterSpacing: 1, color: '#FCA5A5', animation: 'bt-up .4s .25s both' }}>あと一撃だった ・ 相手の体力 残り{near}%</div>}</div>}
                 </div>
             </div>
         </div>
