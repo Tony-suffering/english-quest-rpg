@@ -164,6 +164,15 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [cut, setCut] = useState<{ n: number; img: string; name: string; color: string; foe: boolean } | null>(null);
     const [rushN, setRushN] = useState<{ i: number; hits: number } | null>(null);
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
+    /** ヒットストップ: 当たった瞬間、動いている演出をぜんぶ止める。軽い 60ms / 重い 120ms / 会心・とどめ・必殺 250ms */
+    const hitStop = async (dmg: number, max: number, heavy: boolean) => {
+        const ms = heavy || dmg >= max * .35 ? 250 : dmg >= max * .15 ? 120 : 60;
+        const an = document.getAnimations().filter(a => a.playState === 'running');
+        an.forEach(a => { try { a.pause(); } catch { /* 止められない演出は流す */ } });
+        rootRef.current?.animate([{ filter: 'brightness(1.9) contrast(1.15)' }, { filter: 'none' }], { duration: ms + 140, easing: 'ease-out' });
+        await new Promise<void>(r => window.setTimeout(r, ms));
+        an.forEach(a => { try { a.play(); } catch { /* 同上 */ } });
+    };
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
     // 手もとの確認用(localhost だけ): 演出を1つずつ呼べるようにする
@@ -229,7 +238,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
             // 当たる瞬間まで待ってから、体力の棒を減らす
             const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img, eff: mlt > 1 ? 1 : mlt < 1 ? -1 : 0, kill: m.hp <= 0 });
-            await sleep(t); sfx('die'); re();
+            await sleep(t); sfx('die'); re(); await hitStop(dealt, m.max, !!bigMv || m.hp <= 0);
             await sleep(560); await effect(mlt, false);
         }
         const em = applyEff(f, m, mv, dealt, false);
@@ -349,7 +358,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
             const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
-            await sleep(t); sfx('strike'); re();
+            await sleep(t); sfx('strike'); re(); await hitStop(dealt, f.max, crit || !!mv.cost || f.hp <= 0);
             await sleep(560); await effect(r.m, crit);
         }
         const em = applyEff(m, f, mv, dealt, true);
