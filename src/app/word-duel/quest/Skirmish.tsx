@@ -9,6 +9,8 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
  * 地図の上でそのまま始まり、10〜20秒で終わる。野生が英単語を1つずつ投げる → 意味を3択(1問7秒)。
  * まだ封じていない子は先に2問当てれば勝ち(最大3問)、封じてある子は1問。2問外すと逃げられる。
  * 当てるたびに、上の小さな台が1回まわる(2026-12-08)。野生の絵が3つそろうと「会心」で、その場で勝ち。
+ * 名無しの子(2026-12-09 第2巡、本人「根本的に面白く」→ 物語・企画・演出の案を1つに): 白紙団に札を抜かれて名前を失った子。
+ * 当てるたびに名前が1文字ずつ戻り、色も戻る。3問当てて名前を呼べた瞬間だけ、暗転と間を置いて大きく見せる。ふだんの勝ちは紙ふぶきを出さない(節目と区別するため)。
  * カードのデュエルは、ジム・ライバル・白紙団・団長・伝説だけに残す。設計は iwasaki の claudedocs/word-duel-rpg-plan.md「続き12」。
  */
 export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string };
@@ -17,7 +19,7 @@ const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const LIMIT = 7000;
 
-export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx }: {
+export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx, nameless }: {
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean };
     lead: { name: string; img: string; el?: string; color?: string };
     qs: SkQ[];
@@ -27,6 +29,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     onDone: (win: boolean, right: string[], wrong: string[]) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
+    nameless?: boolean;                              // 名無しの子: 当てるたびに名前が戻る
 }) {
     // はじめの2回は、ゆっくり(20秒)。何をする画面か分かる前に時間切れで逃げられないように(2026-12-07 広告の初日)
     const [slow] = useState(() => { try { const K = 'duel:quest:skn:v1', n = Number(localStorage.getItem(K) || 0); localStorage.setItem(K, String(n + 1)); return n < 2; } catch { return false; } });
@@ -39,6 +42,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     const timer = useRef<number | null>(null);
     const reels = useRef<ReelsHandle | null>(null);
     const [crit, setCrit] = useState(false);
+    const [call, setCall] = useState(0);   // 名無しの子の名前を呼ぶ場面: 0 まだ / 1 暗転と間 / 2 名前が出る
     const monRef = useRef<HTMLImageElement | null>(null); const leadRef = useRef<HTMLImageElement | null>(null); const rootRef = useRef<HTMLDivElement | null>(null);
     const done = useRef(false);
     const q = qs[i];
@@ -46,8 +50,17 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
 
     const finish = (kind: 'win' | 'lose' | 'flee', r: string[], w: string[]) => {
         if (done.current) return; done.current = true;
-        setEnd(kind); sfx(kind === 'win' ? 'win' : 'end');
-        if (kind === 'win') window.setTimeout(() => { const m = monRef.current; if (m) burst(m, fxEl(lead.el), 3, 'とどめ'); confetti(fxEl(lead.el), 34); }, 380);
+        setEnd(kind);
+        if (nameless && kind === 'win') {
+            // 節目: 音を止めて暗くし、一拍おいてから名前を呼ぶ。ここだけ紙ふぶき
+            setCall(1);
+            window.setTimeout(() => { setCall(2); sfx('win'); const m = monRef.current; if (m) burst(m, fxEl(lead.el), 3, '名前'); confetti(fxEl(lead.el), 60); }, 1400);
+            window.setTimeout(() => onDone(true, r, w), 4400);
+            return;
+        }
+        sfx(kind === 'win' ? 'win' : 'end');
+        // ふだんの勝ちは短く静かに(紙ふぶきは節目だけ)
+        if (kind === 'win') window.setTimeout(() => { const m = monRef.current; if (m) burst(m, fxEl(lead.el), 2, 'とどめ'); }, 380);
         window.setTimeout(() => onDone(kind === 'win', r, w), kind === 'win' ? 900 : 1100);
     };
     const answer = (c: string | null) => {
@@ -58,12 +71,12 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
         const r = ok ? [...right, q.id] : right, w = ok ? wrong : [...wrong, q.id];
         setRight(r); setWrong(w);
         sfx(ok ? 'strike' : 'die');
-        if (ok) strike(leadRef.current, monRef.current, fxEl(lead.el), { power: r.length, text: r.length >= 2 ? `${r.length}連撃` : '命中', root: rootRef.current });
+        if (ok) strike(leadRef.current, monRef.current, fxEl(lead.el), { power: r.length, text: nameless ? '1文字もどった' : r.length >= 2 ? `${r.length}連撃` : '命中', root: rootRef.current });
         else strike(monRef.current, leadRef.current, fxEl(mon.el), { power: 2, text: c === null ? '時間切れ' : 'ちがう', hurt: true, root: rootRef.current });
         const over = r.length >= need ? 'win' : w.length >= maxMiss || i + 1 >= qs.length ? 'lose' : null;
         const go = (o: 'win' | 'lose' | null) => { if (o) finish(o, r, w); else { setPick(undefined); setI(i + 1); } };
         // 当てたら台が1回まわる。野生の絵が3つそろえば会心(その場で勝ち)
-        if (ok && strip && strip.length >= 2 && reels.current) {
+        if (ok && !nameless && strip && strip.length >= 2 && reels.current) {
             const res = rollSlot(strip, .14 + (r.length - 1) * .08, .22, strip[0]);
             const t0 = Date.now();
             void reels.current.run(res, true).then(() => {
@@ -82,6 +95,9 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     }, [i]);
 
     const answered = pick !== undefined, ok = answered && pick === q?.ja;
+    // 名無しの子: 戻った文字だけ見せる。色も、戻った分だけ戻る
+    const chars = Array.from(mon.name), got = end === 'win' ? chars.length : Math.floor(chars.length * Math.min(right.length, need) / need);
+    const shown = nameless ? chars.map((c, k) => k < got ? c : '■').join('') : mon.name, frac = nameless ? got / chars.length : 1;
     return (
         <div data-skirmish style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'sk-in .25s ease-out both' }}>
             <style>{SK_CSS}</style>
@@ -90,28 +106,28 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             {answered && !ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(185,28,28,.35)', animation: 'sk-flash .5s ease-out both', pointerEvents: 'none' }} />}
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box' }}>
+            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <button data-sk-flee onClick={() => finish('flee', right, wrong)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, padding: '5px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
                     <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: '#E8D9A8' }}>{need === 1 ? '1問勝負' : '先に2問'}</span>
+                        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: '#E8D9A8' }}>{nameless ? `${need}問で 名前を呼ぶ` : need === 1 ? '1問勝負' : '先に2問'}</span>
                         {Array.from({ length: need }, (_, k) => <span key={k} data-sk-pip={k < right.length ? 1 : 0} style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${GOLD}`, background: k < right.length ? `radial-gradient(circle at 35% 30%, #FFF6C8, ${GOLD} 60%, #8A6A1C)` : 'rgba(0,0,0,.45)', boxShadow: k < right.length ? `0 0 12px ${GOLD}` : undefined, transition: 'all .25s' }} />)}
                         {Array.from({ length: maxMiss }, (_, k) => <span key={`m${k}`} style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid rgba(239,68,68,.8)', background: k < wrong.length ? '#EF4444' : 'transparent' }} />)}
                     </div>
                 </div>
 
                 {/* 台: 当てるたびに1回まわる */}
-                {strip && strip.length >= 2 && <div style={{ marginTop: 14 }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
+                {strip && strip.length >= 2 && !nameless && <div style={{ marginTop: 'min(14px, 1.5vh)' }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
                 {/* 野生 */}
                 <div style={{ flex: '1 1 0', minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
                         <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: -4, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.6), transparent 70%)' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={monRef} src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 20vh)', height: 'min(170px, 20vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))` }} />
+                        <img ref={monRef} src={mon.img} alt="" width={170} height={170} style={{ display: 'block', width: 'min(170px, 20vh)', height: 'min(170px, 20vh)', objectFit: 'contain', filter: `${mon.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}${nameless ? `grayscale(${1 - frac}) brightness(${1.5 - frac * .5}) ` : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))`, transition: 'filter .6s' }} />
                     </div>
                     <div style={{ marginTop: 6, padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: `1px solid ${mon.color}`, fontSize: 13, fontWeight: 800 }}>
-                        {mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{mon.name} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
+                        {nameless ? <span style={{ color: '#C9BB94' }}>名前を抜かれた </span> : mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{shown} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
                     </div>
                 </div>
 
@@ -119,7 +135,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 {q && !end && (
                     <div key={i} style={{ animation: 'sk-word .3s cubic-bezier(.2,1.3,.4,1) both' }}>
                         <div style={{ position: 'relative', textAlign: 'center', padding: '12px 14px 14px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${GOLD}`, boxShadow: '0 12px 30px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,246,200,.15)' }}>
-                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{mon.name}が 言葉を投げた ・ {i + 1}問目</div>
+                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{shown}が 言葉を放った ・ {i + 1}問目</div>
                             <button data-sk-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.word.length > 14 ? 28 : 36, letterSpacing: 1, margin: '4px 0 0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.word}</button>
                             {answered && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5', animation: 'sk-word .25s both' }}>{ok ? '見切った' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.ja}</div>}
                             {answered && !ok && q.line && <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.5, color: '#E8D9A8' }}>{q.line}<br /><span style={{ color: '#C9BB94' }}>{q.lineJa}</span></div>}
@@ -141,17 +157,27 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 )}
                 {end && (
                     <div style={{ textAlign: 'center', padding: '26px 0 40px', animation: 'sk-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end === 'win' ? (crit ? '会心の一撃' : '勝ち') : end === 'flee' ? '逃げた' : 'にげられた'}</div>
-                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{end === 'win' ? (mon.had ? `${lead.name}に経験` : '白い札を投げて、封じる') : `${mon.name}は 草むらへ消えた`}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{nameless && end === 'win' ? '' : end === 'win' ? (crit ? '会心の一撃' : '勝利') : end === 'flee' ? '逃げた' : '逃げられた'}</div>
+                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{nameless && end === 'win' ? '' : end === 'win' ? (mon.had ? `${lead.name}が経験値を得た` : '白い札に言葉を刻む') : nameless ? `名前は まだ戻らない。${shown}は 草むらへ消えた` : `${mon.name}は 草むらへ消えた`}</div>
                     </div>
                 )}
 
+                {/* 名無しの子の名前を呼ぶ場面: 暗転 → 一拍 → 名前 */}
+                {call > 0 && (
+                    <div data-sk-call style={{ position: 'fixed', inset: 0, zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(4,3,1,.9)', animation: 'sk-in .5s ease-out both', pointerEvents: 'none' }}>
+                        {call === 2 && <>
+                            <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 4, color: '#C9BB94', animation: 'sk-word .5s both' }}>名前を 呼んだ</div>
+                            <div style={{ marginTop: 10, fontFamily: serif, fontWeight: 900, fontSize: 'min(64px, 15vw)', letterSpacing: 10, color: '#FFF6C8', textShadow: `0 0 30px ${GOLD}, 0 0 60px ${mon.color}, 0 3px 0 #000`, animation: 'sk-name 1.1s cubic-bezier(.2,1.3,.4,1) both' }}>{mon.name}</div>
+                            <div style={{ marginTop: 14, fontSize: 14, color: '#E8D9A8', animation: 'sk-word .5s .7s both' }}>{mon.name}が 振り向いた</div>
+                        </>}
+                    </div>
+                )}
                 {/* 相棒 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img ref={leadRef} src={lead.img} alt="" width={72} height={72} style={{ width: 72, height: 72, objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px ${lead.color || GOLD}88)` }} />
+                    <img ref={leadRef} src={lead.img} alt="" width={72} height={72} style={{ width: 'min(72px, 9vh)', height: 'min(72px, 9vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 10px ${lead.color || GOLD}88)` }} />
                     <span style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8' }}>{lead.name}</span>
-                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{slow ? `正しい意味を押す。${need}問当てれば勝ち` : '当てると上の台が回る。3つそろえば会心'}</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{nameless ? '当てるたびに名前が1文字戻る' : slow ? `正しい意味を選ぶ。${need}問当てれば勝利` : '当てると上のリールが回る。3つそろえば会心'}</span>
                 </div>
             </div>
         </div>
@@ -167,6 +193,7 @@ const SK_CSS = `
 @keyframes sk-slash { 0% { opacity: 0; transform: translate(-70%, -50%) rotate(-24deg) scaleX(.1); } 35% { opacity: 1; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1); } 100% { opacity: 0; transform: translate(-36%, -50%) rotate(-24deg) scaleX(1.1); } }
 @keyframes sk-word { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes sk-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes sk-name { 0% { opacity: 0; transform: scale(1.8); filter: blur(8px); } 60% { opacity: 1; transform: scale(.96); filter: none; } 100% { transform: none; } }
 @keyframes sk-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes sk-shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 45% { transform: translateX(7px); } 70% { transform: translateX(-4px); } }
 `;

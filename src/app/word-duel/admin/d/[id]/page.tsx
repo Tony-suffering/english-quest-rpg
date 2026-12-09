@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { DEPTS, STATUS, STATUS_ORDER, type Pri, type Status, type Task } from '../../studio';
 import { GOLD, INK, LINE, SUB, rowsOf, useStore, countOf, type Row } from '../../Shell';
+import { CHECKS } from '../../checks';
 
 const PRI: Record<Pri, { c: string; bg: string }> = { A: { c: '#B91C1C', bg: '#FEE2E2' }, B: { c: '#92400E', bg: '#FEF3C7' }, C: { c: '#57534e', bg: '#F5F5F4' } };
 const ta: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: `1px solid ${LINE}`, borderRadius: 10, padding: '8px 10px', fontSize: 14, lineHeight: 1.65, fontFamily: 'inherit', color: INK, background: '#FAFAF9', resize: 'vertical' };
@@ -111,6 +112,18 @@ export default function Page() {
                             <input value={draft[s.id] || ''} onChange={e => setDraft(d => ({ ...d, [s.id]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addTask(s.id); }} placeholder="この席に課題を足す" style={{ flex: 1, minWidth: 0, border: `1px solid ${LINE}`, borderRadius: 10, padding: '7px 10px', fontSize: 14, fontFamily: 'inherit', background: '#FAFAF9', color: INK }} />
                             <button onClick={() => addTask(s.id)} style={{ border: `1px solid ${GOLD}`, background: '#FEF9E7', color: INK, borderRadius: 10, padding: '6px 14px', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>足す</button>
                         </div>
+                        {(CHECKS[s.id] || []).length > 0 && (() => { const ck = CHECKS[s.id]; const st = (i: number) => data[`k:${s.id}:${i}`] || ''; const ok = ck.filter((_, i) => st(i) === 'ok').length, ng = ck.filter((_, i) => st(i) === 'ng').length; return (
+                            <details data-checks={s.id} style={{ marginTop: 10, border: `1px solid ${LINE}`, borderRadius: 10, padding: '6px 10px', background: '#FCFCFB' }}>
+                                <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 800, color: INK, padding: '4px 0' }}>王道の確認 {ck.length}項目 <span style={{ color: '#047857' }}>通った {ok}</span> ・ <span style={{ color: '#B91C1C' }}>だめ {ng}</span> ・ <span style={{ color: SUB }}>未 {ck.length - ok - ng}</span></summary>
+                                <div style={{ display: 'grid', gap: 5, marginTop: 6 }}>
+                                    {ck.map((x, i) => { const v = st(i); return (
+                                        <div key={i} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', gap: 8, alignItems: 'start', fontSize: 13, lineHeight: 1.55, padding: '5px 0', borderTop: i ? `1px dashed ${LINE}` : 0 }}>
+                                            <span style={{ fontSize: 11.5, fontWeight: 900, color: PRI[x.p].c, background: PRI[x.p].bg, borderRadius: 5, padding: '1px 6px' }}>{x.p}</span>
+                                            <div><div style={{ fontWeight: 600, color: v === 'ok' ? SUB : INK }}>{x.t}</div><div style={{ fontSize: 11.5, color: SUB }}>確かめ方: {x.how}</div></div>
+                                            <div style={{ display: 'flex', gap: 4 }}>{([['ok', '通った', '#047857', '#ECFDF5'], ['ng', 'だめ', '#B91C1C', '#FEE2E2']] as const).map(([k, t, c, bg]) => <button key={k} onClick={() => put(`k:${s.id}:${i}`, v === k ? '' : k)} style={{ border: `1px solid ${v === k ? c : LINE}`, background: v === k ? bg : '#fff', color: v === k ? c : '#a8a29e', borderRadius: 99, padding: '2px 8px', fontSize: 11.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>)}</div>
+                                        </div>); })}
+                                </div>
+                            </details>); })()}
                         <div style={{ marginTop: 8 }}>
                             <div style={{ fontSize: 12, fontWeight: 800, color: GOLD, marginBottom: 4 }}>この席への指示</div>
                             <textarea key={ready ? 'r' : 'l'} defaultValue={data[`n:${s.id}`] || ''} onBlur={e => put(`n:${s.id}`, e.target.value.trim())} placeholder="だめな所、こうしてほしい、を書く。枠の外を押すと保存される" style={{ ...ta, minHeight: 48 }} />

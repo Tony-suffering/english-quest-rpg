@@ -64,9 +64,9 @@ const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0
 
 /** 相棒。型は本編の「十の型」の名前。名前と口上は下書き(別のAIに通す前) */
 const PARTNERS: Record<El, { name: string; el: string; cls: string; en: string; say: string; color: string }> = {
-    fire: { name: 'ヒダネ', el: '炎', cls: '竜脈', en: 'DRAGON', say: 'ためて、大きく焼く', color: '#EF4444' },
-    water: { name: 'シズク', el: '水', cls: '軍勢', en: 'LEGION', say: '小さな札を並べて押し切る', color: '#3B82F6' },
-    grass: { name: 'フタバ', el: '草', cls: '城壁', en: 'BASTION', say: '守りぬいて、最後に勝つ', color: '#22C55E' },
+    fire: { name: 'ヒダネ', el: '炎', cls: '竜脈', en: 'DRAGON', say: '力をためて焼きつくす', color: '#EF4444' },
+    water: { name: 'シズク', el: '水', cls: '軍勢', en: 'LEGION', say: '札を並べて押し切る', color: '#3B82F6' },
+    grass: { name: 'フタバ', el: '草', cls: '城壁', en: 'BASTION', say: '守り抜いて勝つ', color: '#22C55E' },
 };
 /** 図鑑151体(scripts/monster-dex で作る。名前は別のAIで直し、全ポケモン名と機械で照らし済み)。key = m001〜m151 */
 type DM = { id: string; no: number; name: string; type: string; land: number; line: number; stage: number; stages: number; rarity: string; art: string | null; old?: string };
@@ -145,6 +145,7 @@ const grow = (s: Save, add: number, join?: string) => {
 };
 /** 隊(先頭から3体)の、先頭でない子にも同じ経験を入れる。先頭は grow が足す。段の境目を越えたらその場で進化
  *  本人 2026-12-09「経験を隊全員に」。野生との勝負で先頭しか育たず、森のジムに勝てない見込みだったため */
+const NL_KEY = 'duel:quest:nameless:v1';
 const shareTeam = (s: Save, add: number): Save => {
     const party = [...(s.party || [])];
     const mxp: Record<string, number> = Object.fromEntries(party.map(k => [k, xpIn(s, k)]));
@@ -159,23 +160,24 @@ const shareTeam = (s: Save, add: number): Save => {
 const LANDS: { b: number; name: string }[] = [
     { b: 500, name: 'はじまりの森' }, { b: 600, name: '港町' }, { b: 700, name: '時計塔' }, { b: 800, name: '雪の峠' }, { b: 900, name: '王城' },
 ];
+/** ジムのバッジ(絵は public/duel/quest/badge-<土地>.webp、2026-12-09 作成) */
+const BADGE_NAME: Record<number, string> = { 500: '若葉のバッジ', 600: '錨のバッジ', 700: '時鐘のバッジ', 800: '風見のバッジ', 900: '王冠のバッジ' };
 /** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
 const PLOT: Record<number, string> = {
-    500: 'ホサクにもらった相棒と、言の葉島を一周する旅に出た。最初の相手は、森のジムを守る木こりの娘セノエ。',
-    600: '港町で、モンスターから札を抜き取る白紙団を見かけた。船長ゴウザクのジムを越えて、先へ進む。',
-    700: 'トワキは、もう時計塔に着いている。時計職人リセネは、こちらの手を先に読んでくる。',
+    500: 'ホサクから相棒をもらい、言の葉島をめぐる旅に出た。最初の相手は、森のジムを守る木こりの娘セノエ。',
+    600: '港町で、モンスターから言葉を抜く白紙団を見かけた。船長ゴウザクのジムを突破して、先へ進む。',
+    700: 'トワキは、もう時計塔に着いている。時計職人リセネは、こちらの手を先読みしてくる。',
     800: '雪の峠の隊長ユキマサは、昔 白紙団にいた。団長ムクサのことを、いちばんよく知っている。',
-    900: '王城。騎士団長ヴァレナのジムの先に、白紙団の団長ムクサと、島でいちばん大きな試験が待っている。',
+    900: '王城。騎士団長ヴァレナのジムの先に、白紙団の団長ムクサと、島いちばんの大試験が待っている。',
 };
 /** この旅で出会うもの。いま遊べる物だけ href を付ける */
 const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
-    { t: '単語の対戦', d: 'デッキの20枚で戦う。見切った札は殿堂へ、空いた所に次の語', href: '/english/duel' },
-    { t: 'Part 5 の詠唱', d: '相棒の必殺技。短文の穴埋めを当てると2倍。いまの1戦で使ったもの', now: 'いま使った' },
-    { t: '仲間・属性・色違い', d: '封じた子は1体ずつ育つ。先頭を入れ替えて、相手より強い属性で挑むと体力 +2。Lvが上がるほど体力も増える。まれに色違い', now: '野原から' },
-    { t: 'Part 1・2 の鳴き声', d: '草むらの見えない子。写真の描写や問いかけを聞いて当てると、戦わずに封じられる', now: '野原から' },
-    { t: 'Part 7 の手紙', d: '戦うたびに住人から1通。全部読み解くと、お礼に1体', now: '野原から' },
-    { t: 'Part 6 の覚醒', d: '土地ごとに1回、相棒の札が光る。文の空所を埋めるたびに経験', now: '野原から' },
-    { t: 'ジムとバッジの試験', d: 'ジムリーダーに勝つと最後の技。港町からは問いかけ、時計塔からはリーダーの語り(Part 3・4)を聞いて答える', now: '野原から' },
+    { t: 'Part 5 の詠唱', d: '相棒の必殺技。短文の穴埋めを当てると2倍。この1戦で使ったもの', now: 'いま使った' },
+    { t: '仲間・属性・色違い', d: '仲間は1体ずつ育つ。先頭を入れ替え、相手より強い属性で挑むと体力 +2。Lvが上がるほど体力も増える。まれに色違いも出る', now: '野原から' },
+    { t: 'Part 1・2 の鳴き声', d: '草むらにひそむ子。写真の描写や問いかけを聞いて当てると、戦わずに仲間にできる', now: '野原から' },
+    { t: 'Part 7 の手紙', d: '戦うたびに住人から1通届く。全部読み解くと、お礼に1体', now: '野原から' },
+    { t: 'Part 6 の覚醒', d: '土地ごとに1回、相棒の札が光る。文の空所を埋めるたびに経験値が入る', now: '野原から' },
+    { t: 'ジムとバッジの試験', d: 'ジムリーダーに勝つとバッジ試験。港町からは問いかけ、時計塔からはリーダーの語り(Part 3・4)を聞いて答える', now: '野原から' },
     { t: '王城 = 本番形式の模試 200問', d: '2時間、L&R の全7パート', href: '/english/scorepass/10' },
 ];
 
@@ -234,9 +236,7 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-res-bar { from { width: var(--p0); } }
 @keyframes q-res-evo { 0% { filter: brightness(8) saturate(0); transform: scale(.6); } 60% { filter: brightness(3); transform: scale(1.25); } 100% { filter: none; transform: none; } }
 @media (min-width: 980px) {
-  .q-field { max-width: 1040px !important; display: grid !important; grid-template-columns: minmax(0, 580px) 400px; justify-content: center; column-gap: 22px; align-content: start; }
-  .q-field > * { grid-column: 2; min-width: 0; }
-  .q-field > .q-map { grid-column: 1; grid-row: 1 / span 40; align-self: start; position: sticky; top: 14px; }
+  .q-field { max-width: 1040px !important; }
 }
 .q-ghost { display: block; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,246,200,.4); background: rgba(255,255,255,.04); color: #E8D9A8; font-weight: 700; font-size: 14px; border-radius: 12px; padding: 11px 14px; cursor: pointer; text-align: center; text-decoration: none; font-family: inherit; }
 @keyframes q-orbin { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
@@ -250,6 +250,16 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-evo-in { 0%,60% { opacity: 0; transform: scale(.6); filter: brightness(6); } 85% { opacity: 1; transform: scale(1.1); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes q-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes q-sway { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(46px); } }
+@keyframes q-badge-in { 0% { transform: translateY(-60vh) rotateY(0) scale(.4); } 55% { transform: translateY(0) rotateY(720deg) scale(1.15); } 75% { transform: rotateY(720deg) scale(.95); } 100% { transform: rotateY(720deg) scale(1); } }
+@keyframes q-spin { to { transform: rotate(360deg); } }
+.q-exam-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.q-exam-body .q-doc { max-height: 34vh; }
+@media (min-width: 900px) { .q-examwrap { max-width: 1120px !important; } .q-exam-body.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; } .q-exam-body.two .q-doc { max-height: calc(100vh - 170px); } }
+@keyframes q-halo { 0%,100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes q-cword { 0%,100% { transform: translateY(0); opacity: .85; } 50% { transform: translateY(-6px); opacity: 1; } }
+@keyframes q-cword-in { 0% { transform: none; opacity: 1; } 100% { transform: translateY(46vh) scale(.4); opacity: 0; } }
+@keyframes q-engrave { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes q-flipin { 0% { transform: perspective(700px) rotateY(90deg) scale(.7); filter: brightness(3); } 60% { transform: perspective(700px) rotateY(-12deg) scale(1.05); filter: brightness(1.3); } 100% { transform: none; filter: none; } }
 @keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(40vh); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(60vh); opacity: 0; } }
 @keyframes q-emerge { 0% { opacity: 0; transform: translateY(26px) scale(.35, .08); filter: brightness(3); } 45% { opacity: 1; transform: translateY(-22px) scale(1.12, .9); filter: brightness(1.6); } 70% { transform: translateY(0) scale(.94, 1.06); filter: none; } 85% { transform: translateY(-4px) scale(1.02, .98); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes q-ring { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
@@ -268,8 +278,9 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-barr { from { transform: translateX(110%) rotate(-9deg); } to { transform: translateX(0) rotate(-9deg); } }
 @keyframes q-encmon { 0% { opacity: 0; transform: scale(.25) translateY(60px); filter: brightness(0); } 55% { opacity: 1; transform: scale(1.15); filter: brightness(0) drop-shadow(0 0 30px #fff); } 78% { filter: brightness(2.2); } 100% { opacity: 1; transform: none; filter: drop-shadow(0 12px 24px rgba(0,0,0,.7)); } }
 @keyframes q-cardup { 0% { transform: rotateY(90deg) scale(.6); } 100% { transform: none; } }
-.q-blank { width: 92px; height: 128px; border-radius: 10px; border: 3px solid #FFF6C8; background: repeating-linear-gradient(45deg, #F7EED6 0 6px, #EADBB0 6px 12px); box-shadow: 0 10px 28px rgba(0,0,0,.6), 0 0 18px rgba(246,200,95,.5); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
-.q-blank span { font-family: Georgia, serif; font-weight: 900; font-size: 15px; line-height: 1.1; letter-spacing: 2px; color: #8A6A1C; text-align: center; }
+.q-blank { width: min(118px, 26vw); aspect-ratio: 1100 / 1536; height: auto; padding: 0 12%; box-sizing: border-box; background: url(/duel/quest/blank.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 12px 22px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(246,200,95,.55)); animation: q-blank-idle 2.2s ease-in-out infinite; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
+.q-blank span { font-family: Georgia, serif; font-weight: 900; font-size: 15px; line-height: 1.1; letter-spacing: 1px; color: #7A5A12; text-align: center; text-shadow: 0 0 6px rgba(255,246,200,.9); }
+@keyframes q-blank-idle { 0%,100% { filter: drop-shadow(0 12px 22px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(246,200,95,.4)); } 50% { filter: drop-shadow(0 12px 22px rgba(0,0,0,.65)) drop-shadow(0 0 22px rgba(255,236,160,.85)); } }
 .q-blank.sealed { animation: q-glow .5s ease-in-out 3; }
 .q-hint { text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 1px; color: ${GOLD}; margin: 0; animation: q-hint 1.6s ease-in-out infinite; }
 .q-lbl { font-family: Arial, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .24em; color: ${GOLD}; }
@@ -310,11 +321,11 @@ function FlickPad({ choices, picked, right, onPick, children }: { choices: strin
     };
     return (
         <div style={{ position: 'relative' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 6, marginBottom: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n === 4 ? 2 : n}, minmax(0, 1fr))`, gap: 8, marginBottom: 'min(22px, 2.6vh)', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
                 {choices.map((c, i) => (
                     <button key={c + i} ref={el => { orbs.current[i] = el; }} data-orb={i} onClick={() => throwAt(i)}
                         className={`q-orb${aim === i ? ' on' : ''}${picked !== null && i === right ? ' right' : ''}${picked === i && i !== right ? ' wrong' : ''}`}
-                        style={{ minHeight: 56, fontFamily: 'Georgia, serif', fontSize: n === 4 ? (choices.some(x => x.length > 10) ? 11.5 : 13) : 14, overflowWrap: 'anywhere', paddingLeft: 4, paddingRight: 4, animation: `q-orbin .4s ${i * .06}s both`, opacity: picked !== null && i !== right && i !== picked ? .3 : undefined }}>{c}</button>
+                        style={{ minHeight: 'max(60px, 8vh)', fontFamily: 'Georgia, serif', fontSize: choices.some(x => x.length > 14) ? 15 : 'clamp(17px, 2.4vh, 21px)', overflowWrap: 'anywhere', paddingLeft: 4, paddingRight: 4, animation: `q-orbin .4s ${i * .06}s both`, opacity: picked !== null && i !== right && i !== picked ? .3 : undefined }}>{c}</button>
                 ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
@@ -345,8 +356,8 @@ function Ask({ at }: { at: string }) {
     };
     return (
         <div data-ask={at} style={{ margin: '10px 0', padding: '10px 12px', borderRadius: 14, border: '1px solid rgba(246,200,95,.55)', background: 'rgba(11,9,7,.86)', textAlign: 'center' }}>
-            {st === 'done' ? <div style={{ fontSize: 13, color: '#FFF8E2', padding: '6px 0' }}>ありがとう。作者に届いた。</div> : <>
-                <div style={{ fontSize: 12.5, color: '#E8D9A8', marginBottom: 7 }}>ここまで、どうだった？(押すだけ)</div>
+            {st === 'done' ? <div style={{ fontSize: 13, color: '#FFF8E2', padding: '6px 0' }}>ありがとう。作者に届いたよ。</div> : <>
+                <div style={{ fontSize: 12.5, color: '#E8D9A8', marginBottom: 7 }}>ここまでどうだった？(押すだけ)</div>
                 <div style={{ display: 'flex', gap: 6 }}>
                     {['おもしろい', 'ふつう', 'わかりにくい'].map(l => <button key={l} onClick={() => pick(l)} style={{ flex: 1, padding: '8px 2px', borderRadius: 10, border: '1px solid rgba(246,200,95,.7)', background: 'rgba(255,255,255,.06)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>)}
                 </div>
@@ -372,10 +383,10 @@ function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const dot = vm && typeof document !== 'undefined' ? toUrl(personSprite('elder', Number(vm[1]))) : '';
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
     return (
-        <div data-talk={id} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'linear-gradient(180deg, rgba(11,9,7,.15), rgba(11,9,7,.75) 70%)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
+        <div data-talk={id} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%' }}>
-                {dot && <img key={k} src={dot} alt="" style={{ position: 'absolute', left: '50%', bottom: 160, height: '30%', imageRendering: 'pixelated', transform: 'translateX(-50%)', filter: 'drop-shadow(0 8px 0 rgba(0,0,0,.35))', animation: 'q-in .35s both' }} />}
-                {FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: '50%', bottom: 150, height: '58%', maxWidth: '90%', objectFit: 'contain', transform: 'translateX(-50%)', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
+                {dot && <img key={k} src={dot} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 160, height: '30%', maxWidth: '90%', objectFit: 'contain', imageRendering: 'pixelated', filter: 'drop-shadow(0 8px 0 rgba(0,0,0,.35))', animation: 'q-in .35s both' }} />}
+                {FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 150, height: 'min(58%, calc(100% - 190px))', maxWidth: '90%', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
                 <div style={{ position: 'absolute', left: 12, right: 12, bottom: 18, minHeight: 112, padding: '18px 18px 16px', borderRadius: 16, background: 'rgba(14,11,7,.94)', border: `2px solid ${GOLD}`, boxShadow: '0 10px 30px rgba(0,0,0,.6)' }}>
                     {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{who(k)}</div>}
                     <div style={{ fontSize: 16, lineHeight: 1.75, color: k === 'narr' ? '#E8D9A8' : '#FFF8E2', fontStyle: k === 'narr' ? 'italic' : undefined, minHeight: 56 }}>{text.slice(0, shown)}</div>
@@ -399,18 +410,18 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 
 /** あそびかた。野原の NEXT を押すと開く */
 const HOW: { t: string; d: string }[] = [
-    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらを歩くと野生が飛び出す。野生が英語を1つずつ投げるので、意味を3つから選ぶ。先に2問当てれば勝ち(もう封じた子は1問)。' },
-    { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出て、当てると技が決まる。外すと不発で、相手の一撃が重くなる。強い技ほど問いが難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },
-    { t: '技を覚える', d: 'Lv 3 で変化の技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 で上の技。戦いに出た子にも経験が入る。' },
-    { t: '封じて仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たれば仲間になり、図鑑が1つ埋まる。' },
-    { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに封じられる(Part 1・2 の形)。' },
-    { t: '手紙を読む', d: '戦うたびに住人から手紙が1通。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
-    { t: '相棒を育てる', d: '勝つと先頭の子に経験。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力が増える。' },
-    { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと、入れ替わる。' },
-    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替える。' },
-    { t: 'ジムとバッジ', d: 'この土地で3種封じるとジムに挑める。勝ったらバッジの試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },
+    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらでは野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },
+    { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出る。当てると技が決まり、外すと不発。相手の一撃が重くなる。強い技ほど問いも難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },
+    { t: '技を覚える', d: 'Lv 3 で変化技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 でさらに強い技を覚える。戦いに出た子にも経験が入る。' },
+    { t: '言葉を刻んで仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たると仲間になり、図鑑が1つ埋まる。' },
+    { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに仲間にできる(Part 1・2 の形)。' },
+    { t: '手紙を読む', d: '戦うたびに住人から手紙が1通届く。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
+    { t: '相棒を育てる', d: '勝つと先頭の子に経験が入る。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力も増える。' },
+    { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと入れ替わる。' },
+    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替えよう。' },
+    { t: 'ジムとバッジ', d: 'この土地で3種仲間にするとジムに挑める。勝つとバッジ試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },
     { t: 'ことば帳', d: '野原の「ことば帳」に、いま覚える語(デッキ)と、990語の 覚えた・練習中・まだ が土地ごとに並ぶ。押すと例文と声。' },
-    { t: '王城の大試験', d: '5つの土地を回り、白紙団の団長を倒すと、本番と同じ200問の大試験。ここで出た点が、あなたの本当の力。' },
+    { t: '王城の大試験', d: '5つの土地を回り、白紙団の団長を倒すと、本番と同じ200問の大試験。ここで出た点が、いまの実力。' },
 ];
 
 export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<number, string[]> }) {
@@ -442,12 +453,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
     const [res, setRes] = useState<Res | null>(null);   // 戦いのあとの結果の札
     const [bt, setBt] = useState<{ k: string; kind: Pend['kind']; land: number; shy: boolean; me: BUnit[]; foe: BUnit[]; owner: string; ask: (hard: 0 | 1 | 2) => BQ | null } | null>(null);   // 戦い(3体・技・入れ替え)
-    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number } | null>(null);   // 一騎(野生との短い勝負)
+    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
     /** ことばの箱を開けたところ */
     const [box, setBox] = useState<{ w?: string; j?: string; l?: string; lj?: string; xp: number; n: number; evo: boolean } | null>(null);
     const [how, setHow] = useState(false);
+    /** 野原の引き出し(2026-12-09 本人「画面ごちゃごちゃしすぎ」): 地図を主役にして、ほかはボタンの奥へ */
+    const [sheet, setSheet] = useState<null | 'team' | 'dex' | 'menu'>(null);
+    useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
     const [movie, setMovie] = useState(false);
     // 低い窓(ノートPCで窓を小さくしている人): 判定の1戦を1画面に収める。本人の窓 1024x532 で札と案内が切れていた(2026-12-07)
     const [short, setShort] = useState(false);
@@ -459,6 +473,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [ctries, setCtries] = useState(0);
     const cfrom = useRef<{ x: number; y: number; t: number } | null>(null);
     const cCard = useRef<HTMLDivElement | null>(null);
+    /** 仲間にする子の言葉(一騎で最後に当てた語)。札に刻む */
+    const cWord = useRef<{ w: string; j: string } | null>(null);
     const cMon = useRef<HTMLImageElement | null>(null);
     const [el, setEl] = useState<El | null>(null);
     const [save, setSave] = useState<Save | null>(null);
@@ -475,17 +491,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [hitMe, setHitMe] = useState(0);
     const [banner, setBanner] = useState<{ t: string; k: number } | null>(null);
     const [flash, setFlash] = useState(0);
+    /** バッジを受け取る場面(2026-12-09 本人「ジムバッジ作ったの？勝ってもつまらない」) */
+    const [badgeGot, setBadgeGot] = useState<{ land: number; then?: string } | null>(null);
+    const [badgeStep, setBadgeStep] = useState(0);
     const [p5, setP5] = useState<P5 | null>(null);
     const [p5pick, setP5pick] = useState<number | null>(null);
     const [mute, setMute] = useState(false);
     const audio = useRef<HTMLAudioElement | null>(null);
     /** 効果音(本編と同じ音)。音 OFF なら鳴らさない */
     const sx = (n: string) => { if (!mute) playSfx(n); };
+    /** その子の鳴き声(scripts/duel-cry-generate.mjs で作った1体1本) */
+    const cry = (k: string, delay = 0) => { if (mute || typeof window === 'undefined') return; window.setTimeout(() => { try { const a = new Audio('/duel/cry/' + mid(k) + '.mp3'); a.volume = .85; a.play().catch(() => { /* 鳴らせない時は黙る */ }); } catch { /* 同上 */ } }, delay); };
     // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk]);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);
@@ -536,7 +557,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     if ((n.party || []).length >= 6) qc('q_catch5');
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain({ ...g, daily: first });
-                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた`, k: Date.now() }), 1500); }
+                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた！`, k: Date.now() }), 1500); }
                     const after = ev ? 'view:evolve' : 'view:field';
                     if (kind === 'wild') { if (c.win && had) { setView(ev ? 'evolve' : 'field'); window.setTimeout(() => show(`${MON[key].n}に勝った ・ 経験 +${g.xp}${first ? '(今日の最初 3倍)' : ''}`), 60); } else if (c.win) { resetCatch(); setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
                     else {
@@ -619,7 +640,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         qc('q_pick');
         setEl(e); setView('battle'); setBi(0); setCi(0); setOk([]); setMiss([]); setWildHp(10); setMyHp(20); setPhase('appear'); setP5pick(null);
         started.current = Date.now();
-        window.setTimeout(() => show(`野生の${WILD.name}が あらわれた`), 50);
+        window.setTimeout(() => show(`野生の${WILD.name}が あらわれた！`), 50);
     };
     const dontKnow = () => { if (!card) return; setPick(null); landMiss(); };
     const combo = useRef(0);
@@ -642,8 +663,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (ci === 0) { setCi(1); setPhase('appear'); return; }
         // 外した札は miss に入っている(見切った札の流れでは miss は変わらない)
         const clear = !judge[bi].some(c => miss.includes(c.id));
-        if (clear && bi < BANDS.length - 1) { setBi(bi + 1); setCi(0); setPhase('appear'); window.setTimeout(() => show(`${BANDS[bi + 1]} の札が来る`), 30); }
-        else { setPhase('turn'); window.setTimeout(() => show(`${el ? PARTNERS[el].name : '相棒'}の番`), 30); }
+        if (clear && bi < BANDS.length - 1) { setBi(bi + 1); setCi(0); setPhase('appear'); window.setTimeout(() => show(`${BANDS[bi + 1]} の札が来た`), 30); }
+        else { setPhase('turn'); window.setTimeout(() => show(`${el ? PARTNERS[el].name : '相棒'}の番！`), 30); }
     }
     const startBand = () => {
         // 1枚でも外した最初の帯。全部見切れたら 900
@@ -664,7 +685,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: 500, full: true };
         try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 保存できなくても続く */ }
         setSave(s);
-        show(spell ? '必殺 ・ 詠唱成功' : '押し切った');
+        show(spell ? '必殺 ・ 詠唱成功！' : '押し切った！');
     }
 
     /** デッキ20枚: 外した札が先、残りは出発点の帯から */
@@ -744,7 +765,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         const owner = kind === 'gym' ? who(`g${L}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         const me = (save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x)), (save.shiny || []).includes(x)));
-        setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
+        cry(k, 900); setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
     };
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
     const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
@@ -783,15 +804,30 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const L = cur.land, isNew = win && cur.kind === 'wild' && !party.includes(mid(cur.k));
         const cnt = caughtIn(L) + (isNew && MON[mid(cur.k)]?.m.land === L && !party.some(p => MON[p]?.m.line === MON[mid(cur.k)]?.m.line) ? 1 : 0);
         const hasBadge = (save.badges || []).includes(L);
-        const next = cur.kind === 'gym' ? (win ? '次は 筆記の試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
-            : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、先の土地へ')
-                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 封じる。そろえばジムに挑める` : `次は ジムの${who(`g${L}`)}に挑む`;
+        const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
+            : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')
+                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); };
         setBt(null); setEnc(null);
         setRes({ win, first, total, rows, next, go });
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void }; w.__fight = fight; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    // 画面の検査(2026-12-09 本人「PC画面だとみきれてる。100人いるんだから誰かしら気づかないと」): 本番に出す前に、決まった5つの大きさで各場面を開き、これが返す物が0であること
+    useEffect(() => { if (typeof window === 'undefined' || window.location.hostname !== 'localhost') return; (window as unknown as { __fit?: () => { vw: number; vh: number; out: string[] } }).__fit = () => {
+        const vw = window.innerWidth, vh = window.innerHeight, out: string[] = [];
+        // 重なって出ている場面(戦い・一騎・引き出し)は、その中だけを見る。いちばん手前の固定の層
+        const root = document.querySelector<HTMLElement>('[data-skirmish]') || document.querySelector<HTMLElement>('[data-battle]') || document.querySelector<HTMLElement>('[data-sheet]') || document.body;
+        root.querySelectorAll<HTMLElement>('button, a, [data-bt-msg], [data-sk-word], [data-bt-word]').forEach(el => {
+            const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+            const name = (el.innerText || el.getAttribute('aria-label') || el.tagName).trim().replace(/s+/g, ' ').slice(0, 24);
+            if (r.right > vw + 1 || r.left < -1) out.push(`横にはみ出し: ${name}`);
+            else if (root !== document.body && r.bottom > vh + 1) out.push(`下に切れる: ${name}`);
+            if (r.height < 40 && el.tagName === 'BUTTON' && r.width < 40) out.push(`小さい(${Math.round(r.width)}x${Math.round(r.height)}): ${name}`);
+        });
+        if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
+        return { vw, vh, out };
+    }; }, []);
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -834,13 +870,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const had = (save?.party || []).includes(k);
         setTimeout(() => {
 // 草むらの野生は、前の短い勝負(先に2問)。本人 2026-12-08「野生のバトルは前の方がよかった」。技と入れ替えの戦いは、ジム・ライバル・白紙団・団長・伝説だけ
-            const qs = buildQs(land, had ? 1 : 3);
-            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : 2 }); setEnc(null); }
+            // 名無しの子(2026-12-09): 森で、まだ封じていない子との2回目の勝負から。名前を呼べるまで出る
+            let nl = false;
+            if (land === 500 && !had) { try { const o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); if (!o.done && (o.n || 0) >= 1) nl = true; else if (!o.done) localStorage.setItem(NL_KEY, JSON.stringify({ n: (o.n || 0) + 1 })); } catch { /* 書けなくても続く */ } }
+            const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
+            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); cry(k, 500); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
         }, 1300);
     };
     const skDone = (win: boolean, right: string[], wrong: string[]) => {
         const cur = sk; if (!cur || !save) return;
+        { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { w: lq.word, j: lq.ja } : null; }
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
             if (p) {
@@ -850,6 +890,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
+        if (cur.nl && win) { try { localStorage.setItem(NL_KEY, JSON.stringify({ done: 1 })); } catch { /* 同上 */ } qc('q_nameless_win'); }
         setSk(null); setEnc(null);
         const add = win ? (save.day !== today() ? 90 : 30) : 10;   // settle と同じ量
         settle(shareTeam(save, add), { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
@@ -891,7 +932,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
         setExam({ ...x, i: 0, ok: 0, pick: null }); setView('exam');
     };
-    const fail = () => { show('問題が読めなかった'); setView('field'); };
+    const fail = () => { show('問題を読み込めなかった'); setView('field'); };
     const cryQ = (l: Listen, land: number): { q: XQ; k: string } => {
         // 低い土地は写真(Part 1)が多め、上の土地は問いかけ(Part 2)
         const usePic = land <= 600 ? Math.random() < .45 : Math.random() < .15;
@@ -993,10 +1034,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             const n: Save = { ...save, badges: [...new Set([...(save.badges || []), exam.land])] };
             qc(`q_badge${exam.land}`);
             try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ }
-            setSave(n); setExam(null); setView('field'); setFlash(k => k + 1);
-            setTalk({ id: `gym_${exam.land}_win`, then: gain?.evo ? 'view:evolve' : undefined });
+            setSave(n); setExam(null); setView('field');
+            setBadgeStep(0); setBadgeGot({ land: exam.land, then: gain?.evo ? 'view:evolve' : undefined });
         } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
     };
+    useEffect(() => { if (!badgeGot) return; const T = [window.setTimeout(() => { setBadgeStep(1); sx('ward'); }, 700), window.setTimeout(() => { setBadgeStep(2); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .4 }, 'light', 4); confetti('light', 90); }, 1900), window.setTimeout(() => setBadgeStep(3), 3000)]; return () => T.forEach(t => window.clearTimeout(t)); }, [badgeGot]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: b.then }); };
     const [againArm, setAgainArm] = useState(false);
     useEffect(() => { if (!againArm) return; const t = window.setTimeout(() => setAgainArm(false), 4000); return () => window.clearTimeout(t); }, [againArm]);
     const again = () => { if (!againArm) { setAgainArm(true); return; } setAgainArm(false); try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
@@ -1014,7 +1057,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         sx('swing'); setCdrag(null); setCst('fly'); trailOf(cCard.current, 400);
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .28 }, 'light', 3); confetti('light'); }, 1700); }
+            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win'); if (caught) cry(caught.key, 350); burst({ x: window.innerWidth / 2, y: window.innerHeight * .36 }, fxEl(caught ? tOf(caught.key) : 'light'), 3); confetti(fxEl(caught ? tOf(caught.key) : 'light'), 46); }, 2100); }
             else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
@@ -1029,9 +1072,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     // 野原の土地: 出発点までの土地は最初から。その先は、手前の土地のバッジで開く
     const caughtIn = (b: number) => new Set((save?.party || []).filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner').map(k => MON[k].m.line)).size;   // 相棒はかぞえない。進化しても減らないよう系統で数える
     /** 戦う相棒(隊の先頭)を入れ替える */
-    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}が先頭に`); };
+    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}を先頭にした`); };
     /** 隊(先頭から3体)と控えを入れ替える */
-    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}が隊に入った`); };
+    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}がチームに入った`); };
     const shinyF = (k: string) => (save?.shiny || []).includes(k) ? SHINY : undefined;
     const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= (save.full ? 500 : save.start) || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
@@ -1041,7 +1084,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
     // 離れたとき、どの画面だったかが足あとに残る
     useEffect(() => {
-        const V: Record<string, string> = { title: '題の画面', pick: '相棒えらび', result: '出発点の画面', catch: '封じた画面', evolve: '進化の画面', dex: '図鑑', exam: 'バッジの試験', end: '大試験', words: 'ことば帳' };
+        const V: Record<string, string> = { title: '題の画面', pick: '相棒えらび', result: '出発点の画面', catch: '仲間にした画面', evolve: '進化の画面', dex: '図鑑', exam: 'バッジの試験', end: '大試験', words: 'ことば帳' };
         const w = talk ? `台詞 ${talk.id}` : movie ? '主題歌の映像' : bt ? `戦い ${bt.kind}(${bt.land})` : sk ? `野生との勝負(${fieldCur})` : enc ? '野生との出会い' : view === 'battle' ? `判定の1戦 ${bi * 2 + ci + 1}枚目 ${phase}` : view === 'field' ? `野原 ${fieldCur}` : V[view] || view;
         trackWhere(w);
     }, [view, talk, movie, sk, bt, enc, bi, ci, phase, fieldCur]);
@@ -1087,9 +1130,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ animation: 'q-in .7s both' }}>
                         <div className="q-lbl">TOEIC&reg; L&amp;R 頻出990語の単語RPG</div>
                         <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 52, lineHeight: 1.05, letterSpacing: 3, margin: '10px 0 10px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>WORD<br />DUEL</h1>
-                        <p style={{ fontSize: 15, lineHeight: 1.9, margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br />最初の1戦で、あなたの点数帯が決まる。</p>
+                        <p style={{ fontSize: 15, lineHeight: 1.9, margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br />最初の1戦で、旅の出発点が決まる。</p>
                         <button className="q-cta" onClick={() => setTalk({ id: 'intro', then: 'view:pick' })}>はじめる</button>
-                        <button className="q-ghost" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌の映像を見る(40秒)</button>
+                        <button className="q-ghost" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌を見る(40秒)</button>
                         <p style={{ fontSize: 10, color: 'rgba(255,246,200,.55)', lineHeight: 1.6, margin: '16px 0 0' }}>TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
                     </div>
                 </div>
@@ -1102,7 +1145,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ textAlign: 'center', margin: '16px 0 18px', animation: 'q-in .5s both' }}>
                         <div className="q-lbl">PARTNER</div>
                         <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 2, margin: '8px 0 6px' }}>相棒をえらぶ</h2>
-                        <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>単語の札を使って戦うのは、この子。</p>
+                        <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>単語の札で戦う相棒だ。</p>
                     </div>
                     <div style={{ display: 'grid', gap: 12 }}>
                         {(Object.keys(PARTNERS) as El[]).map((e, k) => {
@@ -1111,7 +1154,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <button key={e} onClick={() => begin(e)} data-partner={e} style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', padding: '12px 14px', borderRadius: 16, border: `2px solid ${p.color}`, background: `linear-gradient(110deg, ${p.color}33, rgba(11,9,7,.88) 55%)`, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', animation: `q-in .5s ${.1 + k * .1}s both` }}>
                                     <img src={mon(e)} alt="" width={96} height={96} style={{ width: 96, height: 96, objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,.6))', animation: `q-float ${2.4 + k * .3}s ease-in-out infinite` }} />
                                     <span style={{ display: 'block' }}>
-                                        <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: 2, color: p.color }}>{p.el} ・ {p.cls}の型 {p.en}</span>
+                                        <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: 2, color: p.color }}>{p.el} ・ {p.cls}型 {p.en}</span>
                                         <span style={{ display: 'block', fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, margin: '2px 0' }}>{p.name}</span>
                                         <span style={{ display: 'block', fontSize: 13, color: '#E8D9A8' }}>{p.say}</span>
                                     </span>
@@ -1188,8 +1231,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {phase === 'win' && (
                             <div style={{ textAlign: 'center', animation: 'q-in .6s .5s both' }}>
                                 <img src={WILD.img} alt="" width={110} height={110} style={{ width: 110, height: 110, objectFit: 'contain', filter: 'drop-shadow(0 0 18px rgba(246,200,95,.7))' }} />
-                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2, margin: '6px 0 4px' }}>{WILD.name}が 仲間になった</p>
-                                <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>見切った札 {ok.length}枚 ・ デッキに入った札 {miss.length}枚</p>
+                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2, margin: '6px 0 4px' }}>{WILD.name}が 仲間に加わった</p>
+                                <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>見切った札 {ok.length}枚 ・ 手に入れた札 {miss.length}枚</p>
                             </div>
                         )}
                     </div>
@@ -1205,8 +1248,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {phase === 'ask' && card && (
                             <div style={{ animation: 'q-in .3s both' }}>
                                 <p style={{ textAlign: 'center', fontSize: 14, margin: '0 0 6px', textShadow: '0 1px 4px #000' }}>{WILD.name}が <b style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 17, color: GOLD }}>{card.word}</b> を放った</p>
-                                <p className="q-hint">{mouse ? '上の3つから、正しい意味を押す' : '札をつかんで、意味の玉へ はじき返せ'}</p>
-                                <button className="q-ghost" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>{mouse ? 'わからない(見送る)' : '見送る(下へはらっても同じ)'}</button>
+                                <p className="q-hint">{mouse ? '上の3つから、正しい意味を選べ' : '札をつかんで、正しい意味へ はじき返せ'}</p>
+                                <button className="q-ghost" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>{mouse ? 'わからない(見送る)' : '見送る(下にはらっても同じ)'}</button>
                             </div>
                         )}
                         {phase === 'miss' && card && (
@@ -1216,7 +1259,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, lineHeight: 1.55, marginTop: 6, color: '#FFF6C8' }}>{card.line}</div>
                                     <div style={{ fontSize: 12, lineHeight: 1.6, marginTop: 3, color: '#C9BB94' }}>{card.lineJa}</div>
                                 </div>
-                                <button className="q-btn" onClick={next} style={{ borderColor: GOLD }}>新しい札を手に入れた ・ 次へ</button>
+                                <button className="q-btn" onClick={next} style={{ borderColor: GOLD }}>新しい札を入手 ・ 次へ</button>
                             </div>
                         )}
                         {phase === 'turn' && <button className="q-cta" onClick={toSpell} style={{ animation: 'q-in .4s 1.6s both' }}>必殺技を放つ</button>}
@@ -1231,7 +1274,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ fontWeight: 900, fontSize: 15, color: p5pick === p5.a ? '#86EFAC' : '#FCA5A5' }}>{p5pick === p5.a ? '詠唱成功 ・ 2倍' : `正解は ${p5.c[p5.a]}`}{p5.tag ? <span style={{ fontSize: 11, color: '#C9BB94', marginLeft: 8 }}>{p5.tag}</span> : null}</div>
                                     <div style={{ fontSize: 12.5, lineHeight: 1.7, marginTop: 6, color: '#E8D9A8' }}>{p5.n}</div>
                                 </div>
-                                <button className="q-cta" onClick={() => finish(p5pick === p5.a)}>{p5pick === p5.a ? '必殺' : 'それでも押し切る'}</button>
+                                <button className="q-cta" onClick={() => finish(p5pick === p5.a)}>{p5pick === p5.a ? '必殺技を放つ' : 'それでも押し切る'}</button>
                             </div>
                         )}
                         {phase === 'win' && <button className="q-cta" onClick={() => { if (seenIt('after_judge')) setView('result'); else scene('after_judge', 'view:result'); }} style={{ animation: 'q-in .4s 1.2s both' }}>出発点を見る</button>}
@@ -1249,7 +1292,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', textAlign: 'center' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={monImg(enc.k)} alt="" width={220} height={220} style={{ width: 'min(220px, 52vw)', height: 'min(220px, 52vw)', objectFit: 'contain', animation: 'q-encmon .75s .2s cubic-bezier(.2,1.3,.4,1) both' }} />
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が とびだしてきた</div></div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>
                         <div style={{ fontSize: 13, color: '#E8D9A8', marginTop: 4, animation: 'q-in .35s .75s both' }}><span style={{ color: MON[enc.k].c, fontWeight: 900 }}>{MON[enc.k].el}</span> ・ Lv {lvOf(startXp(enc.k))}</div>
                     </div>
                 </div>
@@ -1259,8 +1302,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
                     <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝ち' : '負け'}</span>
-                            <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の最初の勝ちで3倍' : ''}</span>
+                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝利' : '敗北'}</span>
+                            <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の初勝利で3倍' : ''}</span>
                         </div>
                         <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
                             {res.rows.map((r, i) => {
@@ -1274,7 +1317,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                         <div style={{ flex: 1, minWidth: 0 }}>
                                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                                                 <span style={{ fontWeight: 900, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[r.id]?.n}</span>
-                                                <span style={{ fontSize: 10.5, color: r.fought ? GOLD : '#9C9072', flex: 'none' }}>{r.fought ? '戦った' : '控え ・ 半分'}</span>
+                                                <span style={{ fontSize: 10.5, color: r.fought ? GOLD : '#9C9072', flex: 'none' }}>{r.fought ? '戦った' : '控え ・ 経験半分'}</span>
                                                 <span style={{ marginLeft: 'auto', flex: 'none', fontFamily: serif, fontWeight: 900, fontSize: 14, color: up ? GOLD : '#FFF8E2' }}>{up ? `Lv ${l0} → ${l1}` : `Lv ${l1}`}</span>
                                             </div>
                                             <div style={{ position: 'relative', height: 7, borderRadius: 99, background: 'rgba(0,0,0,.55)', margin: '5px 0 4px', overflow: 'hidden' }}>
@@ -1293,13 +1336,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 );
                             })}
                         </div>
-                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験は 倒した相手のLvで決まる。戦った子に全部、控えの子に半分。技は属性で決まり、Lv 3・7・12 で増える。</p>
+                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験値は 倒した相手のLvで決まる。戦った子は全部、控えは半分。技は属性ごとに決まり、Lv 3・7・12 で増える。</p>
                         <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
                         <button data-res-go className="q-cta" onClick={res.go}>つづける</button>
                     </div>
                 </div>
             )}
-            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} />}
+            {sk && save && MON[sk.k] && <Skirmish mon={{ name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
@@ -1308,7 +1351,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const badges = save.badges || [];
                 const gymOk = caughtIn(cur) >= UNLOCK, gymDone = badges.includes(cur);
                 const land = LANDS[BANDS.indexOf(cur)] || LANDS[0];
-                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
+                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
                 // 出る野生: まだ封じていない子を先に。草むらを探すと入れ替わる
                 const pool = poolOf(cur);
                 const r = rngOf(seed * 131 + cur);
@@ -1333,10 +1376,195 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const lead = party[0], xp = lead ? xpIn(save, lead) : 0, lv = lvOf(xp);
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
+                const nowStep = [
+                    { t: `草むらで あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },
+                    { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
+                    cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
+                ].find(x => !x.done);
+                // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
+                const wordsGot = (() => {
+                    const o = { all: 0, here: 0, total: wl?.length || 0, hereTotal: wl ? wl.filter(w => w.b === cur).length : 0 };
+                    try { const p = JSON.parse(localStorage.getItem(PROG) || 'null'); const pw = p?.words || {}; const okd = (id: string) => (save.ok || []).includes(id) || (pw[id]?.ok || []).length > 0; if (wl) for (const w of wl) if (okd(w.i)) { o.all++; if (w.b === cur) o.here++; } } catch { /* 読めなければ 0 */ }
+                    return o;
+                })();
                 return (
                     <div className="q-field" style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                         <div key={`bg${cur}`} style={{ ...bg(LAND_BG[cur] || LAND_BG[500], .05), animation: 'q-fade .6s both, q-kb 38s ease-in-out .6s infinite alternate' }} />
                         <LandFx key={`fx${cur}`} land={cur} />
+                        {/* 上: ことばの数(集めるのは単語)と、いま何をするか。本人 2026-12-09「英単語を獲得するというオリジナルのアイデア」 */}
+                        <div data-hud style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, animation: 'q-in .4s both' }} key={`hud${cur}`}>
+                            <div style={{ minWidth: 0, flex: 1, padding: '6px 12px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: '1px solid rgba(255,246,200,.25)' }}>
+                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                                    <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 2, whiteSpace: 'nowrap' }}>{land.name}</b>
+                                    <span style={{ display: 'inline-flex', gap: 3 }}>{BANDS.map(b => <span key={b} data-badge={b} style={{ width: 9, height: 9, borderRadius: '50%', background: badges.includes(b) ? GOLD : 'rgba(255,246,200,.18)', boxShadow: badges.includes(b) ? `0 0 6px ${GOLD}` : undefined }} />)}</span>
+                                </div>
+                                <div data-now style={{ fontSize: 13, fontWeight: 800, color: '#FFF8E2', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: GOLD, marginRight: 6 }}>いま</span>{nowStep ? `${nowStep.t}${nowStep.s ? ` ${nowStep.s}` : ''}` : 'この土地はひととおり終わった'}</div>
+                            </div>
+                            <button data-wordcount onClick={openWords} style={{ flex: 'none', minHeight: 52, padding: '4px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(11,9,7,.92))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
+                                <span style={{ display: 'block', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD }}>ことば</span>
+                                <span style={{ display: 'block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 17, lineHeight: 1.1 }}>{wordsGot.all}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {wordsGot.total || 990}</span></span>
+                                <span style={{ display: 'block', fontSize: 10.5, color: '#E8D9A8' }}>この土地 {wordsGot.here} / {wordsGot.hereTotal || 198}</span>
+                            </button>
+                        </div>
+                        {(() => {
+                            // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
+                            const pickWild = () => {
+                                if (MYTH && !party.includes(MYTH) && party.length >= 30 && Math.random() < .03) return { k: MYTH, shy: false };
+                                const src = fresh.length && Math.random() < .7 ? fresh : pool;
+                                return { k: src[Math.floor(Math.random() * src.length)], shy: Math.random() < .05 || forceShiny.current };
+                            };
+                            const prevB = BANDS[BANDS.indexOf(cur) - 1];
+                            const exitTo = nextB || prevB;
+                            const townOpen = badges.includes(500) || save.start > 500;
+                            const townNew = townOpen && (() => { try { return !localStorage.getItem('duel:quest:town:v1'); } catch { return false; } })();
+                            const dests: Partial<Record<Dest['at'], Dest>> = {
+                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 仲間にしよう`) },
+                                house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('まだ手紙はない。戦えばまた届く') },
+                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => open(exitTo) ? goLand(exitTo) : show('ジムに勝つと、道が開く') } } : {}),
+                                // 町(本編)への入口はいったん閉じる(2026-12-09 本人「こっちに画面は出さない。混ざってる」)
+                                // town: townOpen ? { at: 'town', label: 'ことのは町', sub: townNew ? 'はじめて' : undefined, lit: townNew, on: go } : { at: 'town', label: 'ことのは町', sub: '森のジムの先', locked: true, on: () => show('森のジムに勝つと、町の門が開く') },
+                                ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
+                                ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
+                            };
+                            const danOn = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
+                            const npcs: Npc[] = [
+                                { id: 'elder', at: 'elder', look: 'elder', label: who(`v${cur}`), alert: !seenIt(`v${cur}`), on: () => scene(`v${cur}`) },
+                                ...(cur >= 600 && !beaten(`rival${cur}`) && caughtIn(cur) >= 1 ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
+                                ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
+                                ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
+                            ];
+                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
+                            const MapC = (cur === 500 ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 森は描いた一枚絵の上を歩く。ほかの土地は絵ができるまでドットの地図
+                            return <div className="q-map"><MapC title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
+                                hint={party.length <= 2 ? '草むらを歩くと、野生の子が飛び出す。行き先を押して進もう' : undefined}
+                                wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
+                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
+                        })()}
+                        {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
+                        {(() => {
+                            const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
+                            if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空欄を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
+                            if (false as boolean) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
+                            if (false as boolean) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
+                            if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ ${edgeTxt(BOSS_MON)} ・ 体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
+                            if (beaten('boss900')) ev.push({ id: 'end', t: '王城の大試験', d: '本番と同じ200問', face: FACE.g900, on: () => setView('end') });
+                            return ev.map(e => (
+                                <button key={e.id} data-event={e.id} onClick={e.on} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 8, padding: '6px 14px 6px 6px', borderRadius: 14, border: `2px solid ${e.red ? '#EF4444' : GOLD}`, background: e.red ? 'linear-gradient(90deg, rgba(127,29,29,.9), rgba(11,9,7,.9))' : 'linear-gradient(90deg, rgba(120,90,20,.85), rgba(11,9,7,.9))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', animation: 'q-in .4s both' }}>
+                                    <span style={{ width: 46, height: 46, flex: 'none', borderRadius: 10, overflow: 'hidden', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        {e.face ? <img src={e.face} alt="" style={{ width: 46, height: 64, objectFit: 'cover', objectPosition: 'top', alignSelf: 'flex-start' }} />
+                                            : e.mon ? <img src={monImg(e.mon)} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: `drop-shadow(0 0 8px ${GOLD})` }} />
+                                            : <svg width={34} height={24} viewBox="0 0 34 24" aria-hidden><rect x=".5" y=".5" width="33" height="23" rx="2" fill="#F7EED6" stroke="#8A6A1C" /><path d="M1 2 L17 14 L33 2" fill="none" stroke="#8A6A1C" strokeWidth="1.3" /><circle cx="17" cy="14" r="3.6" fill="#B91C1C" stroke="#7F1D1D" /></svg>}
+                                    </span>
+                                    <span><b style={{ display: 'block', fontSize: 15 }}>{e.t}</b><span style={{ fontSize: 11.5, color: '#E8D9A8' }}>{e.d}</span></span>
+                                </button>
+                            ));
+                        })()}
+                        {/* 下: 引き出し4つ。押す所は44以上 */}
+                        <div data-dock style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, margin: '4px 0 10px' }}>
+                            {([['team', '手持ち', lead ? monImg(lead) : ''], ['slot', 'スロット', ''], ['dex', `${BADGE[cur]}の子 ${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, ''], ['menu', 'メニュー', '']] as [string, string, string][]).map(([k, t, img]) => (
+                                <button key={k} data-dock-btn={k} onClick={() => k === 'slot' ? openSlot() : setSheet(k as 'team' | 'dex' | 'menu')} style={{ minHeight: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '4px 2px', borderRadius: 14, border: `1.5px solid ${k === 'slot' ? GOLD : 'rgba(255,246,200,.35)'}`, background: k === 'slot' ? 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(11,9,7,.92))' : 'rgba(11,9,7,.86)', color: '#FFF8E2', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
+                                    {img ? <img src={img} alt="" width={26} height={26} style={{ width: 26, height: 26, objectFit: 'contain' }} /> : null}
+                                    <span style={{ whiteSpace: 'nowrap' }}>{t}</span>
+                                </button>
+                            ))}
+                        </div>
+                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒に 経験 +${gain.xp}。` : ''}もう一度。</p>}
+                        {sheet === 'team' && (
+                            <div data-sheet="team" onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', animation: 'q-fade .2s both' }}>
+                                <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>手持ち</b>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                    </div>
+                        {/* 相棒と隊 */}
+                        <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
+                            {lead && MON[lead] && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
+                                    <div style={{ flex: 1 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
+                                        <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の初勝利は 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
+                                        {/* いま使える技と、次に覚える技。技は属性で決まる */}
+                                        <div data-moves style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 5 }}>
+                                            {movesOf(tOf(lead), lv).map(mv => <span key={mv.id} title={mv.note} style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 7px', borderRadius: 99, border: `1px solid ${mv.type === 'none' ? 'rgba(255,246,200,.35)' : MON[lead].c}`, color: '#FFF8E2', background: 'rgba(255,255,255,.06)' }}>{mv.name}{mv.pow > 0 ? <span style={{ color: GOLD, marginLeft: 4 }}>{mv.pow}</span> : null}</span>)}
+                                            {(() => { const nm = nextMove(tOf(lead), lv); return nm ? <span style={{ fontSize: 10.5, color: '#C9BB94' }}>Lv {nm.lv} で{nm.kind}「{nm.name}」</span> : null; })()}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                            {/* 隊: 戦いに出る3体。先頭が最初に出る */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
+                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>手持ち</span>
+                                {[0, 1, 2].map(i => {
+                                    const k = party[i];
+                                    if (!k) return <div key={i} style={{ flex: 1, height: 50, borderRadius: 12, border: '1px dashed rgba(255,246,200,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, color: '#8F8468' }}>空き</div>;
+                                    return (
+                                        <button key={k} data-team={k} onClick={() => resPick ? swapIn(resPick, k) : i > 0 && setLead(k)} style={{ flex: 1, minWidth: 0, height: 50, padding: '0 6px', display: 'flex', alignItems: 'center', gap: 5, borderRadius: 12, background: i === 0 ? 'rgba(246,200,95,.16)' : 'rgba(255,255,255,.06)', border: `${resPick ? 2 : 1}px solid ${resPick ? '#FFF6C8' : i === 0 ? GOLD : MON[k]?.c || GOLD}`, boxShadow: resPick ? `0 0 12px ${GOLD}` : undefined, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt="" width={36} height={36} style={{ width: 36, height: 36, objectFit: 'contain', flex: 'none', filter: shinyF(k) }} />
+                                            <span style={{ minWidth: 0 }}>
+                                                <span style={{ display: 'block', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[k]?.n}</span>
+                                                <span style={{ display: 'block', fontSize: 10, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を手持ちのだれと入れ替える？(手持ちの子を押す)` : 'ジムやライバル戦は、この3体で戦う。押すと先頭になる'}</div>
+                            {/* 控え */}
+                            {party.length > 3 && (
+                                <div style={{ display: 'flex', gap: 5, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none' }}>控え</span>
+                                    {party.slice(3).map(k => (
+                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を手持ちに入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', filter: shinyF(k) }} />
+                                            <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                                </div>
+                            </div>
+                        )}
+                        {sheet === 'dex' && (
+                            <div data-sheet="dex" onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', animation: 'q-fade .2s both' }}>
+                                <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>{land.name}の子</b>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                    </div>
+                        {/* この土地の子: 仲間にした子は色つき、まだの子は影。集める楽しみを見える所に */}
+                        <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
+                            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
+                                <b style={{ fontSize: 13 }}>{land.name}にいる子</b>
+                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 仲間にした ・ ボックス {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+                                {[...pool, ...(leg ? [leg] : [])].map(k => {
+                                    const have = party.includes(k);
+                                    return (
+                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ aspectRatio: '1', borderRadius: 8, background: have ? `radial-gradient(circle at 50% 40%, ${MON[k].c}55, rgba(0,0,0,.35) 75%)` : 'rgba(0,0,0,.42)', border: `1px solid ${have ? MON[k].c : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.12)'}` }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={monImg(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: have ? undefined : 'brightness(0) opacity(.5)' }} />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                                    <button className="q-ghost" onClick={() => setView('dex')}>図鑑をひらく(島じゅうの子 {party.length} / 151)</button>
+
+                                </div>
+                            </div>
+                        )}
+                        {sheet === 'menu' && (
+                            <div data-sheet="menu" onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', animation: 'q-fade .2s both' }}>
+                                <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>メニュー</b>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                    </div>
                         {/* 土地をえらぶ */}
                         <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginBottom: 6 }}>
                             {BANDS.map(b => {
@@ -1348,7 +1576,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div className="q-lbl">{cur} ・ FIELD</div>
                             <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0', textShadow: '0 2px 12px #000' }}>{land.name}</h2>
                             <div style={{ fontSize: 12, color: '#E8D9A8', textShadow: '0 1px 4px #000', marginTop: 2 }}>
-                                この土地で封じた {caughtIn(cur)} / {pool.length + (leg ? 1 : 0)}種
+                                この土地で仲間にした {caughtIn(cur)} / {pool.length + (leg ? 1 : 0)}種
                                 {!gymDone && <> ・ {gymOk ? 'ジムに挑める' : `あと ${UNLOCK - caughtIn(cur)}種でジム`}</>}
                                 {gymDone && nextB && <> ・ {LANDS[BANDS.indexOf(nextB)].name}へ行ける</>}
                             </div>
@@ -1361,9 +1589,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             // 章の札: 何の話か・いま何をするか・次はどこか。本人(2026-12-07)「どこにいけばいいのか、なんの話なのか、なにをすればいいのか、なにが楽しいのか、いまわからない」
                             const ci = BANDS.indexOf(cur);
                             const steps = [
-                                { t: `草むらを歩いて、${UNLOCK}種 封じる`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
-                                { t: `ジムの${who(`g${cur}`)}に勝って、${BADGE[cur]}のバッジ`, s: '', done: gymDone },
-                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
+                                { t: `草むらを歩いて、${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
+                                { t: `ジムの${who(`g${cur}`)}に勝って、${BADGE_NAME[cur]}`, s: '', done: gymDone },
+                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべで ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                             ];
                             const now = steps.findIndex(x => !x.done);
                             return (
@@ -1385,133 +1613,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </div>
                             );
                         })()}
-                        {(() => {
-                            // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
-                            const pickWild = () => {
-                                if (MYTH && !party.includes(MYTH) && party.length >= 30 && Math.random() < .03) return { k: MYTH, shy: false };
-                                const src = fresh.length && Math.random() < .7 ? fresh : pool;
-                                return { k: src[Math.floor(Math.random() * src.length)], shy: Math.random() < .05 || forceShiny.current };
-                            };
-                            const prevB = BANDS[BANDS.indexOf(cur) - 1];
-                            const exitTo = nextB || prevB;
-                            const townOpen = badges.includes(500) || save.start > 500;
-                            const townNew = townOpen && (() => { try { return !localStorage.getItem('duel:quest:town:v1'); } catch { return false; } })();
-                            const dests: Partial<Record<Dest['at'], Dest>> = {
-                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 封じてから`) },
-                                house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('手紙はまだ。戦うと、また届く') },
-                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => open(exitTo) ? goLand(exitTo) : show('ジムに勝つと、道が開く') } } : {}),
-                                town: townOpen ? { at: 'town', label: 'ことのは町', sub: townNew ? 'はじめて' : undefined, lit: townNew, on: go } : { at: 'town', label: 'ことのは町', sub: '森のジムの先', locked: true, on: () => show('森のジムに勝つと、町の門が開く') },
-                                ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
-                                ...(legOn && leg ? { legend: { at: 'legend' as const, label: `伝説 ${MON[leg].n}`, img: monImg(leg), on: () => { if (ST.scenes[`legend_${cur}`] && !seenIt(`legend_${cur}`)) scene(`legend_${cur}`, `wild:${leg}`); else fight(leg); } } } : {}),
-                            };
-                            const danOn = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
-                            const npcs: Npc[] = [
-                                { id: 'elder', at: 'elder', look: 'elder', label: who(`v${cur}`), alert: !seenIt(`v${cur}`), on: () => scene(`v${cur}`) },
-                                ...(cur >= 600 && !beaten(`rival${cur}`) && caughtIn(cur) >= 1 ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
-                                ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
-                                ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
-                            ];
-                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
-                            const MapC = (cur === 500 ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 森は描いた一枚絵の上を歩く。ほかの土地は絵ができるまでドットの地図
-                            return <div className="q-map"><MapC title={land.name} key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
-                                hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すか、下の矢印で歩く' : undefined}
-                                wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
-                        })()}
-                        {/* この土地の子: 封じた子は色つき、まだの子は影。集める楽しみを見える所に */}
-                        <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
-                            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
-                                <b style={{ fontSize: 13 }}>{land.name}にいる子</b>
-                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 封じた ・ 箱 {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 4 }}>
-                                {[...pool, ...(leg ? [leg] : [])].map(k => {
-                                    const have = party.includes(k);
-                                    return (
-                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ aspectRatio: '1', borderRadius: 8, background: have ? `radial-gradient(circle at 50% 40%, ${MON[k].c}55, rgba(0,0,0,.35) 75%)` : 'rgba(0,0,0,.42)', border: `1px solid ${have ? MON[k].c : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.12)'}` }}>
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img src={monImg(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: have ? undefined : 'brightness(0) opacity(.5)' }} />
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒は 経験 +${gain.xp}。` : ''}もう一度。</p>}
-                        {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
-                        {(() => {
-                            const ev: { t: string; d: string; on: () => void; face?: string; mon?: string; red?: boolean; id: string }[] = [];
-                            ev.push({ id: 'slot', t: '言の葉スロット', d: `言葉を当てると回る。そろった子が仲間になる ・ この土地 ${caughtIn(cur)} / ${pool.length}`, mon: pool.find(k => !party.includes(k)) || lead, on: openSlot });
-                            if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });
-                            if (false as boolean) ev.push({ id: 'rival', t: `${who('kai')}と再戦`, d: `${edgeTxt(rivalMon(save.el, cur))} ・ 体力 ${foeStrength('rival', cur).hp}`, face: FACE.kai, on: () => goNext(`fight:rival:${cur}`) });
-                            if (false as boolean) ev.push({ id: 'dan', red: true, t: '倉庫の裏で、物音がする', d: `白紙団 ・ ${edgeTxt(DAN_MON)} ・ 体力 ${foeStrength('dan', cur).hp}`, face: FACE.dan, on: () => scene('dan_600', 'fight:dan:600', false) });
-                            if (cur === 900 && badges.includes(900) && !beaten('boss900')) ev.push({ id: 'boss', red: true, t: `城の外へ ・ ${who('boss')}`, d: `白紙団の団長 ・ ${edgeTxt(BOSS_MON)} ・ 体力 ${foeStrength('boss', cur).hp}`, face: FACE.boss, on: () => scene('boss_900', 'fight:boss:900', false) });
-                            if (beaten('boss900')) ev.push({ id: 'end', t: '王城の大試験', d: '本番と同じ200問', face: FACE.g900, on: () => setView('end') });
-                            return ev.map(e => (
-                                <button key={e.id} data-event={e.id} onClick={e.on} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 8, padding: '6px 14px 6px 6px', borderRadius: 14, border: `2px solid ${e.red ? '#EF4444' : GOLD}`, background: e.red ? 'linear-gradient(90deg, rgba(127,29,29,.9), rgba(11,9,7,.9))' : 'linear-gradient(90deg, rgba(120,90,20,.85), rgba(11,9,7,.9))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', animation: 'q-in .4s both' }}>
-                                    <span style={{ width: 46, height: 46, flex: 'none', borderRadius: 10, overflow: 'hidden', background: 'rgba(255,255,255,.08)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                        {e.face ? <img src={e.face} alt="" style={{ width: 46, height: 64, objectFit: 'cover', objectPosition: 'top', alignSelf: 'flex-start' }} />
-                                            : e.mon ? <img src={monImg(e.mon)} alt="" style={{ width: 44, height: 44, objectFit: 'contain', filter: `drop-shadow(0 0 8px ${GOLD})` }} />
-                                            : <svg width={34} height={24} viewBox="0 0 34 24" aria-hidden><rect x=".5" y=".5" width="33" height="23" rx="2" fill="#F7EED6" stroke="#8A6A1C" /><path d="M1 2 L17 14 L33 2" fill="none" stroke="#8A6A1C" strokeWidth="1.3" /><circle cx="17" cy="14" r="3.6" fill="#B91C1C" stroke="#7F1D1D" /></svg>}
-                                    </span>
-                                    <span><b style={{ display: 'block', fontSize: 15 }}>{e.t}</b><span style={{ fontSize: 11.5, color: '#E8D9A8' }}>{e.d}</span></span>
-                                </button>
-                            ));
-                        })()}
-                        {/* 相棒と隊 */}
-                        <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
-                            {lead && MON[lead] && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
-                                        <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
-                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝ちは 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
-                                        {/* いま使える技と、次に覚える技。技は属性で決まる */}
-                                        <div data-moves style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 5 }}>
-                                            {movesOf(tOf(lead), lv).map(mv => <span key={mv.id} title={mv.note} style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 7px', borderRadius: 99, border: `1px solid ${mv.type === 'none' ? 'rgba(255,246,200,.35)' : MON[lead].c}`, color: '#FFF8E2', background: 'rgba(255,255,255,.06)' }}>{mv.name}{mv.pow > 0 ? <span style={{ color: GOLD, marginLeft: 4 }}>{mv.pow}</span> : null}</span>)}
-                                            {(() => { const nm = nextMove(tOf(lead), lv); return nm ? <span style={{ fontSize: 10.5, color: '#C9BB94' }}>Lv {nm.lv} で{nm.kind}「{nm.name}」</span> : null; })()}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-                            {/* 隊: 戦いに出る3体。先頭が最初に出る */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>隊</span>
-                                {[0, 1, 2].map(i => {
-                                    const k = party[i];
-                                    if (!k) return <div key={i} style={{ flex: 1, height: 50, borderRadius: 12, border: '1px dashed rgba(255,246,200,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, color: '#8F8468' }}>空き</div>;
-                                    return (
-                                        <button key={k} data-team={k} onClick={() => resPick ? swapIn(resPick, k) : i > 0 && setLead(k)} style={{ flex: 1, minWidth: 0, height: 50, padding: '0 6px', display: 'flex', alignItems: 'center', gap: 5, borderRadius: 12, background: i === 0 ? 'rgba(246,200,95,.16)' : 'rgba(255,255,255,.06)', border: `${resPick ? 2 : 1}px solid ${resPick ? '#FFF6C8' : i === 0 ? GOLD : MON[k]?.c || GOLD}`, boxShadow: resPick ? `0 0 12px ${GOLD}` : undefined, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-                                            <img src={`/monster/s/${k}.webp`} alt="" width={36} height={36} style={{ width: 36, height: 36, objectFit: 'contain', flex: 'none', filter: shinyF(k) }} />
-                                            <span style={{ minWidth: 0 }}>
-                                                <span style={{ display: 'block', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[k]?.n}</span>
-                                                <span style={{ display: 'block', fontSize: 10, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を、隊のだれと入れ替える？(隊の子を押す)` : 'ジムやライバルとは、この3体で戦う。押すと先頭になる'}</div>
-                            {/* 控え */}
-                            {party.length > 3 && (
-                                <div style={{ display: 'flex', gap: 5, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                                    <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none' }}>控え</span>
-                                    {party.slice(3).map(k => (
-                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を隊に入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
-                                            <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', filter: shinyF(k) }} />
-                                            <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                            <div style={{ display: 'flex', gap: 6, marginTop: 10, justifyContent: 'flex-end' }}>
-                                <button onClick={openWords} data-words className="q-ghost" style={{ width: 'auto', padding: '5px 12px', fontSize: 12 }}>ことば帳</button>
-                                <button onClick={() => setView('dex')} className="q-ghost" style={{ width: 'auto', padding: '5px 12px', fontSize: 12 }}>図鑑 {party.length} / 151</button>
-                            </div>
-                        </div>
-                        <button className="q-ghost" onClick={() => setView('result')}>デッキと出発点</button>
-                        {party.length >= 3 && <Ask at="1体封じたあと" />}
+                        <button className="q-ghost" onClick={() => setView('result')}>デッキと旅立ち</button>
+                        {party.length >= 3 && <Ask at="1体仲間にしたあと" />}
                         <FeedbackButton area="quest" style={{ marginTop: 8 }} />
+
+                                </div>
+                            </div>
+                        )}
                         {how && (
                             <div data-how onClick={() => setHow(false)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(8,6,2,.88)', overflowY: 'auto', padding: '24px 18px' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, margin: '0 auto', animation: 'q-in .3s both' }}>
@@ -1540,14 +1648,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const done = exam.pick !== null, right = done && exam.pick === q?.a;
                 const lead = save?.party?.[0];
                 const head = exam.mode === 'badge'
-                    ? { lbl: `BADGE TRIAL ・ ${BADGE[exam.land]}`, t: q?.au ? `${who(leader)}の語り` : `${who(leader)}の最後の技`, img: FACE[leader], cover: true, foot: `${need}発 当てれば勝ち` }
+                    ? { lbl: `BADGE TRIAL ・ ${BADGE[exam.land]}`, t: q?.au ? `${who(leader)}の声` : `${who(leader)}の切り札`, img: FACE[leader], cover: true, foot: `${need}発 命中で勝ち` }
                     : exam.mode === 'cry'
-                        ? { lbl: 'A CRY IN THE GRASS', t: right ? `${MON[exam.mon || '']?.n || ''}が出てきた` : '草むらの鳴き声', img: monImg(exam.mon || ''), sil: !right, foot: '当てると、そのまま封じられる' }
+                        ? { lbl: 'A CRY IN THE GRASS', t: right ? `${MON[exam.mon || '']?.n || ''}が飛び出した` : '草むらの鳴き声', img: monImg(exam.mon || ''), sil: !right, foot: '当てれば、そのまま仲間にできる' }
                         : exam.mode === 'letter'
-                            ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てると、お礼に1体' : '1問ごとに 経験 +12' }
-                            : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つで 経験 +20' };
+                            ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てれば、お礼に仲間が1体' : '1問ごとに 経験 +12' }
+                            : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つにつき 経験 +20' };
                 const long = q ? longOf(q) : false;
-                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものへ' : '問いかけを聞いて、合う応答へ') : long ? '札をつかんで、答えの記号へ はじき返せ' : '札をつかんで、入る語へ はじき返せ';
+                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';
                 // Part 6: 文の空所。答えた空所は正しい語で埋まる
                 const passage = exam.passage ? exam.passage.split(/§(\d+)§/).map((part, j) => {
                     if (j % 2 === 0) return <span key={j}>{part}</span>;
@@ -1557,7 +1665,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     return <b key={j} ref={el => { if (el && qi === exam.i && !done) el.scrollIntoView({ block: 'nearest' }); }} style={{ padding: '0 4px', borderRadius: 4, background: qi === exam.i && !done ? 'rgba(246,200,95,.55)' : filled ? 'rgba(34,197,94,.25)' : 'rgba(0,0,0,.1)', boxShadow: qi === exam.i && !done ? `0 0 0 2px ${GOLD}` : undefined }}>{filled ? x.c[x.a] : `( ${qi + 1} )`}</b>;
                 }) : null;
                 return (
-                    <div style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+                    <div className="q-examwrap" style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                         <div style={bg(exam.mode === 'cry' ? '/study-monster/battle.webp' : LAND_BG[exam.land] || LAND_BG[500], .55)} />
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             {head.img ? <img src={head.img} alt="" style={{ width: 64, height: head.cover ? 86 : 64, objectFit: head.cover ? 'cover' : 'contain', objectPosition: 'top', borderRadius: 12, border: `2px solid ${GOLD}`, background: 'rgba(0,0,0,.4)', filter: head.sil ? 'brightness(0) drop-shadow(0 0 6px rgba(134,239,172,.7))' : head.glow ? `drop-shadow(0 0 10px ${GOLD})` : undefined, transition: 'filter .6s' }} />
@@ -1569,44 +1677,55 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <div style={{ fontSize: 11, color: '#E8D9A8', marginTop: 4 }}>{exam.i < n ? `${exam.i + 1} / ${n}` : '決着'} ・ {head.foot}</div>
                             </div>
                         </div>
+                        <div className={`q-exam-body${q && (exam.docs || passage) ? ' two' : ''}`}>
                         {/* 手紙の本文 / 覚醒の文 */}
                         {q && exam.docs && (
-                            <div data-doc style={{ marginTop: 10, maxHeight: '34vh', overflow: 'auto', padding: '12px 14px', borderRadius: 10, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap', boxShadow: 'inset 0 0 0 1px rgba(138,106,28,.35)' }}>
+                            <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14px, 1.9vh, 17px)', lineHeight: 1.6, whiteSpace: 'pre-wrap', boxShadow: 'inset 0 0 0 1px rgba(138,106,28,.35)' }}>
                                 {exam.docs.map((d, j) => <div key={j} style={{ marginBottom: j < exam.docs!.length - 1 ? 14 : 0, paddingBottom: j < exam.docs!.length - 1 ? 12 : 0, borderBottom: j < exam.docs!.length - 1 ? '1px dashed rgba(138,106,28,.5)' : undefined }}>{d.h && <b style={{ display: 'block', marginBottom: 4 }}>{d.h}</b>}{d.b}</div>)}
                             </div>
                         )}
-                        {q && passage && <div data-doc style={{ marginTop: 10, maxHeight: '34vh', overflow: 'auto', padding: '12px 14px', borderRadius: 10, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 13, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{passage}</div>}
+                        {q && passage && <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14px, 1.9vh, 17px)', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{passage}</div>}
                         {q && (
                             <div data-right={process.env.NODE_ENV !== 'production' ? q.a : undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '14px 0' }} key={exam.i}>
-                                <FlickPad choices={long ? ABCD.slice(0, q.c.length) : q.c} picked={exam.pick} right={exam.pick === null ? null : q.a} onPick={examPick}>
-                                    <div style={{ width: 300, maxWidth: '86vw', padding: q.ph ? 8 : '14px 16px', borderRadius: 14, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', border: `3px solid ${GOLD}`, fontFamily: 'Georgia, serif', fontSize: 15.5, lineHeight: 1.6, boxShadow: '0 12px 30px rgba(0,0,0,.6)', animation: 'q-drop .5s cubic-bezier(.2,1.2,.4,1) both' }}>
+                                {!done && long && !q.hide ? (
+                                    <div data-rows style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 600, margin: '0 auto' }}>
+                                        <div style={{ fontWeight: 900, fontSize: 15, color: '#FFF6C8' }}>{exam.passage ? `空所 ( ${exam.i + 1} ) に入るのは` : q.q || q.s || '答えを選ぶ'}</div>
+                                        {exam.passage ? null : q.q && q.s ? <div style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: '#E8D9A8' }}>{q.s}</div> : null}
+                                        {q.c.map((c, j) => <button key={j} data-row={j} onClick={() => examPick(j)} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0,1fr)', gap: 10, alignItems: 'center', textAlign: 'left', minHeight: 56, padding: '10px 14px', borderRadius: 14, border: `2px solid ${GOLD}88`, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.45, cursor: 'pointer', boxShadow: '0 6px 16px rgba(0,0,0,.45)', animation: `q-orbin .35s ${j * .05}s both` }}><b style={{ width: 30, height: 30, borderRadius: '50%', background: '#2A1F08', color: GOLD, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>{ABCD[j]}</b><span>{c}</span></button>)}
+                                    </div>
+                                ) : !done && <FlickPad choices={long ? ABCD.slice(0, q.c.length) : q.c} picked={exam.pick} right={exam.pick === null ? null : q.a} onPick={examPick}>
+                                    <div style={{ width: 'min(560px, 92vw)', boxSizing: 'border-box', padding: q.ph ? 8 : 'min(20px, 2.4vh) 20px', borderRadius: 16, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', border: `3px solid ${GOLD}`, fontFamily: 'Georgia, serif', fontSize: 'clamp(17px, 2.5vh, 22px)', lineHeight: 1.6, boxShadow: '0 12px 30px rgba(0,0,0,.6)', animation: 'q-drop .5s cubic-bezier(.2,1.2,.4,1) both' }}>
                                         {q.ph && <img src={q.ph} alt="" draggable={false} style={{ display: 'block', width: '100%', maxHeight: '26vh', objectFit: 'cover', borderRadius: 8, pointerEvents: 'none' }} />}
                                         {q.s && <div>{q.s}</div>}
-                                        {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入るのは</div>}
+                                        {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入る語は</div>}
                                         {q.q && <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{q.q}</div>}
                                         {q.hide && !q.ph && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, textAlign: 'center', padding: '14px 0' }}>Mark your answer.</div>}
                                         {long && !q.hide && <div style={{ display: 'grid', gap: 4, fontSize: 13, lineHeight: 1.45 }}>{q.c.map((c, j) => <div key={j}><b style={{ color: '#8A6A1C', marginRight: 6 }}>{ABCD[j]}</b>{c}</div>)}</div>}
                                     </div>
-                                </FlickPad>
+                                </FlickPad>}
                                 {q.au && <button className="q-ghost" data-replay onClick={() => hear(q.au as string)} style={{ width: 'auto', margin: '12px auto 0', padding: '6px 16px', fontSize: 12.5 }}>もう一度 聞く</button>}
-                                {!done && <p className="q-hint" style={{ marginTop: 12 }}>{hint}</p>}
+                                {!done && !(long && !q.hide) && <p className="q-hint" style={{ marginTop: 12 }}>{hint}</p>}
                                 {done && (
                                     <div style={{ marginTop: 14, animation: 'q-in .3s both' }}>
                                         <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${right ? '#22C55E' : '#EF4444'}`, marginBottom: 10 }}>
-                                            <div style={{ fontWeight: 900, fontSize: 15, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? '命中' : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>
+                                            <div style={{ fontWeight: 900, fontSize: 17, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? '命中' : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>
+                                            {/* 答えたあとも文を残す。空所に正しい語を入れて見せる(2026-12-09 本人の画面: 答えると文が消えて真ん中が空いていた) */}
+                                            {q.s && !q.p && !long && !q.hide && <div data-filled style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(16px, 2.3vh, 20px)', lineHeight: 1.6, marginTop: 8, color: '#FFF6C8' }}>{q.s.split(/-{3,}|_{3,}/).map((part, j, arr) => <span key={j}>{part}{j < arr.length - 1 && <b style={{ color: '#86EFAC', borderBottom: '2px solid #86EFAC', padding: '0 3px' }}>{q.c[q.a]}</b>}</span>)}</div>}
+                                            {!long && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{q.c.map((c, j) => <span key={j} style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, padding: '3px 10px', borderRadius: 99, border: `1px solid ${j === q.a ? '#22C55E' : j === exam.pick ? '#EF4444' : 'rgba(255,246,200,.25)'}`, color: j === q.a ? '#86EFAC' : j === exam.pick ? '#FCA5A5' : '#C9BB94' }}>{c}</span>)}</div>}
                                             {q.p && <div style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, marginTop: 8, color: '#FFF6C8' }}>{q.p}</div>}
                                             {long && <div style={{ display: 'grid', gap: 3, marginTop: 6, fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.45 }}>{q.c.map((c, j) => <div key={j} style={{ color: j === q.a ? '#86EFAC' : '#C9BB94' }}><b style={{ marginRight: 6 }}>{ABCD[j]}</b>{c}</div>)}</div>}
-                                            <div style={{ fontSize: 12.5, lineHeight: 1.7, marginTop: 6, color: '#E8D9A8' }}>{q.n}</div>
-                                            {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>語りの全文</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}
+                                            <div style={{ fontSize: 14, lineHeight: 1.75, marginTop: 8, color: '#E8D9A8' }}>{q.n}</div>
+                                            {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>全文を読む</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}
                                         </div>
-                                        <button className="q-cta" onClick={examNext}>{exam.i + 1 < n ? '次の札' : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '読み終える'}</button>
+                                        <button className="q-cta" onClick={examNext}>{exam.i + 1 < n ? '次の札' : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '先へ進む'}</button>
                                     </div>
                                 )}
                             </div>
                         )}
+                        </div>
                         {!q && (
                             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center', animation: 'q-in .4s both' }}>
-                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, margin: '0 0 6px' }}>押し返された</p>
+                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, margin: '0 0 6px' }}>はじき返された</p>
                                 <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>{exam.ok} / {n} 命中。{need}発で勝てる。</p>
                                 <button className="q-cta" onClick={() => startExam(exam.land)} style={{ marginBottom: 10 }}>もう一度 挑む</button>
                                 <button className="q-ghost" onClick={() => { setExam(null); setView('field'); }}>いったん野原へ</button>
@@ -1627,7 +1746,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 14 }}>
                             {BANDS.map(b => <span key={b} style={{ width: 38, height: 38, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: serif, fontWeight: 900, background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #D4AF37 55%, #8A6A1C)', color: '#2A1F08', boxShadow: `0 0 14px ${GOLD}` }}>{BADGE[b]}</span>)}
                         </div>
-                        <p style={{ fontSize: 14, lineHeight: 1.9, color: '#E8D9A8', margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>図鑑 {(save.party || []).length} / 151 ・ 相棒 Lv {lvOf(save.xp || 0)}<br />本番と同じ形の200問。ここで出た数字が、あなたの本当の力。</p>
+                        <p style={{ fontSize: 14, lineHeight: 1.9, color: '#E8D9A8', margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>図鑑 {(save.party || []).length} / 151 ・ 相棒 Lv {lvOf(save.xp || 0)}<br />本番形式の200問。ここで出た点が、今の実力。</p>
                         <a className="q-cta" href="/english/scorepass/10" style={{ marginBottom: 10 }}>大試験に挑む(200問・2時間)</a>
                         <button className="q-ghost" onClick={() => setView('field')}>旅を続ける(図鑑を埋める)</button>
                     </div>
@@ -1695,12 +1814,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ textAlign: 'center', margin: '8px 0 12px' }}>
                             <div className="q-lbl">WORD BOOK</div>
                             <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 2px' }}>ことば帳</h2>
-                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>覚えた {total} / {all.length || 990}語 ・ 押すと例文と声</div>
+                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>覚えた {total} / {all.length || 990}語 ・ 押すと例文と音声</div>
                         </div>
-                        {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中</p>}
+                        {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中…</p>}
                         {wl && <>
                             <div className="q-lbl" style={{ marginBottom: 4 }}>NOW ・ いま覚える {deck.length}語</div>
-                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦で自分の手札になる語(デッキ)。札を出すと英語でしゃべる。対戦で「覚えた」になった語はデッキを出て、空いた所に次の語が入る。</p>
+                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦で使う手札(デッキ)。札を出すと英語で話す。「覚えた」語はデッキを抜け、空いた所に次の語が入る。</p>
                             <div style={{ padding: '2px 10px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: `1px solid ${GOLD}`, marginBottom: 18 }}>
                                 {deck.map(id => byI(id)).filter(Boolean).map(x => <Row key={x!.i} x={x!} />)}
                                 {!deck.length && <p style={{ fontSize: 13, padding: '10px 4px' }}>デッキの語は全部覚えた。対戦すると次の語が入る。</p>}
@@ -1709,7 +1828,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
                                 {BANDS.map(b => <button key={b} data-wtab={b} onClick={() => { setWTab(b); setWOpen(null); }} style={{ flex: 1, padding: '6px 0', borderRadius: 10, border: `1px solid ${b === wTab ? GOLD : 'rgba(255,246,200,.25)'}`, background: b === wTab ? 'rgba(246,200,95,.25)' : 'rgba(0,0,0,.5)', color: '#FFF6C8', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>{b}<span style={{ display: 'block', fontSize: 9.5, color: '#C9BB94', fontWeight: 600 }}>{LANDS[BANDS.indexOf(b)].name}</span></button>)}
                             </div>
-                            <div style={{ fontSize: 12, color: '#E8D9A8', marginBottom: 6 }}>{wTab}点の帯 ・ 覚えた {tabKnown} / {tab.length}語</div>
+                            <div style={{ fontSize: 12, color: '#E8D9A8', marginBottom: 6 }}>{wTab}点帯 ・ 覚えた {tabKnown} / {tab.length}語</div>
                             <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginBottom: 8 }}><div style={{ width: `${tab.length ? (tabKnown / tab.length) * 100 : 0}%`, height: '100%', background: 'linear-gradient(90deg, #22C55E, #FFF6C8)' }} /></div>
                             <div style={{ padding: '2px 10px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.2)', marginBottom: 16 }}>
                                 {order.map(x => <Row key={x.i} x={x} />)}
@@ -1747,44 +1866,78 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 );
             })()}
 
-            {view === 'catch' && caught && MON[caught.key] && (
-                <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
+            {view === 'catch' && caught && MON[caught.key] && (() => {
+                // 仲間にする(2026-12-09 本人「捕まえる演出がくそしょぼい」「封じるとか意味わからない」)
+                // 白紙団は言葉を抜く。主人公は白い札にその子の言葉を刻んで、名前を呼び戻す。刻まれた言葉は自分の札になる
+                const M = MON[caught.key], cw = cWord.current, col2 = M.c || GOLD;
+                return (
+                <div data-catch style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center', overflow: 'hidden' }}>
                     <div style={{ ...bg(LAND_BG[fieldCur] || LAND_BG[500], .3), animation: 'q-kb 30s ease-in-out infinite alternate' }} />
+                    <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 34%, ${col2}33, rgba(6,5,2,.55) 42%, rgba(4,3,1,.92) 80%)`, transition: 'background .8s' }} />
                     <LandFx land={fieldCur} />
-                    {/* 野生(弱って、左右にゆれている) */}
-                    <div style={{ position: 'absolute', top: '16%', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-                        <div style={{ animation: cst === 'aim' || cst === 'fly' ? 'q-sway 2.4s ease-in-out infinite' : undefined }}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img ref={cMon} src={monImg(caught.key)} alt="" width={160} height={160} style={{ width: 160, height: 160, objectFit: 'contain', filter: `${shinyF(caught.key) ? SHINY + ' ' : ''}drop-shadow(0 8px 16px rgba(0,0,0,.7))`, animation: cst === 'seal' || cst === 'done' ? 'q-sealin .7s forwards' : 'q-float 2s ease-in-out infinite' }} />
-                        </div>
-                    </div>
-                    {/* 白い札 → 封じたら、その子の札になる */}
                     {cst !== 'done' && (
-                        <div style={{ position: 'absolute', bottom: '14%', left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+                        <div style={{ position: 'absolute', top: '9%', left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
+                            {/* その子の言葉: 抜かれかけて、宙に浮いている */}
+                            {cw && <div data-cword style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(34px, 8vw)', letterSpacing: 2, color: '#FFF6C8', textShadow: `0 0 18px ${col2}, 0 0 36px ${GOLD}, 0 2px 0 #000`, animation: cst === 'seal' ? 'q-cword-in .9s ease-in forwards' : 'q-cword 2.6s ease-in-out infinite' }}>{cw.w}</div>}
+                            <div style={{ position: 'relative', marginTop: 8, animation: cst === 'aim' || cst === 'fly' ? 'q-sway 2.4s ease-in-out infinite' : undefined }}>
+                                <div aria-hidden style={{ position: 'absolute', inset: '-18%', borderRadius: '50%', background: `radial-gradient(circle, ${col2}88, ${col2}22 45%, transparent 70%)`, animation: 'q-halo 1.8s ease-in-out infinite' }} />
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img ref={cMon} src={monImg(caught.key)} alt="" width={220} height={220} style={{ position: 'relative', width: 'min(220px, 30vh)', height: 'min(220px, 30vh)', objectFit: 'contain', filter: `${shinyF(caught.key) ? SHINY + ' ' : ''}${cst === 'aim' || cst === 'fly' ? 'saturate(.55) brightness(.9) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.75))`, animation: cst === 'seal' ? 'q-sealin .9s .5s forwards' : 'q-float 2s ease-in-out infinite' }} />
+                            </div>
+                            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: '#E8D9A8', textShadow: '0 1px 4px #000' }}>{cst === 'seal' ? '言葉を札に刻んでいる' : `${M.n}は言葉を抜かれかけている`}</div>
+                        </div>
+                    )}
+                    {/* 白い札: 投げて当たると、言葉が刻まれていく */}
+                    {cst !== 'done' && (
+                        <div style={{ position: 'absolute', bottom: '13%', left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
                             <div ref={cCard} data-blank onPointerDown={cDown} onPointerMove={cMove} onPointerUp={cUp} onPointerCancel={cUp} className={`q-blank${cst === 'seal' ? ' sealed' : ''}`}
-                                style={{ transform: cfly ? `translate(${cfly.x}px, ${cfly.y}px) scale(${cfly.hit ? .6 : .4}) rotate(720deg)` : cdrag ? `translate(${cdrag.x}px, ${cdrag.y}px) rotate(${cdrag.x / 12}deg)` : 'none', transition: cdrag && !cfly ? 'none' : 'transform .38s cubic-bezier(.3,.6,.4,1)', opacity: cfly && !cfly.hit ? .2 : 1 }}>
-                                <span>WORD<br />DUEL</span>
+                                style={{ transform: cfly ? `translate(${cfly.x}px, ${cfly.y}px) scale(${cfly.hit ? .9 : .4}) rotate(${cfly.hit ? 360 : 720}deg)` : cdrag ? `translate(${cdrag.x}px, ${cdrag.y}px) rotate(${cdrag.x / 12}deg)` : 'none', transition: cdrag && !cfly ? 'none' : 'transform .38s cubic-bezier(.3,.6,.4,1)', opacity: cfly && !cfly.hit ? .2 : 1 }}>
+                                {cst === 'seal' && cw ? <span data-engrave style={{ fontSize: cw.w.length > 9 ? 11 : 14, letterSpacing: 1, color: '#6B4E0E', animation: 'q-engrave 1.2s .3s steps(12) both', whiteSpace: 'nowrap', overflow: 'hidden', display: 'block', maxWidth: '100%' }}>{cw.w}</span> : null}
                             </div>
                         </div>
                     )}
-                    {cst === 'aim' && <p className="q-hint" style={{ position: 'absolute', bottom: '6%', left: 0, right: 0 }}>{ctries ? 'もう一度。白い札を、まっすぐ投げる' : '白い札を、上へ投げて封じる'}</p>}
+                    {cst === 'aim' && <p className="q-hint" style={{ position: 'absolute', bottom: '5%', left: 0, right: 0 }}>{ctries ? 'もう一度。白い札をまっすぐ上へ' : cw ? `白い札を上へ投げて、「${cw.w}」を刻む` : '白い札を上へ投げて、言葉を刻む'}</p>}
                     {cst === 'done' && (
-                        <div style={{ animation: 'q-in .5s both' }}>
-                            <div style={{ display: 'inline-block', width: 150, height: 210, borderRadius: 12, border: `3px solid ${GOLD}`, background: `radial-gradient(circle at 50% 40%, ${MON[caught.key].c}66, #1A140A 70%)`, boxShadow: `0 0 40px ${GOLD}`, position: 'relative', overflow: 'hidden', animation: 'q-cardup .8s both' }}>
+                        <div style={{ animation: 'q-in .5s both', position: 'relative' }}>
+                            <div style={{ width: 'min(210px, 52vw)', aspectRatio: '1100 / 1536', background: `url(/duel/quest/blank.webp) center / 100% 100% no-repeat, radial-gradient(circle at 50% 40%, ${col2}55, transparent 60%)`, filter: `drop-shadow(0 0 26px ${col2}) drop-shadow(0 0 40px ${GOLD}88)`, position: 'relative', animation: 'q-flipin 1s cubic-bezier(.2,1.2,.4,1) both', padding: '15% 13% 12%', boxSizing: 'border-box', color: '#3A2A08', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: 10.5, fontWeight: 900, color: '#8A6A1C' }}><span>{M.el}</span><span>Lv {save ? lvOf(xpIn(save, caught.key)) : 1}</span></div>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={monImg(caught.key)} alt="" style={{ width: 130, height: 130, objectFit: 'contain', marginTop: 18, filter: shinyF(caught.key) }} />
-                                <div style={{ position: 'absolute', left: 0, right: 0, bottom: 12, fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 2 }}>{MON[caught.key].n}</div>
-                                <div style={{ position: 'absolute', left: 8, top: 6, fontSize: 10, fontWeight: 900, color: GOLD }}>{MON[caught.key].el}</div>
+                                <img src={monImg(caught.key)} alt="" style={{ width: '88%', aspectRatio: '1', objectFit: 'contain', filter: `${shinyF(caught.key) || ''} drop-shadow(0 4px 6px rgba(0,0,0,.35))` }} />
+                                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 16, letterSpacing: 2, color: '#3A2A08' }}>{M.n}</div>
+                                {cw && <div data-card-word style={{ marginTop: 4, paddingTop: 5, borderTop: '1px solid rgba(138,106,28,.45)', width: '100%' }}>
+                                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: cw.w.length > 12 ? 15 : 19, color: '#6B4A08' }}>{cw.w}</div>
+                                    <div style={{ fontSize: 11.5, color: '#5A4520', marginTop: 1 }}>{cw.j}</div>
+                                </div>}
                             </div>
-                            <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ CAUGHT' : 'CAUGHT'} ・ Lv {save ? lvOf(xpIn(save, caught.key)) : 1}</div>
-                            <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{MON[caught.key].n}を 封じた</p>
-                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>図鑑 {save?.party?.length || 0} / 151{gain ? ` ・ 相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初の勝利 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
-                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = MON[caught.key]?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
-                            <button className="q-ghost" data-share onClick={() => { qc('q_share'); const n = save?.party?.length || 0; const text = `${MON[caught.key].n}を封じた。図鑑 ${n} / 151。TOEICの単語で戦うRPG`; const url = 'https://www.toniolab.com/word-duel/quest'; const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener'); }} style={{ marginTop: 10 }}>封じた子を見せる(X など)</button>
+                            <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ ' : ''}NEW PARTNER</div>
+                            <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{M.n}が 仲間になった</p>
+                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cw ? <>言葉「<b style={{ color: '#FFF6C8' }}>{cw.w}</b>」を札に刻んだ ・ </> : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
+                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
+                            <button className="q-ghost" data-share onClick={() => { qc('q_share'); const text = `${M.n}が仲間になった。${cw ? `刻んだ言葉は ${cw.w}。` : ''}TOEICの単語で戦うRPG`; const url = 'https://www.toniolab.com/word-duel/quest'; const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener'); }} style={{ marginTop: 10 }}>この札を見せる(X など)</button>
                         </div>
                     )}
                 </div>
-            )}
+                );
+            })()}
+
+            {badgeGot && (() => { const L = badgeGot.land, li = LANDS.findIndex(x => x.b === L), nx = LANDS[li + 1], have = save?.badges || []; return (
+                <div data-badge-get onClick={() => badgeStep >= 3 && badgeClose()} style={{ position: 'fixed', inset: 0, zIndex: 140, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'radial-gradient(ellipse at 50% 42%, rgba(60,44,8,.9), rgba(4,3,1,.97) 70%)', animation: 'q-in .5s both', padding: 20, boxSizing: 'border-box', overflow: 'hidden' }}>
+                    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '40%', width: '160vmax', height: '160vmax', marginLeft: '-80vmax', marginTop: '-80vmax', background: 'repeating-conic-gradient(rgba(246,200,95,.16) 0 8deg, transparent 8deg 20deg)', animation: 'q-spin 26s linear infinite', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .8s', pointerEvents: 'none' }} />
+                    <div className="q-lbl" style={{ position: 'relative', letterSpacing: 6, opacity: badgeStep >= 1 ? 1 : 0, transition: 'opacity .5s' }}>{LANDS[li]?.name} ・ GYM CLEAR</div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/duel/quest/badge-${L}.webp`} alt="" style={{ position: 'relative', width: 'min(240px, 34vh, 62vw)', height: 'min(240px, 34vh, 62vw)', objectFit: 'contain', margin: '14px 0 6px', filter: `drop-shadow(0 0 ${badgeStep >= 2 ? 40 : 8}px rgba(255,220,120,.9)) drop-shadow(0 14px 20px rgba(0,0,0,.7))`, animation: badgeStep >= 1 ? 'q-badge-in 1.2s cubic-bezier(.2,1.4,.4,1) both' : undefined, opacity: badgeStep >= 1 ? 1 : 0, transition: 'filter .6s' }} />
+                    <p style={{ position: 'relative', fontFamily: serif, fontWeight: 900, fontSize: 'clamp(26px, 4.4vh, 36px)', letterSpacing: 4, margin: '4px 0', opacity: badgeStep >= 2 ? 1 : 0, transform: badgeStep >= 2 ? 'none' : 'translateY(10px)', transition: 'all .5s' }}>{BADGE_NAME[L]}</p>
+                    <p style={{ position: 'relative', fontSize: 14, color: '#E8D9A8', margin: '0 0 14px', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .5s .2s' }}>を 手に入れた</p>
+                    <div style={{ position: 'relative', display: 'flex', gap: 10, justifyContent: 'center', margin: '4px 0 16px', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .5s .4s' }}>
+                        {LANDS.map(x => { const got = have.includes(x.b); return (
+                            <div key={x.b} style={{ width: 44, height: 44, borderRadius: '50%', border: `2px solid ${got ? GOLD : 'rgba(255,246,200,.25)'}`, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: x.b === L ? `0 0 16px ${GOLD}` : undefined }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                {got ? <img src={`/duel/quest/badge-${x.b}.webp`} alt="" style={{ width: 34, height: 34, objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: 'rgba(255,246,200,.35)' }}>{x.b}</span>}
+                            </div>); })}
+                    </div>
+                    <p style={{ position: 'relative', fontSize: 14.5, fontWeight: 800, color: '#FFF6C8', margin: '0 0 18px', minHeight: 22, opacity: badgeStep >= 3 ? 1 : 0, transition: 'opacity .5s' }}>{nx ? `${nx.name}への道が ひらいた` : '王城の大試験へ 進める'}</p>
+                    <button className="q-cta" data-badge-ok onClick={e => { e.stopPropagation(); badgeClose(); }} style={{ position: 'relative', maxWidth: 320, opacity: badgeStep >= 3 ? 1 : 0, pointerEvents: badgeStep >= 3 ? 'auto' : 'none', transition: 'opacity .4s' }}>受け取る</button>
+                </div>); })()}
 
             {/* ── 出発点の土地 ── */}
             {box && (
@@ -1817,7 +1970,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div className="q-lbl">YOUR START</div>
                             <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 64, lineHeight: 1.05, color: GOLD, textShadow: '0 4px 24px rgba(0,0,0,.8)', marginTop: 6 }}>{save.start}</div>
                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 3, marginTop: 2 }}>{land.name}</div>
-                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>あなたの単語は、{save.start}点の帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初から全部たどる。<br />出てくる単語だけが、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切れている。</> : <><br />いちばん最初の土地から、全部を拾っていく。</>}</p>
+                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>単語は{save.start}点帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初からたどる。<br />出てくる単語だけ、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切った。</> : <><br />最初の土地から、すべての札を集める。</>}</p>
                         </div>
 
                         {/* 土地のならび */}
@@ -1848,8 +2001,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {/* デッキ */}
                         <div className="q-lbl" style={{ marginBottom: 8 }}>DECK {b.length} / 20</div>
                         <p style={{ fontSize: 13, lineHeight: 1.75, color: '#E8D9A8', margin: '0 0 10px' }}>
-                            {shown.length ? <>判定で外した <b style={{ color: '#FFF6C8' }}>{shown.length}枚</b> が先に入った。</> : null}
-                            残り {Math.max(0, b.length - shown.length)}枚は {save.start}点の帯から。見切った札は殿堂へ行き、空いた所に次の語が入る。
+                            {shown.length ? <>最初に外した <b style={{ color: '#FFF6C8' }}>{shown.length}枚</b> を先に入れた。</> : null}
+                            残り {Math.max(0, b.length - shown.length)}枚は {save.start}点帯から。覚えた札は殿堂へ行き、空いた所に次の語が入る。
                         </p>
                         {shown.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>
                             {shown.map(c => <div key={c.id} style={{ textAlign: 'center' }}><DuelCard spec={{ ...c.spec, ability: 'NONE', spell: undefined }} w={78} noCost /><div style={{ fontSize: 10.5, color: '#E8D9A8', marginTop: 3, maxWidth: 78 }}>{c.ja}</div></div>)}
@@ -1857,21 +2010,23 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
                         <button className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 10 }}>{land.name}の野原へ出る</button>
                         <Ask at="判定のあと" />
-                        <button className="q-ghost" onClick={shareX} style={{ marginBottom: 10 }}>この結果を X に書く</button>
-                        <button className="q-ghost" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>
-                        <button className="q-ghost" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>
-                        <button className="q-ghost" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すなら、もう一度押す' : '最初からやり直す(記録を消す)'}</button>
-
-                        {/* この旅で出会うもの */}
-                        <div className="q-lbl" style={{ margin: '28px 0 10px' }}>ON THE ROAD</div>
+                        {/* 結果のあとは、出る1つ+小さい3つ。残りはしまう(2026-12-09 本人「だらだら長い」) */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, margin: '4px 0 14px' }}>
+                            {([['X に書く', shareX], ['ことば帳', openWords]] as [string, () => void][]).map(([t, f]) => <button key={t} className="q-ghost" onClick={f} style={{ minHeight: 48, padding: '8px 4px', fontSize: 13 }}>{t}</button>)}
+                        </div>
+                        <details style={{ marginTop: 6 }}>
+                            <summary style={{ cursor: 'pointer', fontSize: 12.5, color: 'rgba(255,246,200,.6)', padding: '12px 0', listStyle: 'none', textAlign: 'center' }}>そのほか(この先の遊び・やり直し)</summary>
+                            <button className="q-ghost" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すなら、もう一度押す' : '最初からやり直す(記録を消す)'}</button>
+                            <div className="q-lbl" style={{ margin: '22px 0 10px' }}>ON THE ROAD</div>
                         <div style={{ display: 'grid', gap: 8 }}>
                             {ROAD.map(r => {
-                                const inner = <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 14 }}>{r.t}</b><span style={{ fontSize: 10.5, fontWeight: 800, color: r.href || r.now ? '#86EFAC' : '#C9BB94', flex: 'none' }}>{r.now || (r.href ? 'いま遊べる' : 'これから')}</span></div><div style={{ fontSize: 12, color: '#C9BB94', marginTop: 3, lineHeight: 1.6 }}>{r.d}</div></>;
+                                const inner = <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 14 }}>{r.t}</b><span style={{ fontSize: 10.5, fontWeight: 800, color: r.href || r.now ? '#86EFAC' : '#C9BB94', flex: 'none' }}>{r.now || (r.href ? 'いま遊べる' : '準備中')}</span></div><div style={{ fontSize: 12, color: '#C9BB94', marginTop: 3, lineHeight: 1.6 }}>{r.d}</div></>;
                                 const st: React.CSSProperties = { display: 'block', padding: '11px 14px', borderRadius: 12, border: `1px solid ${r.href ? 'rgba(134,239,172,.5)' : 'rgba(255,246,200,.2)'}`, background: 'rgba(11,9,7,.78)', color: '#FFF8E2', textDecoration: 'none' };
                                 return r.href ? <a key={r.t} href={r.href} style={st}>{inner}</a> : <div key={r.t} style={st}>{inner}</div>;
                             })}
                         </div>
-                        <p style={{ fontSize: 10, color: 'rgba(255,246,200,.45)', lineHeight: 1.6, margin: '22px 0 0' }}>問題はすべて自作です。TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
+                        </details>
+                        <p style={{ fontSize: 10, color: 'rgba(255,246,200,.45)', lineHeight: 1.6, margin: '22px 0 0' }}>問題はすべて自作。TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
                     </div>
                 );
             })()}

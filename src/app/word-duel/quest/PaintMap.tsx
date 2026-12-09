@@ -376,22 +376,9 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                 })()}
                 {hint && <div style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hint}</div>}
             </div>
-            {/* 目的地へ歩く + 十字キー */}
+            {/* 目的地へ歩く。十字キーは外した(2026-12-09 本人「方向キーもいらない」)。地図を押すと歩く */}
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, margin: '8px 0 10px' }}>
-                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 170, minWidth: 0, minHeight: 60, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ歩く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 54px)', gridTemplateRows: 'repeat(2, 46px)', gap: 4 }}>
-                    {([['', 0, 0], ['up', 0, -1], ['', 0, 0], ['left', -1, 0], ['down', 0, 1], ['right', 1, 0]] as [string, number, number][]).map(([n, dx, dy], i) => n
-                        ? <button key={i} data-pad={n} aria-label={n}
-                            onPointerDown={e => { e.preventDefault(); nudge(dx, dy); if (hold.current) window.clearInterval(hold.current); hold.current = window.setInterval(() => nudge(dx, dy), STEP + 8); }}
-                            onPointerUp={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
-                            onPointerLeave={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
-                            onPointerCancel={() => { if (hold.current) { window.clearInterval(hold.current); hold.current = null; } }}
-                            onContextMenu={e => e.preventDefault()}
-                            style={{ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', border: '1.5px solid rgba(246,200,95,.7)', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: '#F6C85F', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <svg width={18} height={18} viewBox="0 0 18 18" style={{ transform: `rotate(${n === 'up' ? 0 : n === 'right' ? 90 : n === 'down' ? 180 : 270}deg)` }}><path d="M9 3 L16 13 L2 13 Z" fill="currentColor" /></svg>
-                        </button>
-                        : <span key={i} />)}
-                </div>
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 320, minWidth: 0, minHeight: 56, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
             </div>
         </div>
     );

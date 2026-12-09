@@ -1,0 +1,1106 @@
+[
+ {
+  "f": "Quest.tsx",
+  "i": 66,
+  "line": "    fire: { name: 'ヒダネ', el: '炎', cls: '竜脈', en: 'DRAGON', say: 'ためて、大きく焼く', color: '#EF4444' },",
+  "after": "    fire: { name: 'ヒダネ', el: '炎', cls: '竜脈', en: 'DRAGON', say: '力をためて焼きつくす', color: '#EF4444' },",
+  "why": "技の説明を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 67,
+  "line": "    water: { name: 'シズク', el: '水', cls: '軍勢', en: 'LEGION', say: '小さな札を並べて押し切る', color: '#3B82F6' },",
+  "after": "    water: { name: 'シズク', el: '水', cls: '軍勢', en: 'LEGION', say: '札を並べて押し切る', color: '#3B82F6' },",
+  "why": "説明をすっきり",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 68,
+  "line": "    grass: { name: 'フタバ', el: '草', cls: '城壁', en: 'BASTION', say: '守りぬいて、最後に勝つ', color: '#22C55E' },",
+  "after": "    grass: { name: 'フタバ', el: '草', cls: '城壁', en: 'BASTION', say: '守り抜いて勝つ', color: '#22C55E' },",
+  "why": "読点を減らしゲーム調に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 164,
+  "line": "    500: 'ホサクにもらった相棒と、言の葉島を一周する旅に出た。最初の相手は、森のジムを守る木こりの娘セノエ。',",
+  "after": "    500: 'ホサクから相棒をもらい、言の葉島をめぐる旅に出た。最初の相手は、森のジムを守る木こりの娘セノエ。',",
+  "why": "自然な導入文に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 165,
+  "line": "    600: '港町で、モンスターから札を抜き取る白紙団を見かけた。船長ゴウザクのジムを越えて、先へ進む。',",
+  "after": "    600: '港町で、モンスターから言葉を抜く白紙団を見かけた。船長ゴウザクのジムを突破して、先へ進む。',",
+  "why": "世界観に合わせて表現修正",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 166,
+  "line": "    700: 'トワキは、もう時計塔に着いている。時計職人リセネは、こちらの手を先に読んでくる。',",
+  "after": "    700: 'トワキは、もう時計塔に着いている。時計職人リセネは、こちらの手を先読みしてくる。',",
+  "why": "言い回しを自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 167,
+  "line": "    800: '雪の峠の隊長ユキマサは、昔 白紙団にいた。団長ムクサのことを、いちばんよく知っている。',",
+  "after": "    800: '雪の峠の隊長ユキマサは、昔、白紙団にいた。団長ムクサのことを、いちばんよく知っている。',",
+  "why": "読点を整えた",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 168,
+  "line": "    900: '王城。騎士団長ヴァレナのジムの先に、白紙団の団長ムクサと、島でいちばん大きな試験が待っている。',",
+  "after": "    900: '王城。騎士団長ヴァレナのジムの先に、白紙団の団長ムクサと、島いちばんの大試験が待っている。',",
+  "why": "ゲームらしい言い回しに",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 172,
+  "line": "    { t: '単語の対戦', d: 'デッキの20枚で戦う。見切った札は殿堂へ、空いた所に次の語', href: '/english/duel' },",
+  "after": "    { t: '単語の対戦', d: 'デッキの20枚で戦う。見切った札は殿堂へ、空いた枠に次の語が入る', href: '/english/duel' },",
+  "why": "説明不足を補った",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 173,
+  "line": "    { t: 'Part 5 の詠唱', d: '相棒の必殺技。短文の穴埋めを当てると2倍。いまの1戦で使ったもの', now: 'いま使った' },",
+  "after": "    { t: 'Part 5 の詠唱', d: '相棒の必殺技。短文の穴埋めを当てると2倍。この1戦で使ったもの', now: 'いま使った' },",
+  "why": "説明調を短く整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 174,
+  "line": "    { t: '仲間・属性・色違い', d: '仲間にした子は1体ずつ育つ。先頭を入れ替えて、相手より強い属性で挑むと体力 +2。Lvが上がるほど体力も増える。まれに色違い', now: '野原から' },",
+  "after": "    { t: '仲間・属性・色違い', d: '仲間は1体ずつ育つ。先頭を入れ替え、相手より強い属性で挑むと体力 +2。Lvが上がるほど体力も増える。まれに色違いも出る', now: '野原から' },",
+  "why": "自然な案内文に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 175,
+  "line": "    { t: 'Part 1・2 の鳴き声', d: '草むらの見えない子。写真の描写や問いかけを聞いて当てると、戦わずに仲間にできる', now: '野原から' },",
+  "after": "    { t: 'Part 1・2 の鳴き声', d: '草むらにひそむ子。写真の描写や問いかけを聞いて当てると、戦わずに仲間にできる', now: '野原から' },",
+  "why": "表現をゲーム調に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 176,
+  "line": "    { t: 'Part 7 の手紙', d: '戦うたびに住人から1通。全部読み解くと、お礼に1体', now: '野原から' },",
+  "after": "    { t: 'Part 7 の手紙', d: '戦うたびに住人から1通届く。全部読み解くと、お礼に1体', now: '野原から' },",
+  "why": "文を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 177,
+  "line": "    { t: 'Part 6 の覚醒', d: '土地ごとに1回、相棒の札が光る。文の空所を埋めるたびに経験', now: '野原から' },",
+  "after": "    { t: 'Part 6 の覚醒', d: '土地ごとに1回、相棒の札が光る。文の空所を埋めるたびに経験値が入る', now: '野原から' },",
+  "why": "意味を明確に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 178,
+  "line": "    { t: 'ジムとバッジの試験', d: 'ジムリーダーに勝つと最後の技。港町からは問いかけ、時計塔からはリーダーの語り(Part 3・4)を聞いて答える', now: '野原から' },",
+  "after": "    { t: 'ジムとバッジの試験', d: 'ジムリーダーに勝つとバッジ試験。港町からは問いかけ、時計塔からはリーダーの語り(Part 3・4)を聞いて答える', now: '野原から' },",
+  "why": "内容を分かりやすく修正",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 179,
+  "line": "    { t: '王城 = 本番形式の模試 200問', d: '2時間、L&R の全7パート', href: '/english/scorepass/10' },",
+  "after": "    { t: '王城 = 本番形式の大試験 200問', d: '2時間で L&R の全7パート', href: '/english/scorepass/10' },",
+  "why": "ゲーム内名称に合わせた",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 352,
+  "line": "            {st === 'done' ? <div style={{ fontSize: 13, color: '#FFF8E2', padding: '6px 0' }}>ありがとう。作者に届いた。</div> : <>",
+  "after": "            {st === 'done' ? <div style={{ fontSize: 13, color: '#FFF8E2', padding: '6px 0' }}>ありがとう。作者に届いたよ。</div> : <>",
+  "why": "やわらかい常体に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 353,
+  "line": "                <div style={{ fontSize: 12.5, color: '#E8D9A8', marginBottom: 7 }}>ここまで、どうだった？(押すだけ)</div>",
+  "after": "                <div style={{ fontSize: 12.5, color: '#E8D9A8', marginBottom: 7 }}>ここまでどうだった？(押すだけ)</div>",
+  "why": "ぎこちない読点を削除",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 406,
+  "line": "    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらを歩くと野生が飛び出す。野生が英語を1つずつ投げるので、意味を3つから選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },",
+  "after": "    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらでは野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },",
+  "why": "説明を短く整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 407,
+  "line": "    { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出て、当てると技が決まる。外すと不発で、相手の一撃が重くなる。強い技ほど問いが難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },",
+  "after": "    { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出る。当てると技が決まり、外すと不発。相手の一撃が重くなる。強い技ほど問いも難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },",
+  "why": "冗長さを減らした",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 408,
+  "line": "    { t: '技を覚える', d: 'Lv 3 で変化の技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 で上の技。戦いに出た子にも経験が入る。' },",
+  "after": "    { t: '技を覚える', d: 'Lv 3 で変化技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 でさらに強い技を覚える。戦いに出た子にも経験が入る。' },",
+  "why": "不自然な「上の技」を修正",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 409,
+  "line": "    { t: '言葉を刻んで仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たれば仲間になり、図鑑が1つ埋まる。' },",
+  "after": "    { t: '言葉を刻んで仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たると仲間になり、図鑑が1つ埋まる。' },",
+  "why": "結果表現を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 411,
+  "line": "    { t: '手紙を読む', d: '戦うたびに住人から手紙が1通。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },",
+  "after": "    { t: '手紙を読む', d: '戦うたびに住人から手紙が1通届く。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },",
+  "why": "文の流れを自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 412,
+  "line": "    { t: '相棒を育てる', d: '勝つと先頭の子に経験。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力が増える。' },",
+  "after": "    { t: '相棒を育てる', d: '勝つと先頭の子に経験が入る。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力も増える。' },",
+  "why": "意味を明確に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 413,
+  "line": "    { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと、入れ替わる。' },",
+  "after": "    { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと入れ替わる。' },",
+  "why": "読点を減らし簡潔に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 414,
+  "line": "    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替える。' },",
+  "after": "    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替えよう。' },",
+  "why": "案内を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 415,
+  "line": "    { t: 'ジムとバッジ', d: 'この土地で3種仲間にするとジムに挑める。勝ったらバッジの試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },",
+  "after": "    { t: 'ジムとバッジ', d: 'この土地で3種仲間にするとジムに挑める。勝つとバッジ試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },",
+  "why": "説明を短く整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 416,
+  "line": "    { t: 'ことば帳', d: '野原の「ことば帳」に、いま覚える語(デッキ)と、990語の 覚えた・練習中・まだ が土地ごとに並ぶ。押すと例文と声。' },",
+  "after": "    { t: 'ことば帳', d: '野原の「ことば帳」に、いま覚える語(デッキ)と、990語の「覚えた・練習中・まだ」が土地ごとに並ぶ。押すと例文と声。' },",
+  "why": "不自然な空きと表現を修正",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 417,
+  "line": "    { t: '王城の大試験', d: '5つの土地を回り、白紙団の団長を倒すと、本番と同じ200問の大試験。ここで出た点が、あなたの本当の力。' },",
+  "after": "    { t: '王城の大試験', d: '5つの土地を回り、白紙団の団長を倒すと、本番と同じ200問の大試験。ここで出た点が、いまの実力。' },",
+  "why": "説明調を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 550,
+  "line": "                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた`, k: Date.now() }), 1500); }",
+  "after": "                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた！`, k: Date.now() }), 1500); }",
+  "why": "メッセージらしく感嘆を追加",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 633,
+  "line": "        window.setTimeout(() => show(`野生の${WILD.name}が あらわれた`), 50);",
+  "after": "        window.setTimeout(() => show(`野生の${WILD.name}が あらわれた！`), 50);",
+  "why": "登場演出らしく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 656,
+  "line": "        if (clear && bi < BANDS.length - 1) { setBi(bi + 1); setCi(0); setPhase('appear'); window.setTimeout(() => show(`${BANDS[bi + 1]} の札が来る`), 30); }",
+  "after": "        if (clear && bi < BANDS.length - 1) { setBi(bi + 1); setCi(0); setPhase('appear'); window.setTimeout(() => show(`${BANDS[bi + 1]} の札が来た`), 30); }",
+  "why": "自然な表示文に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 657,
+  "line": "        else { setPhase('turn'); window.setTimeout(() => show(`${el ? PARTNERS[el].name : '相棒'}の番`), 30); }",
+  "after": "        else { setPhase('turn'); window.setTimeout(() => show(`${el ? PARTNERS[el].name : '相棒'}の番！`), 30); }",
+  "why": "ゲーム中メッセージらしく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 678,
+  "line": "        show(spell ? '必殺 ・ 詠唱成功' : '押し切った');",
+  "after": "        show(spell ? '必殺 ・ 詠唱成功！' : '押し切った！');",
+  "why": "戦闘結果らしく調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 797,
+  "line": "        const next = cur.kind === 'gym' ? (win ? '次は 筆記の試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')",
+  "after": "        const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')",
+  "why": "説明を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 798,
+  "line": "            : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、先の土地へ')",
+  "after": "            : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')",
+  "why": "行き先を分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 799,
+  "line": "                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろえばジムに挑める` : `次は ジムの${who(`g${L}`)}に挑む`;",
+  "after": "                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;",
+  "why": "次の目的を自然な案内に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 925,
+  "line": "    const fail = () => { show('問題が読めなかった'); setView('field'); };",
+  "after": "    const fail = () => { show('問題を読み込めなかった'); setView('field'); };",
+  "why": "読み込み失敗の表現に統一",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 984,
+  "line": "        const t = `WORD DUEL の判定の1戦、${save.full ? `単語は${save.start}点の帯から` : `出発点は${save.start}点の帯「${land.name}」`}だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\\n#TOEIC #WORDDUEL`;",
+  "after": "        const t = `WORD DUEL の判定バトル、${save.full ? `出た単語は${save.start}点の帯` : `出発点は${save.start}点の帯「${land.name}」`}だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\\n#TOEIC #WORDDUEL`;",
+  "why": "共有文の不自然なつながりを修正",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1063,
+  "line": "    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}が先頭に`); };",
+  "after": "    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}を先頭にした`); };",
+  "why": "省略感を減らして自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1065,
+  "line": "    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}が隊に入った`); };",
+  "after": "    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}がチームに入った`); };",
+  "why": "隊という硬い表現を修正",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1121,
+  "line": "                        <p style={{ fontSize: 15, lineHeight: 1.9, margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br />最初の1戦で、あなたの点数帯が決まる。</p>",
+  "after": "                        <p style={{ fontSize: 15, lineHeight: 1.9, margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br />最初の1戦で、旅の出発点が決まる。</p>",
+  "why": "ゲーム導入として分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1123,
+  "line": "                        <button className=\"q-ghost\" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌の映像を見る(40秒)</button>",
+  "after": "                        <button className=\"q-ghost\" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌を見る(40秒)</button>",
+  "why": "ボタン文言を短く",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1136,
+  "line": "                        <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>単語の札を使って戦うのは、この子。</p>",
+  "after": "                        <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>単語の札で戦う相棒だ。</p>",
+  "why": "説明調を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1145,
+  "line": "                                        <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: 2, color: p.color }}>{p.el} ・ {p.cls}の型 {p.en}</span>",
+  "after": "                                        <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: 2, color: p.color }}>{p.el} ・ {p.cls}型 {p.en}</span>",
+  "why": "型表記を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1215,
+  "line": "                                <div className=\"q-lbl\" style={{ textAlign: 'center' }}>必殺技の詠唱 ・ Part 5 形式</div>",
+  "after": "                                <div className=\"q-lbl\" style={{ textAlign: 'center' }}>必殺技の詠唱 ・ Part 5</div>",
+  "why": "説明的な語を削減",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1222,
+  "line": "                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2, margin: '6px 0 4px' }}>{WILD.name}が 仲間になった</p>",
+  "after": "                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2, margin: '6px 0 4px' }}>{WILD.name}が 仲間に加わった</p>",
+  "why": "仲間入りの定番表現に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1223,
+  "line": "                                <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>見切った札 {ok.length}枚 ・ デッキに入った札 {miss.length}枚</p>",
+  "after": "                                <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>見切った札 {ok.length}枚 ・ 手に入れた札 {miss.length}枚</p>",
+  "why": "ゲーム内報酬として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1239,
+  "line": "                                <p className=\"q-hint\">{mouse ? '上の3つから、正しい意味を押す' : '札をつかんで、意味の玉へ はじき返せ'}</p>",
+  "after": "                                <p className=\"q-hint\">{mouse ? '上の3つから、正しい意味を選べ' : '札をつかんで、正しい意味へ はじき返せ'}</p>",
+  "why": "指示を短く明確に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1240,
+  "line": "                                <button className=\"q-ghost\" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>{mouse ? 'わからない(見送る)' : '見送る(下へはらっても同じ)'}</button>",
+  "after": "                                <button className=\"q-ghost\" onClick={pass} style={{ marginTop: 12, padding: '9px 12px', fontSize: 13 }}>{mouse ? 'わからない(見送る)' : '見送る(下にはらっても同じ)'}</button>",
+  "why": "操作説明の助詞を修正",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1250,
+  "line": "                                <button className=\"q-btn\" onClick={next} style={{ borderColor: GOLD }}>新しい札を手に入れた ・ 次へ</button>",
+  "after": "                                <button className=\"q-btn\" onClick={next} style={{ borderColor: GOLD }}>新しい札を入手 ・ 次へ</button>",
+  "why": "ボタン文言をゲームらしく短縮",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1265,
+  "line": "                                <button className=\"q-cta\" onClick={() => finish(p5pick === p5.a)}>{p5pick === p5.a ? '必殺' : 'それでも押し切る'}</button>",
+  "after": "                                <button className=\"q-cta\" onClick={() => finish(p5pick === p5.a)}>{p5pick === p5.a ? '必殺技を放つ' : 'それでも押し切る'}</button>",
+  "why": "ボタンの意味を明確に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1283,
+  "line": "                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が とびだしてきた</div></div>",
+  "after": "                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>",
+  "why": "遭遇文を定番表現に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1293,
+  "line": "                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝ち' : '負け'}</span>",
+  "after": "                            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝利' : '敗北'}</span>",
+  "why": "結果表示をゲームらしく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1294,
+  "line": "                            <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の最初の勝ちで3倍' : ''}</span>",
+  "after": "                            <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の初勝利で3倍' : ''}</span>",
+  "why": "報酬文を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1308,
+  "line": "                                                <span style={{ fontSize: 10.5, color: r.fought ? GOLD : '#9C9072', flex: 'none' }}>{r.fought ? '戦った' : '控え ・ 半分'}</span>",
+  "after": "                                                <span style={{ fontSize: 10.5, color: r.fought ? GOLD : '#9C9072', flex: 'none' }}>{r.fought ? '戦った' : '控え ・ 経験半分'}</span>",
+  "why": "控えの獲得内容を明確に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1327,
+  "line": "                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験は 倒した相手のLvで決まる。戦った子に全部、控えの子に半分。技は属性で決まり、Lv 3・7・12 で増える。</p>",
+  "after": "                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験値は 倒した相手のLvで決まる。戦った子は全部、控えは半分。技は属性ごとに決まり、Lv 3・7・12 で増える。</p>",
+  "why": "説明を短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1389,
+  "line": "                                <div data-now style={{ fontSize: 13, fontWeight: 800, color: '#FFF8E2', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: GOLD, marginRight: 6 }}>いま</span>{nowStep ? `${nowStep.t}${nowStep.s ? ` ${nowStep.s}` : ''}` : 'この土地は、ひととおり済んだ'}</div>",
+  "after": "                                <div data-now style={{ fontSize: 13, fontWeight: 800, color: '#FFF8E2', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: GOLD, marginRight: 6 }}>いま</span>{nowStep ? `${nowStep.t}${nowStep.s ? ` ${nowStep.s}` : ''}` : 'この土地はひととおり終わった'}</div>",
+  "why": "読点を減らし自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1409,
+  "line": "                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 仲間にしてから`) },",
+  "after": "                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : gymOk ? '挑める' : `あと${UNLOCK - caughtIn(cur)}種`, lit: gymOk && !gymDone, locked: !gymOk, on: () => gymDone ? show('このジムには、もう勝った') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - caughtIn(cur)}種 仲間にしよう`) },",
+  "why": "案内を指示形に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1410,
+  "line": "                                house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('手紙はまだ。戦うと、また届く') },",
+  "after": "                                house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('まだ手紙はない。戦えばまた届く') },",
+  "why": "自然な言い回しに",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1426,
+  "line": "                                hint={party.length <= 2 ? '草むらを歩くと、野生が飛び出す。行きたい所を押すと歩く' : undefined}",
+  "after": "                                hint={party.length <= 2 ? '草むらを歩くと、野生の子が飛び出す。行き先を押して進もう' : undefined}",
+  "why": "ゲーム内ヒントらしく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1433,
+  "line": "                            if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空所を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });",
+  "after": "                            if (awakeOn && lead) ev.push({ id: 'awake', t: `${MON[lead]?.n || '相棒'}の札が光っている`, d: '文の空欄を埋めるたびに 経験 +20', mon: lead, on: () => startAwake(cur) });",
+  "why": "用語を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1451,
+  "line": "                            {([['team', '隊', lead ? monImg(lead) : ''], ['slot', 'スロット', ''], ['dex', `${BADGE[cur]}の子 ${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, ''], ['menu', 'メニュー', '']] as [string, string, string][]).map(([k, t, img]) => (",
+  "after": "                            {([['team', '手持ち', lead ? monImg(lead) : ''], ['slot', 'スロット', ''], ['dex', `${BADGE[cur]}の子 ${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, ''], ['menu', 'メニュー', '']] as [string, string, string][]).map(([k, t, img]) => (",
+  "why": "ゲーム用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1458,
+  "line": "                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒は 経験 +${gain.xp}。` : ''}もう一度。</p>}",
+  "after": "                        {fled && MON[fled] && <p style={{ textAlign: 'center', fontSize: 13.5, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(239,68,68,.6)' }}>{MON[fled].n}に逃げられた。{gain ? `相棒に 経験 +${gain.xp}。` : ''}もう一度。</p>}",
+  "why": "助詞を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1463,
+  "line": "                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>隊</b>",
+  "after": "                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>手持ち</b>",
+  "why": "ゲーム用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1474,
+  "line": "                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の最初の勝ちは 経験3倍</b> : '強い相手ほど 経験が多い'}</div>",
+  "after": "                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の初勝利は 経験3倍</b> : '強い相手ほど 経験が多い'}</div>",
+  "why": "短く自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1485,
+  "line": "                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>隊</span>",
+  "after": "                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>手持ち</span>",
+  "why": "ゲーム用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1500,
+  "line": "                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を、隊のだれと入れ替える？(隊の子を押す)` : 'ジムやライバルとは、この3体で戦う。押すと先頭になる'}</div>",
+  "after": "                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を手持ちのだれと入れ替える？(手持ちの子を押す)` : 'ジムやライバル戦は、この3体で戦う。押すと先頭になる'}</div>",
+  "why": "操作説明を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1506,
+  "line": "                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を隊に入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>",
+  "after": "                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を手持ちに入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>",
+  "why": "用語を統一",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1529,
+  "line": "                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 仲間にした ・ 箱 {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>",
+  "after": "                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 仲間にした ・ ボックス {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>",
+  "why": "ゲーム用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1559,
+  "line": "                                return <button key={b} data-land={b} disabled={!ok2} onClick={() => ok2 && !on && goLand(b)} style={{ fontSize: 11, fontWeight: 800, padding: '4px 9px', borderRadius: 99, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit' }}>{ok2 ? b : `${b} 封`}</button>;",
+  "after": "                                return <button key={b} data-land={b} disabled={!ok2} onClick={() => ok2 && !on && goLand(b)} style={{ fontSize: 11, fontWeight: 800, padding: '4px 9px', borderRadius: 99, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit' }}>{ok2 ? b : `${b} 封印`}</button>;",
+  "why": "表示を分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1581,
+  "line": "                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },",
+  "after": "                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべで ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },",
+  "why": "助詞を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1603,
+  "line": "                        <button className=\"q-ghost\" onClick={() => setView('result')}>デッキと出発点</button>",
+  "after": "                        <button className=\"q-ghost\" onClick={() => setView('result')}>デッキと旅立ち</button>",
+  "why": "ゲームらしい表現に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1638,
+  "line": "                    ? { lbl: `BADGE TRIAL ・ ${BADGE[exam.land]}`, t: q?.au ? `${who(leader)}の語り` : `${who(leader)}の最後の技`, img: FACE[leader], cover: true, foot: `${need}発 当てれば勝ち` }",
+  "after": "                    ? { lbl: `BADGE TRIAL ・ ${BADGE[exam.land]}`, t: q?.au ? `${who(leader)}の声` : `${who(leader)}の切り札`, img: FACE[leader], cover: true, foot: `${need}発 命中で勝ち` }",
+  "why": "自然で短い表現に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1640,
+  "line": "                        ? { lbl: 'A CRY IN THE GRASS', t: right ? `${MON[exam.mon || '']?.n || ''}が出てきた` : '草むらの鳴き声', img: monImg(exam.mon || ''), sil: !right, foot: '当てると、そのまま仲間にできる' }",
+  "after": "                        ? { lbl: 'A CRY IN THE GRASS', t: right ? `${MON[exam.mon || '']?.n || ''}が飛び出した` : '草むらの鳴き声', img: monImg(exam.mon || ''), sil: !right, foot: '当てれば、そのまま仲間にできる' }",
+  "why": "出現演出らしく調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1642,
+  "line": "                            ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てると、お礼に1体' : '1問ごとに 経験 +12' }",
+  "after": "                            ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てれば、お礼に仲間が1体' : '1問ごとに 経験 +12' }",
+  "why": "意味を分かりやすく補足",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1643,
+  "line": "                            : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つで 経験 +20' };",
+  "after": "                            : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つにつき 経験 +20' };",
+  "why": "条件を自然に表現",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1645,
+  "line": "                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものへ' : '問いかけを聞いて、合う応答へ') : long ? '札をつかんで、答えの記号へ はじき返せ' : '札をつかんで、入る語へ はじき返せ';",
+  "after": "                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';",
+  "why": "指示を明確に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1680,
+  "line": "                                        {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入るのは</div>}",
+  "after": "                                        {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入る語は</div>}",
+  "why": "問いとして自然に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1691,
+  "line": "                                            <div style={{ fontWeight: 900, fontSize: 15, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? '命中' : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>",
+  "after": "                                            <div style={{ fontWeight: 900, fontSize: 15, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? '命中' : `外れ ・ 正解は ${long ? ABCD[q.a] : q.c[q.a]}`}</div>",
+  "why": "結果表示を自然に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1695,
+  "line": "                                            {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>語りの全文</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}",
+  "after": "                                            {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>全文を読む</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}",
+  "why": "UI文言を短く調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1697,
+  "line": "                                        <button className=\"q-cta\" onClick={examNext}>{exam.i + 1 < n ? '次の札' : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '読み終える'}</button>",
+  "after": "                                        <button className=\"q-cta\" onClick={examNext}>{exam.i + 1 < n ? '次の札' : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '先へ進む'}</button>",
+  "why": "汎用的な進行文言に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1704,
+  "line": "                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, margin: '0 0 6px' }}>押し返された</p>",
+  "after": "                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, margin: '0 0 6px' }}>はじき返された</p>",
+  "why": "演出に合う表現に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1705,
+  "line": "                                <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>{exam.ok} / {n} 命中。{need}発で勝てる。</p>",
+  "after": "                                <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>{exam.ok} / {n} 命中。{need}発 当てれば勝てる。</p>",
+  "why": "勝利条件を分かりやすく調整",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1725,
+  "line": "                        <p style={{ fontSize: 14, lineHeight: 1.9, color: '#E8D9A8', margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>図鑑 {(save.party || []).length} / 151 ・ 相棒 Lv {lvOf(save.xp || 0)}<br />本番と同じ形の200問。ここで出た数字が、あなたの本当の力。</p>",
+  "after": "                        <p style={{ fontSize: 14, lineHeight: 1.9, color: '#E8D9A8', margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>図鑑 {(save.party || []).length} / 151 ・ 相棒 Lv {lvOf(save.xp || 0)}<br />本番形式の200問。ここで出た点が、今の実力。</p>",
+  "why": "説明調を抑えて自然に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1793,
+  "line": "                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>覚えた {total} / {all.length || 990}語 ・ 押すと例文と声</div>",
+  "after": "                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>覚えた {total} / {all.length || 990}語 ・ 押すと例文と音声</div>",
+  "why": "表現を自然に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1795,
+  "line": "                        {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中</p>}",
+  "after": "                        {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中…</p>}",
+  "why": "待機表示らしく調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1798,
+  "line": "                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦で自分の手札になる語(デッキ)。札を出すと英語でしゃべる。対戦で「覚えた」になった語はデッキを出て、空いた所に次の語が入る。</p>",
+  "after": "                            <p style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', margin: '0 0 6px' }}>対戦で使う手札(デッキ)。札を出すと英語で話す。「覚えた」語はデッキを抜け、空いた所に次の語が入る。</p>",
+  "why": "説明を短く自然に整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1807,
+  "line": "                            <div style={{ fontSize: 12, color: '#E8D9A8', marginBottom: 6 }}>{wTab}点の帯 ・ 覚えた {tabKnown} / {tab.length}語</div>",
+  "after": "                            <div style={{ fontSize: 12, color: '#E8D9A8', marginBottom: 6 }}>{wTab}点帯 ・ 覚えた {tabKnown} / {tab.length}語</div>",
+  "why": "表記をすっきり調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1863,
+  "line": "                            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: '#E8D9A8', textShadow: '0 1px 4px #000' }}>{cst === 'seal' ? '言葉を、札に刻んでいる' : `${M.n}は、言葉を抜かれかけている`}</div>",
+  "after": "                            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: '#E8D9A8', textShadow: '0 1px 4px #000' }}>{cst === 'seal' ? '言葉を札に刻んでいる' : `${M.n}は言葉を抜かれかけている`}</div>",
+  "why": "読点を整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1875,
+  "line": "                    {cst === 'aim' && <p className=\"q-hint\" style={{ position: 'absolute', bottom: '5%', left: 0, right: 0 }}>{ctries ? 'もう一度。白い札を、まっすぐ上へ' : cw ? `白い札を上へ投げて、「${cw.w}」を刻む` : '白い札を上へ投げて、言葉を刻む'}</p>}",
+  "after": "                    {cst === 'aim' && <p className=\"q-hint\" style={{ position: 'absolute', bottom: '5%', left: 0, right: 0 }}>{ctries ? 'もう一度。白い札をまっすぐ上へ' : cw ? `白い札を上へ投げて、「${cw.w}」を刻む` : '白い札を上へ投げて、言葉を刻む'}</p>}",
+  "why": "ぎこちない読点を整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1890,
+  "line": "                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cw ? <>言葉「<b style={{ color: '#FFF6C8' }}>{cw.w}</b>」を札に刻んだ ・ </> : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>",
+  "after": "                            <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cw ? <>言葉「<b style={{ color: '#FFF6C8' }}>{cw.w}</b>」を札に刻んだ ・ </> : ''}{gain ? `相棒の経験 +${gain.xp}${gain.daily ? '(今日の初回 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} になった` : ''}` : ''}</p>",
+  "why": "報酬表示を自然に調整",
+  "safe": false
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1930,
+  "line": "                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>あなたの単語は、{save.start}点の帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初から全部たどる。<br />出てくる単語だけが、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切れている。</> : <><br />いちばん最初の土地から、全部を拾っていく。</>}</p>",
+  "after": "                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>単語は{save.start}点帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初からたどる。<br />出てくる単語だけ、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切った。</> : <><br />最初の土地から、すべての札を集める。</>}</p>",
+  "why": "説明調を抑えて整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1961,
+  "line": "                            {shown.length ? <>判定で外した <b style={{ color: '#FFF6C8' }}>{shown.length}枚</b> が先に入った。</> : null}",
+  "after": "                            {shown.length ? <>最初に外した <b style={{ color: '#FFF6C8' }}>{shown.length}枚</b> を先に入れた。</> : null}",
+  "why": "意味を分かりやすく調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1962,
+  "line": "                            残り {Math.max(0, b.length - shown.length)}枚は {save.start}点の帯から。見切った札は殿堂へ行き、空いた所に次の語が入る。",
+  "after": "                            残り {Math.max(0, b.length - shown.length)}枚は {save.start}点帯から。覚えた札は殿堂へ行き、空いた所に次の語が入る。",
+  "why": "用語と表現を自然に調整",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1970,
+  "line": "                        <button className=\"q-ghost\" onClick={shareX} style={{ marginBottom: 10 }}>この結果を X に書く</button>",
+  "after": "                        <button className=\"q-ghost\" onClick={shareX} style={{ marginBottom: 10 }}>結果を X に投稿する</button>",
+  "why": "共有ボタンらしく自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1971,
+  "line": "                        <button className=\"q-ghost\" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚で戦う)</button>",
+  "after": "                        <button className=\"q-ghost\" onClick={go} style={{ marginBottom: 10 }}>ことのは町へ(デッキの20枚でバトル)</button>",
+  "why": "ゲーム用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1972,
+  "line": "                        <button className=\"q-ghost\" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語と覚えた語)</button>",
+  "after": "                        <button className=\"q-ghost\" onClick={openWords} style={{ marginBottom: 10 }}>ことば帳(覚える語・覚えた語)</button>",
+  "why": "短く見やすく",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1973,
+  "line": "                        <button className=\"q-ghost\" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すなら、もう一度押す' : '最初からやり直す(記録を消す)'}</button>",
+  "after": "                        <button className=\"q-ghost\" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すならもう一度押す' : '最初からやり直す(記録を消す)'}</button>",
+  "why": "読点を整理",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1979,
+  "line": "                                const inner = <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 14 }}>{r.t}</b><span style={{ fontSize: 10.5, fontWeight: 800, color: r.href || r.now ? '#86EFAC' : '#C9BB94', flex: 'none' }}>{r.now || (r.href ? 'いま遊べる' : 'これから')}</span></div><div style={{ fontSize: 12, color: '#C9BB94', marginTop: 3, lineHeight: 1.6 }}>{r.d}</div></>;",
+  "after": "                                const inner = <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 14 }}>{r.t}</b><span style={{ fontSize: 10.5, fontWeight: 800, color: r.href || r.now ? '#86EFAC' : '#C9BB94', flex: 'none' }}>{r.now || (r.href ? 'いま遊べる' : '準備中')}</span></div><div style={{ fontSize: 12, color: '#C9BB94', marginTop: 3, lineHeight: 1.6 }}>{r.d}</div></>;",
+  "why": "状態表示を自然に",
+  "safe": true
+ },
+ {
+  "f": "Quest.tsx",
+  "i": 1984,
+  "line": "                        <p style={{ fontSize: 10, color: 'rgba(255,246,200,.45)', lineHeight: 1.6, margin: '22px 0 0' }}>問題はすべて自作です。TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>",
+  "after": "                        <p style={{ fontSize: 10, color: 'rgba(255,246,200,.45)', lineHeight: 1.6, margin: '22px 0 0' }}>問題はすべて自作。TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>",
+  "why": "敬体を避ける",
+  "safe": true
+ },
+ {
+  "f": "Skirmish.tsx",
+  "i": 113,
+  "line": "                        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: '#E8D9A8' }}>{nameless ? `${need}問で 名前を呼ぶ` : need === 1 ? '1問勝負' : '先に2問'}</span>",
+  "after": "                        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 2, color: '#E8D9A8' }}>{nameless ? `${need}問で 名前を呼べ` : need === 1 ? '1問勝負' : '2問先取'}</span>",
+  "why": "勝利条件を短く明確に",
+  "safe": true
+ },
+ {
+  "f": "Skirmish.tsx",
+  "i": 137,
+  "line": "                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{shown}が 言葉を投げた ・ {i + 1}問目</div>",
+  "after": "                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{shown}が 言葉を放った ・ {i + 1}問目</div>",
+  "why": "表現をゲームらしく",
+  "safe": true
+ },
+ {
+  "f": "Skirmish.tsx",
+  "i": 159,
+  "line": "                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{nameless && end === 'win' ? '' : end === 'win' ? (crit ? '会心の一撃' : '勝ち') : end === 'flee' ? '逃げた' : 'にげられた'}</div>",
+  "after": "                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{nameless && end === 'win' ? '' : end === 'win' ? (crit ? '会心の一撃' : '勝利') : end === 'flee' ? '逃げた' : '逃げられた'}</div>",
+  "why": "結果表示を自然に",
+  "safe": true
+ },
+ {
+  "f": "Skirmish.tsx",
+  "i": 160,
+  "line": "                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{nameless && end === 'win' ? '' : end === 'win' ? (mon.had ? `${lead.name}に経験` : '白い札で、言葉を刻む') : nameless ? `名前は まだ戻らない。${shown}は 草むらへ消えた` : `${mon.name}は 草むらへ消えた`}</div>",
+  "after": "                        <div style={{ marginTop: 6, fontSize: 13, color: '#E8D9A8' }}>{nameless && end === 'win' ? '' : end === 'win' ? (mon.had ? `${lead.name}が経験値を得た` : '白い札に言葉を刻む') : nameless ? `名前は まだ戻らない。${shown}は 草むらへ消えた` : `${mon.name}は 草むらへ消えた`}</div>",
+  "why": "報酬文と表現を自然に",
+  "safe": true
+ },
+ {
+  "f": "Skirmish.tsx",
+  "i": 179,
+  "line": "                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{nameless ? '当てるたびに、名前が1文字もどる' : slow ? `正しい意味を押す。${need}問当てれば勝ち` : '当てると上の台が回る。3つそろえば会心'}</span>",
+  "after": "                    <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#C9BB94' }}>{nameless ? '当てるたびに名前が1文字戻る' : slow ? `正しい意味を選ぶ。${need}問当てれば勝利` : '当てると上のリールが回る。3つそろえば会心'}</span>",
+  "why": "案内を分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 24,
+  "line": "    water: { a: '水しぶき', a2: '激流', e: 'うるおい', eff: 'heal', ep: 0, en: '体力を4割もどす', big: '大うねり' },",
+  "after": "    water: { a: '水しぶき', a2: '激流', e: 'うるおい', eff: 'heal', ep: 0, en: '体力を4割回復', big: '大うねり' },",
+  "why": "効果説明を簡潔に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 25,
+  "line": "    grass: { a: '葉の刃', a2: '大樹の鞭', e: '吸いとる', eff: 'drain', ep: 45, en: '与えた分の半分もどる', big: '森の合唱' },",
+  "after": "    grass: { a: '葉の刃', a2: '大樹の鞭', e: '吸いとる', eff: 'drain', ep: 45, en: '与えた傷の半分回復', big: '森の合唱' },",
+  "why": "効果説明を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 27,
+  "line": "    ice: { a: '氷つぶて', a2: '氷柱', e: '凍てつく息', eff: 'freeze', ep: 25, en: '相手の次の番をとばす', big: '吹雪' },",
+  "after": "    ice: { a: '氷つぶて', a2: '氷柱', e: '凍てつく息', eff: 'freeze', ep: 25, en: '相手の次の番を飛ばす', big: '吹雪' },",
+  "why": "表記を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 28,
+  "line": "    earth: { a: '石つぶて', a2: '岩くずし', e: '身を固める', eff: 'guard', ep: 0, en: '3ターン 受ける傷が半分', big: '地割れ' },",
+  "after": "    earth: { a: '石つぶて', a2: '岩くずし', e: '身を固める', eff: 'guard', ep: 0, en: '3ターン 受ける傷を半減', big: '地割れ' },",
+  "why": "効果説明を短く",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 29,
+  "line": "    sky: { a: '風切り', a2: '突風', e: '追い風', eff: 'haste', ep: 0, en: '3ターン 技が1.5倍', big: '竜巻' },",
+  "after": "    sky: { a: '風切り', a2: '突風', e: '追い風', eff: 'haste', ep: 0, en: '3ターン 技の威力が1.5倍', big: '竜巻' },",
+  "why": "効果を明確に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 31,
+  "line": "    dark: { a: '闇つぶて', a2: '黒い爪', e: 'おどかす', eff: 'weaken', ep: 25, en: '相手の技を弱らせる', big: '奈落' },",
+  "after": "    dark: { a: '闇つぶて', a2: '黒い爪', e: 'おどかす', eff: 'weaken', ep: 25, en: '相手の技を弱める', big: '奈落' },",
+  "why": "自然な言い回しに",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 34,
+  "line": "const HOW = ['意味を3つから', '意味を4つから', '日本語から英語を当てる'];",
+  "after": "const HOW = ['3つから意味を選ぶ', '4つから意味を選ぶ', '日本語から英語を選ぶ'];",
+  "why": "操作内容を一読で分かる形に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 37,
+  "line": "    const basic: Move = { id: 'basic', name: 'ぶつかる', type: 'none', pow: 40, hard: 0, note: HOW[0] };",
+  "after": "    const basic: Move = { id: 'basic', name: 'たいあたり', type: 'none', pow: 40, hard: 0, note: HOW[0] };",
+  "why": "技名をゲームらしく",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 59,
+  "line": "    if (lv < 12) return { lv: 12, name: t.a2, kind: '上の技' };",
+  "after": "    if (lv < 12) return { lv: 12, name: t.a2, kind: '上位技' };",
+  "why": "分類名を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 135,
+  "line": "            case 'heal': heal(a.max * .4); return `${a.u.name}の 体力が戻った`;",
+  "after": "            case 'heal': heal(a.max * .4); return `${a.u.name}の 体力が回復した`;",
+  "why": "回復メッセージとして自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 137,
+  "line": "            case 'para': if (d.hp > 0) { d.st.para = 3; return mine ? `${d.u.name}は しびれた` : `${d.u.name}は しびれた ・ 考える時間が半分`; } return '';",
+  "after": "            case 'para': if (d.hp > 0) { d.st.para = 3; return mine ? `${d.u.name}は しびれた` : `${d.u.name}は しびれた ・ 持ち時間が半分`; } return '';",
+  "why": "ゲーム内の制限として分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 138,
+  "line": "            case 'freeze': if (d.hp > 0) { if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 考える時間が半分`; } return '';",
+  "after": "            case 'freeze': if (d.hp > 0) { if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 持ち時間が半分`; } return '';",
+  "why": "ゲーム内の制限として分かりやすく",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 142,
+  "line": "            case 'weaken': if (d.hp > 0) { d.st.down = 3; return `${d.u.name}は おびえている`; } return '';",
+  "after": "            case 'weaken': if (d.hp > 0) { d.st.down = 3; return `${d.u.name}は おびえた`; } return '';",
+  "why": "戦闘ログらしく短く",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 146,
+  "line": "    const effect = async (mlt: number, crit: boolean) => { if (crit) await tell('会心の一撃', 600); if (mlt > 1) await tell('よく効いた', 600); else if (mlt < 1) await tell('効きがうすい', 600); };",
+  "after": "    const effect = async (mlt: number, crit: boolean) => { if (crit) await tell('会心の一撃', 600); if (mlt > 1) await tell('効果ばつぐん', 600); else if (mlt < 1) await tell('効きはいまひとつ', 600); };",
+  "why": "相性表示をゲームらしく",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 151,
+  "line": "        if (f.st.frozen) { f.st.frozen = false; re(); await tell(`${f.u.name}は 凍って動けない`); return; }",
+  "after": "        if (f.st.frozen) { f.st.frozen = false; re(); await tell(`${f.u.name}は 凍りついて動けない`); return; }",
+  "why": "状態異常の表現を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 171,
+  "line": "        await tell(`${f.u.name}は たおれた`, 950);",
+  "after": "        await tell(`${f.u.name}は 倒れた`, 950);",
+  "why": "表記を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 172,
+  "line": "        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を 出した`, 950); return true; }",
+  "after": "        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を くり出した`, 950); return true; }",
+  "why": "バトル用語として自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 177,
+  "line": "        await tell(`${M().u.name}は たおれた`, 950);",
+  "after": "        await tell(`${M().u.name}は 倒れた`, 950);",
+  "why": "表記を自然に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 178,
+  "line": "        if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらぶ'); return false; }",
+  "after": "        if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらべ'); return false; }",
+  "why": "指示文を短く",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 181,
+  "line": "    const toMenu = () => { setPhase('menu'); setMsg(`${M().u.name}は どうする`); };",
+  "after": "    const toMenu = () => { setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };",
+  "why": "定番の選択文に",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 206,
+  "line": "            setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 当てれば決まる`);",
+  "after": "            setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 正解で発動`);",
+  "why": "説明調でぎこちない表現を短くした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 218,
+  "line": "        if (!ok) { await tell(`${m.u.name}の ${mv.name}は 決まらなかった`, 800); await endTurn(true); return; }",
+  "after": "        if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true); return; }",
+  "why": "ゲームの失敗表示として自然にした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 241,
+  "line": "        await tell(forced ? `いけ ${M().u.name}` : `${old}を下げて、${M().u.name}を出した`, 850);",
+  "after": "        await tell(forced ? `いけっ ${M().u.name}` : `${old}を戻して、${M().u.name}を出した`, 850);",
+  "why": "バトル中の呼びかけと交代表現を自然にした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 267,
+  "line": "            await tell(kind === 'wild' ? `野生の ${E().u.name}が 飛び出した` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);",
+  "after": "            await tell(kind === 'wild' ? `野生の ${E().u.name}が あらわれた` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);",
+  "why": "出現メッセージを定番の言い回しにした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 268,
+  "line": "            if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を 出した`, 900);",
+  "after": "            if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を くり出した`, 900);",
+  "why": "バトルらしい登場表現にした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 270,
+  "line": "            await tell(`いけ ${M().u.name}`, 700);",
+  "after": "            await tell(`いけっ ${M().u.name}`, 700);",
+  "why": "呼びかけをゲームらしくした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 317,
+  "line": "                    <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>",
+  "after": "                    <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。もう一度押す' : 'やめる'}</button>",
+  "why": "確認文のぎこちなさを直した",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 348,
+  "line": "                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>",
+  "after": "                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札に 言葉を刻める' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を 離れた' : '仲間が 全員たおれた') : msg}</div>",
+  "why": "捕獲導線と敗北文を自然にした",
+  "safe": false
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 368,
+  "line": "                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと入れ替える？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>入れ替える</button>",
+  "after": "                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと交代する？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>交代する</button>",
+  "why": "バトル用語として自然な表現にした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 395,
+  "line": "                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '当たり' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}",
+  "after": "                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '正解' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}",
+  "why": "クイズ結果として分かりやすくした",
+  "safe": true
+ },
+ {
+  "f": "Battle.tsx",
+  "i": 410,
+  "line": "                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝ち' : end === 'flee' ? '退いた' : '負け'}</div>}",
+  "after": "                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝利' : end === 'flee' ? '撤退' : '敗北'}</div>}",
+  "why": "リザルト表示をゲームらしくした",
+  "safe": true
+ },
+ {
+  "f": "PaintMap.tsx",
+  "i": 380,
+  "line": "                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 320, minWidth: 0, minHeight: 56, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ歩く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}",
+  "after": "                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ flex: '1 1 0', maxWidth: 320, minWidth: 0, minHeight: 56, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}",
+  "why": "ボタン文言を自然にした",
+  "safe": true
+ }
+]

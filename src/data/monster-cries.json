@@ -1,0 +1,606 @@
+{
+ "m001": {
+  "cry": "ヒノッ",
+  "voice": "High pitch, bright crackle texture, very short, eager and playful."
+ },
+ "m004": {
+  "cry": "シズリ",
+  "voice": "High pitch, watery soft texture, short, shy and gentle."
+ },
+ "m063": {
+  "cry": "ガマシェン",
+  "voice": "Low pitch, thick poisonous croak texture, medium length, smug and menacing."
+ },
+ "m002": {
+  "cry": "ホムガァ",
+  "voice": "Mid-low pitch, smoky rough texture, medium length, brave intensity."
+ },
+ "m003": {
+  "cry": "グレンヴァ",
+  "voice": "Low pitch, heavy ember texture, long duration, commanding fury."
+ },
+ "m005": {
+  "cry": "ナミリム",
+  "voice": "Mid pitch, fluid glossy texture, medium length, playful confidence."
+ },
+ "m006": {
+  "cry": "リムナダァ",
+  "voice": "Low pitch, deep rolling texture, long duration, serene power."
+ },
+ "m007": {
+  "cry": "メブリィ",
+  "voice": "High pitch, leafy soft texture, short duration, bright curiosity."
+ },
+ "m008": {
+  "cry": "シカブリ",
+  "voice": "Mid pitch, fibrous rustling texture, medium duration, alert courage."
+ },
+ "m009": {
+  "cry": "ブリタイガ",
+  "voice": "Low pitch, thick barky texture, long duration, wild pride."
+ },
+ "m010": {
+  "cry": "ピリヌ",
+  "voice": "High pitch, sharp electric texture, short duration, eager excitement."
+ },
+ "m011": {
+  "cry": "ライヌク",
+  "voice": "Mid pitch, crackling bright texture, medium duration, bold focus."
+ },
+ "m012": {
+  "cry": "ヌクゴウ",
+  "voice": "Low pitch, booming static texture, long duration, fierce authority."
+ },
+ "m013": {
+  "cry": "ヨツリィ",
+  "voice": "High pitch, whispery shadow texture, short duration, sly curiosity."
+ },
+ "m014": {
+  "cry": "ヨツカゲ",
+  "voice": "Mid-low pitch, velvety dark texture, medium duration, guarded menace."
+ },
+ "m015": {
+  "cry": "ヨツクライ",
+  "voice": "Low pitch, hollow abyssal texture, long duration, cold malice."
+ },
+ "m016": {
+  "cry": "ワタリィ",
+  "voice": "High pitch, airy feather texture, short duration, cheerful freedom."
+ },
+ "m017": {
+  "cry": "ワタフラ",
+  "voice": "Mid pitch, breezy silk texture, medium duration, graceful confidence."
+ },
+ "m018": {
+  "cry": "ワタソラ",
+  "voice": "Low-mid pitch, sweeping wind texture, long duration, noble calm."
+ },
+ "m019": {
+  "cry": "カシッコ",
+  "voice": "High pitch, crisp twig texture, short duration, mischievous cheer."
+ },
+ "m020": {
+  "cry": "カシバネ",
+  "voice": "Mid pitch, dry leaf texture, medium duration, watchful energy."
+ },
+ "m021": {
+  "cry": "カシグラン",
+  "voice": "Low pitch, dense forest texture, long duration, steadfast pride."
+ },
+ "m022": {
+  "cry": "ハリタケ",
+  "voice": "High-mid pitch, prickly nasal texture, short duration, nervous defiance."
+ },
+ "m023": {
+  "cry": "ハリマダ",
+  "voice": "Mid-low pitch, sticky venom texture, medium duration, wary aggression."
+ },
+ "m024": {
+  "cry": "ハリベニガ",
+  "voice": "Low pitch, oily poisonous texture, long duration, sinister confidence."
+ },
+ "m025": {
+  "cry": "カラリィ",
+  "voice": "High pitch, bubbling clear texture, short duration, innocent delight."
+ },
+ "m026": {
+  "cry": "カラゴル",
+  "voice": "Mid pitch, rounded splash texture, medium duration, steady resolve."
+ },
+ "m027": {
+  "cry": "カラトル",
+  "voice": "Low pitch, crashing wave texture, long duration, heroic determination."
+ },
+ "m028": {
+  "cry": "ホタリィ",
+  "voice": "High pitch, sparkling electric texture, short duration, delighted surprise."
+ },
+ "m029": {
+  "cry": "ホタドウ",
+  "voice": "Mid pitch, pulsing thunder texture, medium duration, eager bravery."
+ },
+ "m030": {
+  "cry": "ホタライ",
+  "voice": "Low-mid pitch, roaring lightning texture, long duration, triumphant zeal."
+ },
+ "m031": {
+  "cry": "イワコロ",
+  "voice": "High-mid pitch, pebbly rough texture, short duration, stubborn charm."
+ },
+ "m032": {
+  "cry": "イワシシ",
+  "voice": "Mid-low pitch, grinding stone texture, medium duration, guarded strength."
+ },
+ "m033": {
+  "cry": "シシガク",
+  "voice": "Low pitch, massive rocky texture, long duration, ancient resolve."
+ },
+ "m034": {
+  "cry": "スズリィ",
+  "voice": "High pitch, chiming ghost texture, short duration, lonely wonder."
+ },
+ "m035": {
+  "cry": "スズレイ",
+  "voice": "Mid pitch, echoing spectral texture, medium duration, mournful grace."
+ },
+ "m036": {
+  "cry": "スズゴウ",
+  "voice": "Low pitch, cavernous spirit texture, long duration, solemn dread."
+ },
+ "m037": {
+  "cry": "グラモリ",
+  "voice": "High-mid pitch, gummy toxic texture, short duration, impish menace."
+ },
+ "m038": {
+  "cry": "グラヴェ",
+  "voice": "Mid-low pitch, viscous venom texture, medium duration, brooding threat."
+ },
+ "m039": {
+  "cry": "グラドム",
+  "voice": "Low pitch, thick corrosive texture, long duration, oppressive malice."
+ },
+ "m040": {
+  "cry": "ユキラビ",
+  "voice": "High pitch, powdery frost texture, short duration, timid joy."
+ },
+ "m041": {
+  "cry": "シモラビ",
+  "voice": "Mid pitch, crystalline icy texture, medium duration, composed courage."
+ },
+ "m042": {
+  "cry": "オロラビ",
+  "voice": "Low-mid pitch, shimmering aurora texture, long duration, majestic serenity."
+ },
+ "m043": {
+  "cry": "ツノメェ",
+  "voice": "High pitch, sandy bleat, very short, timid."
+ },
+ "m044": {
+  "cry": "ツノグラ",
+  "voice": "Medium-low pitch, gritty bleat-growl, short, stubborn."
+ },
+ "m045": {
+  "cry": "ドツノガァ",
+  "voice": "Low pitch, heavy earthen roar, medium length, proud."
+ },
+ "m046": {
+  "cry": "ホウキィ",
+  "voice": "High pitch, wispy nocturnal chirp, short, wary."
+ },
+ "m047": {
+  "cry": "ホウヨォ",
+  "voice": "Medium-low pitch, shadowy hoot, medium length, ominous."
+ },
+ "m048": {
+  "cry": "ホウザン",
+  "voice": "Very low pitch, thick abyssal chant, long, commanding."
+ },
+ "m049": {
+  "cry": "フイゴロ",
+  "voice": "High pitch, breathy ember puff, short, excited."
+ },
+ "m050": {
+  "cry": "ゴロカジ",
+  "voice": "Medium-low pitch, crackling furnace bark, short, fierce."
+ },
+ "m051": {
+  "cry": "カジガン",
+  "voice": "Low pitch, metallic flame bellow, medium length, wrathful."
+ },
+ "m052": {
+  "cry": "コケマイ",
+  "voice": "High pitch, soft mossy peep, very short, cheerful."
+ },
+ "m053": {
+  "cry": "コケヤカ",
+  "voice": "Low pitch, leafy wooden groan, medium length, serene."
+ },
+ "m054": {
+  "cry": "エダスネ",
+  "voice": "High pitch, twiggy rustle-hiss, short, curious."
+ },
+ "m055": {
+  "cry": "エダザク",
+  "voice": "Low pitch, blooming branch rasp, medium length, graceful."
+ },
+ "m056": {
+  "cry": "ハネモリ",
+  "voice": "High pitch, splashing feather trill, short, playful."
+ },
+ "m057": {
+  "cry": "ハスモル",
+  "voice": "Low pitch, watery lotus croak, medium length, calm."
+ },
+ "m058": {
+  "cry": "ミミハネ",
+  "voice": "High pitch, airy ear-flutter squeak, very short, alert."
+ },
+ "m059": {
+  "cry": "ミミワタ",
+  "voice": "Low pitch, broad windborne call, medium length, free."
+ },
+ "m060": {
+  "cry": "ホリムジ",
+  "voice": "High pitch, muffled digging chirr, short, busy."
+ },
+ "m061": {
+  "cry": "ムジガン",
+  "voice": "Low pitch, dense burrow rumble, medium length, steadfast."
+ },
+ "m062": {
+  "cry": "ガマモヨ",
+  "voice": "High pitch, wet toxic croak, short, sneaky."
+ },
+ "m064": {
+  "cry": "ナミトビ",
+  "voice": "High pitch, bright wave-skip chirp, short, eager."
+ },
+ "m065": {
+  "cry": "トビセイ",
+  "voice": "Low pitch, smooth sail splash-call, medium length, confident."
+ },
+ "m066": {
+  "cry": "ウミフリ",
+  "voice": "High pitch, delicate frilled splash, short, shy."
+ },
+ "m067": {
+  "cry": "フリルシ",
+  "voice": "Low pitch, silky tidal hum, medium length, elegant."
+ },
+ "m068": {
+  "cry": "ヒゲルク",
+  "voice": "High pitch, static whisker squeal, very short, twitchy."
+ },
+ "m069": {
+  "cry": "ヒゲヴォ",
+  "voice": "Low pitch, buzzing thunder growl, medium length, bold."
+ },
+ "m070": {
+  "cry": "ツボアシ",
+  "voice": "High pitch, hollow clay clack, short, cautious."
+ },
+ "m071": {
+  "cry": "イカツボ",
+  "voice": "Low pitch, anchored stone thud, medium length, resolute."
+ },
+ "m072": {
+  "cry": "ペリフク",
+  "voice": "High pitch, pouchy wind honk, short, jolly."
+ },
+ "m073": {
+  "cry": "ペリボウ",
+  "voice": "Low pitch, broad sail honk, medium length, hearty."
+ },
+ "m074": {
+  "cry": "シマラル",
+  "voice": "High pitch, striped shadow purr, short, sly."
+ },
+ "m075": {
+  "cry": "ラルヨカ",
+  "voice": "Low pitch, dusky lurking growl, medium length, sinister."
+ },
+ "m076": {
+  "cry": "カゲシル",
+  "voice": "High pitch, thin spectral whisper, short, lonely."
+ },
+ "m077": {
+  "cry": "カゲラン",
+  "voice": "Low pitch, echoing phantom wail, medium length, vengeful."
+ },
+ "m078": {
+  "cry": "ハグモ",
+  "voice": "High pitch, sticky venom chirp, very short, mischievous."
+ },
+ "m079": {
+  "cry": "ハリグモ",
+  "voice": "Low pitch, bristly toxic rasp, medium length, hostile."
+ },
+ "m080": {
+  "cry": "ネジチル",
+  "voice": "High pitch, tiny electric whirr, short, nervous."
+ },
+ "m081": {
+  "cry": "ネジブラ",
+  "voice": "Low pitch, brassy coil buzz, medium length, triumphant."
+ },
+ "m082": {
+  "cry": "カギガラ",
+  "voice": "High pitch, metallic dark caw, short, thieving."
+ },
+ "m083": {
+  "cry": "クラガラ",
+  "voice": "Low pitch, harsh shadow-crow croak, medium length, menacing."
+ },
+ "m084": {
+  "cry": "ホノクラ",
+  "voice": "High, airy whisper; short fading moan, shy and eerie."
+ },
+ "m085": {
+  "cry": "ホシグラ",
+  "voice": "Low, hollow rasp; medium sustained growl, stern and spectral."
+ },
+ "m086": {
+  "cry": "ガゴル",
+  "voice": "Mid-high, gritty grunt; short clipped bark, stubborn and earthy."
+ },
+ "m087": {
+  "cry": "ガゴヴァ",
+  "voice": "Low, gravelly roar; medium heavy bellow, defiant and grounded."
+ },
+ "m088": {
+  "cry": "シモコル",
+  "voice": "High, brittle chime; short icy chirp, timid and curious."
+ },
+ "m089": {
+  "cry": "コルヒョ",
+  "voice": "Low, frosty rumble; medium breathy howl, calm and imposing."
+ },
+ "m090": {
+  "cry": "シモファ",
+  "voice": "High, powdery trill; short soft call, playful and chilly."
+ },
+ "m091": {
+  "cry": "ファグラ",
+  "voice": "Low, crystalline growl; medium resonant call, proud and cold."
+ },
+ "m092": {
+  "cry": "ヤクモ",
+  "voice": "Mid-high, dusty croak; short nasal grunt, wary and rough."
+ },
+ "m093": {
+  "cry": "ヤクガン",
+  "voice": "Low, stony bass; medium thick roar, stern and immovable."
+ },
+ "m094": {
+  "cry": "ツルリ",
+  "voice": "High, silky whistle; short gliding note, light and carefree."
+ },
+ "m095": {
+  "cry": "ツルセカ",
+  "voice": "Mid-low, sharp gusty call; medium sweeping cry, focused and swift."
+ },
+ "m096": {
+  "cry": "キラト",
+  "voice": "High, sparkling ping; short bright chirp, eager and crisp."
+ },
+ "m097": {
+  "cry": "トカクォ",
+  "voice": "Low, glassy rumble; medium cold growl, confident and watchful."
+ },
+ "m098": {
+  "cry": "ユキロ",
+  "voice": "High, muffled whimper; short shadowy call, lonely and cautious."
+ },
+ "m099": {
+  "cry": "ロウコク",
+  "voice": "Low, velvety growl; medium dark moan, grim and controlled."
+ },
+ "m100": {
+  "cry": "ヒツビ",
+  "voice": "High, woolly bleat; short warm squeak, cheerful and fiery."
+ },
+ "m101": {
+  "cry": "ヒツゴウ",
+  "voice": "Low, smoky bleat; medium thick bellow, brave and blazing."
+ },
+ "m102": {
+  "cry": "ヨルミ",
+  "voice": "High, soft squeal; short nocturnal chirp, nervous and alert."
+ },
+ "m103": {
+  "cry": "ヨルヴェ",
+  "voice": "Low, shadowy snarl; medium velvet growl, sly and intense."
+ },
+ "m104": {
+  "cry": "カゲヒ",
+  "voice": "High, thin whoosh; short airy cry, evasive and quick."
+ },
+ "m105": {
+  "cry": "カゲラン",
+  "voice": "Mid-low, blade-like gust; medium cutting call, proud and agile."
+ },
+ "m106": {
+  "cry": "カマツ",
+  "voice": "High, electric buzz; short crackling chirp, jumpy and excited."
+ },
+ "m107": {
+  "cry": "カマライ",
+  "voice": "Low, thunderous rasp; medium charged roar, fierce and commanding."
+ },
+ "m108": {
+  "cry": "コマホ",
+  "voice": "High, wavering hum; short ghostly coo, gentle and lost."
+ },
+ "m109": {
+  "cry": "コマレイ",
+  "voice": "Low, echoing wail; medium spectral chant, solemn and haunting."
+ },
+ "m110": {
+  "cry": "シラシ",
+  "voice": "High, clear splash; short liquid chirp, calm and pure."
+ },
+ "m111": {
+  "cry": "シラヴェ",
+  "voice": "Low, flowing murmur; medium smooth call, wise and serene."
+ },
+ "m112": {
+  "cry": "ツユネ",
+  "voice": "Mid-high, dewy trill; short leafy note, fresh and content."
+ },
+ "m113": {
+  "cry": "ハナミル",
+  "voice": "High, floral whistle; medium airy phrase, graceful and delighted."
+ },
+ "m114": {
+  "cry": "マルタヴ",
+  "voice": "Low, wooden thud; short rough grunt, steady and patient."
+ },
+ "m115": {
+  "cry": "ヤドクレ",
+  "voice": "Mid-low, slick hiss; medium toxic rasp, smug and menacing."
+ },
+ "m116": {
+  "cry": "セミアオ",
+  "voice": "High, watery buzz; medium rippling drone, lively and bright."
+ },
+ "m117": {
+  "cry": "セミジリ",
+  "voice": "High, metallic buzz; short crackling drone, frantic and charged."
+ },
+ "m118": {
+  "cry": "ウロメギ",
+  "voice": "Low, oily whisper; medium wavering hiss, suspicious and dark."
+ },
+ "m119": {
+  "cry": "ツノヴァ",
+  "voice": "Mid-low, brassy splash; short forceful bark, bold and noble."
+ },
+ "m120": {
+  "cry": "ミナウオ",
+  "voice": "Mid-high, bubbling call; short wet chirp, friendly and alert."
+ },
+ "m121": {
+  "cry": "ウニバリ",
+  "voice": "High, prickly zap; short spiky squeak, irritated and energetic."
+ },
+ "m122": {
+  "cry": "モヤゴン",
+  "voice": "Low, clay-heavy groan; medium slow bellow, ancient and sleepy."
+ },
+ "m123": {
+  "cry": "ナミツバ",
+  "voice": "High, breezy cry; medium soaring call, free and joyful."
+ },
+ "m124": {
+  "cry": "ハナバッ",
+  "voice": "High, crackling, short burst, playful spark."
+ },
+ "m125": {
+  "cry": "ミノギィ",
+  "voice": "Mid-high, nasal and sticky, clipped, sly."
+ },
+ "m126": {
+  "cry": "カガレェ",
+  "voice": "Soft high, airy ghost tone, lingering, lonely."
+ },
+ "m127": {
+  "cry": "ホンマァ",
+  "voice": "Mid, hollow paper rustle, medium length, curious."
+ },
+ "m128": {
+  "cry": "サソリィ",
+  "voice": "Mid-low, venomous rasp, quick snap, hostile."
+ },
+ "m129": {
+  "cry": "トカシン",
+  "voice": "High, electric buzz, short staccato, alert."
+ },
+ "m130": {
+  "cry": "フリバッ",
+  "voice": "Mid, leathery flutter, brief, mischievous."
+ },
+ "m131": {
+  "cry": "レンガル",
+  "voice": "Low-mid, gravelly bark, firm, proud."
+ },
+ "m132": {
+  "cry": "アブガリ",
+  "voice": "Mid, oily flame hiss, medium, hungry."
+ },
+ "m133": {
+  "cry": "セッカグ",
+  "voice": "Low-mid, frosty growl, short, stubborn."
+ },
+ "m134": {
+  "cry": "ツラコォ",
+  "voice": "Mid-high, icy whistle, medium, aloof."
+ },
+ "m135": {
+  "cry": "ガンライ",
+  "voice": "Low, rocky rumble, short heavy, determined."
+ },
+ "m136": {
+  "cry": "ミネワァ",
+  "voice": "High, windy flute tone, long, free-spirited."
+ },
+ "m137": {
+  "cry": "クログズ",
+  "voice": "Low, murky snarl, short, distrustful."
+ },
+ "m138": {
+  "cry": "ムスクレ",
+  "voice": "Mid-low, cold musky purr, medium, guarded."
+ },
+ "m139": {
+  "cry": "ブシロク",
+  "voice": "Mid, sharp toxic grunt, clipped, defiant."
+ },
+ "m140": {
+  "cry": "クジャホ",
+  "voice": "Mid-high, flaring caw, medium, flashy."
+ },
+ "m141": {
+  "cry": "ルーヘキ",
+  "voice": "Low-mid, stone scraping tone, steady, vigilant."
+ },
+ "m142": {
+  "cry": "ガクレェ",
+  "voice": "High, trembling spectral wail, lingering, anxious."
+ },
+ "m143": {
+  "cry": "グリライ",
+  "voice": "High, sparking screech, fast, thrilled."
+ },
+ "m144": {
+  "cry": "シェルガ",
+  "voice": "Low-mid, wet shell clack, short, stoic."
+ },
+ "m145": {
+  "cry": "カザメグ",
+  "voice": "Mid-high, swirling airy trill, medium, cheerful."
+ },
+ "m146": {
+  "cry": "カマドン",
+  "voice": "Low-mid, furnace boom, short, hearty."
+ },
+ "m147": {
+  "cry": "ナダクオ",
+  "voice": "Deep, resonant oceanic call, long, majestic."
+ },
+ "m148": {
+  "cry": "クロノガ",
+  "voice": "Deep, echoing clocklike chant, long, solemn."
+ },
+ "m149": {
+  "cry": "ヒョウル",
+  "voice": "Deep, crystalline icy roar, long, regal."
+ },
+ "m150": {
+  "cry": "フダヅチ",
+  "voice": "Deep, cursed earthen thud, long, ominous."
+ },
+ "m151": {
+  "cry": "ホシフワ",
+  "voice": "High, soft stardust chime, long, wondrous."
+ }
+}

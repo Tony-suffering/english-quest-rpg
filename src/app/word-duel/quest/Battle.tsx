@@ -22,20 +22,20 @@ export const BEATS: Record<string, string[]> = { fire: ['grass', 'ice'], water: 
 /** 属性ごとの技。a = 属性の技 / a2 = Lv12 からの上の技 / e = 変化の技 / big = 大技 */
 const T: Record<string, { a: string; a2: string; e: string; eff: Eff; ep: number; en: string; big: string }> = {
     fire: { a: '火花', a2: '業火', e: '焦がす', eff: 'burn', ep: 30, en: 'やけどで毎ターン削る', big: '紅蓮の一節' },
-    water: { a: '水しぶき', a2: '激流', e: 'うるおい', eff: 'heal', ep: 0, en: '体力を4割もどす', big: '大うねり' },
-    grass: { a: '葉の刃', a2: '大樹の鞭', e: '吸いとる', eff: 'drain', ep: 45, en: '与えた分の半分もどる', big: '森の合唱' },
+    water: { a: '水しぶき', a2: '激流', e: 'うるおい', eff: 'heal', ep: 0, en: '体力を4割回復', big: '大うねり' },
+    grass: { a: '葉の刃', a2: '大樹の鞭', e: '吸いとる', eff: 'drain', ep: 45, en: '与えた傷の半分回復', big: '森の合唱' },
     thunder: { a: 'いなずま', a2: '雷鳴', e: 'しびれ', eff: 'para', ep: 25, en: '相手がときどき動けない', big: '落雷' },
-    ice: { a: '氷つぶて', a2: '氷柱', e: '凍てつく息', eff: 'freeze', ep: 25, en: '相手の次の番をとばす', big: '吹雪' },
-    earth: { a: '石つぶて', a2: '岩くずし', e: '身を固める', eff: 'guard', ep: 0, en: '3ターン 受ける傷が半分', big: '地割れ' },
-    sky: { a: '風切り', a2: '突風', e: '追い風', eff: 'haste', ep: 0, en: '3ターン 技が1.5倍', big: '竜巻' },
+    ice: { a: '氷つぶて', a2: '氷柱', e: '凍てつく息', eff: 'freeze', ep: 25, en: '相手の次の番を飛ばす', big: '吹雪' },
+    earth: { a: '石つぶて', a2: '岩くずし', e: '身を固める', eff: 'guard', ep: 0, en: '3ターン 受ける傷を半減', big: '地割れ' },
+    sky: { a: '風切り', a2: '突風', e: '追い風', eff: 'haste', ep: 0, en: '3ターン 技の威力が1.5倍', big: '竜巻' },
     poison: { a: '毒のとげ', a2: '毒しぶき', e: '毒霧', eff: 'poison', ep: 20, en: '毒で毎ターン削る', big: '猛毒の牙' },
-    dark: { a: '闇つぶて', a2: '黒い爪', e: 'おどかす', eff: 'weaken', ep: 25, en: '相手の技を弱らせる', big: '奈落' },
+    dark: { a: '闇つぶて', a2: '黒い爪', e: 'おどかす', eff: 'weaken', ep: 25, en: '相手の技を弱める', big: '奈落' },
     spirit: { a: '光の粒', a2: '光の矢', e: '祈り', eff: 'power', ep: 0, en: '力が上がり、少し回復', big: '言霊' },
 };
 const HOW = ['意味を3つから', '意味を4つから', '日本語から英語を当てる'];
 export function movesOf(type: string, lv: number): Move[] {
     const t = T[type] || T.fire;
-    const basic: Move = { id: 'basic', name: 'ぶつかる', type: 'none', pow: 40, hard: 0, note: HOW[0] };
+    const basic: Move = { id: 'basic', name: 'たいあたり', type: 'none', pow: 40, hard: 0, note: HOW[0] };
     const typ: Move = lv >= 12 ? { id: 'type2', name: t.a2, type, pow: 80, hard: 1, note: HOW[1] } : { id: 'type', name: t.a, type, pow: 60, hard: 1, note: HOW[1] };
     const eff: Move = { id: 'eff', name: t.e, type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
     const big: Move = { id: 'big', name: t.big, type, pow: 95, hard: 2, note: HOW[2] };
@@ -57,7 +57,7 @@ export function nextMove(type: string, lv: number): { lv: number; name: string; 
     const t = T[type] || T.fire;
     if (lv < 3) return { lv: 3, name: t.e, kind: '変化の技' };
     if (lv < 7) return { lv: 7, name: t.big, kind: '大技' };
-    if (lv < 12) return { lv: 12, name: t.a2, kind: '上の技' };
+    if (lv < 12) return { lv: 12, name: t.a2, kind: '上位技' };
     return null;
 }
 
@@ -133,23 +133,23 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         switch (mv.eff) {
             case 'burn': if (d.hp > 0 && !d.st.dot) { d.st.dot = { k: 'burn', f: .1, t: 4 }; return `${d.u.name}は やけどを負った`; } return '';
             case 'poison': if (d.hp > 0 && !d.st.dot) { d.st.dot = { k: 'poison', f: .125, t: 5 }; return `${d.u.name}に 毒がまわった`; } return '';
-            case 'heal': heal(a.max * .4); return `${a.u.name}の 体力が戻った`;
+            case 'heal': heal(a.max * .4); return `${a.u.name}の 体力が回復した`;
             case 'drain': heal(dealt / 2); return `${a.u.name}は 体力を吸いとった`;
-            case 'para': if (d.hp > 0) { d.st.para = 3; return mine ? `${d.u.name}は しびれた` : `${d.u.name}は しびれた ・ 考える時間が半分`; } return '';
-            case 'freeze': if (d.hp > 0) { if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 考える時間が半分`; } return '';
+            case 'para': if (d.hp > 0) { d.st.para = 3; return mine ? `${d.u.name}は しびれた` : `${d.u.name}は しびれた ・ 持ち時間が半分`; } return '';
+            case 'freeze': if (d.hp > 0) { if (mine) d.st.frozen = true; else d.st.para = 2; return mine ? `${d.u.name}は 凍りついた` : `${d.u.name}は 凍えた ・ 持ち時間が半分`; } return '';
             case 'guard': a.st.guard = 3; return `${a.u.name}は 守りを固めた`;
             case 'haste': a.st.up = { m: 1.5, t: 3 }; return `${a.u.name}は 追い風に乗った`;
             case 'power': a.st.up = { m: 1.3, t: 4 }; heal(a.max * .2); return `${a.u.name}に 力がみなぎった`;
-            case 'weaken': if (d.hp > 0) { d.st.down = 3; return `${d.u.name}は おびえている`; } return '';
+            case 'weaken': if (d.hp > 0) { d.st.down = 3; return `${d.u.name}は おびえた`; } return '';
             default: return '';
         }
     };
-    const effect = async (mlt: number, crit: boolean) => { if (crit) await tell('会心の一撃', 600); if (mlt > 1) await tell('よく効いた', 600); else if (mlt < 1) await tell('効きがうすい', 600); };
+    const effect = async (mlt: number, crit: boolean) => { if (crit) await tell('会心の一撃', 600); if (mlt > 1) await tell('効果ばつぐん', 600); else if (mlt < 1) await tell('効きはいまひとつ', 600); };
 
     /** 相手の番。pen = こちらが外した(相手の一撃が重い) */
     const foeAct = async (pen: boolean) => {
         const f = E(), m = M();
-        if (f.st.frozen) { f.st.frozen = false; re(); await tell(`${f.u.name}は 凍って動けない`); return; }
+        if (f.st.frozen) { f.st.frozen = false; re(); await tell(`${f.u.name}は 凍りついて動けない`); return; }
         if (f.st.para && Math.random() < .4) { await tell(`${f.u.name}は しびれて動けない`); return; }
         const effMv = f.mv.find(x => x.eff), atk = f.mv.filter(x => x.pow > 0 && !x.eff);
         const useEff = effMv && Math.random() < .28 && !(effMv.eff === 'heal' && f.hp > f.max * .6) && !(effMv.eff === 'guard' && f.st.guard) && !((effMv.eff === 'haste' || effMv.eff === 'power') && f.st.up);
@@ -169,17 +169,17 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const foeDown = async (): Promise<boolean> => {
         const f = E();
         if (foeRef.current) burst(foeRef.current, fxOf(M().u.type), 3, 'とどめ'); vanish(foeRef.current, fxOf(f.u.type)); sfx('win');
-        await tell(`${f.u.name}は たおれた`, 950);
-        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を 出した`, 950); return true; }
+        await tell(`${f.u.name}は 倒れた`, 950);
+        if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を くり出した`, 950); return true; }
         finish('win'); return false;
     };
     const meDown = async (): Promise<boolean> => {
         vanish(meRef.current, fxOf(M().u.type));
-        await tell(`${M().u.name}は たおれた`, 950);
-        if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらぶ'); return false; }
+        await tell(`${M().u.name}は 倒れた`, 950);
+        if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらべ'); return false; }
         finish('lose'); return false;
     };
-    const toMenu = () => { setPhase('menu'); setMsg(`${M().u.name}は どうする`); };
+    const toMenu = () => { setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
     /** 1ターンのしめ: 相手の番 → やけど・毒 → 次の番へ */
     const endTurn = async (pen: boolean) => {
         if (E().hp <= 0) { if (await foeDown()) toMenu(); return; }
@@ -204,7 +204,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         let ok = true;
         if (qq) {
             const lim = (slow ? 20000 : mv.hard === 2 ? 12000 : 9000) * (m.st.para ? .5 : 1);
-            setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 当てれば決まる`);
+            setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(`${m.u.name}の ${mv.name} ・ 正解で発動`);
             if (!qq.rev) window.setTimeout(() => { if (alive.current) say(qq.id); }, 250);
             const c = await new Promise<string | null>(res => { answerRef.current = res; timer.current = window.setTimeout(() => res(null), lim + 250); });
             if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
@@ -216,7 +216,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             await sleep(ok ? 520 : 1900);
         }
         setPhase('act'); setQ(null);
-        if (!ok) { await tell(`${m.u.name}の ${mv.name}は 決まらなかった`, 800); await endTurn(true); return; }
+        if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true); return; }
         ready(meRef.current, fxOf(mv.type), true);
         await tell(`${m.u.name}の ${mv.name}`, 420);
         let dealt = 0;
@@ -239,7 +239,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         setPhase('act');
         const old = M().u.name;
         S.mi = i; if (!S.used.includes(M().u.id)) S.used.push(M().u.id); re(); sfx('draw'); window.setTimeout(() => summon(meRef.current, fxOf(M().u.type)), 60);
-        await tell(forced ? `いけ ${M().u.name}` : `${old}を下げて、${M().u.name}を出した`, 850);
+        await tell(forced ? `いけっ ${M().u.name}` : `${old}を戻して、${M().u.name}を出した`, 850);
         if (forced) toMenu(); else await endTurn(false);
     };
     const answer = (c: string) => { if (pick === undefined && answerRef.current) answerRef.current(c); };
@@ -265,10 +265,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             const t0 = encounter(fxOf(E().u.type), kind !== 'wild' || !!grand);
             if (grand) { await sleep(Math.max(0, t0 - 300)); await sleep(grandEntry(foeRef.current, fxOf(E().u.type), rootRef.current) - 300); }
             else { window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), Math.max(120, t0 - 240)); await sleep(Math.max(0, t0 - 380)); }
-            await tell(kind === 'wild' ? `野生の ${E().u.name}が 飛び出した` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);
-            if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を 出した`, 900);
+            await tell(kind === 'wild' ? `野生の ${E().u.name}が あらわれた` : `${owner || '相手'}が 勝負をしかけてきた`, 1000);
+            if (kind !== 'wild') await tell(`${ownerOf} ${E().u.name}を くり出した`, 900);
             summon(meRef.current, fxOf(M().u.type));
-            await tell(`いけ ${M().u.name}`, 700);
+            await tell(`いけっ ${M().u.name}`, 700);
             toMenu();
         })();
         return () => { alive.current = false; if (timer.current) window.clearTimeout(timer.current); };
@@ -313,7 +313,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
             {m.hp > 0 && m.hp / m.max <= .25 && !end && <div aria-hidden data-bt-low style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none', boxShadow: 'inset 0 0 130px 34px rgba(220,38,38,.6)', animation: 'bt-low 1.05s ease-in-out infinite' }} />}
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box' }}>
+            <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
                     {strip && strip.length >= 2 && <div style={{ marginLeft: 'auto' }}><Reels ref={reels} strip={strip} size={26} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
@@ -327,7 +327,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
                         <div aria-hidden className="bt-ring" /><div aria-hidden className="bt-pillar" />
-                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(260px, 27vh, 50vw)', height: 'min(260px, 27vh, 50vw)', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
+                        <img ref={foeRef} data-bt-foe src={f.u.img} alt="" style={{ position: 'relative', display: 'block', width: phase === 'ask' ? 'min(200px, 17vh, 40vw)' : 'min(260px, 25vh, 50vw)', height: phase === 'ask' ? 'min(200px, 17vh, 40vw)' : 'min(260px, 25vh, 50vw)', transition: 'width .25s, height .25s', objectFit: 'contain', filter: `${f.u.shiny ? 'hue-rotate(150deg) saturate(1.5) brightness(1.08) ' : ''}drop-shadow(0 8px 14px rgba(0,0,0,.7))`, animation: 'bt-float 3s ease-in-out infinite' }} />
                         {tint(f, false)}
                     </div>
                 </div>
@@ -338,7 +338,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <div aria-hidden style={{ position: 'absolute', left: '4%', right: '4%', bottom: '-3%', height: '26%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(20,40,16,.62), rgba(20,40,16,.28) 55%, transparent 72%)', boxShadow: '0 0 0 2px rgba(255,246,200,.16) inset' }} />
                         <div aria-hidden className="bt-ring" /><div aria-hidden className="bt-pillar" />
-                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ position: 'relative', display: 'block', width: 'min(230px, 24vh, 44vw)', height: 'min(230px, 24vh, 44vw)', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)`, animation: 'bt-breathe 2.8s ease-in-out infinite' }} />
+                        <img ref={meRef} data-bt-me src={m.u.img} alt="" style={{ position: 'relative', display: 'block', width: phase === 'ask' ? 'min(170px, 14vh, 36vw)' : 'min(230px, 21vh, 44vw)', height: phase === 'ask' ? 'min(170px, 14vh, 36vw)' : 'min(230px, 21vh, 44vw)', transition: 'width .25s, height .25s', objectFit: 'contain', transform: 'scaleX(-1)', filter: `drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 10px ${m.u.color}88)`, animation: 'bt-breathe 2.8s ease-in-out infinite' }} />
                         {tint(m, true)}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}><div style={{ textAlign: 'right', marginBottom: 4 }}>{dots(S.me)}</div>{bar(m, true)}</div>
@@ -346,9 +346,9 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 
                 <div style={{ flex: 1, minHeight: 0 }} />
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札を投げて、封じる' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
+                <div data-bt-msg style={{ marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}</div>
 
-                <div style={{ flex: 'none', marginTop: 6, minHeight: 'max(150px, 24vh)' }}>
+                <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
                     {phase === 'menu' && (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, animation: 'bt-up .2s ease-out both' }}>
                             {m.mv.map(mv => {
@@ -366,7 +366,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     </button>
                                 );
                             })}
-                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと入れ替える？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>入れ替える</button>
+                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと交代する？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>交代する</button>
                         </div>
                     )}
                     {(phase === 'team' || phase === 'forced') && (
@@ -393,7 +393,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             <div style={{ position: 'relative', textAlign: 'center', padding: '6px 12px 11px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${GOLD}` }}>
                                 <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.tag}</div>
                                 <button data-bt-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.rev ? (q.prompt.length > 14 ? 17 : 21) : q.prompt.length > 14 ? 22 : 28, letterSpacing: 1, margin: '0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.prompt}</button>
-                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '当たり' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}
+                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '正解' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}
                                 {answered && !ok && q.line && <div style={{ marginTop: 2, fontSize: 11.5, lineHeight: 1.4, color: '#E8D9A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.line}</div>}
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
                                     {!answered && <div style={{ height: '100%', background: m.st.para ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `bt-time ${limit}ms linear .25s both` }} />}
@@ -408,7 +408,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             </div>
                         </div>
                     )}
-                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝ち' : end === 'flee' ? '退いた' : '負け'}</div>}
+                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝利' : end === 'flee' ? '撤退' : '敗北'}</div>}
                 </div>
             </div>
         </div>
