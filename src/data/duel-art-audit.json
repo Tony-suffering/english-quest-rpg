@@ -3747,5 +3747,255 @@
    "score": 32,
    "line": false
   }
+ ],
+ "scenes": [
+  {
+   "kind": "map",
+   "path": "/study-monster/map.webp",
+   "use": "はじまりの森の地図(歩く一枚絵)。森の試験の背景も兼ねる",
+   "has": true,
+   "w": 1024,
+   "h": 1536,
+   "kb": 506
+  },
+  {
+   "kind": "bg",
+   "path": "/study-monster/battle.webp",
+   "use": "戦い・鳴き声の試験・図鑑の背景(全部の土地で同じ1枚)",
+   "has": true,
+   "w": 1024,
+   "h": 1536,
+   "kb": 252
+  },
+  {
+   "kind": "bg",
+   "path": "/quest/bg600.webp",
+   "use": "港町の背景(試験)",
+   "has": true,
+   "w": 900,
+   "h": 1350,
+   "kb": 217
+  },
+  {
+   "kind": "bg",
+   "path": "/quest/bg700.webp",
+   "use": "時計塔の背景(試験)",
+   "has": true,
+   "w": 900,
+   "h": 1350,
+   "kb": 244
+  },
+  {
+   "kind": "bg",
+   "path": "/quest/bg800.webp",
+   "use": "雪の峠の背景(試験)",
+   "has": true,
+   "w": 900,
+   "h": 1350,
+   "kb": 210
+  },
+  {
+   "kind": "bg",
+   "path": "/quest/bg900.webp",
+   "use": "王城の背景(試験)",
+   "has": true,
+   "w": 900,
+   "h": 1350,
+   "kb": 246
+  },
+  {
+   "kind": "person",
+   "path": "/study-monster/hero.webp",
+   "use": "主人公",
+   "has": true,
+   "w": 167,
+   "h": 320,
+   "kb": 23
+  },
+  {
+   "kind": "person",
+   "path": "/quest/haru.webp",
+   "use": "ホサク(島の札守)・台詞 12行",
+   "has": true,
+   "w": 350,
+   "h": 720,
+   "kb": 79
+  },
+  {
+   "kind": "person",
+   "path": "/study-monster/rival.webp",
+   "use": "トワキ(主人公の幼なじみでライバル)・台詞 27行",
+   "has": true,
+   "w": 134,
+   "h": 320,
+   "kb": 20
+  },
+  {
+   "kind": "person",
+   "path": "/quest/dan.webp",
+   "use": "白紙団の団員(白紙団の下っ端)・台詞 13行",
+   "has": true,
+   "w": 307,
+   "h": 720,
+   "kb": 65
+  },
+  {
+   "kind": "person",
+   "path": "/quest/boss.webp",
+   "use": "ムクサ(白紙団の団長)・台詞 9行",
+   "has": true,
+   "w": 312,
+   "h": 720,
+   "kb": 59
+  },
+  {
+   "kind": "person",
+   "path": "/quest/g500.webp",
+   "use": "セノエ(はじまりの森のジムリーダー)・台詞 7行",
+   "has": true,
+   "w": 298,
+   "h": 720,
+   "kb": 65
+  },
+  {
+   "kind": "person",
+   "path": "/quest/g600.webp",
+   "use": "ゴウザク(港町のジムリーダー)・台詞 5行",
+   "has": true,
+   "w": 466,
+   "h": 720,
+   "kb": 85
+  },
+  {
+   "kind": "person",
+   "path": "/quest/g700.webp",
+   "use": "リセネ(時計塔のジムリーダー)・台詞 5行",
+   "has": true,
+   "w": 306,
+   "h": 720,
+   "kb": 62
+  },
+  {
+   "kind": "person",
+   "path": "/quest/g800.webp",
+   "use": "ユキマサ(雪の峠のジムリーダー)・台詞 6行",
+   "has": true,
+   "w": 303,
+   "h": 720,
+   "kb": 72
+  },
+  {
+   "kind": "person",
+   "path": "/quest/g900.webp",
+   "use": "ヴァレナ(王城のジムリーダー)・台詞 7行",
+   "has": true,
+   "w": 406,
+   "h": 720,
+   "kb": 78
+  },
+  {
+   "kind": "person",
+   "path": null,
+   "use": "木こりのソマキチ(はじまりの森の木こり)・台詞 4行。顔の絵が無い",
+   "has": false
+  },
+  {
+   "kind": "person",
+   "path": null,
+   "use": "網元のナギ(港町の網元)・台詞 4行。顔の絵が無い",
+   "has": false
+  },
+  {
+   "kind": "person",
+   "path": null,
+   "use": "鐘つきのコクト(時計塔の鐘つき見習いの少年)・台詞 4行。顔の絵が無い",
+   "has": false
+  },
+  {
+   "kind": "person",
+   "path": null,
+   "use": "救助隊のミネ(雪の峠の救助隊員)・台詞 4行。顔の絵が無い",
+   "has": false
+  },
+  {
+   "kind": "person",
+   "path": null,
+   "use": "門番のサカキ(王城の門番)・台詞 4行。顔の絵が無い",
+   "has": false
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/blank.webp",
+   "use": "白い札(言葉を刻んで仲間にする場面)",
+   "has": true,
+   "w": 333,
+   "h": 512,
+   "kb": 46
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/badge-500.webp",
+   "use": "はじまりの森のバッジ",
+   "has": true,
+   "w": 384,
+   "h": 384,
+   "kb": 34
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/badge-600.webp",
+   "use": "港町のバッジ",
+   "has": true,
+   "w": 384,
+   "h": 384,
+   "kb": 44
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/badge-700.webp",
+   "use": "時計塔のバッジ",
+   "has": true,
+   "w": 384,
+   "h": 384,
+   "kb": 50
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/badge-800.webp",
+   "use": "雪の峠のバッジ",
+   "has": true,
+   "w": 384,
+   "h": 384,
+   "kb": 45
+  },
+  {
+   "kind": "card",
+   "path": "/duel/quest/badge-900.webp",
+   "use": "王城のバッジ",
+   "has": true,
+   "w": 384,
+   "h": 384,
+   "kb": 42
+  },
+  {
+   "kind": "shop",
+   "path": "/duel/lp/og-quest.jpg",
+   "use": "旅を貼ったときの絵(OGP)",
+   "has": true,
+   "w": 1200,
+   "h": 630,
+   "kb": 228
+  }
+ ],
+ "glb": [
+  "m001",
+  "m002",
+  "m003",
+  "m004",
+  "m005",
+  "m006",
+  "m007",
+  "m008",
+  "m009"
  ]
 }
