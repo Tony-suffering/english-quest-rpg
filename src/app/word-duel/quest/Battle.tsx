@@ -15,6 +15,8 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
  */
 /** word = 仲間にしたときに札へ刻んだ言葉。その子だけの技になる(2026-12-09) */
 export type BUnit = { id: string; name: string; img: string; type: string; el: string; color: string; lv: number; shiny?: boolean; word?: { id: string; w: string; j: string } };
+/** 例文を「語の前 / 語(活用形も) / 後ろ」に割る。奇数番目が語 */
+const splitWord = (line: string, word: string): string[] => { const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return line.split(new RegExp('(' + esc + '\\w*)', 'i')); };
 export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean; fresh?: boolean };   // fresh: まだ当てたことのない語
 type Eff = 'burn' | 'heal' | 'drain' | 'para' | 'freeze' | 'guard' | 'haste' | 'poison' | 'weaken' | 'power';
 export type Move = { id: string; name: string; type: string; pow: number; hard: 0 | 1 | 2; eff?: Eff; note: string };
@@ -106,6 +108,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [slow] = useState(() => { try { const K = 'duel:quest:btn:v1', n = Number(localStorage.getItem(K) || 0); localStorage.setItem(K, String(n + 1)); return n < 2; } catch { return false; } });
     const alive = useRef(true), started = useRef(false), done = useRef(false);
     const answerRef = useRef<((c: string | null) => void) | null>(null);
+    const goOn = useRef<(() => void) | null>(null);   // 外したときの例文を読み終えたら押す
     const timer = useRef<number | null>(null);
     const reels = useRef<ReelsHandle | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
@@ -220,7 +223,9 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             (ok ? S.right : S.wrong).push(qq.id); sfx(ok ? 'strike' : 'die');
             if (qq.rev) say(qq.id);
             if (ok) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh }); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
-            await sleep(ok ? (qq.fresh ? 1100 : 620) : 1900);
+            // 外したら、例文を全文と訳で読ませる。押すまで待つ(最長7秒)。外したときが一番覚えるところ(2026-12-09 本質)
+            if (!ok && qq.line) { await new Promise<void>(res => { const t = window.setTimeout(() => { goOn.current = null; res(); }, 7000); goOn.current = () => { window.clearTimeout(t); goOn.current = null; res(); }; }); if (!alive.current) return; }
+            else await sleep(ok ? (qq.fresh ? 1100 : 620) : 1900);
         }
         setPhase('act'); setQ(null);
         if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true); return; }
@@ -408,7 +413,13 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                 <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.tag}</div>
                                 <button data-bt-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.rev ? (q.prompt.length > 14 ? 17 : 21) : q.prompt.length > 14 ? 22 : 28, letterSpacing: 1, margin: '0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.prompt}</button>
                                 {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '正解' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}
-                                {answered && !ok && q.line && <div style={{ marginTop: 2, fontSize: 11.5, lineHeight: 1.4, color: '#E8D9A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.line}</div>}
+                                {answered && !ok && q.line && (
+                                    <div data-bt-miss-line style={{ marginTop: 6, padding: '7px 9px', borderRadius: 10, background: 'rgba(255,246,200,.07)', textAlign: 'left' }}>
+                                        <div style={{ fontFamily: serif, fontSize: 14, lineHeight: 1.45, color: '#FFF8E2' }}>{splitWord(q.line, q.word).map((p, i) => i % 2 ? <b key={i} style={{ color: GOLD, textDecoration: 'underline', textUnderlineOffset: 3 }}>{p}</b> : <span key={i}>{p}</span>)}</div>
+                                        {q.lineJa && <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45, color: '#C9BB94' }}>{q.lineJa}</div>}
+                                        <button data-bt-goon onClick={() => goOn.current?.()} style={{ display: 'block', margin: '7px auto 2px', padding: '6px 22px', borderRadius: 99, border: `1px solid ${GOLD}`, background: 'rgba(120,90,20,.6)', color: '#FFF8E2', fontWeight: 900, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>わかった</button>
+                                    </div>
+                                )}
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
                                     {!answered && <div style={{ height: '100%', background: m.st.para ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `bt-time ${limit}ms linear .25s both` }} />}
                                 </div>
