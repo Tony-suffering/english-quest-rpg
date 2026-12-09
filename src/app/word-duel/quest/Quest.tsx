@@ -7,6 +7,7 @@ import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
+import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, RUN as BOOK_RUN, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
@@ -59,6 +60,8 @@ type Caught = { key: string; win: boolean; at: number };
 const KEY = 'duel:quest:v1';
 const PROG = 'duel:progress:v1:toeic-500';
 const BANDS = [500, 600, 700, 800, 900];
+/** 宝箱の香り・羽を持っているか(持っていれば、野生の出方を pickWild に任せる) */
+const charmsOn = () => { try { const c = charms(); return c.shiny > 0 || c.rare > 0; } catch { return false; } };
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const wait = (ms: number) => new Promise<void>(r => window.setTimeout(r, ms));
@@ -462,6 +465,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setBook(band);
     };
     /** 単語帳の1回が終わった: 経験を相棒へ。知らない語は戦いで「もう一度」に回す(progress の last=0) */
+    const dailyNote = (done: string[], wait = 1600) => { if (!done.length) return; window.setTimeout(() => { sx('win'); show(`依頼 達成「${done[0]}」 ・ 宝箱が出た`); }, wait); };
+    const dailyReward = (r: Reward) => { if (r.k === 'xp' && save) { const { n, g } = grow(save, r.xp); persist(n); setGain(g); } };
     const bookDone = (r: BookResult) => {
         setBook(null);
         if (!save) return;
@@ -473,6 +478,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         } catch { /* 書けなくても経験は入る */ }
         const { n, g } = grow(save, r.xp);
         persist(n); setGain(g); sx('win');
+        dailyNote(dailyAdd('book', r.known.length + r.unknown.length), 2400);
         show(r.lap ? `単語帳 ${r.band}章 第${r.lap}周 完了 ・ 経験 +${r.xp}` : `単語帳 20語 ・ 経験 +${r.xp}`);
     };
     const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null; daily?: boolean } | null>(null);
@@ -488,7 +494,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
     const [res, setRes] = useState<Res | null>(null);   // 戦いのあとの結果の札
     const [bt, setBt] = useState<{ k: string; kind: Pend['kind']; land: number; shy: boolean; me: BUnit[]; foe: BUnit[]; owner: string; ask: (hard: 0 | 1 | 2, wordId?: string) => BQ | null } | null>(null);   // 戦い(3体・技・入れ替え)
-    const [book, setBook] = useState<number | null>(null);   // 単語帳の周回を開いている章
+    const [book, setBook] = useState<number | null>(null);
+    const [daily, setDaily] = useState(false);   // 今日の依頼と宝箱   // 単語帳の周回を開いている章
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean } | null>(null);   // 一騎(野生との短い勝負)
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
@@ -596,6 +603,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     if ((n.party || []).length >= 6) qc('q_catch5');
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain({ ...g, daily: first });
+                    if (c.win) dailyNote([...dailyAdd('win'), ...(kind === 'wild' && !had ? dailyAdd('catch') : [])], 2600);
                     if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた！`, k: Date.now() }), 1500); }
                     const after = ev ? 'view:evolve' : 'view:field';
                     if (kind === 'wild') { if (c.win && had) { setView(ev ? 'evolve' : 'field'); window.setTimeout(() => show(`${MON[key].n}に勝った ・ 経験 +${g.xp}${first ? '(今日の最初 3倍)' : ''}`), 60); } else if (c.win) { resetCatch(); setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
@@ -873,6 +881,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
         setBt(null); setEnc(null);
         setRes({ win, first, total, rows, next, go, words });
+        dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', words.filter(x => x.k === 'new').length)], 900);
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
     // 画面の検査(2026-12-09 本人「PC画面だとみきれてる。100人いるんだから誰かしら気づかないと」): 本番に出す前に、決まった5つの大きさで各場面を開き、これが返す物が0であること
@@ -964,6 +973,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         } catch { /* 書けなくても続く */ }
         if (cur.nl && win) { try { localStorage.setItem(NL_KEY, JSON.stringify({ done: 1 })); } catch { /* 同上 */ } qc('q_nameless_win'); }
         setSk(null); setEnc(null);
+        dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', cur.qs.filter(q => q.fresh && right.includes(q.id)).length)], 3200);
         const add = win ? (save.day !== today() ? 90 : 30) : 10;   // settle と同じ量
         settle(shareTeam(save, add), { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
     };
@@ -1452,6 +1462,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
+            {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
             {sk && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
@@ -1557,8 +1568,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
                             const pickWild = () => {
                                 if (MYTH && !party.includes(MYTH) && party.length >= 30 && Math.random() < .03) return { k: MYTH, shy: false };
+                                const unseenL = pool.filter(k => !party.some(p => MON[p]?.m.line === MON[k]?.m.line));
+                                if (unseenL.length && takeCharm('rare')) return { k: unseenL[Math.floor(Math.random() * unseenL.length)], shy: takeCharm('shiny') || Math.random() < .05 };
                                 const src = fresh.length && Math.random() < .7 ? fresh : pool;
-                                return { k: src[Math.floor(Math.random() * src.length)], shy: Math.random() < .05 || forceShiny.current };
+                                return { k: src[Math.floor(Math.random() * src.length)], shy: takeCharm('shiny') || Math.random() < .05 || forceShiny.current };
                             };
                             const prevB = BANDS[BANDS.indexOf(cur) - 1];
                             const exitTo = nextB || prevB;
@@ -1582,10 +1595,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map"><MapC title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
+                            return <div className="q-map" style={{ position: 'relative' }}><MapC title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
+                                onEncounter={k => { const w = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />
+                                <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 6 }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div></div>;
                         })()}
                         {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
                         {(() => {
