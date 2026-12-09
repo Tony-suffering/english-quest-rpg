@@ -184,12 +184,12 @@ const LANDS: { b: number; name: string }[] = [
 /** ジムのバッジ(絵は public/duel/quest/badge-<土地>.webp、2026-12-09 作成) */
 const BADGE_NAME: Record<number, string> = { 500: '若葉のバッジ', 600: '錨のバッジ', 700: '時鐘のバッジ', 800: '風見のバッジ', 900: '王冠のバッジ' };
 /** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
-const PLOT: Record<number, string> = {
-    500: '名送りの夜まで、あと三十日。森のジムに勝った日、トワキの相棒が白紙団に札を抜かれ、名前を失った。',
-    600: '港町。名送りの舟が一艘だけ戻ってきた。中の札には、子どもの字で「おねえちゃん、どこ」。',
-    700: '時計塔の帳面。名送りの夜には毎年、子どもが一人、島じゅうから忘れられている。去年の欄に、トワキの姓。',
-    800: '雪の峠。白紙団は、名前を盗む連中ではなかった。流される子を救うために、名前を白くしている。',
-    900: '王城の書庫は、言葉の塔。名送りの祭主はホサクだった。団長ムクサが、塔の上で待っている。',
+const PLOT: Record<number, string> = {   // 12/9 章の札は種明かしをしない。その土地の空気だけ(種明かしは場面で)
+    500: '名送りの夜まで、あと三十日。森の奥の祠には、読めないほど古い名前が彫ってある。',
+    600: '港の沖に、小さな舟がいくつもつないである。祭りの夜、何かを乗せて流す舟だ。',
+    700: 'この町の時計は、みな ちがう時刻で止まっている。',
+    800: '峠は吹雪。先を行く足あとが、ひとり分だけ続いている。',
+    900: '王城の書庫は、塔になっていた。天井まで、札が積まれている。',
 };
 /** この旅で出会うもの。いま遊べる物だけ href を付ける */
 const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
@@ -1772,7 +1772,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <div data-chapter style={{ margin: '8px 0 8px', padding: '10px 12px 8px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                         <span style={{ flex: 'none', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#0B0907', background: GOLD, borderRadius: 6, padding: '2px 7px' }}>第{ci + 1}章</span>
-                                        <span style={{ flex: 1, fontSize: 11, color: '#C9BB94', lineHeight: 1.4 }}>旅の目的: バッジ5つを集めて、王城の大試験へ</span>
+                                        <span data-countdown style={{ flex: 1, fontSize: 12, color: '#FCA5A5', fontWeight: 800, lineHeight: 1.4, letterSpacing: 1 }}>{beaten('boss900') ? '名送りの夜は、明けた' : `名送りの夜まで あと ${Math.max(1, 30 - ci * 6)}日`}</span>
                                         <button data-goal onClick={() => { qc('q_how'); setHow(true); }} style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 99, padding: '2px 8px', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>あそびかた</button>
                                     </div>
                                     <p style={{ margin: '7px 0 6px', fontSize: 13, lineHeight: 1.65 }}>{PLOT[cur]}</p>
