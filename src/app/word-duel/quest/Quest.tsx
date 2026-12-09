@@ -50,7 +50,8 @@ const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);;
 type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean; amt?: number };
 /** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
 type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[]; evo?: string };
-type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; carved?: { k: string; w: string; j: string } | null };
+type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
+type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[] };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
 
@@ -421,7 +422,7 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 
 /** あそびかた。野原の NEXT を押すと開く */
 const HOW: { t: string; d: string }[] = [
-    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むらでは野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },
+    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むら・水辺・岩場では、そこに住む野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },
     { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出る。当てると技が決まり、外すと不発。相手の一撃が重くなる。強い技ほど問いも難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },
     { t: '技を覚える', d: 'Lv 3 で変化技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 でさらに強い技を覚える。戦いに出た子にも経験が入る。' },
     { t: '言葉を刻んで仲間にする', d: '勝ったら白い札を指ではじいて投げる。当たると仲間になり、図鑑が1つ埋まる。' },
@@ -799,8 +800,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
     const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
         const cur = bt; if (!cur || !save) return;
+        const words: ResWord[] = [];
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
+            {   // この戦いのことば(結果の札に出す)。書き込む前の状態で 初めて/外していた を決める
+                const pw: Record<string, { ok?: string[]; last?: number }> = p?.words || {}, by = new Map((wl || []).map(x => [x.i, x]));
+                const r = [...new Set(right)], w = [...new Set(wrong)].filter(id => !r.includes(id));
+                for (const id of r) { const x = by.get(id); if (!x) continue; const was = save.ok.includes(id) || (pw[id]?.ok || []).length > 0; words.push({ w: x.w, j: x.j, k: pw[id]?.last === 0 || wrong.includes(id) ? 'again' : was ? 'ok' : 'new' }); }
+                for (const id of w) { const x = by.get(id); if (x) words.push({ w: x.w, j: x.j, k: 'miss' }); }
+                const order = { new: 0, again: 1, miss: 2, ok: 3 } as const; words.sort((a, b) => order[a.k] - order[b.k]);
+            }
             if (p) {
                 p.words = p.words || {}; const mark = `q${today()}`;
                 right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; o.last = 1; p.words[id] = o; });
@@ -835,12 +844,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const hasBadge = (save.badges || []).includes(L);
         const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
             : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')
-                : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
-        const carve = save.carve, carved: { k: string; w: string; j: string } | null = null;   // 刻んだ言葉は外した
+                : cnt < UNLOCK ? `次は 草むら・水辺・岩場で、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
+        const carve = save.carve;   // 刻んだ言葉は外した(古いセーブの値はそのまま持ち回るだけ)
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
         setBt(null); setEnc(null);
-        setRes({ win, first, total, rows, next, go, carved });
-        if (carved) window.setTimeout(() => sx('ward'), 700);
+        setRes({ win, first, total, rows, next, go, words });
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
     // 画面の検査(2026-12-09 本人「PC画面だとみきれてる。100人いるんだから誰かしら気づかないと」): 本番に出す前に、決まった5つの大きさで各場面を開き、これが返す物が0であること
@@ -1359,6 +1367,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 4, color: res.win ? GOLD : '#C9BB94' }}>{res.win ? '勝利' : '敗北'}</span>
                             <span style={{ fontSize: 13, color: '#E8D9A8' }}>経験 +{res.total}{res.first ? ' ・ 今日の初勝利で3倍' : ''}</span>
                         </div>
+                        {/* この戦いのことば: 初めて当てた語・取り返した語・外した語(また出る)。戦いの結果は経験だけでなく、ことばで見せる(2026-12-09 本質) */}
+                        {res.words && res.words.length > 0 && (
+                            <div data-res-words style={{ margin: '10px 0 0', padding: '9px 10px', borderRadius: 14, background: 'rgba(0,0,0,.35)', border: '1px solid rgba(246,200,95,.35)', textAlign: 'left' }}>
+                                <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD, marginBottom: 6 }}>この戦いのことば{res.words.some(x => x.k === 'new') ? ` ・ 新しく ${res.words.filter(x => x.k === 'new').length}語` : ''}</div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                                    {res.words.slice(0, 12).map((x, i) => {
+                                        const c = x.k === 'new' ? GOLD : x.k === 'again' ? '#86EFAC' : x.k === 'miss' ? '#FCA5A5' : '#C9BB94';
+                                        return <span key={i} data-res-word={x.k} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 5, padding: '3px 8px', borderRadius: 99, border: `1px solid ${c}`, background: x.k === 'new' ? 'rgba(120,90,20,.55)' : 'rgba(255,255,255,.05)', maxWidth: '100%' }}>
+                                            <span style={{ fontSize: 9, fontWeight: 900, color: c, flex: 'none' }}>{x.k === 'new' ? 'NEW' : x.k === 'again' ? '取り返した' : x.k === 'miss' ? 'また出る' : '○'}</span>
+                                            <span style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 13.5, color: '#FFF8E2' }}>{x.w}</span>
+                                            <span style={{ fontSize: 10.5, color: '#C9BB94', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{x.j}</span>
+                                        </span>;
+                                    })}
+                                </div>
+                            </div>
+                        )}
                         <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
                             {res.rows.map((r, i) => {
                                 const l0 = lvOf(r.x0), l1 = lvOf(r.x1), up = l1 > l0;
@@ -1390,19 +1414,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 );
                             })}
                         </div>
-                        {/* 刻んだ言葉は勝利の札の中で大きく(小さな帯で一瞬出すだけだと、集める理由が伝わらない) */}
-                        {res.carved && MON[res.carved.k] && (
-                            <div data-res-carve style={{ margin: '10px 0 0', padding: '10px 12px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 12, background: `linear-gradient(135deg, ${MON[res.carved.k].c}33, rgba(246,200,95,.14))`, border: `2px solid ${GOLD}`, boxShadow: `0 0 18px ${GOLD}55`, animation: 'q-in .4s .5s both' }}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={`/monster/s/${res.carved.k}.webp`} alt="" width={48} height={48} style={{ width: 48, height: 48, objectFit: 'contain', flex: 'none' }} />
-                                <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                                    <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 1, color: GOLD }}>{MON[res.carved.k].n}の札に 言葉が刻まれた</div>
-                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#FFF8E2', lineHeight: 1.2 }}>{res.carved.w}</div>
-                                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#E8D9A8', lineHeight: 1.45 }}>{res.carved.j}</div>
-                                    <div style={{ fontSize: 11.5, color: '#C9BB94' }}>次の戦いから、この言葉がその子の技になる(威力110)</div>
-                                </div>
-                            </div>
-                        )}
                         <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
                         <button data-res-go className="q-cta" onClick={res.go}>つづける</button>
                     </div>
@@ -1443,19 +1454,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 const nowStep = [
-                    { t: `草むらで あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },
+                    { t: `草むら・水辺・岩場で あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },
                     { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                 ].find(x => !x.done);
                 // 寄り道のクエスト: 本筋の「いま」に加えて、いつも2つ見せる(2026-12-09 本人「いろんなクエストがある。導線がわかりやすい」)
-                const noWord = undefined as string | undefined;
                 const danNow = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
                 const side = ([
                     danNow ? { id: 'dan', t: '白紙団を追い払う', d: '言葉を抜く連中', red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) } : null,
                     mailOn ? { id: 'mail', t: '住人の手紙を読む', d: '全部当てると お礼に1体', on: () => startLetter(cur, gift) } : null,
                     awakeOn && lead ? { id: 'awake', t: `${MON[lead]?.n || '相棒'}の札を目覚めさせる`, d: '空欄1つで 経験 +20', on: () => startAwake(cur) } : null,
                     hid ? { id: 'cry', t: '鳴き声の主を当てる', d: '聞いて当てると仲間に', on: () => startCry(hid, cur) } : null,
-                    noWord ? { id: 'carve', t: `${MON[noWord]?.n || ''}に言葉を刻む`, d: '戦って勝つと 当てた語が技に', on: () => show('草むらで戦って勝つと、最後に当てた言葉がその子の札に刻まれる') } : null,
                 ].filter(Boolean) as { id: string; t: string; d: string; red?: boolean; on: () => void }[]).slice(0, 2);
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
                 const wordsGot = (() => {
@@ -1526,10 +1535,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                             ];
-                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '草むらへ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '草むらへ' };
+                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: `ジム ${who(`g${cur}`)}` } : townNew ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
                             return <div className="q-map"><MapC title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
-                                hint={party.length <= 2 ? '草むらを歩くと、野生の子が飛び出す。行き先を押して進もう' : undefined}
+                                hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w = k ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} /></div>;
                         })()}
@@ -1684,7 +1693,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             // 章の札: 何の話か・いま何をするか・次はどこか。本人(2026-12-07)「どこにいけばいいのか、なんの話なのか、なにをすればいいのか、なにが楽しいのか、いまわからない」
                             const ci = BANDS.indexOf(cur);
                             const steps = [
-                                { t: `草むらを歩いて、${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
+                                { t: `草むら・水辺・岩場を歩いて、${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
                                 { t: `ジムの${who(`g${cur}`)}に勝って、${BADGE_NAME[cur]}`, s: '', done: gymDone },
                                 cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべで ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                             ];
