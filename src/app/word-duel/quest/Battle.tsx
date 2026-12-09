@@ -66,8 +66,8 @@ const T: Record<string, { a: string; a2: string; a3: string; rush: string; e: st
 export const GAUGE = 3;
 export function movesOf(type: string, lv: number, word?: { id: string; w: string; j: string }): Move[] {
     const t = T[type] || T.fire;
-    const wm: Move[] = word ? [{ id: 'word', name: word.w, type, pow: 110, hard: 0, note: `刻んだ言葉 ・ ${word.j}` }] : [];
-    const typ: Move = { id: 'type', name: t.a, type, pow: 55, hard: 0, note: '3択 ・ 当て続けると技が育つ' };
+    const wm: Move[] = word ? [{ id: 'word', name: word.w, type, pow: 110, hard: 0, note: `刻んだ言葉 ・ ${word.j} ・ 気1`, cost: 1 }] : [];   // 12/9 気を1つ使う(同じ語を毎回当てるだけのただの110だった)
+    const typ: Move = { id: 'type', name: t.a, type, pow: 70, hard: 0, note: '3択 ・ 当て続けると技が育つ' };
     const rush: Move = { id: 'rush', name: t.rush, type, pow: 26, hard: 0, note: '3秒で3問 ・ 当てた数だけ殴る' };
     const eff: Move = { id: 'eff', name: t.e, type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
     const big: Move = { id: 'big', name: t.big, type, pow: 150, hard: 2, note: '気を3つ使う ・ 日本語から英語', cost: GAUGE };
@@ -76,7 +76,7 @@ export function movesOf(type: string, lv: number, word?: { id: string; w: string
     return [...wm, typ, rush];
 }
 /** 当て続けた数で、属性技が育つ */
-export const grownOf = (type: string, combo: number) => { const t = T[type] || T.fire; return combo >= 5 ? { name: t.a3, pow: 100, lv: 2 } : combo >= 3 ? { name: t.a2, pow: 78, lv: 1 } : { name: t.a, pow: 55, lv: 0 }; };
+export const grownOf = (type: string, combo: number) => { const t = T[type] || T.fire; return combo >= 5 ? { name: t.a3, pow: 110, lv: 2 } : combo >= 3 ? { name: t.a2, pow: 88, lv: 1 } : { name: t.a, pow: 70, lv: 0 }; };
 /** Lv が lv0 → lv に上がったときに覚えた技の名前 */
 export function learned(type: string, lv0: number, lv: number): string[] {
     const t = T[type] || T.fire, out: string[] = [];
@@ -151,6 +151,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean; combo: number; grade: number } | null>(null);
     /** 答えの速さの判定: 0 NICE / 1 GREAT / 2 EXCELLENT(威力 x1.2) */
     const gradeRef = useRef(0);
+    const [bold, setBold] = useState(false);
+    const boldRef = useRef(false); boldRef.current = bold;
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
     const qn = useRef(0);   // 出題の番号(保留の鍵)
@@ -312,10 +314,12 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv0.cost && m.g < mv0.cost) { sfx('ward'); setMsg(`気が足りない(${m.g} / ${mv0.cost}) ・ 当てるたびに 1つ溜まる`); return; }
         let mv = mv0;
         if (mv0.id === 'type') { const g = grownOf(m.u.type, combo.current); mv = { ...mv0, name: g.name, pow: g.pow }; }
+        // 本気: 日本語から英語で答える。当てれば威力 x1.5(初めての人は3択のまま、慣れた人は上を狙える)
+        if (boldRef.current && mv.id !== 'rush' && mv.hard < 2) mv = { ...mv, hard: 2, pow: Math.round(mv.pow * 1.5), name: `本気の${mv.name}` };
         ready(meRef.current, fxOf(mv.type));
         // 連撃: 3秒で3問。当てた数だけ殴る
         if (mv.id === 'rush') {
-            let hits = 0;
+            let hits = 0; const g0 = m.g;
             for (let i = 0; i < 3; i++) {
                 setRushN({ i, hits });
                 const r = await quiz(mv, `${m.u.name}の ${mv.name} ・ ${i + 1} / 3 ・ 3秒`, 3000, true);
@@ -323,6 +327,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 if (r) hits++;
                 setRushN({ i: i + 1, hits });
             }
+            m.g = Math.min(GAUGE, g0 + (hits ? 1 : 0));   // 12/9 連撃で気が3つ溜まり、連撃→必殺の一択になっていた
             setRushN(null); setPhase('act'); setQ(null);
             const first = foeFirst();
             if (first) { await foeAct(hits === 0); if (M().hp <= 0) { await meDown(); return; } }
@@ -352,7 +357,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         await tell(`${m.u.name}の ${mv.name}`, 420);
         let dealt = 0;
         if (mv.pow > 0) {
-            let crit = mv.id === 'big';
+            let crit = false;   // 12/9 必殺技は必ず会心だった。会心は下の回転で決める
             let reach = false;
             if (!crit && strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); if (crit) { setJackN(Date.now()); sfx('win'); await sleep(900); } }
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
@@ -515,10 +520,17 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
                     {phase === 'menu' && (
+                        <button data-bt-bold aria-pressed={bold} onClick={() => setBold(b => !b)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 6, padding: '6px 12px', minHeight: 40, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #F97316)' : 'rgba(255,255,255,.06)', border: bold ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.55)', boxShadow: bold ? '0 0 16px #F97316' : 'none' }}>
+                            <b style={{ fontSize: 15, letterSpacing: 1, whiteSpace: 'nowrap', flex: 'none' }}>{bold ? '本気 ON' : '本気'}</b>
+                            <span style={{ fontSize: 11.5, fontWeight: 800, textAlign: 'left' }}>日本語から英語を選ぶ ・ 当てれば威力 x1.5</span>
+                        </button>
+                    )}
+                    {phase === 'menu' && (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, animation: 'bt-up .2s ease-out both' }}>
                             {m.mv.map(mv0 => {
                                 const gr = mv0.id === 'type' ? grownOf(m.u.type, comboNow) : null;
-                                const mv = gr ? { ...mv0, name: gr.name, pow: gr.pow } : mv0;
+                                const mv1 = gr ? { ...mv0, name: gr.name, pow: gr.pow } : mv0;
+                                const mv = bold && mv1.id !== 'rush' && mv1.hard < 2 ? { ...mv1, pow: Math.round(mv1.pow * 1.5) } : mv1;
                                 const short = !!mv.cost && m.g < mv.cost;
                                 const ty = types[mv.type], mlt = mult(mv.type, f.u.type);
                                 return (
