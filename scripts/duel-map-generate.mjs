@@ -1,0 +1,45 @@
+// 旅の地図の一枚絵を作る。森の絵(public/study-monster/map.webp)を手本に渡し、同じ画風・同じ骨組みで別の土地を描かせる。
+//   node scripts/duel-map-generate.mjs 600            港町を3案(public/duel/map/600-a.webp ・ -b ・ -c)
+//   node scripts/duel-map-generate.mjs 600 2          2案だけ
+// 骨組みを森と同じにする理由: 歩けるマス(PaintMap の ROWS)を土地ごとに手で書くので、道・草むら・水・家の置き場が近いほど書きやすく、迷わない。
+// 鍵は .env.local の OPENAI_API_KEY。1枚 high で数十円。作った絵は本人に見せる前に俺が3案から1つ選ぶ(feedback: 3案出して自分で決める)。
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+
+for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
+const land = Number(process.argv[2] || 600), n = Number(process.argv[3] || 3);
+
+const BASE = `Top-down fantasy RPG field map, painted pixel-art style exactly like the reference image (same camera angle, same brush, same lighting, same level of detail, same scale of objects). Portrait 2:3.
+Keep the SAME LAYOUT as the reference: one winding sandy path from the bottom center up to the top center; a large clearly-defined patch of tall grass on the left-middle (dense, tall blades, obviously a place where wild monsters hide); a single small house in the lower-left with a little fence; water on the right-middle; the top edge is the goal area where the path ends; the edges of the map are blocked by natural obstacles. No people, no monsters, no text, no UI, no grid.`;
+const LAND = {
+    600: `This land is a seaside harbor town ("Port"). Replace the forest feel with a coastal one:
+- Right side: the sea instead of a pond, with a wooden pier, two small moored fishing boats, a few gulls on posts. The sea reaches the right edge.
+- Top center (goal): a stone harbor hall / lighthouse with a wide door at the end of the path, flags, crates and rope coils around it.
+- Left-middle: tall coastal dune grass (beach grass), dense and tall, clearly walkable grass.
+- Lower-left: a fisherman's cottage with blue-grey slate roof, nets drying on a rack, a small fence.
+- Path: pale sand and old cobblestones. Edges blocked by rocks, cliffs, stacked crates, palm-like coastal shrubs, and low stone walls.
+- Colors: sunny, teal sea, sandy beige, slate blue roofs, warm wood. Bright midday.`,
+};
+if (!LAND[land]) { console.error('この土地の文がまだ無い:', land); process.exit(1); }
+
+const OUT = path.join('public', 'duel', 'map');
+fs.mkdirSync(OUT, { recursive: true });
+const ref = await sharp('public/study-monster/map.webp').png().toBuffer();
+
+const one = async (tag) => {
+    const fd = new FormData();
+    fd.append('model', 'gpt-image-2');
+    fd.append('prompt', `${BASE}\n${LAND[land]}`);
+    fd.append('size', '1024x1536');
+    fd.append('quality', 'high');
+    fd.append('n', '1');
+    fd.append('image[]', new Blob([ref], { type: 'image/png' }), 'reference.png');
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: fd });
+    const j = await r.json();
+    if (!r.ok || !j.data?.[0]?.b64_json) { console.error(tag, r.status, JSON.stringify(j).slice(0, 400)); return; }
+    const file = path.join(OUT, `${land}-${tag}.webp`);
+    await sharp(Buffer.from(j.data[0].b64_json, 'base64')).resize(1024, 1536, { fit: 'fill' }).webp({ quality: 86 }).toFile(file);
+    console.log('saved', file);
+};
+await Promise.all(['a', 'b', 'c'].slice(0, n).map(one));

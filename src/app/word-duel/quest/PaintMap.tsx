@@ -13,8 +13,7 @@ type P = { x: number; y: number };
 type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
 
 const W = 24, H = 36;
-const ART = '/study-monster/map.webp';
-const ROWS = [
+const ROWS_500 = [
     'TTTTTTTTTTTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTTTTTTTT',
@@ -52,17 +51,73 @@ const ROWS = [
     '...TT...............TTTT',
     '...TT...............TTTT',
 ];
-const G = ROWS.map(r => r.split(''));
-const PTS = {
-    start: { x: 11, y: 33 }, gym: { x: 11, y: 3 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 3, y: 15 }, legend: { x: 21, y: 9 }, town: { x: 11, y: 35 },
+type Pts = Record<'start' | Dest['at'], P>;
+type MapDef = { art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
+// 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
+// マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
+const ROWS_600 = [
+    'TTTTTTTTTTTTTwwwwwwwwwww',
+    'TTTTTTTTTTTTTwwwwwwwwwww',
+    'TTTTTTTTTTTTTTTTwwwwwwww',
+    'TTTTTTTTTTTTTTTTTwwwwwww',
+    'TTTTTTTTTTTTTTTTTTwwwwww',
+    'TTTTT.....TTTTTTTTTTwwww',
+    'TTT.......TTT.TTTTTTwwww',
+    'TT....TTT......TTTTTTwww',
+    'TT..gggTT......TTTTTTwww',
+    '.ggggggggg....TTTTTTTwww',
+    '.gggggggggg...TTTTTTTwww',
+    '.gggggggggg...TTTTTTTTww',
+    'ggggggggggg...TTT.......',
+    'ggggggggggg.........wwww',
+    'gggggggggg.......wwwwwww',
+    'gggggggggg....Twwwwwwwww',
+    'gggggggggg....Twwwwwwwww',
+    'Tggggggggg....TTwwwwwwww',
+    'T.gggggggg.....TTTwwwwww',
+    '..ggggggg......TTTwwwwww',
+    'T..ggggg.......TTTwwwwww',
+    'TT....TTTTT....TTTwwwwww',
+    'TTTTTTTTT......TTTTTwwww',
+    'TTTTTTTTT.....TTTTTTwwww',
+    'TTTTTTTTT......TTTTTwwww',
+    'TTTTTTTTTT.....TTTTTwwww',
+    'TTTTTTTTTTTT...TTTTTTwww',
+    'TTTTTTTTTTTT...TTTTTTwww',
+    'TTTTTTTTTTTT...TTTTTTwww',
+    'TTTT.....TT....TTTTTTTww',
+    'TTTT......T....TTTTTTTww',
+    'TTTTTTTTT......TTTTTTTTw',
+    'TTTTTTTTT......TTTTTTTTT',
+    'TTT.............TTTTTTTT',
+    'TTT.............TTTTTTTT',
+    'TT..............TTTTTTTT',
+];
+const MAPS: Record<number, MapDef> = {
+    500: {
+        art: '/study-monster/map.webp', G: ROWS_500.map(r => r.split('')),
+        PTS: { start: { x: 11, y: 33 }, gym: { x: 11, y: 3 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 3, y: 15 }, legend: { x: 21, y: 9 }, town: { x: 11, y: 35 } },
+        SPOTS: { elder: { x: 13, y: 32 }, rival: { x: 13, y: 20 }, dan: { x: 5, y: 10 }, boss: { x: 12, y: 6 } },
+        BOXES: [{ x: 7, y: 7 }, { x: 22, y: 22 }, { x: 1, y: 34 }],
+        glints: [[17, 15], [19, 16], [20, 17.4], [18, 17.8], [21, 15.6], [16.4, 16.6], [19.6, 14.4]], mist: { x: 19.9, y: 13.3 },
+        motes: [[4, 6], [9, 12], [15, 9], [20, 20], [6, 22], [14, 28], [2, 31], [18, 33], [10, 3], [22, 11]],
+    },
+    600: {
+        art: '/duel/map/600.webp', G: ROWS_600.map(r => r.split('')),
+        PTS: { start: { x: 12, y: 33 }, gym: { x: 13, y: 6 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 2, y: 14 }, legend: { x: 23, y: 12 }, town: { x: 12, y: 35 } },
+        SPOTS: { elder: { x: 14, y: 32 }, rival: { x: 13, y: 21 }, dan: { x: 5, y: 6 }, boss: { x: 11, y: 8 } },
+        BOXES: [{ x: 5, y: 5 }, { x: 22, y: 12 }, { x: 3, y: 34 }],
+        glints: [[19, 3], [22, 6], [21, 9.4], [18.4, 16], [21, 18.6], [20.2, 22], [22.4, 25.4], [19.4, 27], [16, 1.6], [22, 14.6]],
+        motes: [[4, 6], [9, 12], [6, 22], [14, 28], [2, 31], [10, 3], [12, 17]],
+    },
 };
-const SPOTS: Record<Npc['at'], P> = { elder: { x: 13, y: 32 }, rival: { x: 13, y: 20 }, dan: { x: 5, y: 10 }, boss: { x: 12, y: 6 } };
-const BOXES: P[] = [{ x: 7, y: 7 }, { x: 22, y: 22 }, { x: 1, y: 34 }];
+/** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
+export const PAINTED = new Set(Object.keys(MAPS).map(Number));
 const STAND: Record<string, string> = { elder: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp' };
 const HERO = '/study-monster/hero.webp';
 
 const walkable = (t: string | undefined) => t === '.' || t === 'g';
-function route(a: P, b: P, block?: Set<string>): P[] {
+function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
     if (!walkable(G[b.y]?.[b.x])) return [];
     const prev = new Map<string, string>(); const q: P[] = [a]; const key = (p: P) => `${p.x},${p.y}`; prev.set(key(a), '');
     while (q.length) {
@@ -100,6 +155,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     hint?: string;
     title?: string;                                   // 土地の名前(左上の札)
 }) {
+    const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes } = MAPS[land] || MAPS[500];
     const [pos, setPos] = useState<P>(() => {
         try { const s = JSON.parse(localStorage.getItem(POS_KEY) || '{}')[land]; if (s && walkable(G[s.y]?.[s.x])) return s; } catch { /* 読めなければ入口から */ }
         return PTS.start;
@@ -205,7 +261,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
 
     const go = useCallback((b: P) => {
         if (frozen.current || pausedRef.current) return;
-        const r = route(posRef.current, b, new Set((npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)));
+        const r = route(G, posRef.current, b, new Set((npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)));
         if (!r.length) return;
         walking.current = r; setGoal(b);
         if (!timer.current) timer.current = window.setTimeout(tick, 10);
@@ -265,16 +321,16 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         if (walkable(G[t.y]?.[t.x])) { go(t); return; }
                         // 歩けない所(家・木・立っている人)を押したら、いちばん近い歩けるマスへ
                         let best: P | null = null, bd = 1e9;
-                        for (let y = t.y - 3; y <= t.y + 3; y++) for (let x = t.x - 3; x <= t.x + 3; x++) if (walkable(G[y]?.[x])) { const d = Math.abs(x - t.x) + Math.abs(y - t.y) * 1.2; if (d < bd && route(posRef.current, { x, y }).length) { bd = d; best = { x, y }; } }
+                        for (let y = t.y - 3; y <= t.y + 3; y++) for (let x = t.x - 3; x <= t.x + 3; x++) if (walkable(G[y]?.[x])) { const d = Math.abs(x - t.x) + Math.abs(y - t.y) * 1.2; if (d < bd && route(G, posRef.current, { x, y }).length) { bd = d; best = { x, y }; } }
                         if (best) go(best);
                     }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
                     {/* 池のきらめき・滝のしぶき */}
-                    {[[17, 15], [19, 16], [20, 17.4], [18, 17.8], [21, 15.6], [16.4, 16.6], [19.6, 14.4]].map(([x, y], i) => <span key={`gl${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS * .34, height: 2, borderRadius: 2, background: '#fff', opacity: 0, animation: `pm-glint ${2.2 + (i % 3) * .7}s ease-in-out ${i * .45}s infinite`, pointerEvents: 'none' }} />)}
-                    <div style={{ position: 'absolute', left: 19.9 * TS, top: 13.3 * TS, width: TS * 1.3, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.75), transparent 68%)', animation: 'pm-mist 1.6s ease-in-out infinite', pointerEvents: 'none' }} />
+                    {glints.map(([x, y], i) => <span key={`gl${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS * .34, height: 2, borderRadius: 2, background: '#fff', opacity: 0, animation: `pm-glint ${2.2 + (i % 3) * .7}s ease-in-out ${i * .45}s infinite`, pointerEvents: 'none' }} />)}
+                    {mist && <div style={{ position: 'absolute', left: mist.x * TS, top: mist.y * TS, width: TS * 1.3, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.75), transparent 68%)', animation: 'pm-mist 1.6s ease-in-out infinite', pointerEvents: 'none' }} />}
                     {/* 木もれ日の粒 */}
-                    {[[4, 6], [9, 12], [15, 9], [20, 20], [6, 22], [14, 28], [2, 31], [18, 33], [10, 3], [22, 11]].map(([x, y], i) => <span key={`mo${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: 5, height: 5, borderRadius: '50%', background: '#FFF6C8', boxShadow: '0 0 8px 2px rgba(255,246,200,.8)', opacity: 0, animation: `pm-mote ${5 + (i % 4)}s ease-in-out ${i * .8}s infinite`, zIndex: 300, pointerEvents: 'none' }} />)}
+                    {motes.map(([x, y], i) => <span key={`mo${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: 5, height: 5, borderRadius: '50%', background: '#FFF6C8', boxShadow: '0 0 8px 2px rgba(255,246,200,.8)', opacity: 0, animation: `pm-mote ${5 + (i % 4)}s ease-in-out ${i * .8}s infinite`, zIndex: 300, pointerEvents: 'none' }} />)}
 
                     {/* ジムのあるじ(道の奥に立つ) */}
                     {dests.gym && (
