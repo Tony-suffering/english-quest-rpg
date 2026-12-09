@@ -357,6 +357,7 @@ export default function Run({ meta }: { meta: Meta }) {
     // 確かめ用(開発中だけ): 店を好きな品で開く
     useEffect(() => {
         if (process.env.NODE_ENV === 'production') return;
+        (window as unknown as { __ev?: (e: EventId) => void }).__ev = (e: EventId) => { setEv(e); setPhase('event'); };
         (window as unknown as { __shop?: (o: Offer[]) => void }).__shop = (o: Offer[]) => { setSave(s => s ? { ...s, shop: o, rerolls: 0 } : s); setEv(null); setDeckView(null); setPhase('shop'); };
     });
     const openShop = (s0: Save) => {
@@ -367,11 +368,21 @@ export default function Run({ meta }: { meta: Meta }) {
     const evChoose = (a: boolean) => {
         if (!save || !ev) return;
         let s = save;
-        if (!a) { if (ev === 'lost') s = { ...s, money: s.money + 5 }; else if (ev === 'ledger') { const k = pick(KIND_ORDER.filter(x => x !== 'one')); s = { ...s, lv: { ...s.lv, [k]: s.lv[k] + 2 } }; setTip(`${KINDS[k].name} が Lv${s.lv[k]} になった`); } openShop(s); return; }
+        if (!a) { if (ev === 'lost') s = { ...s, money: s.money + 5 }; else if (ev === 'mirror') s = { ...s, money: s.money + 3 }; else if (ev === 'ledger') { const k = pick(KIND_ORDER.filter(x => x !== 'one')); s = { ...s, lv: { ...s.lv, [k]: s.lv[k] + 2 } }; setTip(`${KINDS[k].name} が Lv${s.lv[k]} になった`); } openShop(s); return; }
         if (ev === 'boat') { setDeckView('send'); return; }
         if (ev === 'blank') { const n = Math.max(0, Math.min(3, s.deck.length - 20)); const gone = new Set(shuffle(s.deck).slice(0, n).map(w => w.i)); s = { ...s, money: s.money + 10, deck: s.deck.filter(w => !gone.has(w.i)) }; setTip(`札が ${n}枚 白紙に戻った`); sx('swing'); }
         if (ev === 'ledger') { const use = s.kindUse || {}; const k = (KIND_ORDER.filter(x => x !== 'one').sort((x, y) => (use[y] || 0) - (use[x] || 0))[0]) || 'pair'; s = { ...s, lv: { ...s.lv, [k]: s.lv[k] + 1 } }; setTip(`${KINDS[k].name} が Lv${s.lv[k]} になった`); sx('win'); }
         if (ev === 'lost') { const free = s.deck.filter(w => !w.s); const t = pick(free.length ? free : s.deck); const st = pick(STAMP_IDS); s = { ...s, deck: s.deck.map(w => (w.i === t.i ? { ...w, s: st } : w)) }; setTip(`${t.w} に ${STAMPS[st].name}`); sx('win'); }
+        if (ev === 'mirror') {
+            const src = s.deck.filter(w => w.s);
+            if (!src.length) { setTip('印のある札がない。店で印を押してから'); return; }
+            const from = pick(src), to = shuffle(s.deck.filter(w => !w.s)).slice(0, 2).map(w => w.i);
+            s = { ...s, deck: s.deck.map(w => (to.includes(w.i) ? { ...w, s: from.s } : w)) }; setTip(`${STAMPS[from.s!].name} が ${to.length}枚に写った`); sx('win');
+        }
+        if (ev === 'tide') {
+            if (s.money < 1) { setTip('沈める金がない'); return; }
+            s = { ...s, money: 0, lv: Object.fromEntries(Object.entries(s.lv).map(([k, v]) => [k, v + 1])) as Save['lv'] }; setTip('すべての役が Lv+1'); sx('win');
+        }
         if (ev === 'bell') {
             if (s.money < 5 || s.owned.length >= MAX_CHARMS) return;
             const c = pick(CHARMS.filter(x => !s.owned.some(o => o.id === x.id)));
@@ -665,7 +676,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
     /* ---------- 塔の出来事 ---------- */
     if (phase === 'event' && ev) {
         const E = EVENTS[ev];
-        const aOff = (ev === 'bell' && (save.money < 5 || save.owned.length >= MAX_CHARMS)) || ((ev === 'boat' || ev === 'blank') && save.deck.length <= 20);
+        const aOff = (ev === 'bell' && (save.money < 5 || save.owned.length >= MAX_CHARMS)) || ((ev === 'boat' || ev === 'blank') && save.deck.length <= 20) || (ev === 'mirror' && !save.deck.some(w => w.s)) || (ev === 'tide' && save.money < 1);
         return wrap(
             <div data-run-event={ev} style={{ paddingTop: 30, maxWidth: 420, margin: '0 auto' }}>
                 <div style={{ fontSize: 12, letterSpacing: 6, color: GOLD, fontWeight: 900, textAlign: 'center' }}>{save.floor + 1}階 ・ 書庫の踊り場</div>

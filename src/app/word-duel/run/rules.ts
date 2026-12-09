@@ -236,12 +236,14 @@ export function stock(owned: Owned[], floor: number, asc = 0, sale = false): Off
 }
 
 /* ---------- 塔の出来事(先鋒・中堅に勝ったあと、半分の確率) ---------- */
-export type EventId = 'boat' | 'blank' | 'ledger' | 'lost' | 'bell';
+export type EventId = 'boat' | 'blank' | 'ledger' | 'lost' | 'bell' | 'mirror' | 'tide';
 export const EVENTS: Record<EventId, { title: string; text: string; a: string; b: string }> = {
     boat: { title: '名送りの舟', text: '書庫の窓の下に、小さな舟がつないである。札を一枚乗せて流せば、その札は二度と戻らない。舟べりに、古い金貨が置いてある。', a: '札を一枚流す(金 +5)', b: '舟に触らない' },
     blank: { title: '白紙団の取引', text: '白い服の男が、階段に腰かけている。「札を三枚、白く戻させてくれ。礼はする」', a: '渡す(金 +10・山札から3枚消える)', b: '断る' },
     ledger: { title: '書庫番の帳面', text: 'ムクサの字で、誰がどの言葉をどう並べたかが、びっしり書きこまれている。', a: 'いちばん出した役を読む(その役 Lv+1)', b: '知らない役を読む(どれか1つ Lv+2)' },
     lost: { title: '落とし物の札', text: '踊り場に、印の押された札が落ちている。持ち主の名前は、もう消えかけている。', a: '印だけ写す(山札の1枚に印)', b: '届け出る(金 +5)' },
     bell: { title: '十三回目の鐘', text: '鳴るはずのない鐘の綱が、目の前に垂れている。引けば、何かが落ちてくる。', a: '綱を引く(金 5・お守りを1つ)', b: '引かない' },
+    mirror: { title: '写し鏡', text: '踊り場の壁に、曇ったまま誰にも拭われていない鏡がかかっている。印の押された札をかざすと、鏡の向こうの白い札にも、同じ印がじわりと浮かび上がった。', a: '印を写す(印のある札の印が、別の札2枚にも付く)', b: '鏡を割る(金 +3)' },
+    tide: { title: '潮の時計', text: '書庫のいちばん奥で、砂の代わりに海水がぽたりぽたりと落ちる時計が、静かに時を刻んでいる。金貨を投げ入れると、音もなく潮が満ち始める。', a: '持っている金をすべて沈める(すべての役 Lv+1)', b: '何もせず立ち去る' },
 };
 export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
