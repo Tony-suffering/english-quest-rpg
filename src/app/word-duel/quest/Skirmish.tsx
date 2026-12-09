@@ -114,7 +114,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
             <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto' }}>
+            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <button data-sk-flee disabled={pick !== undefined || !!end} onClick={() => { if (pick !== undefined || end) return; finish('flee', right, wrong); }} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, opacity: pick !== undefined ? .45 : 1, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
