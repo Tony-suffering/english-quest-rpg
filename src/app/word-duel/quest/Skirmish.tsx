@@ -25,7 +25,7 @@ import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } 
  */
 export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string; fresh?: boolean };   // fresh: まだ当てたことのない語
 type Mate = { name: string; img: string; el?: string; color?: string };
-type Tally = { body: number; weak: number; friend: number; word: number; total: number; hits: number; walls: number; kill: boolean };
+type Tally = { body: number; weak: number; friend: number; word: number; total: number; hits: number; walls: number; kill: boolean; grade?: number; one?: boolean };
 type RGB = [number, number, number];
 
 const GOLD = '#F6C85F';
@@ -33,7 +33,7 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const LIMIT = 7000;
 const HP1 = 1000;                  // 正解1問ぶんの体力
 const BODY = 55, WEAK = 3, FRIEND = 140, COMBO = .15, WALL = .08, WALL_MAX = .5, STREAK = .25, FRESH = 1.2, CRIT = 3;
-const CAP = 2 * HP1;               // 1発で削れるのは2問ぶんまで(名無しの子の3問が1発で終わらないように)
+const CAP = 99 * HP1;              // 12/9 上限を外す。2問ぶんで止めていたので、上手な1発も下手な1発も同じ結果だった。うまく弾けば1問で倒せる(瞬殺)
 const PANEL = 'min(270px, 40vh)';
 const WHITE: RGB = [255, 255, 255], GLD: RGB = [255, 214, 110];
 /** 弱点の向き(野生の中心から。0 = 右、-90 = 真上)。真下は当たりやすすぎるので入れない */
@@ -76,6 +76,8 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
     const [hp, setHp] = useState(maxHp);
     const [combo, setCombo] = useState(0);
     const [tally, setTally] = useState<Tally | null>(null);
+    /** 1発の出来(言葉の力を足す前の、自分で削った量): 0 なし / 1 NICE / 2 GREAT / 3 EXCELLENT */
+    const gradeOf = (raw: number) => (raw >= 2500 ? 3 : raw >= 1500 ? 2 : raw >= 800 ? 1 : 0);
     const [boost, setBoost] = useState({ streak: 0, fresh: false, crit: false });
     const [crit, setCrit] = useState(false);
     const [jackN, setJackN] = useState(0);   // 大当たりの演出
@@ -169,7 +171,10 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
         if (ok) {
             // 当てた: 弾く子に力がたまる。連続で当てるほど、新しい語ほど強い
             R.streak += 1;
-            s.mult = (1 + (R.streak - 1) * STREAK) * (q.fresh ? FRESH : 1);
+            // 即答: 2秒以内 x1.5 / 4秒以内 x1.2(覚えている語ほど強く弾ける)
+            const took = performance.now() - askAt.current, quick = took < 2000 ? 1.5 : took < 4000 ? 1.2 : 1;
+            s.mult = (1 + (R.streak - 1) * STREAK) * (q.fresh ? FRESH : 1) * quick;
+            if (quick > 1 && me) burst(me, 'light', 1.4, quick > 1.2 ? '即答 x1.5' : '速い x1.2');
             setBoost({ streak: R.streak, fresh: !!q.fresh, crit: false });
             sfx('strike'); buzz(18);
             if (me) { burst(me, elOf(s.ai), 2, 'チャージ'); const r = me.getBoundingClientRect(); ring(r.left + r.width / 2, r.top + r.height / 2, rgb(mates[s.ai]?.color || GOLD), 110, 420, 7); }
@@ -196,8 +201,10 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
         }
     };
     // 1問ごとに声と時間
+    const askAt = useRef(0);
     useEffect(() => {
         if (!q || end) return;
+        askAt.current = performance.now();
         const v = window.setTimeout(() => say(q.id), 250);
         const tmo = () => { if (document.hidden) { timer.current = window.setTimeout(tmo, limit); return; } answer(null); }; timer.current = window.setTimeout(tmo, limit + 250);   // 画面を離れている間は時間切れにしない
         return () => { window.clearTimeout(v); if (timer.current) window.clearTimeout(timer.current); };
@@ -292,15 +299,19 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
             const m = monRef.current; if (m) burst(m, 'light', 2, `言葉の力 ${fmt(wp)}`);
             if (s.hp <= 0) { s.kill = true; rim('rgba(255,246,200,.9)', 700); shake(rootRef.current, 2.5); }
         }
-        setTally({ body: s.part.body, weak: s.part.weak, friend: s.part.friend, word: wp, total: raw + wp, hits: s.hits, walls: s.walls, kill: s.hp <= 0 });
+        setTally({ body: s.part.body, weak: s.part.weak, friend: s.part.friend, word: wp, total: raw + wp, hits: s.hits, walls: s.walls, kill: s.hp <= 0, grade: gradeOf(raw), one: s.hp <= 0 && RW.current.r.length <= 1 && need >= 2 });
         setPhase('tally'); sfx(s.hp <= 0 ? 'win' : 'turn'); buzz(s.hp <= 0 ? [30, 30, 90] : 20);
         // 止まった子は野生に重ならない所へ
         const g = G.current, b = s.u[s.ai];
         if (b) { const dx = b.x - g.mx, dy = b.y - g.my, d = Math.hypot(dx, dy) || 1; if (d < g.R + g.r + 30) { b.x = g.mx + dx / d * (g.R + g.r + 30); b.y = Math.min(SZ.current.h - g.r, g.my + Math.abs(dy / d) * (g.R + g.r + 30)); } }
         s.ai = (s.ai + 1) % n; setShooter(s.ai);
         s.mult = 1;
-        later(s.hp <= 0 ? 1500 : 1700, () => { if (done.current) return; setTally(null); setCombo(0); if (S.current.hp <= 0) finish('win', RW.current.r, RW.current.w); else nextQ(); });
+        later(s.hp <= 0 ? 1600 : 1150, () => { if (done.current) return; setTally(null); setCombo(0); if (S.current.hp <= 0) finish('win', RW.current.r, RW.current.w); else nextQ(); });
     };
+    const trail = useRef<{ x: number; y: number }[]>([]);
+    const spin = useRef(0);
+    const trailRef = useRef<SVGPathElement>(null);
+    const trailIn = useRef<SVGPathElement>(null);
     const L = useRef({ hitMon, friend, endShot }); L.current = { hitMon, friend, endShot };
 
     // 毎コマ
@@ -352,11 +363,21 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
                 if (s.moving && (sp < 70 || now - s.shotAt > 6500)) { s.moving = false; s.settle = true; }
             }
             if (s.settle && s.pending <= 0 && now >= s.stop && s.ph === 'shot') L.current.endShot();
-            // 画面へ
+            // 画面へ。飛んでいる子は 回る・伸びる・光の尾を引く(12/9 本人「モンストのモーションがしょぼい」)
+            const TR = trail.current, cur = s.u[s.ai], spd = Math.hypot(s.vx, s.vy);
+            if (s.moving && cur) { TR.push({ x: cur.x, y: cur.y }); if (TR.length > 16) TR.shift(); spin.current += spd * dt / g.r * 57.3; }
+            else if (TR.length) TR.splice(0, Math.max(1, Math.ceil(TR.length / 4)));
+            if (trailRef.current && trailIn.current) {
+                const d = TR.length > 1 ? 'M' + TR.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L') : '';
+                trailRef.current.setAttribute('d', d); trailIn.current.setAttribute('d', d);
+                trailRef.current.setAttribute('stroke-width', String(g.r * (s.moving ? 1.5 : 1.1)));
+            }
             s.u.forEach((p, k) => {
                 const e = unitRef.current[k]; if (!e) return;
                 const me = k === s.ai, ox = me && s.drag ? s.ox : 0, oy = me && s.drag ? s.oy : 0;
-                e.style.transform = `translate(${p.x + ox - g.r}px,${p.y + oy - g.r}px)`;
+                const fly = me && s.moving, st = fly ? Math.min(.28, spd / 4200) : 0, ang = Math.atan2(s.vy, s.vx) * 57.3;
+                e.style.transform = `translate(${p.x + ox - g.r}px,${p.y + oy - g.r}px)` + (fly ? ` rotate(${ang}deg) scale(${1 + st},${1 - st * .7}) rotate(${-ang}deg)` : '');
+                const disc = e.children[2] as HTMLElement | undefined; if (disc) disc.style.transform = fly ? `rotate(${spin.current % 360}deg)` : '';
                 e.dataset.on = me && s.ph === 'aim' ? '1' : '0';
             });
             if (monRef.current) monRef.current.style.transform = `translate(${s.mx - g.R}px,${s.my - g.R}px)`;
@@ -485,6 +506,12 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
                             <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(circle, #fff 18%, #FDE047 20%, #FDE047 40%, #DC2626 42%, #DC2626 66%, rgba(255,255,255,.9) 68%)', boxShadow: '0 0 16px 5px rgba(253,224,71,.8)', animation: 'sk-pulse .55s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: '50%', top: -15, translate: '-50% 0', fontSize: 10, fontWeight: 900, letterSpacing: 1, color: '#fff', whiteSpace: 'nowrap', textShadow: '0 0 4px #DC2626, 0 1px 2px #000' }}>弱点</div>
                         </div>}
+                        {/* 光の尾 */}
+                        <svg aria-hidden style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', zIndex: 4, pointerEvents: 'none', mixBlendMode: 'screen' }}>
+                            <defs><filter id="sk-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter></defs>
+                            <path ref={trailRef} fill="none" stroke={mates[shooter]?.color || GOLD} strokeLinecap="round" strokeLinejoin="round" opacity={.75} filter="url(#sk-glow)" />
+                            <path ref={trailIn} fill="none" stroke="#FFFFFF" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" opacity={.9} />
+                        </svg>
                         {/* 隊の子 */}
                         {mates.map((m, k) => (
                             <div key={k} ref={e => { unitRef.current[k] = e; }} data-sk-unit={k} className="sk-unit" style={{ position: 'absolute', left: 0, top: 0, width: g.r * 2, height: g.r * 2, willChange: 'transform', zIndex: 5, pointerEvents: 'none' }}>
@@ -503,13 +530,14 @@ export default function Skirmish({ mon, lead, team, qs, need, bg, strip, onDone,
                         </div>}
                         {/* 1発の合計 */}
                         {tally && <div data-sk-tally={tally.total} style={{ position: 'absolute', left: '50%', top: '52%', translate: '-50% -50%', zIndex: 7, minWidth: 210, padding: '10px 18px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.95), rgba(14,11,5,.96))', border: `2px solid ${GOLD}`, boxShadow: `0 10px 30px rgba(0,0,0,.6), 0 0 24px ${tally.kill ? GOLD : 'transparent'}`, textAlign: 'center', pointerEvents: 'none', animation: 'sk-pop .3s cubic-bezier(.2,1.5,.4,1) both' }}>
+                            {(tally.grade || 0) > 0 && <div data-sk-grade={tally.grade} style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: tally.grade === 3 ? 30 : tally.grade === 2 ? 25 : 20, letterSpacing: 2, lineHeight: 1.1, color: tally.grade === 3 ? '#FDE68A' : tally.grade === 2 ? '#7DD3FC' : '#E2E8F0', WebkitTextStroke: '1.5px #000', paintOrder: 'stroke fill', textShadow: tally.grade === 3 ? '0 0 20px #F59E0B' : '0 2px 0 #000', animation: 'sk-word .2s both' }}>{['', 'NICE', 'GREAT', 'EXCELLENT'][tally.grade || 0]}</div>}
                             <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#E8D9A8' }}>{tally.hits} HIT ・ 反射 {tally.walls}回</div>
                             <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: 'auto auto', columnGap: 14, rowGap: 2, fontSize: 12.5, fontWeight: 800, textAlign: 'left' }}>
                                 {([['ぶつかり', tally.body, '#FFF8E2'], ['弱点', tally.weak, '#FCA5A5'], ['友情コンボ', tally.friend, '#86EFAC'], ['言葉の力', tally.word, '#FDE68A']] as const).filter(x => x[1] > 0).map(([t, v, c], k) => <div key={t} style={{ display: 'contents' }}><span style={{ color: c, animation: `sk-word .25s ${k * .09}s both` }}>{t}</span><span style={{ textAlign: 'right', fontFamily: '"Arial Black", Arial, sans-serif', animation: `sk-word .25s ${k * .09}s both` }}>{fmt(v)}</span></div>)}
                             </div>
                             <div style={{ marginTop: 6, fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD }}>合計ダメージ</div>
                             <div style={{ fontFamily: '"Arial Black", Arial, sans-serif', fontSize: tally.total >= 2000 ? 40 : 32, lineHeight: 1.05, color: '#FFF6C8', WebkitTextStroke: '1.5px #7C2D12', paintOrder: 'stroke fill', textShadow: `0 0 18px ${GOLD}`, animation: 'sk-big .45s .3s cubic-bezier(.2,1.8,.4,1) both' }}>{fmt(tally.total)}</div>
-                            {tally.kill && <div style={{ marginTop: 4, fontFamily: serif, fontSize: 20, fontWeight: 900, letterSpacing: 6, color: '#FFF6C8', textShadow: `0 0 14px ${GOLD}` }}>撃破</div>}
+                            {tally.kill && <div style={{ marginTop: 4, fontFamily: serif, fontSize: 20, fontWeight: 900, letterSpacing: 6, color: '#FFF6C8', textShadow: `0 0 14px ${GOLD}` }}>{tally.one ? '瞬殺' : '撃破'}</div>}
                         </div>}
                         {/* はじめの案内 */}
                         {hint && phase === 'aim' && <div style={{ position: 'absolute', left: 0, right: 0, top: size.h * .56, textAlign: 'center', pointerEvents: 'none', zIndex: 6 }}>

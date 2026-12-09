@@ -449,8 +449,21 @@ export default function Run({ meta }: { meta: Meta }) {
 
     /* ---------- 見た目 ---------- */
     const glass: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(14,10,6,.78), rgba(14,10,6,.58))', border: '1px solid rgba(246,200,95,.45)', borderRadius: 16, backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', boxShadow: '0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,246,200,.12)' };
-    const chipBox = (v: number | string, c: string, c2: string) => <span style={{ minWidth: 78, display: 'inline-block', padding: '5px 10px', borderRadius: 12, background: `linear-gradient(180deg, ${c}, ${c2})`, color: '#fff', fontWeight: 900, fontSize: 26, textAlign: 'center', fontFamily: '"Arial Black", Arial, sans-serif', boxShadow: `inset 0 -4px 0 rgba(0,0,0,.28), 0 0 18px ${c}66`, textShadow: '0 2px 0 rgba(0,0,0,.35)' }}>{v}</span>;
-    const btn = (on: boolean, bg: string): React.CSSProperties => ({ minHeight: 50, padding: '0 16px', borderRadius: 14, border: on ? '1px solid rgba(255,255,255,.5)' : '1px solid rgba(255,246,200,.15)', fontWeight: 900, fontSize: 17, letterSpacing: 2, fontFamily: serif, cursor: on ? 'pointer' : 'default', background: on ? `linear-gradient(180deg, ${bg}, ${bg}CC)` : 'rgba(20,14,8,.6)', color: on ? '#1A1206' : 'rgba(255,246,200,.35)', boxShadow: on ? '0 5px 0 rgba(0,0,0,.45), 0 0 16px rgba(246,200,95,.25)' : 'none' });
+        const chipBox = (v: number | string, c: string, c2: string, label = '') => (
+        <span style={{ position: 'relative', minWidth: 104, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', padding: '5px 14px 6px', borderRadius: 10, background: `radial-gradient(120% 90% at 50% 0%, ${c}38, rgba(10,7,4,.92) 62%)`, border: `1.5px solid ${c}`, boxShadow: `inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 3px rgba(0,0,0,.55), inset 0 0 0 4px ${c2}66, 0 0 22px ${c}40` }}>
+            {label && <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 3, color: c, lineHeight: 1.2 }}>{label}</span>}
+            <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, lineHeight: 1.05, letterSpacing: 1, color: '#FFFBEA', textShadow: `0 0 12px ${c}, 0 2px 0 rgba(0,0,0,.8)`, fontVariantNumeric: 'tabular-nums' }}>{v}</span>
+        </span>
+    );
+    const btn = (on: boolean, bg: string): React.CSSProperties => {
+        const main = bg === GOLD, ink = bg.startsWith('#') ? bg : '#E8D9A8';
+        return { minHeight: 50, padding: '0 16px', borderRadius: 12, fontWeight: 900, fontSize: 17, letterSpacing: 2, fontFamily: serif, cursor: on ? 'pointer' : 'default', transition: 'filter .15s, opacity .15s',
+            border: on ? (main ? '1.5px solid #FFF1B8' : `1.5px solid ${ink}`) : '1px solid rgba(255,246,200,.14)',
+            background: !on ? 'rgba(20,14,8,.6)' : main ? 'linear-gradient(180deg, #FDF0B8 0%, #E7C55A 42%, #B8891E 100%)' : `linear-gradient(180deg, ${ink}22, rgba(14,10,5,.94) 70%)`,
+            color: !on ? 'rgba(255,246,200,.32)' : main ? '#2A1A04' : ink,
+            textShadow: on && !main ? '0 1px 0 rgba(0,0,0,.8)' : 'none',
+            boxShadow: !on ? 'none' : main ? 'inset 0 1px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(90,60,6,.45), 0 4px 0 rgba(0,0,0,.5), 0 0 22px rgba(212,175,55,.45)' : `inset 0 1px 0 rgba(255,255,255,.14), 0 4px 0 rgba(0,0,0,.5), 0 0 12px ${ink}30` };
+    };
     const blind = boss === 'blind';
     /** 本編と同じカード(990語ぶんの絵つき)。意味は問題になるので消す。能力・呪文の文字も消す(この遊びでは効かない) */
     const specOf = (c: W): CardSpec => {
@@ -760,21 +773,21 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
             {/* 舞台: 敵 */}
             <div style={{ position: 'relative', height: 'min(27vh, 230px)', minHeight: 180, marginTop: 6, borderRadius: 18, overflow: 'hidden', border: '1px solid rgba(246,200,95,.5)', boxShadow: '0 10px 30px rgba(0,0,0,.6)', backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center 74%' }}>
                 <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,.25), transparent 35%, transparent 75%, rgba(0,0,0,.45))' }} />
-                <div ref={hpRef} style={{ ...glass, position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', width: 'min(88%, 360px)', padding: '6px 12px 8px', zIndex: 2, borderColor: boss ? 'rgba(248,113,113,.7)' : 'rgba(246,200,95,.45)' }}>
+                <div ref={hpRef} style={{ ...glass, position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', width: 'min(80%, 330px)', padding: '4px 12px 6px', zIndex: 2, borderColor: boss ? 'rgba(248,113,113,.7)' : 'rgba(246,200,95,.45)' }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                        <b style={{ fontFamily: serif, fontSize: 18 }}>{foe.name}</b>
+                        <b style={{ fontFamily: serif, fontSize: 16 }}>{foe.name}</b>
                         <span style={{ fontSize: 11, fontWeight: 800, color: el?.color }}>{el?.ja}</span>
                         <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 900, fontFamily: '"Arial Black", Arial, sans-serif' }}>{fmt(left)}<span style={{ color: '#9A8F72' }}> / {fmt(target)}</span></span>
                     </div>
-                    <div style={{ height: 12, borderRadius: 99, background: 'rgba(0,0,0,.6)', overflow: 'hidden', marginTop: 4, border: '1px solid rgba(255,255,255,.18)' }}>
+                    <div style={{ height: 9, borderRadius: 99, background: 'rgba(0,0,0,.6)', overflow: 'hidden', marginTop: 3, border: '1px solid rgba(255,255,255,.18)' }}>
                         <div style={{ width: `${hp * 100}%`, height: '100%', background: hp > .5 ? 'linear-gradient(90deg,#16A34A,#4ADE80)' : hp > .2 ? 'linear-gradient(90deg,#CA8A04,#FACC15)' : 'linear-gradient(90deg,#B91C1C,#F87171)', transition: 'width .7s cubic-bezier(.2,.8,.2,1)', boxShadow: 'inset 0 -3px 0 rgba(0,0,0,.25)' }} />
                     </div>
-                    {boss && <div style={{ fontSize: 11.5, marginTop: 4, color: '#FCA5A5', fontWeight: 800 }}>{BOSSES[boss].name} ・ {BOSSES[boss].text}</div>}
                 </div>
+                {boss && <div data-run-bossrule style={{ position: 'absolute', left: 8, right: 8, bottom: 6, zIndex: 2, textAlign: 'center', fontSize: 11, fontWeight: 800, color: '#FECACA', textShadow: '0 1px 2px #000, 0 0 6px #000' }}>{BOSSES[boss].name} ・ {BOSSES[boss].text}</div>}
                 <div aria-hidden style={{ position: 'absolute', left: '50%', bottom: 8, width: 190, height: 34, marginLeft: -95, borderRadius: '50%', background: `radial-gradient(ellipse, ${el?.color || '#000'}66, rgba(0,0,0,.55) 45%, transparent 70%)` }} />
                 <div aria-hidden className="r-aura" style={{ position: 'absolute', left: '50%', bottom: 20, width: 240, height: 240, marginLeft: -120, borderRadius: '50%', background: `radial-gradient(circle, ${el?.color || '#fff'}44, transparent 65%)` }} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img key={foe.id + dealt} src={monArt(foe)} alt="" className={dmg >= target ? 'r-die' : 'r-foe'} style={{ position: 'absolute', left: '50%', bottom: 18, width: boss ? 170 : 150, height: boss ? 170 : 150, marginLeft: boss ? -85 : -75, objectFit: 'contain', filter: `drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 14px ${el?.color || '#000'}77)` }} />
+                <img key={foe.id + dealt} src={monArt(foe)} alt="" className={dmg >= target ? 'r-die' : 'r-foe'} style={{ position: 'absolute', left: 0, width: '100%', top: 54, height: `calc(100% - ${boss ? 76 : 62}px)`, objectFit: 'contain', zIndex: 1, filter: `drop-shadow(0 10px 18px rgba(0,0,0,.7)) drop-shadow(0 0 14px ${el?.color || '#000'}77)` }} />
                 {save.owned.length > 0 && <div style={{ position: 'absolute', left: 8, bottom: 8, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 2 }}>{save.owned.map(o => medal(o.id, o.n, 44))}</div>}
                 <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'grid', gap: 6, zIndex: 2, textAlign: 'center' }}>
                     <div style={{ ...glass, padding: '4px 10px', borderRadius: 12 }}><div style={{ fontSize: 10, color: '#BFD9FF' }}>手</div><b style={{ fontSize: 22, color: CHIP, fontFamily: '"Arial Black", Arial, sans-serif' }}>{hands}</b></div>
@@ -793,9 +806,9 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 {!count && pre && <div data-run-pre style={{ fontSize: 12, fontWeight: 900, color: (bet ? preTotal * 2 : preTotal) >= target - dmg ? '#86EFAC' : '#FDE68A', marginTop: 2 }}>全部当てれば {fmt(bet ? preTotal * 2 : preTotal)}{preTotal >= target - dmg ? ' ・ これで倒せる' : ` ・ あと ${fmt(Math.max(0, target - dmg))}`}</div>}
                 {count && note && <div style={{ fontSize: 12, fontWeight: 900, color: '#FCA5A5', marginTop: 2 }}>{note}</div>}
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
-                    {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#4FB4FF', '#1C6FD6')}
-                    <b style={{ fontSize: 24, color: '#fff', fontFamily: '"Arial Black", Arial, sans-serif' }}>x</b>
-                    {chipBox(showC ? showC.m : preBase ? preBase.m : 0, '#FF6B55', '#C8261A')}
+                    {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#7CC4FF', '#1C6FD6', '札の力')}
+                    <b style={{ fontSize: 26, color: GOLD, fontFamily: serif, textShadow: `0 0 10px ${GOLD}` }}>×</b>
+                    {chipBox(showC ? showC.m : preBase ? preBase.m : 0, '#FF8A6B', '#C8261A', '倍率')}
                 </div>
                 {count && count.at >= count.steps.length && <div className="r-total r-roll" style={{ position: 'relative', zIndex: 1, fontSize: 34, color: GOLD, marginTop: 4, fontFamily: '"Arial Black", Arial, sans-serif', textShadow: `0 0 18px ${GOLD}, 0 3px 0 #6B4A0E` }}>{fmt(count.total)}</div>}
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginTop: 4, fontSize: 11.5, fontWeight: 800, color: '#CFC3A0' }}>
@@ -818,7 +831,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
             {tip && !save.owned.some(o => o.id === tip) && <div onClick={() => setTip(null)} style={{ textAlign: 'center', fontSize: 13, color: '#FCA5A5', marginTop: 4 }}>{tip}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr .9fr 1.5fr', gap: 8, marginTop: 8 }}>
                 <button data-run-discard onClick={discard} disabled={phase !== 'play' || !sel.length || discs <= 0} style={btn(phase === 'play' && !!sel.length && discs > 0, '#FF8A75')}>捨てる</button>
-                <button data-run-bet onClick={() => setBet(v => !v)} disabled={phase !== 'play'} aria-pressed={bet} style={{ ...btn(phase === 'play', bet ? '#F97316' : 'rgba(255,255,255,.10)'), color: bet ? '#1A0B02' : '#FDE68A', border: bet ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bet ? '0 0 18px #F97316' : 'none', lineHeight: 1.15, padding: '0 6px' }}><span style={{ display: 'block', fontSize: 15 }}>{bet ? '賭けた' : '賭ける'}</span><span style={{ display: 'block', fontSize: 10, letterSpacing: 0 }}>全問で x2 ・ 外せば 0</span></button>
+                <button data-run-bet onClick={() => setBet(v => !v)} disabled={phase !== 'play'} aria-pressed={bet} style={{ ...btn(phase === 'play', bet ? '#F97316' : 'rgba(255,255,255,.10)'), color: bet ? '#1A0B02' : '#FDE68A', border: bet ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bet ? 'inset 0 1px 0 rgba(255,255,255,.6), 0 0 18px #F97316' : 'none', background: bet ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'linear-gradient(180deg, rgba(249,115,22,.16), rgba(14,10,5,.94) 70%)', lineHeight: 1.15, padding: '0 6px' }}><span style={{ display: 'block', fontSize: 15 }}>{bet ? '賭けた' : '賭ける'}</span><span style={{ display: 'block', fontSize: 10, letterSpacing: 0, whiteSpace: 'nowrap', fontFamily: 'inherit' }}>全問 x2 / 外せば0</span></button>
                 <button data-run-play onClick={play} disabled={phase !== 'play' || !sel.length} style={btn(phase === 'play' && !!sel.length, GOLD)}>出す{sel.length ? ` ${sel.length}枚` : ''}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
