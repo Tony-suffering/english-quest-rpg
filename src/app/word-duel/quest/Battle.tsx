@@ -13,7 +13,8 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
  *   技はLvで覚える: Lv1 ぶつかる + 属性の技 / Lv3 変化の技(やけど・回復・しびれ…属性ごとに違う) / Lv7 大技 / Lv12 属性の技が上の技に
  *   属性の相性で 1.6倍 / 0.65倍。当てたとき台が回って、3つそろうと会心(1.8倍)
  */
-export type BUnit = { id: string; name: string; img: string; type: string; el: string; color: string; lv: number; shiny?: boolean };
+/** word = 仲間にしたときに札へ刻んだ言葉。その子だけの技になる(2026-12-09) */
+export type BUnit = { id: string; name: string; img: string; type: string; el: string; color: string; lv: number; shiny?: boolean; word?: { id: string; w: string; j: string } };
 export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean };
 type Eff = 'burn' | 'heal' | 'drain' | 'para' | 'freeze' | 'guard' | 'haste' | 'poison' | 'weaken' | 'power';
 export type Move = { id: string; name: string; type: string; pow: number; hard: 0 | 1 | 2; eff?: Eff; note: string };
@@ -33,15 +34,17 @@ const T: Record<string, { a: string; a2: string; e: string; eff: Eff; ep: number
     spirit: { a: '光の粒', a2: '光の矢', e: '祈り', eff: 'power', ep: 0, en: '力が上がり、少し回復', big: '言霊' },
 };
 const HOW = ['意味を3つから', '意味を4つから', '日本語から英語を当てる'];
-export function movesOf(type: string, lv: number): Move[] {
+export function movesOf(type: string, lv: number, word?: { id: string; w: string; j: string }): Move[] {
     const t = T[type] || T.fire;
+    // 刻んだ言葉の技: その語を当てれば、いちばん強い。言葉を集めるほど隊が強くなる
+    const wm: Move[] = word ? [{ id: 'word', name: word.w, type, pow: 110, hard: 0, note: `刻んだ言葉 ・ ${word.j}` }] : [];
     const basic: Move = { id: 'basic', name: 'たいあたり', type: 'none', pow: 40, hard: 0, note: HOW[0] };
     const typ: Move = lv >= 12 ? { id: 'type2', name: t.a2, type, pow: 80, hard: 1, note: HOW[1] } : { id: 'type', name: t.a, type, pow: 60, hard: 1, note: HOW[1] };
     const eff: Move = { id: 'eff', name: t.e, type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
     const big: Move = { id: 'big', name: t.big, type, pow: 95, hard: 2, note: HOW[2] };
-    if (lv >= 7) return [typ, eff, big];
-    if (lv >= 3) return [basic, typ, eff];
-    return [basic, typ];
+    if (lv >= 7) return [...wm, typ, eff, big];
+    if (lv >= 3) return [...wm, basic, typ, eff];
+    return [...wm, basic, typ];
 }
 /** Lv が lv0 → lv に上がったときに覚えた技の名前 */
 export function learned(type: string, lv0: number, lv: number): string[] {
@@ -66,7 +69,7 @@ type F = { u: BUnit; hp: number; max: number; st: St; mv: Move[] };
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl));
-const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? 'tackle' : mv.id === 'big' ? 'big' : 'type');
+const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? 'tackle' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
 export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx }: {
@@ -79,14 +82,14 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     /** 伝説の相手(登場が長い) */
     grand?: boolean;
     types: Record<string, { ja: string; color: string }>;
-    ask: (hard: 0 | 1 | 2) => BQ | null;
+    ask: (hard: 0 | 1 | 2, wordId?: string) => BQ | null;
     strip?: Sym[];
     onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[]) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
 }) {
     const [, re] = useReducer((x: number) => x + 1, 0);
-    const mk = (u: BUnit, k: number): F => { const max = Math.round((20 + u.lv * 5) * k); return { u, hp: max, max, st: {}, mv: movesOf(u.type, u.lv) }; };
+    const mk = (u: BUnit, k: number): F => { const max = Math.round((20 + u.lv * 5) * k); return { u, hp: max, max, st: {}, mv: movesOf(u.type, u.lv, u.word) }; };
     const B = useRef<{ me: F[]; foe: F[]; mi: number; fi: number; used: string[]; right: string[]; wrong: string[] } | null>(null);
     if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? 1.5 : 1.2)), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
     const S = B.current;
@@ -200,7 +203,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (phase !== 'menu' || done.current) return;
         const m = M(), f = E();
         ready(meRef.current, fxOf(mv.type));
-        const qq = ask(mv.hard);
+        const qq = ask(mv.hard, mv.id === 'word' ? m.u.word?.id : undefined);
         let ok = true;
         if (qq) {
             const lim = (slow ? 20000 : mv.hard === 2 ? 12000 : 9000) * (m.st.para ? .5 : 1);
@@ -354,7 +357,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             {m.mv.map(mv => {
                                 const ty = types[mv.type], mlt = mult(mv.type, f.u.type);
                                 return (
-                                    <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv)} style={{ ...btn, padding: 'min(16px, 1.5vh) 10px', minWidth: 0, borderColor: ty?.color || 'rgba(246,200,95,.75)' }}>
+                                    <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv)} style={{ ...btn, padding: 'min(16px, 1.5vh) 10px', minWidth: 0, borderColor: ty?.color || 'rgba(246,200,95,.75)', ...(mv.id === 'word' ? { gridColumn: '1 / -1', border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(90,66,14,.95), rgba(30,22,6,.95))', boxShadow: `0 0 18px ${GOLD}66`, animation: 'bt-wordglow 2s ease-in-out infinite' } : {}) }}>
                                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
                                             <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 16, whiteSpace: 'nowrap' }}>{mv.name}</span>
                                             <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{ty?.ja || '無'}</span>
@@ -417,6 +420,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
 
 const CSS = `
 @keyframes bt-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bt-wordglow { 0%,100% { box-shadow: 0 0 10px rgba(246,200,95,.35); } 50% { box-shadow: 0 0 24px rgba(246,200,95,.8); } }
 @keyframes bt-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bt-enter { from { opacity: 0; transform: scale(.3); filter: brightness(4); } to { opacity: 1; transform: none; filter: none; } }

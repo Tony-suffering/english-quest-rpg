@@ -20,7 +20,7 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const LIMIT = 7000;
 
 export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx, nameless }: {
-    mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean };
+    mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean; trait?: string; quirk?: string };
     lead: { name: string; img: string; el?: string; color?: string };
     qs: SkQ[];
     need: number;                                    // 勝ちに要る正解の数(まだの子 2、封済 1)
@@ -129,6 +129,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                     <div style={{ marginTop: 6, padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: `1px solid ${mon.color}`, fontSize: 13, fontWeight: 800 }}>
                         {nameless ? <span style={{ color: '#C9BB94' }}>名前を抜かれた </span> : mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{shown} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
                     </div>
+                    {/* その子の性格とクセ(2026-12-09 本人「1体ずつに魅力がないと集める気にならない」) */}
+                    {!nameless && mon.quirk && <div data-sk-quirk style={{ marginTop: 6, maxWidth: 320, fontSize: 12.5, lineHeight: 1.55, color: '#E8D9A8', textAlign: 'center', textShadow: '0 1px 3px #000' }}>{mon.trait && <b style={{ color: mon.color, marginRight: 6 }}>{mon.trait}</b>}{mon.quirk}</div>}
                 </div>
 
                 {/* 言葉 */}
