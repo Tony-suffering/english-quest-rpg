@@ -9,7 +9,7 @@ import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, RUN as BOOK_RUN, type BookResult } from './WordBook';
-import Battle, { learned, nextMove, movesOf, type BUnit, type BQ } from './Battle';
+import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
@@ -812,7 +812,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             return { id: x.i, prompt: x.w, tag: again ? 'もう一度 ・ 意味は？' : fr ? 'NEW ・ 意味は？' : '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, fresh: fr };
         };
     };
-    const unitOf = (k: string, lv: number, shiny = false): BUnit => ({ id: k, name: MON[k]?.n || '', img: monImg(k), type: tOf(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, lv, shiny, word: wordOf(save?.carve, k) });
+    const unitOf = (k: string, lv: number, shiny = false): BUnit => ({ id: k, name: MON[k]?.n || '', img: monImg(k), type: tOf(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, lv, shiny, word: wordOf(save?.carve, k), base: baseOf(MON[k]?.m) });
     /** 相手の隊。野生は1体。ジムは3体(最後が切り札)、ライバルと白紙団は2体、団長は3体 */
     const foeTeam = (k: string, kind: Pend['kind'], land: number, shiny: boolean): BUnit[] => {
         const i = Math.max(0, BANDS.indexOf(land)), base = 1 + 2 * i, pool = poolOf(land).filter(x => x !== k);
