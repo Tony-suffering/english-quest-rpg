@@ -38,6 +38,15 @@ const LAND = {
 - Lower-left: a small wooden mountain hut with a snowy roof, stacked firewood, a sled leaning on it, a little fence.
 - Path: packed snow with footprints, a few wooden marker poles. Edges blocked by snowy pine trees, steep rock cliffs and deep snowdrifts.
 - Colors: bright overcast winter daylight, white and pale blue snow, dark green pines, warm wood. Light and clearly readable, not dark.`,
+    // 王城に住む野生は 火3・闇/空/雷/霊/水 各2・地1。草むら・水辺・岩場を全部置く。城の外に白紙団の白い旗(物語 arrive_900)
+    900: `This land is the approach to a grand royal castle ("Royal Castle"). Replace the forest feel with a majestic stone castle grounds:
+- Top center (goal): the huge castle gatehouse with tall towers, blue and gold banners and a big open portcullis gate at the end of the path, two stone guard statues.
+- Left-middle: an overgrown royal garden of very tall wild grass between trimmed hedges and a broken fountain, dense and tall, clearly walkable grass where wild monsters hide.
+- Right-middle: the castle moat, a wide band of blue water with a stone embankment and a wide walkable stone quay along it, water lilies, a small stone stair down to the water.
+- Lower-right: a wide area of fallen masonry, big cut stone blocks and rocks from a broken outer wall, clearly a rocky open area you can walk on. A few plain white cloth flags on poles stuck in the ground here (an enemy camp sign).
+- Lower-left: a small stone guard house with a blue slate roof and a little fence, a weapon rack.
+- Path: wide royal road of pale flagstones. Edges blocked by high castle walls, towers, hedges and trees.
+- Colors: warm golden late-afternoon light, pale stone, blue roofs and banners, green garden, blue water. Bright and clearly readable.`,
 };
 if (!LAND[land]) { console.error('この土地の文がまだ無い:', land); process.exit(1); }
 

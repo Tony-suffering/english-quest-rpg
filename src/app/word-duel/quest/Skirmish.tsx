@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
-import { HEAT, useHold, afterSpin, afterMiss, HoldLamp } from './Pachi';
+import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } from './Pachi';
 
 /**
  * 一騎: 野生との短い勝負。本人(2026-12-07)「いちいち野生のモンスターとデュエルする必要はないよね？」「ラディカルに早く、スピーディに終わる仕組み」。
@@ -43,6 +43,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     const timer = useRef<number | null>(null);
     const reels = useRef<ReelsHandle | null>(null);
     const [crit, setCrit] = useState(false);
+    const [jackN, setJackN] = useState(0);   // 大当たりの演出
     const [call, setCall] = useState(0);   // 名無しの子の名前を呼ぶ場面: 0 まだ / 1 暗転と間 / 2 名前が出る
     const monRef = useRef<HTMLImageElement | null>(null); const leadRef = useRef<HTMLImageElement | null>(null); const rootRef = useRef<HTMLDivElement | null>(null);
     const done = useRef(false);
@@ -84,7 +85,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             afterSpin(res.kind === 'jack');
             const t0 = Date.now();
             void reels.current.run(res, true).then(() => {
-                if (res.kind === 'jack') { setCrit(true); if (monRef.current) burst(monRef.current, fxEl(lead.el), 3, '会心'); sfx('win'); window.setTimeout(() => go('win'), 500); }
+                if (res.kind === 'jack') { setCrit(true); setJackN(Date.now()); if (monRef.current) burst(monRef.current, fxEl(lead.el), 3, '会心'); sfx('win'); window.setTimeout(() => go('win'), 1500); }
                 else window.setTimeout(() => go(over), Math.max(0, 1150 - (Date.now() - t0)));
             });
         } else { if (!ok && !nameless) afterMiss(); window.setTimeout(() => go(over), ok ? 1150 : 1900); }
@@ -110,6 +111,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             {answered && !ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(185,28,28,.35)', animation: 'sk-flash .5s ease-out both', pointerEvents: 'none' }} />}
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
+            <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -156,7 +158,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                                 const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                     : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
                                         : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                return <button key={c} data-sk-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: 'min(14px, 1.4vh) 12px', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
+                                return <button key={c} data-sk-choice={process.env.NODE_ENV !== 'production' ? (isRight ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない(画面のコードから答えが読めてしまう) */} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 14, padding: 'min(14px, 1.4vh) 12px', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1.35, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', transition: 'all .15s', ...st }}>{c}</button>;
                             })}
                         </div>
                     </div>

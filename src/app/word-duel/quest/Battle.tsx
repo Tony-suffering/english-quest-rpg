@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
-import { HEAT, useHold, afterSpin, afterMiss, HoldLamp } from './Pachi';
+import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } from './Pachi';
 
 /**
  * 旅の戦い(2026-12-08 本人「とにかくポケモンバトルに近づけてみて」)。
@@ -126,6 +126,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const hold = useHold(phase === 'ask' && q ? `${q.id}${S.right.length + S.wrong.length}` : null, comboNow, sfx);
     const holdRef = useRef(hold); holdRef.current = hold;
     const heatNow = useRef(0);
+    const [jackN, setJackN] = useState(0);   // 大当たりの演出
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
@@ -251,7 +252,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv.pow > 0) {
             let crit = false;
             let reach = false;
-            if (strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); }
+            if (strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); if (crit) { setJackN(Date.now()); sfx('win'); await sleep(900); } }
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
             const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
@@ -351,6 +352,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>威力 x{comboMul(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
                 </div>
             )}
+            <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboMul(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -449,7 +451,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                 {q.choices.map((c, ci) => {
                                     const isRight = c === q.answer, mine = pick === c;
                                     const st: React.CSSProperties = !answered ? {} : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' } : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
-                                    return <button key={c} data-bt-choice={isRight ? 'right' : 'wrong'} disabled={answered} onClick={() => answer(c)} style={{ ...btn, minWidth: 0, textAlign: 'center', padding: '8px 8px', minHeight: 'max(46px, 7vh)', fontSize: q.rev ? 16 : c.length > 12 ? 12.5 : 14.5, fontWeight: 800, lineHeight: 1.25, gridColumn: q.choices.length % 2 === 1 && ci === q.choices.length - 1 ? '1 / -1' : undefined, ...st }}>{c}</button>;
+                                    return <button key={c} data-bt-choice={process.env.NODE_ENV !== 'production' ? (isRight ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない(画面のコードから答えが読めてしまう) */} disabled={answered} onClick={() => answer(c)} style={{ ...btn, minWidth: 0, textAlign: 'center', padding: '8px 8px', minHeight: 'max(46px, 7vh)', fontSize: q.rev ? 16 : c.length > 12 ? 12.5 : 14.5, fontWeight: 800, lineHeight: 1.25, gridColumn: q.choices.length % 2 === 1 && ci === q.choices.length - 1 ? '1 / -1' : undefined, ...st }}>{c}</button>;
                                 })}
                             </div>
                         </div>
