@@ -913,8 +913,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const meet = (k: string, shy: boolean, land: number) => {
         qc('q_meet');
         if (enc || sk || bt) return;
-        sx('strike'); setEnc({ k, shy });
         const had = (save?.party || []).includes(k);
+        const unseen = !(save?.party || []).some(p => MON[p]?.m.line === MON[k]?.m.line);   // 系統ごと図鑑にまだいない
+        sx('strike'); if (unseen) window.setTimeout(() => sx('win'), 450); setEnc({ k, shy });
         setTimeout(() => {
 // 草むらの野生は、前の短い勝負(先に2問)。本人 2026-12-08「野生のバトルは前の方がよかった」。技と入れ替えの戦いは、ジム・ライバル・白紙団・団長・伝説だけ
             // 名無しの子(2026-12-09): 森で、まだ封じていない子との2回目の勝負から。名前を呼べるまで出る
@@ -923,7 +924,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
             if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
-        }, 1300);
+        }, unseen ? 1900 : 1300);
     };
     const skDone = (win: boolean, right: string[], wrong: string[]) => {
         const cur = sk; if (!cur || !save) return;
@@ -1355,6 +1356,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={monImg(enc.k)} alt="" width={220} height={220} style={{ width: 'min(220px, 52vw)', height: 'min(220px, 52vw)', objectFit: 'contain', animation: 'q-encmon .75s .2s cubic-bezier(.2,1.3,.4,1) both' }} />
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>
+                        {(() => {   // 図鑑にまだいない子は大きく知らせる。集める楽しみは「見たことない」から始まる(2026-12-09 面白さの係)
+                            const m = MON[enc.k].m, unseen = !(save?.party || []).some(p => MON[p]?.m.line === m.line), rare = m.rarity === 'rare' ? 'RARE' : m.rarity === 'legend' ? 'LEGEND' : m.rarity === 'myth' ? 'MYTH' : m.rarity === 'uncommon' ? 'UNCOMMON' : '';
+                            return <div data-enc-dex={unseen ? 'new' : 'got'} style={{ marginTop: 8, display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap', animation: 'q-in .35s .85s both' }}>
+                                {unseen ? <span style={{ padding: '4px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 2, boxShadow: `0 0 18px ${GOLD}` }}>NEW ・ 図鑑 No.{String(m.no).padStart(3, '0')} 未登録</span>
+                                    : <span style={{ padding: '3px 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.4)', color: '#C9BB94', fontWeight: 800, fontSize: 11.5 }}>図鑑 No.{String(m.no).padStart(3, '0')} ・ 登録ずみ</span>}
+                                {rare && rare !== 'UNCOMMON' && <span style={{ padding: '4px 12px', borderRadius: 99, background: '#7C3AED', color: '#F5F3FF', fontWeight: 900, fontSize: 12, letterSpacing: 2 }}>{rare}</span>}
+                            </div>;
+                        })()}
                         <div style={{ fontSize: 13, color: '#E8D9A8', marginTop: 4, animation: 'q-in .35s .75s both' }}><span style={{ color: MON[enc.k].c, fontWeight: 900 }}>{MON[enc.k].el}</span> ・ Lv {lvOf(startXp(enc.k))}{charmOf(enc.k) ? <> ・ <b style={{ color: '#FFF6C8' }}>{charmOf(enc.k)!.trait}</b></> : null}</div>
                     </div>
                 </div>
