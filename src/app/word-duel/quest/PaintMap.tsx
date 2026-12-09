@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
+import DEX from '@/data/monster-dex-lite.json';
 
 /**
  * 描いた一枚絵の上を歩く地図(はじまりの森)。本人(2026-12-08)「ブラウザのまま、見た目を青木さんの水準まで上げる」。
  * WalkMap と同じ受け口。ちがうのは見た目だけ: ドットの地図をやめて、描いた森の絵(/study-monster/map.webp)の上を、描いた主人公が歩く。相棒は後ろをついてくる。
- * どこを歩けるかは、絵を 24×36 のマスに切って手で書いた(下の ROWS)。T = 木・岩・家・柵、w = 池、g = 背の高い草むら(野生が飛び出す)、. = 歩ける。
+ * どこを歩けるかは、絵を 24×36 のマスに切って手で書いた(下の ROWS)。T = 木・岩・家・柵、w = 池、g = 背の高い草むら、s = 水辺(桟橋・岸)、r = 岩場、. = 歩ける。野生は属性ごとに住む場所が違う(水・氷 = 水辺、地・火 = 岩場、空 = 岩場と水辺、ほか = 草むら)。水に面した . も水辺。
  * 絵があるのは森だけ。ほかの土地は絵ができるまで WalkMap のまま。
  */
 type P = { x: number; y: number };
@@ -30,17 +31,17 @@ const ROWS_500 = [
     '.gggggggggg.....TTwwwTTT',
     '.gggggggggg...TTwwwwwwTT',
     '.gggggggggg....wwwwwwwTT',
-    '.gggggggggg...TwwwwwwwwT',
-    '.gggggggggg...TwwwwwwwwT',
-    'TT.gggggggg....TwwwwwwwT',
-    'T..ggggggg......TTwwTTTT',
-    'TT.gggggg........TwwTTTT',
+    '.gggggggggg...swwwwwwwwT',
+    '.gggggggggg...swwwwwwwwT',
+    'TT.gggggggg....swwwwwwwT',
+    'T..ggggggg......sTwwTTTT',
+    'TT.gggggg........ssssTTT',
     'T..T................TT..',
     '...TTTT.......T...TTTT..',
-    'T..TTTT.T.....T...TT....',
-    'T..TTTTT........T.....T.',
-    'T.TTTTTTT......TTT...TT.',
-    'T.TTTTTTT......TTT.T....',
+    'T..TTTT.T.....T...TTrrrr',
+    'T..TTTTT........T.rrrrTr',
+    'T.TTTTTTT......TTTrrrTTr',
+    'T.TTTTTTT......TTTrTrrrr',
     'TTTTTTTTTT.....TT..T..TT',
     'TTTTTTTTTTT.....TT....TT',
     'TT.TTT..TT......T..TTTTT',
@@ -52,7 +53,8 @@ const ROWS_500 = [
     '...TT...............TTTT',
 ];
 type Pts = Record<'start' | Dest['at'], P>;
-type MapDef = { art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
+type Zone = 'g' | 's' | 'r';
+type MapDef = { Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
 // 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
 // マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
 const ROWS_600 = [
@@ -63,14 +65,14 @@ const ROWS_600 = [
     'TTTTTTTTTTTTTTTTTTwwwwww',
     'TTTTT.....TTTTTTTTTTwwww',
     'TTT.......TTT.TTTTTTwwww',
-    'TT....TTT......TTTTTTwww',
-    'TT..gggTT......TTTTTTwww',
-    '.ggggggggg....TTTTTTTwww',
-    '.gggggggggg...TTTTTTTwww',
-    '.gggggggggg...TTTTTTTTww',
-    'ggggggggggg...TTT.......',
-    'ggggggggggg.........wwww',
-    'gggggggggg.......wwwwwww',
+    'TT....TTT......rTTTTTwww',
+    'TT..gggTT......rrTTTTwww',
+    '.ggggggggg....rrrTTTTwww',
+    '.gggggggggg...rrrTTTTwww',
+    '.gggggggggg...rrrTTTTTww',
+    'ggggggggggg...TTTsssssss',
+    'ggggggggggg...sssssswwww',
+    'gggggggggg....ssswwwwwww',
     'gggggggggg....Twwwwwwwww',
     'gggggggggg....Twwwwwwwww',
     'Tggggggggg....TTwwwwwwww',
@@ -78,10 +80,10 @@ const ROWS_600 = [
     '..ggggggg......TTTwwwwww',
     'T..ggggg.......TTTwwwwww',
     'TT....TTTTT....TTTwwwwww',
-    'TTTTTTTTT......TTTTTwwww',
-    'TTTTTTTTT.....TTTTTTwwww',
-    'TTTTTTTTT......TTTTTwwww',
-    'TTTTTTTTTT.....TTTTTwwww',
+    'TTTTTTTTT......rrTTTwwww',
+    'TTTTTTTTT.....TrrTTTwwww',
+    'TTTTTTTTT......rrTTTwwww',
+    'TTTTTTTTTT.....rrTTTwwww',
     'TTTTTTTTTTTT...TTTTTTwww',
     'TTTTTTTTTTTT...TTTTTTwww',
     'TTTTTTTTTTTT...TTTTTTwww',
@@ -111,12 +113,24 @@ const MAPS: Record<number, MapDef> = {
         motes: [[4, 6], [9, 12], [6, 22], [14, 28], [2, 31], [10, 3], [12, 17]],
     },
 };
+// 野生が出る場所: g = 草むら / s = 水辺(池や海に面したマス・桟橋) / r = 岩場。. の中で水に面したマスは水辺として数える
+const zonesOf = (G: string[][]): (Zone | null)[][] => G.map((row, y) => row.map((t, x) => {
+    if (t === 'g' || t === 's' || t === 'r') return t;
+    if (t === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => G[y + dy]?.[x + dx] === 'w')) return 's';
+    return null;
+}));
+for (const m of Object.values(MAPS)) m.Z = zonesOf(m.G);
+/** 属性ごとの住む場所(本人 2026-12-09「モンスターの種類とか違うんだから、叢だけじゃだめでしょ？」)。書いていない属性は草むら */
+const TYPE_OF: Record<string, string> = Object.fromEntries((DEX as unknown as { mons: { id: string; type: string }[] }).mons.map(m => [m.id, m.type]));
+const HOME: Record<string, Zone[]> = { water: ['s'], ice: ['s'], earth: ['r'], fire: ['r'], sky: ['r', 's'] };
+const ZONE_NAME: Record<Zone, string> = { g: '草むら', s: '水辺', r: '岩場' };
+const ZONE_GLOW: Record<Zone, string> = { g: '#86EFAC', s: '#7DD3FC', r: '#FCD34D' };
 /** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
 export const PAINTED = new Set(Object.keys(MAPS).map(Number));
 const STAND: Record<string, string> = { elder: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp' };
 const HERO = '/study-monster/hero.webp';
 
-const walkable = (t: string | undefined) => t === '.' || t === 'g';
+const walkable = (t: string | undefined) => t === '.' || t === 'g' || t === 's' || t === 'r';
 function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
     if (!walkable(G[b.y]?.[b.x])) return [];
     const prev = new Map<string, string>(); const q: P[] = [a]; const key = (p: P) => `${p.x},${p.y}`; prev.set(key(a), '');
@@ -156,6 +170,9 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     title?: string;                                   // 土地の名前(左上の札)
 }) {
     const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes } = MAPS[land] || MAPS[500];
+    const Z = (MAPS[land] || MAPS[500]).Z!;
+    /** その子が出る場所。この土地に無い場所しか書いていなければ草むら */
+    const homes = (k: string): Zone[] => { const h = (HOME[TYPE_OF[k]] || ['g']).filter(z => Z.some(r => r.includes(z))); return h.length ? h : ['g']; };
     const [pos, setPos] = useState<P>(() => {
         try { const s = JSON.parse(localStorage.getItem(POS_KEY) || '{}')[land]; if (s && walkable(G[s.y]?.[s.x])) return s; } catch { /* 読めなければ入口から */ }
         return PTS.start;
@@ -210,9 +227,10 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         const spawn = (rs: Roam[]): Roam | null => {
             const ws = wildsRef.current || []; if (!ws.length) return null;
             const c = posRef.current, cand: P[] = [];
-            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'g' && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y });
+            const free = ws.filter(w => !rs.some(r => r.k === w.k)), from = free.length ? free : ws, w = from[Math.floor(Math.random() * from.length)], hs = homes(w.k);
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = Z[y][x]; if (z && hs.includes(z) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y }); }
             if (!cand.length) return null;
-            const p = cand[Math.floor(Math.random() * cand.length)], free = ws.filter(w => !rs.some(r => r.k === w.k)), from = free.length ? free : ws, w = from[Math.floor(Math.random() * from.length)];
+            const p = cand[Math.floor(Math.random() * cand.length)];
             return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1 };
         };
         const t = window.setInterval(() => {
@@ -221,7 +239,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
             if (rs.length < 3) { const n = spawn(rs); if (n) rs.push(n); }
             rs = rs.map(r => {
                 if (Math.random() < .45) return r;
-                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => G[p.y]?.[p.x] === 'g' && !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
+                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => { const z = Z[p.y]?.[p.x]; return !!z && homes(r.k).includes(z); }).filter(p => !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
                 if (!opts.length) return r;
                 const p = opts[Math.floor(Math.random() * opts.length)];
                 return { ...r, ...p, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
@@ -250,10 +268,11 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         if (bx >= 0 && boxRef.current && !boxRef.current[bx]) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onBoxRef.current?.(bx), 200); return; }
         const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
         if (wd) { hit(wd); return; }
-        if (G[n.y][n.x] === 'g') {
+        const zn = Z[n.y]?.[n.x];
+        if (zn) {
             since.current += 1;
             const p = since.current < 3 ? 0 : Math.min(1, .04 + since.current * .02);
-            if (since.current >= 16 || Math.random() < p) { pop(); return; }
+            if (since.current >= 16 || Math.random() < p) { const here = (wildsRef.current || []).filter(w => homes(w.k).includes(zn)); pop(here.length ? here[Math.floor(Math.random() * here.length)].k : undefined); return; }
         }
         timer.current = window.setTimeout(tick, STEP);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,7 +314,8 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < 16 || tsy > VH - 16);
     const onGrass = G[pos.y]?.[pos.x] === 'g';
     // 初めのうちの案内。草むらに入ったら、草むらでの遊び方に変える
-    const hintNow = hint && onGrass ? (roam.some(r => r.dark) ? '草むらの中。歩き回るか、「?」の影に触れると勝負' : '草むらの中。歩き回ると、野生が飛び出す') : hint;
+    const zoneHere = Z[pos.y]?.[pos.x] || null;
+    const hintNow = hint && zoneHere ? `${ZONE_NAME[zoneHere]}の中。${roam.some(r => r.dark) ? '歩き回るか、「?」の影に触れると勝負' : '歩き回ると、野生が飛び出す'}` : hint;
     const signs = (Object.keys(PTS) as (keyof typeof PTS)[]).filter(k => k !== 'start' && dests[k as Dest['at']]).map(k => ({ at: k as Dest['at'], p: PTS[k], d: dests[k as Dest['at']]! }));
     const z = (y: number) => 10 + y * 2;
     // 立ち絵: 足もとをマスの下に合わせて置く
@@ -384,17 +404,21 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         </div>
                     )}
                     {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
-                    {roam.map(r => (
-                        <div key={r.id} data-wild={r.k} data-dark={r.dark ? 1 : 0} style={{ ...stand(r, TS * 1.7, TS * 1.7), transition: 'left .5s ease-in-out, top .5s ease-in-out', animation: 'pm-pop .35s ease-out' }}>
-                            {/* 足もとで揺れる草(ここに何かいる合図) */}
-                            <div style={{ position: 'absolute', left: '8%', right: '8%', bottom: '14%', height: '30%', zIndex: 2, animation: 'pm-rustle .9s ease-in-out infinite', transformOrigin: '50% 100%' }}>{[0, 1, 2, 3, 4].map(i => <span key={i} style={{ position: 'absolute', bottom: 0, left: `${8 + i * 19}%`, width: '16%', height: `${70 + (i % 2) * 30}%`, borderRadius: '60% 60% 0 0', background: 'linear-gradient(180deg, #8EDB62, #2F7A34)', transform: `rotate(${(i - 2) * 9}deg)`, transformOrigin: '50% 100%' }} />)}</div>
-                            {r.dark && <div style={{ position: 'absolute', left: '50%', top: -6, marginLeft: -9, width: 18, height: 20, zIndex: 3, borderRadius: '50% 50% 50% 3px', background: 'rgba(11,9,7,.85)', border: '1.5px solid #86EFAC', color: '#BBF7D0', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 13, lineHeight: '18px', textAlign: 'center', animation: 'pm-bob 1.4s ease-in-out infinite' }}>?</div>}
-                            <div style={{ position: 'absolute', inset: 0, clipPath: 'inset(0 0 22% 0)' }}>
+                    {roam.map(r => { const zr: Zone = Z[r.y]?.[r.x] || 'g', glow = ZONE_GLOW[zr]; return (
+                        <div key={r.id} data-wild={r.k} data-dark={r.dark ? 1 : 0} data-zone={zr} style={{ ...stand(r, TS * 1.7, TS * 1.7), transition: 'left .5s ease-in-out, top .5s ease-in-out', animation: 'pm-pop .35s ease-out' }}>
+                            {/* 水辺: 足もとに広がる波紋 */}
+                            {zr === 's' && [0, 1].map(i => <span key={`rp${i}`} style={{ position: 'absolute', left: '10%', right: '10%', bottom: '10%', height: '22%', zIndex: 2, borderRadius: '50%', border: '2px solid rgba(224,242,254,.85)', animation: `pm-ripple 1.6s ease-out ${i * .8}s infinite` }} />)}
+                            {/* 岩場: 足もとの土ぼこり */}
+                            {zr === 'r' && [0, 1, 2].map(i => <span key={`ds${i}`} style={{ position: 'absolute', left: `${18 + i * 26}%`, bottom: '6%', width: '24%', height: '18%', zIndex: 2, borderRadius: '50%', background: 'radial-gradient(rgba(214,196,160,.85), transparent 70%)', animation: `pm-dust 1.4s ease-out ${i * .35}s infinite` }} />)}
+                            {/* 草むら: 足もとで揺れる草(ここに何かいる合図) */}
+                            {zr === 'g' && <div style={{ position: 'absolute', left: '8%', right: '8%', bottom: '14%', height: '30%', zIndex: 2, animation: 'pm-rustle .9s ease-in-out infinite', transformOrigin: '50% 100%' }}>{[0, 1, 2, 3, 4].map(i => <span key={i} style={{ position: 'absolute', bottom: 0, left: `${8 + i * 19}%`, width: '16%', height: `${70 + (i % 2) * 30}%`, borderRadius: '60% 60% 0 0', background: 'linear-gradient(180deg, #8EDB62, #2F7A34)', transform: `rotate(${(i - 2) * 9}deg)`, transformOrigin: '50% 100%' }} />)}</div>}
+                            {r.dark && <div style={{ position: 'absolute', left: '50%', top: -6, marginLeft: -9, width: 18, height: 20, zIndex: 3, borderRadius: '50% 50% 50% 3px', background: 'rgba(11,9,7,.85)', border: `1.5px solid ${glow}`, color: glow, fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 13, lineHeight: '18px', textAlign: 'center', animation: 'pm-bob 1.4s ease-in-out infinite' }}>?</div>}
+                            <div style={{ position: 'absolute', inset: 0, clipPath: zr === 'r' ? undefined : zr === 's' ? 'inset(0 0 30% 0)' : 'inset(0 0 22% 0)' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) invert(18%) sepia(40%) saturate(500%) hue-rotate(60deg) drop-shadow(0 0 3px rgba(255,246,200,.95)) drop-shadow(0 0 8px rgba(134,239,172,.6))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
+                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? `brightness(0) invert(18%) sepia(40%) saturate(500%) hue-rotate(60deg) drop-shadow(0 0 3px rgba(255,246,200,.95)) drop-shadow(0 0 8px ${glow})` : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
                             </div>
                         </div>
-                    ))}
+                    ); })}
                     {/* 相棒(1歩うしろをついてくる) */}
                     <div data-buddy style={{ ...stand(tail, TS * 1.35, TS * 1.35), ...inGrass(tail), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {G[tail.y]?.[tail.x] !== 'g' && shadow}
@@ -475,5 +499,7 @@ const CSS = `
 @keyframes pm-rustle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
 @keyframes pm-leaf { from { opacity: 1; transform: translate(0, 0) rotate(0); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); } }
 @keyframes pm-flash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pm-ripple { from { opacity: .95; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes pm-dust { 0% { opacity: 0; transform: translateY(0) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px) scale(1.4); } }
 @keyframes pm-peek { 0%,60%,100% { transform: translateY(10px); opacity: 0; } 70%,90% { transform: translateY(0); opacity: 1; } }
 `;
