@@ -515,7 +515,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 効果音(本編と同じ音)。音 OFF なら鳴らさない */
     const sx = (n: string) => { if (!mute) playSfx(n); };
     /** その子の鳴き声(scripts/duel-cry-generate.mjs で作った1体1本) */
-    const cry = (k: string, delay = 0) => { if (mute || typeof window === 'undefined') return; window.setTimeout(() => { try { const a = new Audio('/duel/cry/' + mid(k) + '.mp3'); a.volume = .85; a.play().catch(() => { /* 鳴らせない時は黙る */ }); } catch { /* 同上 */ } }, delay); };
+    // モンスターの鳴き声は外した(2026-12-09 本人「鳴き声削除で」)。音のファイル・作る道具も消した。戻すなら git の履歴から
     // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
@@ -787,7 +787,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         const owner = kind === 'gym' ? who(`g${L}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         const me = (save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x)), (save.shiny || []).includes(x)));
-        cry(k, 900); setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
+        setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
     };
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
     const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
@@ -913,7 +913,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             let nl = false;
             if (land === 500 && !had) { try { const o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); if (!o.done && (o.n || 0) >= 1) nl = true; else if (!o.done) localStorage.setItem(NL_KEY, JSON.stringify({ n: (o.n || 0) + 1 })); } catch { /* 書けなくても続く */ } }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
-            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); cry(k, 500); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
+            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
         }, 1300);
     };
@@ -1111,7 +1111,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         sx('swing'); setCdrag(null); setCst('fly'); trailOf(cCard.current, 400);
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win'); if (caught) cry(caught.key, 350); { const cw = cWord.current, ck = caught?.key; if (cw && ck) setSave(p => { if (!p) return p; const n = { ...p, carve: { ...(p.carve || {}), [ck]: cw } }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できない時はその場だけ */ } return n; }); } burst({ x: window.innerWidth / 2, y: window.innerHeight * .36 }, fxEl(caught ? tOf(caught.key) : 'light'), 3); confetti(fxEl(caught ? tOf(caught.key) : 'light'), 46); }, 2100); }
+            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win');  { const cw = cWord.current, ck = caught?.key; if (cw && ck) setSave(p => { if (!p) return p; const n = { ...p, carve: { ...(p.carve || {}), [ck]: cw } }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できない時はその場だけ */ } return n; }); } burst({ x: window.innerWidth / 2, y: window.innerHeight * .36 }, fxEl(caught ? tOf(caught.key) : 'light'), 3); confetti(fxEl(caught ? tOf(caught.key) : 'light'), 46); }, 2100); }
             else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
