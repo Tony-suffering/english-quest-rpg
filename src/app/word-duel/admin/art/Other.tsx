@@ -4,7 +4,7 @@
  * 本人が押すもの: 決まりの行ごとに 採用・やめる(g:rule.<番号>)、頭身の答え(g:style.note)、足りない絵ごとに 作る・作らない(g:want.<id>)。
  */
 import AUDIT from '@/data/duel-art-audit.json';
-import { STYLE_ASK, STYLE_REFS, STYLE_RULES, WANTS } from '@/data/duel-art-plan';
+import { HOWTO, STYLE_ASK, STYLE_REFS, STYLE_RULES, WANTS } from '@/data/duel-art-plan';
 import { GOLD, INK, LINE, SUB, useStore } from '../Shell';
 
 type Scene = { kind: string; path: string | null; use: string; has: boolean; w?: number; h?: number; kb?: number };
@@ -70,6 +70,12 @@ export default function Other({ view }: { view: 'other' | 'plan' }) {
                     <div style={{ fontSize: 13, lineHeight: 1.7, color: '#92400E' }}><b>決めてほしい</b> {STYLE_ASK}</div>
                     <textarea key={ready ? 'r' : 'l'} defaultValue={data['g:style.note'] || ''} onBlur={e => put('g:style.note', e.target.value.trim())} placeholder="答えを書く(4頭身 / 7〜8頭身 / ほか)。枠の外を押すと保存" style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, border: `1px solid ${LINE}`, borderRadius: 10, padding: '6px 10px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', color: INK, minHeight: 44, resize: 'vertical' }} />
                 </div>
+            </section>
+            <section style={card}>
+                <h2 style={{ fontSize: 17, fontWeight: 900, margin: '0 0 8px' }}>絵を頼んでから旅に出すまで</h2>
+                <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
+                    {HOWTO.map(([h, t]) => <li key={h} style={{ fontSize: 13.5, lineHeight: 1.7 }}><b>{h}</b> {t}</li>)}
+                </ol>
             </section>
             <section style={card}>
                 <h2 style={{ fontSize: 17, fontWeight: 900, margin: '0 0 4px' }}>足りない絵(作る順)</h2>
