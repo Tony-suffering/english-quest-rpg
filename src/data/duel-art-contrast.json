@@ -1,0 +1,1129 @@
+{
+ "made": "2026-12-09",
+ "rule": "沈む: 明るさの比<1.4 かつ 色の差<22 / 弱い: 比<1.8 かつ 差<32",
+ "lands": {
+  "500": {
+   "bg": "/study-monster/battle.webp",
+   "bgColor": [
+    166,
+    191,
+    58
+   ],
+   "mons": 43,
+   "sink": 0,
+   "weak": 0,
+   "rows": [
+    {
+     "id": "m020",
+     "name": "カシハバネ",
+     "ratio": 1.78,
+     "delta": 37.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m117",
+     "name": "セミジリ",
+     "ratio": 1.27,
+     "delta": 39,
+     "grade": "ok"
+    },
+    {
+     "id": "m008",
+     "name": "シカブリ",
+     "ratio": 1.97,
+     "delta": 47.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m053",
+     "name": "コケヤカタ",
+     "ratio": 2.28,
+     "delta": 48.3,
+     "grade": "ok"
+    },
+    {
+     "id": "m009",
+     "name": "ブリタイガ",
+     "ratio": 1.97,
+     "delta": 50.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m021",
+     "name": "カシグラン",
+     "ratio": 2.99,
+     "delta": 51.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m055",
+     "name": "エダザクラ",
+     "ratio": 1.79,
+     "delta": 52.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m054",
+     "name": "エダスネ",
+     "ratio": 1.89,
+     "delta": 53,
+     "grade": "ok"
+    },
+    {
+     "id": "m052",
+     "name": "コケマイ",
+     "ratio": 2.56,
+     "delta": 55.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m060",
+     "name": "ホリムジ",
+     "ratio": 2.34,
+     "delta": 56.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m017",
+     "name": "ワタフライ",
+     "ratio": 1.11,
+     "delta": 57.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m007",
+     "name": "メブリ",
+     "ratio": 2.22,
+     "delta": 57.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m019",
+     "name": "カシッコ",
+     "ratio": 2.34,
+     "delta": 59.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m061",
+     "name": "ムジガンソ",
+     "ratio": 2.55,
+     "delta": 60.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m113",
+     "name": "ハナハミル",
+     "ratio": 1.04,
+     "delta": 60.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m016",
+     "name": "ワタリム",
+     "ratio": 1.23,
+     "delta": 63.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m056",
+     "name": "ハネモリ",
+     "ratio": 2.54,
+     "delta": 63.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m018",
+     "name": "ワタソラド",
+     "ratio": 1.09,
+     "delta": 64.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m003",
+     "name": "グレンヴァ",
+     "ratio": 2.03,
+     "delta": 65,
+     "grade": "ok"
+    },
+    {
+     "id": "m001",
+     "name": "ヒノル",
+     "ratio": 2.59,
+     "delta": 65.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m002",
+     "name": "ホムルガ",
+     "ratio": 2.38,
+     "delta": 66.3,
+     "grade": "ok"
+    },
+    {
+     "id": "m057",
+     "name": "ハスモルド",
+     "ratio": 2.03,
+     "delta": 69.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m114",
+     "name": "マルターヴ",
+     "ratio": 2.97,
+     "delta": 71.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m004",
+     "name": "シズリム",
+     "ratio": 1.09,
+     "delta": 73.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m112",
+     "name": "ツユネリ",
+     "ratio": 1.71,
+     "delta": 75,
+     "grade": "ok"
+    },
+    {
+     "id": "m116",
+     "name": "セミアオバ",
+     "ratio": 1.43,
+     "delta": 77,
+     "grade": "ok"
+    },
+    {
+     "id": "m010",
+     "name": "ピリヌク",
+     "ratio": 1.99,
+     "delta": 77.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m015",
+     "name": "ヨツクライ",
+     "ratio": 2.9,
+     "delta": 77.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m011",
+     "name": "ライヌク",
+     "ratio": 1.8,
+     "delta": 79.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m118",
+     "name": "ウロメギ",
+     "ratio": 4.71,
+     "delta": 80.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m006",
+     "name": "リムナダ",
+     "ratio": 1.05,
+     "delta": 80.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m014",
+     "name": "ヨツカゲ",
+     "ratio": 3.01,
+     "delta": 81.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m058",
+     "name": "ミミハネ",
+     "ratio": 1.09,
+     "delta": 81.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m059",
+     "name": "ミミワタリ",
+     "ratio": 1.05,
+     "delta": 83.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m012",
+     "name": "ヌクゴウラ",
+     "ratio": 1.65,
+     "delta": 84.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m005",
+     "name": "ナミリム",
+     "ratio": 1.24,
+     "delta": 85.3,
+     "grade": "ok"
+    },
+    {
+     "id": "m013",
+     "name": "ヨツリ",
+     "ratio": 4.31,
+     "delta": 91.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m024",
+     "name": "ハリベニガ",
+     "ratio": 3.77,
+     "delta": 92.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m062",
+     "name": "ガマモヨ",
+     "ratio": 3.73,
+     "delta": 93.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m022",
+     "name": "ハリタケル",
+     "ratio": 3.28,
+     "delta": 93.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m023",
+     "name": "ハリマダラ",
+     "ratio": 3.15,
+     "delta": 96.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m115",
+     "name": "ヤドクレオ",
+     "ratio": 3.7,
+     "delta": 103.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m063",
+     "name": "ガマシエン",
+     "ratio": 3.45,
+     "delta": 118.3,
+     "grade": "ok"
+    }
+   ]
+  },
+  "600": {
+   "bg": "/quest/bg600.webp",
+   "bgColor": [
+    122,
+    132,
+    117
+   ],
+   "mons": 30,
+   "sink": 7,
+   "weak": 10,
+   "rows": [
+    {
+     "id": "m025",
+     "name": "カラリム",
+     "ratio": 1.11,
+     "delta": 5.3,
+     "grade": "sink"
+    },
+    {
+     "id": "m073",
+     "name": "ペリボート",
+     "ratio": 1.1,
+     "delta": 5.6,
+     "grade": "sink"
+    },
+    {
+     "id": "m072",
+     "name": "ペリフク",
+     "ratio": 1.1,
+     "delta": 6,
+     "grade": "sink"
+    },
+    {
+     "id": "m027",
+     "name": "カラトルド",
+     "ratio": 1.37,
+     "delta": 11.5,
+     "grade": "sink"
+    },
+    {
+     "id": "m070",
+     "name": "ツボアシ",
+     "ratio": 1.37,
+     "delta": 12,
+     "grade": "sink"
+    },
+    {
+     "id": "m026",
+     "name": "カラゴル",
+     "ratio": 1.17,
+     "delta": 14.6,
+     "grade": "sink"
+    },
+    {
+     "id": "m033",
+     "name": "シシガク",
+     "ratio": 1.67,
+     "delta": 17.2,
+     "grade": "weak"
+    },
+    {
+     "id": "m071",
+     "name": "イカリツボ",
+     "ratio": 1.72,
+     "delta": 18.4,
+     "grade": "weak"
+    },
+    {
+     "id": "m123",
+     "name": "ナミツバサ",
+     "ratio": 1.27,
+     "delta": 21.9,
+     "grade": "sink"
+    },
+    {
+     "id": "m122",
+     "name": "モヤイゴン",
+     "ratio": 2.23,
+     "delta": 23.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m032",
+     "name": "イワシシ",
+     "ratio": 1.56,
+     "delta": 23.5,
+     "grade": "weak"
+    },
+    {
+     "id": "m121",
+     "name": "ウニバリク",
+     "ratio": 1.02,
+     "delta": 24.1,
+     "grade": "weak"
+    },
+    {
+     "id": "m066",
+     "name": "ウミフリル",
+     "ratio": 2.08,
+     "delta": 25.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m119",
+     "name": "ツノヴァル",
+     "ratio": 1.24,
+     "delta": 25.7,
+     "grade": "weak"
+    },
+    {
+     "id": "m146",
+     "name": "カマドンネ",
+     "ratio": 1.92,
+     "delta": 26.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m064",
+     "name": "ナミトビ",
+     "ratio": 1.55,
+     "delta": 26.8,
+     "grade": "weak"
+    },
+    {
+     "id": "m029",
+     "name": "ホタドウ",
+     "ratio": 1.22,
+     "delta": 27.6,
+     "grade": "weak"
+    },
+    {
+     "id": "m030",
+     "name": "ホタライド",
+     "ratio": 1.33,
+     "delta": 27.7,
+     "grade": "weak"
+    },
+    {
+     "id": "m065",
+     "name": "トビセイル",
+     "ratio": 1.23,
+     "delta": 28.7,
+     "grade": "weak"
+    },
+    {
+     "id": "m067",
+     "name": "フリルシア",
+     "ratio": 2.31,
+     "delta": 30.3,
+     "grade": "ok"
+    },
+    {
+     "id": "m120",
+     "name": "ミナトウオ",
+     "ratio": 1.53,
+     "delta": 31.4,
+     "grade": "weak"
+    },
+    {
+     "id": "m147",
+     "name": "ナダクオン",
+     "ratio": 1.25,
+     "delta": 33.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m074",
+     "name": "シマラル",
+     "ratio": 3.06,
+     "delta": 33.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m031",
+     "name": "イワコロ",
+     "ratio": 1.58,
+     "delta": 33.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m075",
+     "name": "ラルヨカゲ",
+     "ratio": 2.61,
+     "delta": 35.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m069",
+     "name": "ヒゲヴォル",
+     "ratio": 1.63,
+     "delta": 37.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m028",
+     "name": "ホタリ",
+     "ratio": 1.19,
+     "delta": 38.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m125",
+     "name": "ミノオウギ",
+     "ratio": 1.27,
+     "delta": 38.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m068",
+     "name": "ヒゲルク",
+     "ratio": 1.84,
+     "delta": 40.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m124",
+     "name": "ハナヒバナ",
+     "ratio": 1.4,
+     "delta": 47,
+     "grade": "ok"
+    }
+   ]
+  },
+  "700": {
+   "bg": "/quest/bg700.webp",
+   "bgColor": [
+    151,
+    86,
+    78
+   ],
+   "mons": 26,
+   "sink": 0,
+   "weak": 9,
+   "rows": [
+    {
+     "id": "m131",
+     "name": "レンガルフ",
+     "ratio": 1.73,
+     "delta": 19.2,
+     "grade": "weak"
+    },
+    {
+     "id": "m079",
+     "name": "ハリグモ",
+     "ratio": 1.38,
+     "delta": 23,
+     "grade": "weak"
+    },
+    {
+     "id": "m126",
+     "name": "カガレイ",
+     "ratio": 1.29,
+     "delta": 24.4,
+     "grade": "weak"
+    },
+    {
+     "id": "m087",
+     "name": "ガゴヴァン",
+     "ratio": 1.13,
+     "delta": 26.6,
+     "grade": "weak"
+    },
+    {
+     "id": "m039",
+     "name": "グラドーム",
+     "ratio": 1.04,
+     "delta": 27.4,
+     "grade": "weak"
+    },
+    {
+     "id": "m148",
+     "name": "クロノガク",
+     "ratio": 1.5,
+     "delta": 27.9,
+     "grade": "weak"
+    },
+    {
+     "id": "m037",
+     "name": "グラモリ",
+     "ratio": 1.12,
+     "delta": 29.2,
+     "grade": "weak"
+    },
+    {
+     "id": "m078",
+     "name": "ハグモ",
+     "ratio": 1.61,
+     "delta": 29.3,
+     "grade": "weak"
+    },
+    {
+     "id": "m038",
+     "name": "グラヴェル",
+     "ratio": 1.03,
+     "delta": 30.9,
+     "grade": "weak"
+    },
+    {
+     "id": "m128",
+     "name": "サソクサリ",
+     "ratio": 1.4,
+     "delta": 32,
+     "grade": "ok"
+    },
+    {
+     "id": "m086",
+     "name": "ガゴルフ",
+     "ratio": 1.21,
+     "delta": 32.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m083",
+     "name": "クラガラス",
+     "ratio": 1.77,
+     "delta": 34.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m080",
+     "name": "ネジチル",
+     "ratio": 1.29,
+     "delta": 34.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m082",
+     "name": "カギガラス",
+     "ratio": 1.73,
+     "delta": 36.3,
+     "grade": "ok"
+    },
+    {
+     "id": "m127",
+     "name": "ホンマイ",
+     "ratio": 2.27,
+     "delta": 36.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m077",
+     "name": "カゲランツ",
+     "ratio": 1.78,
+     "delta": 36.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m081",
+     "name": "ネジブラス",
+     "ratio": 1.6,
+     "delta": 37,
+     "grade": "ok"
+    },
+    {
+     "id": "m129",
+     "name": "トカシン",
+     "ratio": 1.91,
+     "delta": 37.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m130",
+     "name": "フリバット",
+     "ratio": 2.49,
+     "delta": 39.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m076",
+     "name": "カゲシル",
+     "ratio": 2.37,
+     "delta": 40.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m132",
+     "name": "アブラガリ",
+     "ratio": 1.37,
+     "delta": 41.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m085",
+     "name": "ホシクラル",
+     "ratio": 2.19,
+     "delta": 47.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m034",
+     "name": "スズリム",
+     "ratio": 1.03,
+     "delta": 51.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m084",
+     "name": "ホノクラル",
+     "ratio": 2.58,
+     "delta": 51.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m036",
+     "name": "スズゴウド",
+     "ratio": 1.29,
+     "delta": 52.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m035",
+     "name": "スズレイア",
+     "ratio": 1.39,
+     "delta": 55.4,
+     "grade": "ok"
+    }
+   ]
+  },
+  "800": {
+   "bg": "/quest/bg800.webp",
+   "bgColor": [
+    182,
+    192,
+    207
+   ],
+   "mons": 26,
+   "sink": 14,
+   "weak": 2,
+   "rows": [
+    {
+     "id": "m095",
+     "name": "ツルセッカ",
+     "ratio": 1.02,
+     "delta": 4.9,
+     "grade": "sink"
+    },
+    {
+     "id": "m088",
+     "name": "シモコル",
+     "ratio": 1.03,
+     "delta": 6.2,
+     "grade": "sink"
+    },
+    {
+     "id": "m090",
+     "name": "シモファ",
+     "ratio": 1.18,
+     "delta": 6.2,
+     "grade": "sink"
+    },
+    {
+     "id": "m089",
+     "name": "コルヒョウ",
+     "ratio": 1.01,
+     "delta": 7.9,
+     "grade": "sink"
+    },
+    {
+     "id": "m091",
+     "name": "ファグラセ",
+     "ratio": 1.24,
+     "delta": 8.4,
+     "grade": "sink"
+    },
+    {
+     "id": "m041",
+     "name": "シモラビス",
+     "ratio": 1.04,
+     "delta": 8.9,
+     "grade": "sink"
+    },
+    {
+     "id": "m094",
+     "name": "ツルリ",
+     "ratio": 1.22,
+     "delta": 9,
+     "grade": "sink"
+    },
+    {
+     "id": "m136",
+     "name": "ミネワルド",
+     "ratio": 1.03,
+     "delta": 11.1,
+     "grade": "sink"
+    },
+    {
+     "id": "m133",
+     "name": "セッカグマ",
+     "ratio": 1.32,
+     "delta": 11.3,
+     "grade": "sink"
+    },
+    {
+     "id": "m040",
+     "name": "ユキラビ",
+     "ratio": 1.05,
+     "delta": 12.3,
+     "grade": "sink"
+    },
+    {
+     "id": "m149",
+     "name": "ヒョウルガ",
+     "ratio": 1.03,
+     "delta": 12.8,
+     "grade": "sink"
+    },
+    {
+     "id": "m042",
+     "name": "オーロラビ",
+     "ratio": 1.03,
+     "delta": 14.1,
+     "grade": "sink"
+    },
+    {
+     "id": "m097",
+     "name": "トカクォル",
+     "ratio": 1.23,
+     "delta": 17.2,
+     "grade": "sink"
+    },
+    {
+     "id": "m096",
+     "name": "キラトカ",
+     "ratio": 1.26,
+     "delta": 18.5,
+     "grade": "sink"
+    },
+    {
+     "id": "m134",
+     "name": "ツラコウ",
+     "ratio": 1.62,
+     "delta": 19.6,
+     "grade": "weak"
+    },
+    {
+     "id": "m138",
+     "name": "ムスクレイ",
+     "ratio": 1.69,
+     "delta": 19.6,
+     "grade": "weak"
+    },
+    {
+     "id": "m098",
+     "name": "ユキロウ",
+     "ratio": 2.3,
+     "delta": 26.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m137",
+     "name": "クログズリ",
+     "ratio": 2.45,
+     "delta": 29.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m135",
+     "name": "ガンライチ",
+     "ratio": 2.7,
+     "delta": 31.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m099",
+     "name": "ロウコクセ",
+     "ratio": 2.89,
+     "delta": 32.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m045",
+     "name": "ミネツノガ",
+     "ratio": 2.36,
+     "delta": 36.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m044",
+     "name": "ツノグラ",
+     "ratio": 2.49,
+     "delta": 37.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m043",
+     "name": "ツノメエ",
+     "ratio": 2.66,
+     "delta": 39.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m092",
+     "name": "ヤクモク",
+     "ratio": 3.2,
+     "delta": 41.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m093",
+     "name": "ヤクガンザ",
+     "ratio": 3.26,
+     "delta": 41.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m139",
+     "name": "ブシロク",
+     "ratio": 4.43,
+     "delta": 46,
+     "grade": "ok"
+    }
+   ]
+  },
+  "900": {
+   "bg": "/quest/bg900.webp",
+   "bgColor": [
+    139,
+    118,
+    85
+   ],
+   "mons": 25,
+   "sink": 1,
+   "weak": 5,
+   "rows": [
+    {
+     "id": "m141",
+     "name": "ルークヘキ",
+     "ratio": 1.6,
+     "delta": 12.9,
+     "grade": "weak"
+    },
+    {
+     "id": "m143",
+     "name": "グリライド",
+     "ratio": 1.46,
+     "delta": 14.2,
+     "grade": "weak"
+    },
+    {
+     "id": "m049",
+     "name": "フイゴロ",
+     "ratio": 1.63,
+     "delta": 14.4,
+     "grade": "weak"
+    },
+    {
+     "id": "m105",
+     "name": "カゲランス",
+     "ratio": 1.46,
+     "delta": 17.2,
+     "grade": "weak"
+    },
+    {
+     "id": "m051",
+     "name": "カジガンド",
+     "ratio": 1.69,
+     "delta": 18.5,
+     "grade": "weak"
+    },
+    {
+     "id": "m106",
+     "name": "カマツムジ",
+     "ratio": 1.88,
+     "delta": 20.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m100",
+     "name": "ヒツジビ",
+     "ratio": 1.27,
+     "delta": 21.7,
+     "grade": "sink"
+    },
+    {
+     "id": "m050",
+     "name": "ゴロカジ",
+     "ratio": 2,
+     "delta": 21.9,
+     "grade": "ok"
+    },
+    {
+     "id": "m104",
+     "name": "カゲヒラ",
+     "ratio": 1.97,
+     "delta": 23.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m048",
+     "name": "ホウザンヤ",
+     "ratio": 2.12,
+     "delta": 29.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m150",
+     "name": "フダノヅチ",
+     "ratio": 2.09,
+     "delta": 30.1,
+     "grade": "ok"
+    },
+    {
+     "id": "m108",
+     "name": "コマホロ",
+     "ratio": 2.02,
+     "delta": 30.4,
+     "grade": "ok"
+    },
+    {
+     "id": "m145",
+     "name": "カザメグル",
+     "ratio": 1.01,
+     "delta": 32.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m107",
+     "name": "カマライガ",
+     "ratio": 2.56,
+     "delta": 32.5,
+     "grade": "ok"
+    },
+    {
+     "id": "m144",
+     "name": "シェルガント",
+     "ratio": 1.57,
+     "delta": 33.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m101",
+     "name": "ヒツジゴウ",
+     "ratio": 1.33,
+     "delta": 34.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m109",
+     "name": "コマレイヴ",
+     "ratio": 1.94,
+     "delta": 34.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m142",
+     "name": "ガクレイス",
+     "ratio": 1.01,
+     "delta": 35.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m047",
+     "name": "ホウヨミ",
+     "ratio": 2.57,
+     "delta": 37.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m140",
+     "name": "クジャホム",
+     "ratio": 1.07,
+     "delta": 39.7,
+     "grade": "ok"
+    },
+    {
+     "id": "m046",
+     "name": "ホウツキ",
+     "ratio": 3.36,
+     "delta": 42.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m110",
+     "name": "シラシズ",
+     "ratio": 1.91,
+     "delta": 44.8,
+     "grade": "ok"
+    },
+    {
+     "id": "m102",
+     "name": "ヨルミミ",
+     "ratio": 3.55,
+     "delta": 49.2,
+     "grade": "ok"
+    },
+    {
+     "id": "m111",
+     "name": "シラヴェル",
+     "ratio": 2.18,
+     "delta": 49.6,
+     "grade": "ok"
+    },
+    {
+     "id": "m103",
+     "name": "ヨルヴェル",
+     "ratio": 3.06,
+     "delta": 54.1,
+     "grade": "ok"
+    }
+   ]
+  }
+ },
+ "eye": {
+  "500": "目で見た: 沈む子なし(森の垂直スライスはこのままでよい)",
+  "600": "目で見た: 数字は沈むだが、背景が水と町でにぎやかなため平均がずれただけ。白い子も水の青の上で見える",
+  "700": "目で見た: 未(数字は弱い9、沈む0)",
+  "800": "目で見た: 雪の上で白い子の輪郭が薄い。沈むは本当",
+  "900": "目で見た: 未(数字は沈む1)"
+ },
+ "fix": "直す案: 戦いの子に薄い影(drop-shadow 0 2px 6px rgba(0,0,0,.35))を付ける。書くのは Battle.tsx と Skirmish.tsx の担当。または bg800 の立つ帯だけ少し暗くした背景を作る(絵の席)"
+}

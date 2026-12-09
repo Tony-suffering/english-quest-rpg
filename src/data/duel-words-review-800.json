@@ -1,0 +1,173 @@
+{
+ "made": "2026-12-09",
+ "model": "gpt-5.5",
+ "band": 800,
+ "n": 198,
+ "rows": [
+  {
+   "id": "tw231",
+   "kind": "line_unnatural",
+   "now": "A dragon ate my report is a plausible excuse in this office.",
+   "fix": "\"A dragon ate my report\" is a plausible excuse in this office.",
+   "why": "文全体を主語にするなら引用符が必要。引用なしだと文法的に不自然。",
+   "decision": "fixed",
+   "note": "文を主語にするので引用符を足した(読む語は同じなので声はそのまま)"
+  },
+  {
+   "id": "tw626",
+   "kind": "ja_wrong",
+   "now": "合計の、総計",
+   "fix": "合計の、総計の",
+   "why": "posがadjectiveなので、「総計」だけだと名詞になってしまう。",
+   "decision": "fixed",
+   "note": "形容詞なので「合計の、総計の」"
+  },
+  {
+   "id": "tw702",
+   "kind": "line_unnatural",
+   "now": "As a precaution, please stop reading your emails before bed. And during bed.",
+   "fix": "As a precaution, please stop reading your emails before bed. And while in bed.",
+   "why": "during bed は英語として不自然。while in bed が自然。",
+   "decision": "fixed",
+   "note": "during bed は不自然。笑いは残して And in bed. にした"
+  },
+  {
+   "id": "tw941",
+   "kind": "line_unnatural",
+   "now": "He scans the badge! It is entitled to free parking! The gate rises, the crowd goes wild!",
+   "fix": "He scans the badge! It entitles him to free parking! The gate rises, the crowd goes wild!",
+   "why": "be entitled to の主語は通常、人。badge が権利を持つように聞こえる。",
+   "decision": "fixed",
+   "note": "be entitled to の主語は人。It entitles him to free parking! にした"
+  }
+ ],
+ "pairs": [
+  {
+   "a": "tw249",
+   "b": "tw689",
+   "why": "どちらも ja に「承認する」があり、ratify と sanction の区別がつきにくい。",
+   "fix": "ratify は「条約・決定などを批准する／正式に承認する」、sanction は「認可する、制裁を科す」にする。"
+  },
+  {
+   "a": "tw618",
+   "b": "tw646",
+   "why": "どちらも規則に従う意味で読める。",
+   "fix": "adhere は「規則・方針を厳守する／くっつく」、conform は「規格・基準に適合する」にする。"
+  },
+  {
+   "a": "tw627",
+   "b": "tw930",
+   "why": "どちらも ja に「主張する」があり、allege と contend の区別がつかない。",
+   "fix": "allege は「証拠なしに申し立てる」、contend は「論争で主張する、争う」にする。"
+  },
+  {
+   "a": "tw630",
+   "b": "tw917",
+   "why": "「確かめる」と「確認する」が近く、どちらも confirm/check 系に読める。",
+   "fix": "ascertain は「事実を突き止める」、affirm は「事実だと断言する、肯定する」にする。"
+  },
+  {
+   "a": "tw630",
+   "b": "tw714",
+   "why": "ascertain の「確かめる」と validate の「妥当性を確認する」がどちらも確認・検証に読める。",
+   "fix": "ascertain は「事実を突き止める」、validate は「妥当性を検証する／有効化する」にする。"
+  },
+  {
+   "a": "tw714",
+   "b": "tw917",
+   "why": "どちらも「確認する」と読める。",
+   "fix": "validate は「妥当性を検証する／有効にする」、affirm は「断言する、肯定する」にする。"
+  },
+  {
+   "a": "tw651",
+   "b": "tw675",
+   "why": "どちらも ja に「判断する」があり、deem と gauge の区別がつかない。",
+   "fix": "deem は「〜と見なす」、gauge は「測定して判断する／見積もる」にする。"
+  },
+  {
+   "a": "tw643",
+   "b": "tw928",
+   "why": "どちらも ja に「まとめる」があり、compile と condense の区別がつきにくい。",
+   "fix": "compile は「資料を集めてまとめる」、condense は「短く要約する／凝縮する」にする。"
+  },
+  {
+   "a": "tw678",
+   "b": "tw680",
+   "why": "どちらも ja に「妨げる」があり、hamper と impede の区別がつかない。",
+   "fix": "hamper は「邪魔して動きにくくする」、impede は「進行を妨げて遅らせる」にする。"
+  },
+  {
+   "a": "tw678",
+   "b": "tw948",
+   "why": "どちらも ja に「妨げる」があり、hamper と inhibit の区別がつかない。",
+   "fix": "hamper は「邪魔する」、inhibit は「抑制する、働きを妨げる」にする。"
+  },
+  {
+   "a": "tw680",
+   "b": "tw948",
+   "why": "どちらも ja に「妨げる」があり、impede と inhibit の区別がつかない。",
+   "fix": "impede は「進行を遅らせる」、inhibit は「活動・反応を抑える」にする。"
+  },
+  {
+   "a": "tw020",
+   "b": "tw235",
+   "why": "どちらも ja に「〜の代わりに」があり、on behalf of と in lieu of の区別がつかない。",
+   "fix": "on behalf of は「〜を代表して／〜の代理として」、in lieu of は「〜の代替として」にする。"
+  },
+  {
+   "a": "tw236",
+   "b": "tw617",
+   "why": "どちらも規則などに従う意味で読める。",
+   "fix": "in compliance with は「〜に準拠して」、abide by は「規則を遵守する」にする。"
+  },
+  {
+   "a": "tw701",
+   "b": "tw933",
+   "why": "どちらも ja に「不足」があり、shortfall と deficiency の区別がつかない。",
+   "fix": "shortfall は「不足額、目標に対する不足」、deficiency は「欠陥、不備」にする。"
+  },
+  {
+   "a": "tw222",
+   "b": "tw712",
+   "why": "どちらも ja が「暫定的な／仮の」でほぼ同じ。",
+   "fix": "provisional は「仮承認の、暫定的な」、interim は「次が決まるまでの一時的な」にする。"
+  },
+  {
+   "a": "tw227",
+   "b": "tw623",
+   "why": "「不利益な」と「不利な」がほぼ同じに読める。",
+   "fix": "detrimental は「有害な、損害を与える」、adverse は「不利な、好ましくない」にする。"
+  },
+  {
+   "a": "tw705",
+   "b": "tw713",
+   "why": "どちらも ja に「わずかな」があり、nominal と meager の区別がつかない。",
+   "fix": "nominal は「名目上の、ごくわずかな」、meager は「量・質が乏しい」にする。"
+  },
+  {
+   "a": "tw708",
+   "b": "tw927",
+   "why": "どちらも ja が「簡潔な」で同じ。",
+   "fix": "succinct は「要点を押さえて簡潔な」、concise は「無駄がなく簡潔な」にする。"
+  },
+  {
+   "a": "tw719",
+   "b": "tw726",
+   "why": "どちらも ja に「用心深い」があり、vigilant と wary の区別がつかない。",
+   "fix": "vigilant は「警戒を怠らない、油断のない」、wary は「疑って慎重な、警戒している」にする。"
+  },
+  {
+   "a": "tw696",
+   "b": "tw934",
+   "why": "どちらも ja に「慎重な」があり、prudent と deliberate の区別がつかない。",
+   "fix": "prudent は「賢明で慎重な」、deliberate は「故意の／時間をかけた慎重な」にする。"
+  },
+  {
+   "a": "tw647",
+   "b": "tw656",
+   "why": "conscientious の「まじめな」と diligent の「勤勉な」が学習者には同じ人物評に読める。",
+   "fix": "conscientious は「良心的で責任感の強い」、diligent は「勤勉に努力する」にする。"
+  }
+ ],
+ "pairsUse": "訳は書きかえず、全部を選択肢のかぶりの表(src/data/duel-word-clash.json)に入れた"
+}

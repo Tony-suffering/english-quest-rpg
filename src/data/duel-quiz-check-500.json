@@ -1,0 +1,649 @@
+{
+ "made": "2026-12-09",
+ "band": 500,
+ "words": 198,
+ "draws": 200,
+ "kinds": {
+  "戦い 3択(弱い技)": {
+   "questions": 39600,
+   "answerBad": 0,
+   "dup": 0,
+   "clash": 250,
+   "short": 0,
+   "clashRate": 0.63,
+   "dupRate": 0,
+   "topClash": [
+    [
+     "reasonable(妥当な、手ごろな) と affordable(手ごろな価格の)",
+     8.5
+    ],
+    [
+     "affordable(手ごろな価格の) と reasonable(妥当な、手ごろな)",
+     6
+    ],
+    [
+     "review(確認する、見直す) と verify(確認する、検証する)",
+     6
+    ],
+    [
+     "verify(確認する、検証する) と confirm(確認する、裏づける)",
+     5
+    ],
+    [
+     "confirm(確認する、裏づける) と review(確認する、見直す)",
+     4.5
+    ],
+    [
+     "hire(雇う) と recruit(採用する、募集する)",
+     4
+    ],
+    [
+     "workshop(研修会、作業場) と seminar(セミナー、研修会)",
+     4
+    ],
+    [
+     "consent(同意、承諾) と agreement(合意、契約)",
+     3.5
+    ],
+    [
+     "schedule(予定、日程) と appointment(予約、面会の約束)",
+     3.5
+    ],
+    [
+     "appointment(予約、面会の約束) と schedule(予定、日程)",
+     3.5
+    ],
+    [
+     "equipment(機器、設備) と facility(施設、設備)",
+     3.5
+    ],
+    [
+     "policy(方針、規定) と protocol(手順、規定)",
+     3.5
+    ],
+    [
+     "charge(料金) と fee(料金、手数料)",
+     3.5
+    ],
+    [
+     "confirm(確認する、裏づける) と verify(確認する、検証する)",
+     3
+    ],
+    [
+     "device(装置、機器) と equipment(機器、設備)",
+     3
+    ]
+   ],
+   "dupExamples": []
+  },
+  "戦い 4択": {
+   "questions": 39600,
+   "answerBad": 0,
+   "dup": 0,
+   "clash": 373,
+   "short": 0,
+   "clashRate": 0.94,
+   "dupRate": 0,
+   "topClash": [
+    [
+     "reasonable(妥当な、手ごろな) と affordable(手ごろな価格の)",
+     11.5
+    ],
+    [
+     "attend(出席する) と participate(参加する)",
+     9.5
+    ],
+    [
+     "confirm(確認する、裏づける) と verify(確認する、検証する)",
+     9
+    ],
+    [
+     "affordable(手ごろな価格の) と reasonable(妥当な、手ごろな)",
+     9
+    ],
+    [
+     "confirm(確認する、裏づける) と review(確認する、見直す)",
+     8.5
+    ],
+    [
+     "review(確認する、見直す) と verify(確認する、検証する)",
+     7
+    ],
+    [
+     "client(顧客、依頼人) と customer(客、顧客)",
+     7
+    ],
+    [
+     "hire(雇う) と recruit(採用する、募集する)",
+     5
+    ],
+    [
+     "review(確認する、見直す) と confirm(確認する、裏づける)",
+     5
+    ],
+    [
+     "itinerary(旅程、日程表) と schedule(予定、日程)",
+     4.5
+    ],
+    [
+     "recruit(採用する、募集する) と hire(雇う)",
+     4.5
+    ],
+    [
+     "equipment(機器、設備) と facility(施設、設備)",
+     4.5
+    ],
+    [
+     "fee(料金、手数料) と charge(料金)",
+     4.5
+    ],
+    [
+     "verify(確認する、検証する) と confirm(確認する、裏づける)",
+     4
+    ],
+    [
+     "protocol(手順、規定) と policy(方針、規定)",
+     4
+    ]
+   ],
+   "dupExamples": []
+  },
+  "戦い 英語で答える": {
+   "questions": 39600,
+   "answerBad": 0,
+   "dup": 0,
+   "clash": 382,
+   "short": 0,
+   "clashRate": 0.96,
+   "dupRate": 0,
+   "topClash": [
+    [
+     "reasonable(妥当な、手ごろな) と affordable(手ごろな価格の)",
+     11.5
+    ],
+    [
+     "affordable(手ごろな価格の) と reasonable(妥当な、手ごろな)",
+     10
+    ],
+    [
+     "promote(昇進させる、販売を促進する) と facilitate(促進する、円滑にする)",
+     9.5
+    ],
+    [
+     "attend(出席する) と participate(参加する)",
+     7
+    ],
+    [
+     "participate(参加する) と attend(出席する)",
+     7
+    ],
+    [
+     "confirm(確認する、裏づける) と review(確認する、見直す)",
+     6
+    ],
+    [
+     "verify(確認する、検証する) と review(確認する、見直す)",
+     6
+    ],
+    [
+     "brochure(パンフレット、案内書) と pamphlet(小冊子、パンフレット)",
+     5.5
+    ],
+    [
+     "policy(方針、規定) と protocol(手順、規定)",
+     5.5
+    ],
+    [
+     "device(装置、機器) と equipment(機器、設備)",
+     5.5
+    ],
+    [
+     "verify(確認する、検証する) と confirm(確認する、裏づける)",
+     5
+    ],
+    [
+     "pamphlet(小冊子、パンフレット) と brochure(パンフレット、案内書)",
+     5
+    ],
+    [
+     "guarantee(保証) と warranty(保証(書))",
+     5
+    ],
+    [
+     "recruit(採用する、募集する) と hire(雇う)",
+     4.5
+    ],
+    [
+     "schedule(予定、日程) と itinerary(旅程、日程表)",
+     4.5
+    ]
+   ],
+   "dupExamples": []
+  },
+  "試験": {
+   "questions": 39600,
+   "answerBad": 0,
+   "dup": 0,
+   "clash": 291,
+   "short": 0,
+   "clashRate": 0.73,
+   "dupRate": 0,
+   "topClash": [
+    [
+     "affordable(手ごろな価格の) と reasonable(妥当な、手ごろな)",
+     9.5
+    ],
+    [
+     "reasonable(妥当な、手ごろな) と affordable(手ごろな価格の)",
+     9
+    ],
+    [
+     "verify(確認する、検証する) と confirm(確認する、裏づける)",
+     7
+    ],
+    [
+     "facilitate(促進する、円滑にする) と promote(昇進させる、販売を促進する)",
+     6
+    ],
+    [
+     "review(確認する、見直す) と confirm(確認する、裏づける)",
+     6
+    ],
+    [
+     "itinerary(旅程、日程表) と schedule(予定、日程)",
+     5
+    ],
+    [
+     "confirm(確認する、裏づける) と review(確認する、見直す)",
+     4.5
+    ],
+    [
+     "attend(出席する) と participate(参加する)",
+     4.5
+    ],
+    [
+     "hire(雇う) と recruit(採用する、募集する)",
+     4
+    ],
+    [
+     "promote(昇進させる、販売を促進する) と facilitate(促進する、円滑にする)",
+     4
+    ],
+    [
+     "policy(方針、規定) と protocol(手順、規定)",
+     4
+    ],
+    [
+     "review(確認する、見直す) と verify(確認する、検証する)",
+     4
+    ],
+    [
+     "recruit(採用する、募集する) と hire(雇う)",
+     3.5
+    ],
+    [
+     "schedule(予定、日程) と appointment(予約、面会の約束)",
+     3.5
+    ],
+    [
+     "document(書類、文書) と paperwork(書類仕事、事務書類)",
+     3.5
+    ]
+   ],
+   "dupExamples": []
+  }
+ },
+ "risk": [
+  {
+   "id": "tw313",
+   "w": "affordable",
+   "j": "手ごろな価格の",
+   "pos": "形",
+   "pool": 26,
+   "clashInPool": 1,
+   "pct": 11.5
+  },
+  {
+   "id": "tw359",
+   "w": "reasonable",
+   "j": "妥当な、手ごろな",
+   "pos": "形",
+   "pool": 26,
+   "clashInPool": 1,
+   "pct": 11.5
+  },
+  {
+   "id": "tw005",
+   "w": "confirm",
+   "j": "確認する、裏づける",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 2,
+   "pct": 10.2
+  },
+  {
+   "id": "tw024",
+   "w": "verify",
+   "j": "確認する、検証する",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 2,
+   "pct": 10.2
+  },
+  {
+   "id": "tw379",
+   "w": "review",
+   "j": "確認する、見直す",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 2,
+   "pct": 10.2
+  },
+  {
+   "id": "tw279",
+   "w": "schedule",
+   "j": "予定、日程",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 2,
+   "pct": 6.5
+  },
+  {
+   "id": "tw315",
+   "w": "equipment",
+   "j": "機器、設備",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 2,
+   "pct": 6.5
+  },
+  {
+   "id": "tw399",
+   "w": "client",
+   "j": "顧客、依頼人",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 2,
+   "pct": 6.5
+  },
+  {
+   "id": "tw401",
+   "w": "agreement",
+   "j": "合意、契約",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 2,
+   "pct": 6.5
+  },
+  {
+   "id": "tw029",
+   "w": "facilitate",
+   "j": "促進する、円滑にする",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw044",
+   "w": "recruit",
+   "j": "採用する、募集する",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw284",
+   "w": "attend",
+   "j": "出席する",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw300",
+   "w": "hire",
+   "j": "雇う",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw311",
+   "w": "promote",
+   "j": "昇進させる、販売を促進する",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw393",
+   "w": "participate",
+   "j": "参加する",
+   "pos": "動",
+   "pool": 58,
+   "clashInPool": 1,
+   "pct": 5.2
+  },
+  {
+   "id": "tw007",
+   "w": "invoice",
+   "j": "請求書",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw010",
+   "w": "warranty",
+   "j": "保証(書)",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw028",
+   "w": "itinerary",
+   "j": "旅程、日程表",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw031",
+   "w": "protocol",
+   "j": "手順、規定",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw035",
+   "w": "consent",
+   "j": "同意、承諾",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw068",
+   "w": "brochure",
+   "j": "パンフレット、案内書",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw072",
+   "w": "pamphlet",
+   "j": "小冊子、パンフレット",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw280",
+   "w": "appointment",
+   "j": "予約、面会の約束",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw289",
+   "w": "customer",
+   "j": "客、顧客",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw296",
+   "w": "contract",
+   "j": "契約、契約書",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw301",
+   "w": "document",
+   "j": "書類、文書",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw341",
+   "w": "request",
+   "j": "依頼、要請",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw354",
+   "w": "guarantee",
+   "j": "保証",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw362",
+   "w": "policy",
+   "j": "方針、規定",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw364",
+   "w": "luggage",
+   "j": "手荷物",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw365",
+   "w": "package",
+   "j": "小包、荷物",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw368",
+   "w": "device",
+   "j": "装置、機器",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw374",
+   "w": "seminar",
+   "j": "セミナー、研修会",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw376",
+   "w": "charge",
+   "j": "料金",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw387",
+   "w": "fee",
+   "j": "料金、手数料",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw400",
+   "w": "workshop",
+   "j": "研修会、作業場",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw402",
+   "w": "bill",
+   "j": "請求書、勘定",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw403",
+   "w": "paperwork",
+   "j": "書類仕事、事務書類",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  },
+  {
+   "id": "tw410",
+   "w": "facility",
+   "j": "施設、設備",
+   "pos": "名",
+   "pool": 91,
+   "clashInPool": 1,
+   "pct": 3.3
+  }
+ ]
+}

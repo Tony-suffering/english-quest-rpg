@@ -7,7 +7,7 @@ import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
-import WordBook, { readBook, RUN as BOOK_RUN, type BookResult } from './WordBook';
+import WordBook, { readBook, dueIds, RUN as BOOK_RUN, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
@@ -448,6 +448,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [wl, setWl] = useState<{ i: string; w: string; j: string; b: number; p: string; l: string; lj: string }[] | null>(null);
     const [wTab, setWTab] = useState(500);
     const [wOpen, setWOpen] = useState<string | null>(null);
+    const [wList, setWList] = useState(false);   // ことば帳: false=絵札の綴り(既定) / true=文字の一覧
     const openWords = () => {
         qc('q_words');
         setWTab(save?.land || save?.start || 500); setWOpen(null); setView('words'); window.scrollTo(0, 0);
@@ -1539,14 +1540,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ))}
                             </div>}
                             {(() => {   // 単語帳が本体(2026-12-09 本人「単語帳の要素を入れたほうがいいのかな」→「作り始めて」)。いちばん目立つ所に置く
-                                const bk = readBook(), band = BANDS.includes(cur) ? cur : 500, n = wl ? wl.filter(w => w.b === band).length : 198, d = (bk.done[band] || []).length, lap = (bk.lap[band] || 0) + 1;
+                                const bk = readBook(), due = dueIds(bk).length, band = BANDS.includes(cur) ? cur : 500, n = wl ? wl.filter(w => w.b === band).length : 198, d = (bk.done[band] || []).length, lap = (bk.lap[band] || 0) + 1;
                                 return <button data-book-open onClick={() => openBook(band)} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
                                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>単語帳</span>
                                     <span style={{ flex: 1, minWidth: 0 }}>
                                         <span style={{ display: 'block', fontSize: 12, fontWeight: 900 }}>{band}章 ・ 第{lap}周 {d}/{n}</span>
                                         <span style={{ display: 'block', height: 5, borderRadius: 99, background: 'rgba(42,31,8,.25)', marginTop: 3, overflow: 'hidden' }}><span style={{ display: 'block', width: `${Math.max(2, (d / n) * 100)}%`, height: '100%', background: '#2A1F08' }} /></span>
                                     </span>
-                                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{BOOK_RUN}語めくる<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></span>
+                                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{due ? <>今日の復習<br /><span style={{ fontSize: 15, fontWeight: 900 }}>{due}語</span></> : <>{BOOK_RUN}語めくる<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></>}</span>
                                 </button>;
                             })()}
                         </div>
@@ -1960,7 +1961,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ textAlign: 'center', margin: '8px 0 12px' }}>
                             <div className="q-lbl">WORD BOOK</div>
                             <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 2px' }}>ことば帳</h2>
-                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>覚えた {total} / {all.length || 990}語 ・ 押すと例文と音声</div>
+                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>金の絵札 {total} / {all.length || 990}枚 ・ 戦いで当てると金になる</div>
                         </div>
                         {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中…</p>}
                         {wl && <>
@@ -1976,11 +1977,50 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                             <div style={{ fontSize: 12, color: '#E8D9A8', marginBottom: 6 }}>{wTab}点帯 ・ 覚えた {tabKnown} / {tab.length}語</div>
                             <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginBottom: 8 }}><div style={{ width: `${tab.length ? (tabKnown / tab.length) * 100 : 0}%`, height: '100%', background: 'linear-gradient(90deg, #22C55E, #FFF6C8)' }} /></div>
-                            <div style={{ padding: '2px 10px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.2)', marginBottom: 16 }}>
-                                {order.map(x => <Row key={x.i} x={x} />)}
+                            {/* 絵札の綴り(2026-12-09 本人「カードの絵柄が全部あるんだよね？990枚」): 覚えた札は金の縁で色つき、見た札は色つき、まだの札は伏せる。押すと大きく */}
+                            <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                                {[['絵札', false], ['一覧', true]].map(([t, v]) => <button key={String(t)} data-wmode={String(t)} onClick={() => setWList(v as boolean)} style={{ flex: 1, padding: '5px 0', borderRadius: 99, border: `1px solid ${wList === v ? GOLD : 'rgba(255,246,200,.25)'}`, background: wList === v ? 'rgba(120,90,20,.7)' : 'rgba(11,9,7,.7)', color: '#FFF8E2', fontFamily: 'inherit', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>{t as string}</button>)}
                             </div>
+                            {wList ? <div style={{ padding: '2px 10px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.2)', marginBottom: 16 }}>
+                                {order.map(x => <Row key={x.i} x={x} />)}
+                            </div> : (() => {
+                                const bk = readBook();
+                                const seenIt = (id: string) => st(id) > 0 || bk.m[id] !== undefined;
+                                return <div data-binder style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 16 }}>
+                                    {tab.map((x, k) => {
+                                        const got = st(x.i) === 2, seen = seenIt(x.i);
+                                        return <button key={x.i} data-bcard={got ? 'got' : seen ? 'seen' : 'none'} onClick={() => { setWOpen(x.i); say(x.i); }} style={{ position: 'relative', padding: 0, borderRadius: 9, overflow: 'hidden', aspectRatio: '2 / 3', cursor: 'pointer', border: got ? `2px solid ${GOLD}` : seen ? '1px solid rgba(255,246,200,.35)' : '1px solid rgba(255,246,200,.12)', background: '#120E08', boxShadow: got ? `0 0 10px rgba(246,200,95,.45)` : 'none' }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={`/duel/art-s/card-${x.i}.webp`} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: got ? 'none' : seen ? 'saturate(.55) brightness(.8)' : 'grayscale(1) brightness(.18) blur(1px)' }} />
+                                            <span style={{ position: 'absolute', top: 3, left: 5, fontFamily: 'Georgia, serif', fontSize: 9, fontWeight: 900, color: got ? '#FFF6C8' : '#9C9072', textShadow: '0 1px 2px #000' }}>{String(k + 1).padStart(3, '0')}</span>
+                                            {!seen && <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Georgia, serif', fontSize: 26, fontWeight: 900, color: 'rgba(255,246,200,.25)' }}>?</span>}
+                                            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px 3px 3px', background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.92))', fontFamily: 'Georgia, serif', fontSize: x.w.length > 12 ? 9.5 : 11.5, fontWeight: 900, color: got ? '#FFF8E2' : seen ? '#D9CCA6' : '#6F6650', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{seen ? x.w : '? ? ?'}</span>
+                                        </button>;
+                                    })}
+                                </div>;
+                            })()}
                         </>}
                         <button className="q-cta" onClick={() => { setView('field'); window.scrollTo(0, 0); }}>野原へ戻る</button>
+                        {!wList && wOpen && byI(wOpen) && (() => { const x = byI(wOpen)!, got = st(x.i) === 2; return (
+                            <div data-bcard-big onClick={() => setWOpen(null)} style={{ position: 'fixed', inset: 0, zIndex: 880, background: 'rgba(6,5,4,.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, animation: 'q-fade .2s both' }}>
+                                <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 380, borderRadius: 18, padding: 6, background: got ? 'linear-gradient(145deg, #F8E3A1, #B8941E 45%, #7A5C12 70%, #E9C873)' : 'linear-gradient(145deg, #6F6650, #2A2013)', boxShadow: '0 18px 40px rgba(0,0,0,.7)', animation: 'q-in .3s both' }}>
+                                    <div style={{ borderRadius: 13, overflow: 'hidden', background: '#F6EBCF' }}>
+                                        <div style={{ position: 'relative', height: 'min(42vh, 320px)' }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={`/duel/art/card-${x.i}.webp`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', display: 'block' }} />
+                                            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(10,7,3,.92) 100%)' }} />
+                                            <button onClick={() => say(x.i)} style={{ position: 'absolute', left: 0, right: 0, bottom: 8, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: x.w.length > 12 ? 30 : 38, color: '#FFFDF2', textShadow: '0 2px 12px #000' }}>{x.w}</button>
+                                            <span style={{ position: 'absolute', top: 7, right: 9, padding: '2px 9px', borderRadius: 99, background: got ? GOLD : 'rgba(0,0,0,.6)', color: got ? '#2A1F08' : '#E8D9A8', fontSize: 10.5, fontWeight: 900 }}>{mark[st(x.i)]}</span>
+                                        </div>
+                                        <div style={{ padding: '11px 14px 14px', color: '#2A1F08', background: 'linear-gradient(180deg, #F8EFD6, #EEDFB6)' }}>
+                                            <div style={{ textAlign: 'center', fontFamily: serif, fontSize: 20, fontWeight: 900, color: '#9A1B1B' }}>{x.p && <span style={{ fontSize: 11, color: '#7A6A45', marginRight: 6 }}>{x.p}</span>}{x.j}</div>
+                                            {x.l && <div style={{ marginTop: 9, paddingTop: 8, borderTop: '1px dashed rgba(122,92,18,.45)', fontFamily: 'Georgia, serif', fontSize: 14, lineHeight: 1.5 }}>{x.l}</div>}
+                                            {x.lj && <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.55, color: '#6B5B38' }}>{x.lj}</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ); })()}
                     </div>
                 );
             })()}

@@ -4,12 +4,16 @@
  * 本人が押すもの: 決まりの行ごとに 採用・やめる(g:rule.<番号>)、頭身の答え(g:style.note)、足りない絵ごとに 作る・作らない(g:want.<id>)。
  */
 import AUDIT from '@/data/duel-art-audit.json';
+import CONTRAST from '@/data/duel-art-contrast.json';
 import { HOWTO, STYLE_ASK, STYLE_REFS, STYLE_RULES, WANTS } from '@/data/duel-art-plan';
 import { GOLD, INK, LINE, SUB, useStore } from '../Shell';
 
 type Scene = { kind: string; path: string | null; use: string; has: boolean; w?: number; h?: number; kb?: number };
 const A = AUDIT as unknown as { made: string; scenes: Scene[]; glb: string[]; mons: { id: string; name: string; no: number; shown: string; w?: number; h?: number }[] };
 const BY = Object.fromEntries(A.mons.map(m => [m.id, m]));
+type CR = { id: string; name: string; ratio?: number; delta?: number; grade?: 'sink' | 'weak' | 'ok'; note?: string };
+const CT = CONTRAST as unknown as { made: string; rule: string; fix: string; eye: Record<string, string>; lands: Record<string, { bg: string; mons: number; sink: number; weak: number; rows: CR[] }> };
+const LAND_NAME: Record<string, string> = { 500: '森', 600: '港町', 700: '塔', 800: '峠', 900: '城' };
 const KIND: [string, string][] = [['person', '人物'], ['map', '地図'], ['bg', '背景'], ['card', '札とバッジ'], ['shop', '売り場']];
 const PRI = { A: ['#B91C1C', '#FEE2E2'], B: ['#92400E', '#FEF3C7'], C: ['#57534e', '#F5F5F4'] } as const;
 const card: React.CSSProperties = { background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: '14px 16px' };
@@ -38,6 +42,22 @@ export default function Other({ view }: { view: 'other' | 'plan' }) {
             <section style={card}>
                 <h2 style={{ fontSize: 17, fontWeight: 900, margin: '0 0 6px' }}>3D にした子 <span style={{ fontSize: 12.5, color: SUB, fontWeight: 700 }}>{A.glb.length} / 151</span></h2>
                 <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.7, color: '#44403c' }}>{A.glb.map(id => `${BY[id]?.no} ${BY[id]?.name}`).join('、')}(相棒の3系統)。森の野生は 0。</p>
+            </section>
+            <section style={card}>
+                <h2 style={{ fontSize: 17, fontWeight: 900, margin: '0 0 4px' }}>戦いの背景で子が沈まないか(craft-02.2)</h2>
+                <p style={{ margin: '0 0 8px', fontSize: 12.5, lineHeight: 1.7, color: SUB }}>{CT.made}。戦いと同じ背景・同じ明るさで、子の縁の色と、子が立つ所の背景の色を比べた(scripts/duel-art-contrast.mjs)。{CT.rule}。数字のあとに目で見た。</p>
+                <div style={{ display: 'grid', gap: 8 }}>
+                    {Object.entries(CT.lands).map(([land, L]) => (
+                        <div key={land} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10, alignItems: 'start', borderTop: `1px solid ${LINE}`, paddingTop: 8 }}>
+                            <div><Pic src={L.bg} h={64} alt={LAND_NAME[land]} /><div style={{ fontSize: 12, fontWeight: 800, textAlign: 'center', marginTop: 2 }}>{LAND_NAME[land]} {L.mons}体</div></div>
+                            <div style={{ fontSize: 12.5, lineHeight: 1.65 }}>
+                                <b style={{ color: L.sink ? '#B91C1C' : '#047857' }}>沈む {L.sink}</b> ・ 弱い {L.weak}
+                                <div style={{ color: '#44403c' }}>{CT.eye[land]}</div>
+                                {L.sink + L.weak > 0 && <div style={{ color: SUB }}>{L.rows.filter(r => r.grade && r.grade !== 'ok').slice(0, 10).map(r => `${r.name}${r.grade === 'sink' ? '(沈)' : ''}`).join('、')}</div>}
+                            </div>
+                        </div>))}
+                </div>
+                <p style={{ margin: '8px 0 0', fontSize: 12.5, lineHeight: 1.7, color: '#44403c' }}>{CT.fix}</p>
             </section>
             <p style={{ margin: 0, fontSize: 11.5, color: '#a8a29e' }}>測った日 {A.made}。旅のコード(Quest.tsx・PaintMap.tsx・Battle.tsx)の絵の道すじから拾った。森の外の地図は四角を並べて描いている(WalkMap)ので、絵のファイルは無い。</p>
         </div>
