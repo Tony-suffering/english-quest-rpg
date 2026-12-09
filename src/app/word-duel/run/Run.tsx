@@ -13,9 +13,11 @@ import {
     type W, type Card, type Kind, type Owned, type Offer, type BossId, type Ctx, type Step,
     KINDS, KIND_ORDER, POS_NAME, POS_COLOR, charmOf, BOSSES, BOSS_IDS, FLOORS, STAGE_NAME,
     detect, kindBase, chipsOf, scoreHand, targetOf, prizeOf, stock, shuffle, pick,
+    settle, STAMPS, STAMP_IDS, type StampId, TAGS, TAG_IDS, type TagId, ASC, CHARMS,
 } from './rules';
 
-const KEY = 'duel:run:v1';
+const KEY = 'duel:run:v2';
+const ASC_KEY = 'duel:run:asc:v1';
 const BEST = 'duel:run:best:v1';
 const PROG = 'duel:progress:v1:toeic-500';
 const MUTE = 'duel:quest:mute:v1';
@@ -35,10 +37,11 @@ type Save = {
     floor: number; stage: number; money: number; owned: Owned[]; lv: Record<Kind, number>;
     deck: W[]; streak: number; bosses: BossId[]; foes: string[]; missed: string[]; right: number; best: number; bestKind: Kind | null;
     shop: Offer[] | null; rerolls: number;
+    asc: number; tags: TagId[]; sale: boolean; kindUse: Partial<Record<Kind, number>>;
 };
 const lv0 = (): Record<Kind, number> => Object.fromEntries(KIND_ORDER.map(k => [k, 1])) as Record<Kind, number>;
 
-function newRun(all: W[]): Save {
+function newRun(all: W[], asc = 0): Save {
     const by = (b: number) => shuffle(all.filter(w => w.b === b));
     const deck = [...by(500).slice(0, 26), ...by(600).slice(0, 14)];
     const bosses = shuffle(BOSS_IDS);
@@ -49,7 +52,8 @@ function newRun(all: W[]): Save {
         const s3 = MONS.filter(m => m.stage === 3 || m.rarity === 'legend' || m.rarity === 'myth');
         foes.push(pick(s1).id, pick(s2).id, pick(s3).id);
     }
-    return { floor: 0, stage: 0, money: 4, owned: [], lv: lv0(), deck, streak: 0, bosses, foes, missed: [], right: 0, best: 0, bestKind: null, shop: null, rerolls: 0 };
+    const tags = Array.from({ length: FLOORS * 2 }, () => pick(TAG_IDS));
+    return { floor: 0, stage: 0, money: 4, owned: [], lv: lv0(), deck, streak: 0, bosses, foes, missed: [], right: 0, best: 0, bestKind: null, shop: null, rerolls: 0, asc, tags, sale: false, kindUse: {} };
 }
 const ADD_BAND = [600, 700, 700, 800, 800, 900, 900, 900];
 
@@ -92,8 +96,13 @@ export default function Run({ meta }: { meta: Meta }) {
     const [pay, setPay] = useState<{ prize: number; interest: number; left: number; total: number } | null>(null);
     const [tip, setTip] = useState<string | null>(null);
     const [table, setTable] = useState(false);
-    const [deckView, setDeckView] = useState<'see' | 'cut' | null>(null);
+    const [deckView, setDeckView] = useState<'see' | 'cut' | 'stamp' | null>(null);
     const [pack, setPack] = useState<W[] | null>(null);
+    const [discUsed, setDiscUsed] = useState(0);
+    const [stampPick, setStampPick] = useState<{ k: number; stamp: StampId } | null>(null);
+    const [opened, setOpened] = useState(0);
+    const [ascPick, setAscPick] = useState(0);
+    const [note, setNote] = useState<string | null>(null);
     const uid = useRef(1);
     const root = useRef<HTMLDivElement>(null);
     const hpRef = useRef<HTMLDivElement>(null);
@@ -107,6 +116,7 @@ export default function Run({ meta }: { meta: Meta }) {
         try {
             const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.deck) setSave(s);
             setBest(JSON.parse(localStorage.getItem(BEST) || 'null'));
+            const op = +(localStorage.getItem(ASC_KEY) || 0); setOpened(op); setAscPick(op);
             setMute(localStorage.getItem(MUTE) === '1');
         } catch { /* 記録なし */ }
         const on = () => loadSfx(); window.addEventListener('pointerdown', on, { once: true });
@@ -116,7 +126,7 @@ export default function Run({ meta }: { meta: Meta }) {
     const put = (s: Save) => { setSave(s); keep(s); };
 
     const boss: BossId | null = save && save.stage === 2 ? save.bosses[save.floor % save.bosses.length] : null;
-    const target = save ? targetOf(save.floor, save.stage) : 0;
+    const target = save ? targetOf(save.floor, save.stage, save.asc || 0) : 0;
     const foe = save ? MONS.find(m => m.id === save.foes[save.floor * 3 + save.stage]) || MONS[0] : MONS[0];
     const hs = save ? 8 + save.owned.reduce((s, o) => s + (charmOf(o.id).hs || 0), 0) - (boss === 'small' ? 2 : 0) : 8;
     const maxPlay = boss === 'four' ? 4 : 5;
@@ -127,9 +137,9 @@ export default function Run({ meta }: { meta: Meta }) {
     const beginFight = () => {
         if (!save) return;
         const deck = shuffle(save.deck).map(w => ({ ...w, uid: uid.current++ }));
-        const h = save.owned.reduce((s, o) => s + (charmOf(o.id).hands || 0), 0) + 4;
-        const d = save.owned.reduce((s, o) => s + (charmOf(o.id).ds || 0), 0) + 3;
-        setHands(h); setDiscs(d); setHandNo(0); setDmg(0); setSel([]); setCount(null); setQuiz(null);
+        const h = save.owned.reduce((s, o) => s + (charmOf(o.id).hands || 0), 0) + 4 - ((save.asc || 0) >= 4 ? 1 : 0);
+        const d = save.owned.reduce((s, o) => s + (charmOf(o.id).ds || 0), 0) + 3 - ((save.asc || 0) >= 2 ? 1 : 0);
+        setHands(h); setDiscs(d); setDiscUsed(0); setNote(null); setHandNo(0); setDmg(0); setSel([]); setCount(null); setQuiz(null);
         setHand(deck.slice(0, hs)); setPile(deck.slice(hs)); setDealt(x => x + 1);
         setPhase('play'); sx('draw');
     };
@@ -141,6 +151,15 @@ export default function Run({ meta }: { meta: Meta }) {
     const picked = hand.filter(c => sel.includes(c.uid));
     const pre = picked.length ? detect(picked) : null;
     const preBase = pre && save ? kindBase(pre.kind, save.lv[pre.kind]) : null;
+    /** 出す前の見通し: 全部当てたときの点(当たりくじは数えない) */
+    const preTotal = useMemo(() => {
+        if (!pre || !save) return 0;
+        const ok = new Set(pre.scored.map(c => c.uid + ''));
+        const owned = save.owned.filter(o => o.id !== 'lucky');
+        const r = scoreHand({ kind: pre.kind, played: picked, scored: pre.scored, ok, fast: new Set(), lastHand: hands === 1, money: save.money, streak: save.streak + pre.scored.length, misses: 0, discUsed, firstHand: handNo === 0 }, save.lv[pre.kind], owned, boss);
+        return boss === 'first' && handNo === 0 ? 0 : r.total;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sel, save, hands, discUsed, handNo, boss]);
 
     const toggle = (c: Card) => {
         if (phase !== 'play') return;
@@ -158,7 +177,7 @@ export default function Run({ meta }: { meta: Meta }) {
     const discard = () => {
         if (!save || !sel.length || discs <= 0 || phase !== 'play') return;
         const rest = hand.filter(c => !sel.includes(c.uid));
-        refill(rest, pile); setSel([]); setDiscs(discs - 1); sx('draw');
+        refill(rest, pile); setSel([]); setDiscs(discs - 1); setDiscUsed(x => x + 1); sx('draw');
         if (save.owned.some(o => o.id === 'trash')) put({ ...save, owned: save.owned.map(o => (o.id === 'trash' ? { ...o, n: o.n + 1 } : o)) });
     };
 
@@ -212,13 +231,28 @@ export default function Run({ meta }: { meta: Meta }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase, quiz?.at, quiz?.picked]);
 
-    const finishHand = (r: { ok: Set<string>; fast: Set<string>; misses: number }, s: Save) => {
-        const { kind, scored } = detect(picked);
-        const ctx: Ctx = { kind, played: picked, scored, ok: r.ok, fast: r.fast, lastHand: hands === 1, money: s.money, streak: s.streak, misses: r.misses };
-        const res = scoreHand(ctx, s.lv[kind], s.owned, boss);
+    const finishHand = (r: { ok: Set<string>; fast: Set<string>; misses: number }, s0: Save) => {
+        const first = detect(picked);
+        const fin = settle(first.scored, r.ok);
+        const hitAny = fin.scored.some(c => r.ok.has(c.uid + ''));
+        const played = picked.filter(c => r.ok.has(c.uid + '') || !first.scored.includes(c));
+        const ctx: Ctx = { kind: fin.kind, played, scored: fin.scored, ok: r.ok, fast: r.fast, lastHand: hands === 1, money: s0.money, streak: s0.streak, misses: r.misses, discUsed, firstHand: handNo === 0 };
+        const res = hitAny ? scoreHand(ctx, s0.lv[fin.kind], s0.owned, boss) : { steps: [{ who: '全部外した', c: 0, m: 0, kind: 'base' as const }], total: 0 };
         const zero = boss === 'first' && handNo === 0;
+        // 印: 金は当てたら金 +2、硝子は 4回に1回 割れて山札から消える
+        const hitCards = fin.scored.filter(c => r.ok.has(c.uid + ''));
+        const gold = hitCards.filter(c => c.s === 'gold').length;
+        const broke = hitCards.filter(c => c.s === 'glass' && Math.random() < .25);
+        let s = { ...s0, money: s0.money + gold * 2, kindUse: { ...s0.kindUse, [first.kind]: (s0.kindUse[first.kind] || 0) + 1 } };
+        if (broke.length) s = { ...s, deck: s.deck.filter(w => !broke.some(b => b.i === w.i)), owned: s.owned.map(o => (charmOf(o.id).grow === 'glass' ? { ...o, n: o.n + broke.length } : o)) };
+        put(s);
+        const msgs: string[] = [];
+        if (fin.kind !== first.kind) msgs.push(hitAny ? `外した札が消えて ${KINDS[first.kind].name} → ${KINDS[fin.kind].name}` : '全部外した。この手は 0');
+        if (gold) msgs.push(`金の印 金 +${gold * 2}`);
+        if (broke.length) msgs.push(`硝子が割れた: ${broke.map(c => c.w).join('・')}`);
+        setNote(msgs.join(' ・ ') || null);
         setQuiz(null);
-        setCount({ steps: res.steps, at: 0, total: zero ? 0 : res.total, kind, ids: picked.map(c => c.uid + ''), zero });
+        setCount({ steps: res.steps, at: 0, total: zero ? 0 : res.total, kind: fin.kind, ids: picked.map(c => c.uid + ''), zero });
         setPhase('count');
     };
 
@@ -295,9 +329,13 @@ export default function Run({ meta }: { meta: Meta }) {
         if (bossDown) {
             const add = shuffle((all || []).filter(w => w.b === ADD_BAND[s.floor] && !s.deck.some(d => d.i === w.i))).slice(0, 5);
             s = { ...s, deck: [...s.deck, ...add] };
-            if (s.floor + 1 >= FLOORS) { record(FLOORS + 1, s.best); keep(null); setSave(s); setPhase('clear'); sx('win'); return; }
+            if (s.floor + 1 >= FLOORS) {
+                record(FLOORS + 1, s.best); keep(null); setSave(s); setPhase('clear'); sx('win');
+                const op = Math.min(ASC.length - 1, Math.max(opened, (s.asc || 0) + 1)); setOpened(op); setAscPick(op); try { localStorage.setItem(ASC_KEY, String(op)); } catch { /* 同上 */ }
+                return;
+            }
         }
-        s = { ...s, shop: stock(s.owned, s.floor), rerolls: 0 };
+        s = { ...s, shop: stock(s.owned, s.floor, s.asc || 0, s.sale), rerolls: 0, sale: false };
         put(s); setPhase('shop'); sx('turn');
     };
     const nextFight = () => {
@@ -311,10 +349,11 @@ export default function Run({ meta }: { meta: Meta }) {
         const o = save.shop[k];
         if (o.sold || save.money < o.price) { sx('ward'); return; }
         if (o.t === 'charm' && save.owned.length >= MAX_CHARMS) { setTip(`お守りは ${MAX_CHARMS}つまで。どれか売ってから`); return; }
+        if (o.t === 'stamp') { setStampPick({ k, stamp: o.stamp }); setDeckView('stamp'); sx('select'); return; }
         const shop = save.shop.map((x, i) => (i === k ? { ...x, sold: true } : x));
         const s: Save = o.t === 'charm'
             ? { ...save, money: save.money - o.price, owned: [...save.owned, { id: o.id, n: 0 }], shop }
-            : { ...save, money: save.money - o.price, lv: { ...save.lv, [o.kind]: save.lv[o.kind] + 1 }, shop };
+            : o.t === 'scroll' ? { ...save, money: save.money - o.price, lv: { ...save.lv, [o.kind]: save.lv[o.kind] + 1 }, shop } : save;
         put(s); sx('win');
         const el = document.querySelector(`[data-offer="${k}"]`); if (el) burst(el, 'light', .9);
     };
@@ -327,11 +366,31 @@ export default function Run({ meta }: { meta: Meta }) {
         if (!save) return;
         const cost = 2 + save.rerolls;
         if (save.money < cost) { sx('ward'); return; }
-        put({ ...save, money: save.money - cost, rerolls: save.rerolls + 1, shop: stock(save.owned, save.floor) }); sx('draw');
+        put({ ...save, money: save.money - cost, rerolls: save.rerolls + 1, shop: stock(save.owned, save.floor, save.asc || 0) }); sx('draw');
     };
     const cut = (i: string) => {
         if (!save || save.money < 2 || save.deck.length <= 20) return;
         put({ ...save, money: save.money - 2, deck: save.deck.filter(w => w.i !== i) }); setDeckView(null); sx('swing');
+    };
+    const applyStamp = (i: string) => {
+        if (!save?.shop || !stampPick) return;
+        const o = save.shop[stampPick.k];
+        if (!o || o.sold || save.money < o.price) { setStampPick(null); setDeckView(null); return; }
+        put({ ...save, money: save.money - o.price, deck: save.deck.map(w => (w.i === i ? { ...w, s: stampPick.stamp } : w)), shop: save.shop.map((x, n) => (n === stampPick.k ? { ...x, sold: true } : x)) });
+        setStampPick(null); setDeckView(null); sx('win');
+    };
+    /** 小・大の戦いを飛ばす: 報酬の金は無し、代わりに しおり */
+    const skipFight = () => {
+        if (!save || save.stage >= 2) return;
+        const tag = save.tags[save.floor * 2 + save.stage];
+        let s: Save = { ...save, owned: save.owned.map(o => (charmOf(o.id).grow === 'skip' ? { ...o, n: o.n + 1 } : o)) };
+        if (tag === 'money') s = { ...s, money: s.money + 8 };
+        if (tag === 'scroll') { const fav = (Object.entries(s.kindUse).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0]?.[0] as Kind) || 'pair'; s = { ...s, lv: { ...s.lv, [fav]: s.lv[fav] + 1 } }; }
+        if (tag === 'stamp') { const two = shuffle(s.deck.filter(w => !w.s)).slice(0, 2).map(w => w.i); s = { ...s, deck: s.deck.map(w => (two.includes(w.i) ? { ...w, s: pick(STAMP_IDS) } : w)) }; }
+        if (tag === 'charm' && s.owned.length < MAX_CHARMS) { const c = pick(CHARMS.filter(c => c.tier < 3 && !s.owned.some(o => o.id === c.id))); if (c) s = { ...s, owned: [...s.owned, { id: c.id, n: 0 }] }; }
+        if (tag === 'sale') s = { ...s, sale: true };
+        s = { ...s, stage: s.stage + 1 };
+        put(s); sx('win'); setTip(`${TAGS[tag].name}: ${TAGS[tag].text}`);
     };
     const openPack = () => {
         if (!save || save.money < 3 || !all) return;
@@ -344,7 +403,7 @@ export default function Run({ meta }: { meta: Meta }) {
 
     const start = (fresh: boolean) => {
         if (!all?.length) return;
-        if (fresh || !save) put(newRun(all));
+        if (fresh || !save) put(newRun(all, ascPick));
         setPhase('gate'); sx('turn');
     };
 
@@ -366,6 +425,7 @@ export default function Run({ meta }: { meta: Meta }) {
         return (
             <div data-uid={(c as Card).uid} style={{ position: 'relative', width: w, transform: lit ? 'scale(1.08)' : 'none', transition: 'transform .12s' }}>
                 <DuelCard spec={specOf(c)} w={w} noCost fx={lit || on ? 'chosen' : undefined} />
+                {c.s && <img src={icon('st-' + c.s)} alt={STAMPS[c.s].name} title={STAMPS[c.s].text} style={{ position: 'absolute', left: -5, top: -5, width: Math.max(24, w * .36), height: Math.max(24, w * .36), borderRadius: '50%', objectFit: 'cover', border: `2px solid ${STAMPS[c.s].color}`, boxShadow: `0 0 10px ${STAMPS[c.s].color}`, zIndex: 4 }} />}
                 <div style={{ position: 'absolute', left: '50%', bottom: -9, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 3, padding: '2px 6px', borderRadius: 99, whiteSpace: 'nowrap', background: 'rgba(12,8,4,.92)', border: `1px solid ${col}`, boxShadow: '0 2px 6px rgba(0,0,0,.6)', fontSize: Math.max(9.5, w * .12), fontWeight: 900, zIndex: 3 }}>
                     <span style={{ color: col }}>{blind ? '?' : c.p}</span>
                     <span style={{ color: '#E8D9A8' }}>{len}字</span>
@@ -454,6 +514,10 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                     {(['four', 'head', 'step'] as Kind[]).map(k => <div key={k} style={{ padding: '8px 10px', borderRadius: 12, background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,246,200,.2)', fontSize: 12 }}><b>{KINDS[k].name}</b><div style={{ color: '#CFC3A0', maxWidth: 140 }}>{KINDS[k].how}</div></div>)}
                 </div>
                 {best && <div style={{ fontSize: 13, color: GOLD, marginBottom: 10 }}>これまでの最高 ・ {best.floor > FLOORS ? '塔を登りきった' : `${best.floor}階`} ・ 1手の最高 {fmt(best.score)}</div>}
+                {opened > 0 && <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+                    {ASC.slice(0, opened + 1).map((a, i) => <button key={i} data-asc={i} onClick={() => setAscPick(i)} style={{ minHeight: 40, padding: '0 10px', borderRadius: 10, border: `2px solid ${ascPick === i ? GOLD : 'rgba(255,246,200,.2)'}`, background: ascPick === i ? 'rgba(246,200,95,.18)' : 'rgba(255,255,255,.04)', color: INK, fontWeight: 900, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{a.name}</button>)}
+                    <div style={{ width: '100%', fontSize: 12, color: '#CFC3A0' }}>{ASC[ascPick].name} ・ {ASC.slice(1, ascPick + 1).map(a => a.text.replace('さらに ', '')).join(' / ') || 'ふつう'}</div>
+                </div>}
                 <div style={{ display: 'grid', gap: 10, maxWidth: 320, margin: '0 auto' }}>
                     {save && <button data-run-cont onClick={() => start(false)} style={btn(true, GOLD)}>続きから({save.floor + 1}階 ・ {STAGE_NAME[save.stage]})</button>}
                     <button data-run-new onClick={() => start(true)} style={btn(true, save ? '#E8D9A8' : GOLD)}>{save ? '最初から登る' : '登る'}</button>
@@ -483,8 +547,9 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={monArt(m)} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', filter: done ? 'grayscale(1)' : 'none' }} />
                                 <div style={{ fontSize: 12, fontWeight: 800 }}>{m.name}</div>
-                                <div style={{ fontSize: 11, color: '#CFC3A0' }}>体力 {fmt(targetOf(save.floor, st))}</div>
+                                <div style={{ fontSize: 11, color: '#CFC3A0' }}>体力 {fmt(targetOf(save.floor, st, save.asc || 0))}</div>
                                 <div style={{ fontSize: 11, color: '#FDE68A' }}>報酬 金 {prizeOf(st)}</div>
+                                {st < 2 && !done && <div style={{ fontSize: 10.5, color: '#C4B5FD', marginTop: 2 }}>飛ばすと {TAGS[save.tags[save.floor * 2 + st]].name}</div>}
                                 {done && <div style={{ fontSize: 11, fontWeight: 900 }}>倒した</div>}
                             </div>
                         );
@@ -499,6 +564,8 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                     <button onClick={() => setTable(true)} style={{ ...btn(true, '#E8D9A8'), flex: 1, fontSize: 14 }}>役の表</button>
                 </div>
                 <button data-run-fight onClick={beginFight} style={{ ...btn(true, GOLD), width: '100%', marginTop: 10, minHeight: 56, fontSize: 18 }}>{STAGE_NAME[save.stage]}に挑む</button>
+                {save.stage < 2 && <button data-run-skip onClick={skipFight} style={{ ...btn(true, '#C4B5FD'), width: '100%', marginTop: 8, fontSize: 14, lineHeight: 1.35 }}>飛ばして {TAGS[save.tags[save.floor * 2 + save.stage]].name} をもらう<br /><span style={{ fontSize: 11, fontWeight: 700 }}>{TAGS[save.tags[save.floor * 2 + save.stage]].text}(報酬の金は無し)</span></button>}
+                {tip && !save.owned.some(o => o.id === tip) && <div style={{ ...glass, marginTop: 8, padding: '8px 10px', fontSize: 13, textAlign: 'center', color: '#C4B5FD' }}>{tip}</div>}
                 {deckView && <DeckSheet />}
             </div>
         );
@@ -541,6 +608,19 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                     {save.shop.map((o, k) => {
                         const can = !o.sold && save.money >= o.price;
                         const d = o.t === 'charm' ? charmOf(o.id) : null;
+                        if (o.t === 'stamp') {
+                            const st = STAMPS[o.stamp];
+                            return (
+                                <button key={k} data-offer={k} onClick={() => buy(k)} disabled={o.sold} style={{ textAlign: 'center', minHeight: 132, borderRadius: 16, padding: 10, boxShadow: '0 8px 20px rgba(0,0,0,.5)', cursor: o.sold ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, opacity: o.sold ? .35 : 1, border: `2px solid ${st.color}`, background: 'linear-gradient(180deg, rgba(30,22,44,.88), rgba(14,10,22,.94))' }}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={icon('st-' + o.stamp)} alt='' className='r-float' style={{ width: 84, height: 84, display: 'block', margin: '0 auto 4px', borderRadius: '50%', clipPath: 'circle(44%)', transform: 'scale(1.15)', filter: `drop-shadow(0 0 12px ${st.color})` }} />
+                                    <div style={{ fontSize: 10, fontWeight: 900, color: st.color }}>札の印</div>
+                                    <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, margin: '2px 0' }}>{st.name}</div>
+                                    <div style={{ fontSize: 12, color: '#E8D9A8', lineHeight: 1.4 }}>山札の札 1枚に押す。{st.text}</div>
+                                    <div style={{ marginTop: 6, fontWeight: 900, color: !o.sold && save.money >= o.price ? '#FDE68A' : '#9A8F72' }}>{o.sold ? '押した' : `金 ${o.price}`}</div>
+                                </button>
+                            );
+                        }
                         return (
                             <button key={k} data-offer={k} onClick={() => buy(k)} disabled={o.sold} style={{ textAlign: 'center', minHeight: 132, borderRadius: 16, padding: 10, backdropFilter: 'blur(4px)', boxShadow: '0 8px 20px rgba(0,0,0,.5)', cursor: o.sold ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, opacity: o.sold ? .35 : 1, border: `2px solid ${d ? (d.tier === 3 ? '#E879F9' : d.tier === 2 ? '#60A5FA' : GOLD) : '#34D399'}`, background: d ? 'linear-gradient(180deg, rgba(42,31,12,.86), rgba(20,14,5,.92))' : 'linear-gradient(180deg, rgba(15,42,32,.86), rgba(7,20,15,.92))' }}>
                                 {d ? <img src={icon(d.id)} alt='' className='r-float' style={{ width: 84, height: 84, display: 'block', margin: '0 auto 4px', borderRadius: '50%', clipPath: 'circle(44%)', transform: 'scale(1.15)', filter: `drop-shadow(0 0 12px ${d.tier === 3 ? '#E879F9' : d.tier === 2 ? '#60A5FA' : GOLD})` }} /> : <div style={{ height: 84, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 4px' }}><span style={{ fontFamily: serif, fontSize: 30, fontWeight: 900, color: '#86EFAC', textShadow: '0 0 16px #34D399' }}>{o.t === 'scroll' ? KINDS[o.kind].name : ''}</span></div>}
@@ -640,6 +720,8 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                         : pre ? <><span key={pre.kind} className="r-total" style={{ color: pre.kind === 'one' ? INK : GOLD }}>{KINDS[pre.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[pre.kind]}</span> <span style={{ fontSize: 11, color: '#CFC3A0', fontFamily: 'inherit' }}>{KINDS[pre.kind].how}</span></>
                             : <span style={{ color: '#CFC3A0', fontSize: 13, fontFamily: 'inherit' }}>札をえらぶ(最大 {maxPlay}枚)</span>}
                 </div>
+                {!count && pre && <div data-run-pre style={{ fontSize: 12, fontWeight: 900, color: preTotal >= target - dmg ? '#86EFAC' : '#FDE68A', marginTop: 2 }}>全部当てれば {fmt(preTotal)}{preTotal >= target - dmg ? ' ・ これで倒せる' : ` ・ あと ${fmt(Math.max(0, target - dmg))}`}</div>}
+                {count && note && <div style={{ fontSize: 12, fontWeight: 900, color: '#FCA5A5', marginTop: 2 }}>{note}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
                     {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#4FB4FF', '#1C6FD6')}
                     <b style={{ fontSize: 24, color: '#fff', fontFamily: '"Arial Black", Arial, sans-serif' }}>x</b>
@@ -704,19 +786,20 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
         save.deck.forEach(w => { cnt[w.p] = (cnt[w.p] || 0) + 1; });
         const order = ['動', '名', '形', '副', '句'];
         return (
-            <div onClick={() => setDeckView(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', zIndex: 55, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+            <div onClick={() => { setDeckView(null); setStampPick(null); }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', zIndex: 55, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '84vh', overflowY: 'auto', background: '#170F22', borderTop: `2px solid ${GOLD}`, borderRadius: '18px 18px 0 0', padding: 14, boxSizing: 'border-box' }}>
                     <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <b style={{ fontFamily: serif, fontSize: 18 }}>{deckView === 'cut' ? '抜く札をえらぶ(金 2)' : `山札 ${save.deck.length}枚`}</b>
+                        <b style={{ fontFamily: serif, fontSize: 18 }}>{deckView === 'cut' ? '抜く札をえらぶ(金 2)' : deckView === 'stamp' && stampPick ? `${STAMPS[stampPick.stamp].name}を押す札をえらぶ` : `山札 ${save.deck.length}枚`}</b>
                         <button onClick={() => setDeckView(null)} style={{ marginLeft: 'auto', minHeight: 40, padding: '0 12px', borderRadius: 10, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: INK, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                     </div>
+                    {deckView === 'stamp' && stampPick && <div style={{ fontSize: 12, color: STAMPS[stampPick.stamp].color, fontWeight: 900, marginTop: 4 }}>{STAMPS[stampPick.stamp].text}(この挑戦の間ずっと)</div>}
                     <div style={{ display: 'flex', gap: 10, fontSize: 12, margin: '6px 0 10px', flexWrap: 'wrap' }}>
                         {order.filter(p => cnt[p]).map(p => <span key={p} style={{ color: POS_COLOR[p], fontWeight: 900 }}>{POS_NAME[p]} {cnt[p]}</span>)}
                     </div>
                     {order.map(p => (
                         <div key={p} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                             {save.deck.filter(w => w.p === p).map(w => (
-                                <button key={w.i} onClick={() => deckView === 'cut' && cut(w.i)} style={{ minHeight: 34, padding: '0 9px', borderRadius: 8, border: `1px solid ${POS_COLOR[p]}`, background: 'rgba(255,255,255,.04)', color: INK, fontSize: 13, fontWeight: 700, cursor: deckView === 'cut' ? 'pointer' : 'default', fontFamily: 'inherit' }}>{w.w}</button>
+                                <button key={w.i} data-deck-word={w.i} onClick={() => (deckView === 'cut' ? cut(w.i) : deckView === 'stamp' ? applyStamp(w.i) : undefined)} style={{ minHeight: 34, padding: '0 9px', borderRadius: 8, border: `1px solid ${POS_COLOR[p]}`, background: w.s ? `${STAMPS[w.s].color}33` : 'rgba(255,255,255,.04)', boxShadow: w.s ? `inset 0 0 0 2px ${STAMPS[w.s].color}` : 'none', color: INK, fontSize: 13, fontWeight: 700, cursor: deckView === 'cut' || deckView === 'stamp' ? 'pointer' : 'default', fontFamily: 'inherit' }}>{w.w}{w.s ? ` ・ ${STAMPS[w.s].name.replace('の印', '')}` : ''}</button>
                             ))}
                         </div>
                     ))}

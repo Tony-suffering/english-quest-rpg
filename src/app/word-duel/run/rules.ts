@@ -8,7 +8,16 @@
  * 仕組みの水準で参考にしたもの: 手札から役を作って点を掛け算で伸ばす / 勝つたびの店 / 階ごとに掟を持つ主。絵・名前・言葉は全部この作品のもの。
  */
 
-export type W = { i: string; w: string; j: string; b: number; p: string; l?: string; lj?: string };
+export type StampId = 'gold' | 'red' | 'blue' | 'glass';
+/** 札に押す印。山札の札そのものが強くなる(その挑戦の間ずっと) */
+export const STAMPS: Record<StampId, { name: string; text: string; color: string }> = {
+    gold: { name: '金の印', text: '当てると 金 +2', color: '#F6C85F' },
+    red: { name: '赤の印', text: '当てると +6倍', color: '#F0503C' },
+    blue: { name: '青の印', text: '当てると +30力', color: '#3BA4F5' },
+    glass: { name: '硝子の印', text: '当てると 倍 x2。4回に1回 割れて山札から消える', color: '#C7F0FF' },
+};
+export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
+export type W = { i: string; w: string; j: string; b: number; p: string; l?: string; lj?: string; s?: StampId };
 export type Card = W & { uid: number };
 
 export type Kind = 'one' | 'pair' | 'two' | 'three' | 'step' | 'head' | 'house' | 'four' | 'five';
@@ -56,12 +65,20 @@ export function detect(cards: Card[]): { kind: Kind; scored: Card[] } {
     const longest = [...cards].sort((a, b) => len(b) - len(a))[0];
     return { kind: 'one', scored: [longest] };
 }
+/** 意味を当てたあと: 外した札は場から消え、当てた札だけで役を作り直す。外した札は「外し」として後ろに残す(咎める主が見る) */
+export function settle(scored: Card[], ok: Set<string>): { kind: Kind; scored: Card[]; lost: Card[] } {
+    const hit = scored.filter(c => ok.has(c.uid + ''));
+    const lost = scored.filter(c => !ok.has(c.uid + ''));
+    if (!hit.length) return { kind: 'one', scored: lost, lost };
+    const d = detect(hit);
+    return { kind: d.kind, scored: [...d.scored, ...lost], lost };
+}
 export const kindBase = (k: Kind, lv: number) => ({ c: KINDS[k].c + KINDS[k].up[0] * (lv - 1), m: KINDS[k].m + KINDS[k].up[1] * (lv - 1) });
 
 /** 1手の場の様子(お守りが見る) */
 export type Ctx = {
     kind: Kind; played: Card[]; scored: Card[]; ok: Set<string>; fast: Set<string>;
-    lastHand: boolean; money: number; streak: number; misses: number;
+    lastHand: boolean; money: number; streak: number; misses: number; discUsed: number; firstHand: boolean;
 };
 export type Eff = { c?: number; m?: number; x?: number };
 export type Owned = { id: string; n: number };
@@ -70,7 +87,8 @@ export type CharmDef = {
     card?: (c: Card, x: Ctx, n: number) => Eff | null;
     hand?: (x: Ctx, n: number) => Eff | null;
     hs?: number; ds?: number; hands?: number; cap?: number; forgive?: boolean;
-    grow?: 'win' | 'discard';
+    grow?: 'win' | 'discard' | 'skip' | 'glass';
+    mirror?: boolean;
 };
 const posIs = (p: string[]) => (c: Card): boolean => p.includes(c.p);
 export const CHARMS: CharmDef[] = [
@@ -100,6 +118,20 @@ export const CHARMS: CharmDef[] = [
     { id: 'extra', name: '予備の一手', text: '戦いの手番が 1 増える', price: 7, tier: 3, hands: 1 },
     { id: 'safe', name: '外し保険', text: '1手に1枚、外した札も当たりとして数える(覚え直しの印は付く)', price: 7, tier: 3, forgive: true },
     { id: 'bag', name: '利子袋', text: '利子の上限が 5 から 10 になる', price: 5, tier: 2, cap: 5 },
+    { id: 'vowel', name: '五つの音', text: '当てた札の母音(a・i・u・e・o)1つごとに +4力', price: 4, tier: 1, card: c => ({ c: (c.w.match(/[aeiou]/gi) || []).length * 4 }) },
+    { id: 'eight', name: '八の輪', text: '当てた 8文字の札に +8倍', price: 5, tier: 1, card: c => (len(c) === 8 ? { m: 8 } : null) },
+    { id: 'low', name: '最初の帯', text: '当てた 500点帯の札に +20力 +2倍', price: 4, tier: 1, card: c => (c.b === 500 ? { c: 20, m: 2 } : null) },
+    { id: 'rich', name: '成金の冠', text: '持ち金が 20 以上なら 倍 x2', price: 7, tier: 2, hand: x => (x.money >= 20 ? { x: 2 } : null) },
+    { id: 'skip', name: '飛び石', text: '戦いを飛ばすたびに 倍 x0.5 ずつ増える(x1 から)', price: 6, tier: 2, grow: 'skip', hand: (_x, n) => (n > 0 ? { x: 1 + n * .5 } : null) },
+    { id: 'one', name: '一点突破', text: '1枚だけ出したら 倍 x5', price: 6, tier: 2, hand: x => (x.played.length === 1 ? { x: 5 } : null) },
+    { id: 'full', name: '満員の宝箱', text: '5枚出したら +15倍', price: 5, tier: 1, hand: x => (x.played.length >= 5 ? { m: 15 } : null) },
+    { id: 'nodisc', name: '無駄なし', text: 'その戦いで1回も捨てていなければ 倍 x2', price: 6, tier: 2, hand: x => (x.discUsed === 0 ? { x: 2 } : null) },
+    { id: 'first', name: '先手', text: 'その戦いの最初の手なら +50力 +10倍', price: 5, tier: 1, hand: x => (x.firstHand ? { c: 50, m: 10 } : null) },
+    { id: 'eye', name: '印の目利き', text: '当てた札に印があれば 倍 x1.5', price: 7, tier: 2, card: c => (c.s ? { x: 1.5 } : null) },
+    { id: 'gild', name: '金箔', text: '当てた札が金の印なら さらに +8倍', price: 4, tier: 1, card: c => (c.s === 'gold' ? { m: 8 } : null) },
+    { id: 'glassx', name: '割れた心', text: '硝子の札が割れるたびに 倍 x0.75 ずつ増える(x1 から)', price: 6, tier: 2, grow: 'glass', hand: (_x, n) => (n > 0 ? { x: 1 + n * .75 } : null) },
+    { id: 'mirror', name: '写し鏡', text: '最初に当てた札を もう1回 数える', price: 8, tier: 3, mirror: true },
+    { id: 'crown', name: '塔の王冠', text: 'いつも 倍 x1.5', price: 9, tier: 3, hand: () => ({ x: 1.5 }) },
 ];
 export const charmOf = (id: string) => CHARMS.find(c => c.id === id)!;
 
@@ -117,11 +149,32 @@ export const BOSSES: Record<BossId, { name: string; text: string }> = {
 export const BOSS_IDS = Object.keys(BOSSES) as BossId[];
 
 /** 目標点(階ごと)。小 x1、大 x1.5、主 x2 */
-export const FLOOR_BASE = [300, 800, 2000, 5000, 11000, 25000, 50000, 100000];
+export const FLOOR_BASE = [200, 600, 1500, 3200, 6000, 11000, 19000, 32000];
 export const FLOORS = FLOOR_BASE.length;
 export const STAGE_NAME = ['小', '大', '主'];
-export const targetOf = (floor: number, stage: number) => Math.round(FLOOR_BASE[Math.min(FLOORS - 1, floor)] * [1, 1.5, 2][stage]);
+/** 塔の段。登りきるたびに次の段が開く。段ごとに重ねてきびしくなる */
+export const ASC = [
+    { name: '一の段', text: 'ふつう' },
+    { name: '二の段', text: '敵の体力 x1.3' },
+    { name: '三の段', text: 'さらに 捨てる回数 -1' },
+    { name: '四の段', text: 'さらに 店の品が 金 +1' },
+    { name: '五の段', text: 'さらに 手番 -1' },
+    { name: '六の段', text: 'さらに 敵の体力 x1.3' },
+];
+export const ascTarget = (a: number) => (a >= 1 ? 1.3 : 1) * (a >= 5 ? 1.3 : 1);
+export const targetOf = (floor: number, stage: number, asc = 0) => Math.round(FLOOR_BASE[Math.min(FLOORS - 1, floor)] * [1, 1.5, 2][stage] * ascTarget(asc));
 export const prizeOf = (stage: number) => [3, 4, 5][stage];
+
+/** 小・大の戦いを飛ばすともらえる しおり。報酬の金は無くなる */
+export type TagId = 'money' | 'scroll' | 'stamp' | 'charm' | 'sale';
+export const TAGS: Record<TagId, { name: string; text: string }> = {
+    money: { name: '金のしおり', text: '金 +8' },
+    scroll: { name: '巻物のしおり', text: 'いちばん使った役が Lv+1' },
+    stamp: { name: '印のしおり', text: '山札の札 2枚に 印がつく' },
+    charm: { name: 'お守りのしおり', text: 'お守りを1つ もらう(空きがあれば)' },
+    sale: { name: '値引きのしおり', text: '次の店が 全部 半額' },
+};
+export const TAG_IDS = Object.keys(TAGS) as TagId[];
 
 /** 1手の点を順に計算する。並べて見せるために、増えた順の記録も返す */
 export type Step = { who: string; c: number; m: number; at?: string; kind: 'base' | 'card' | 'charm' | 'miss' };
@@ -129,10 +182,17 @@ export function scoreHand(x: Ctx, lv: number, owned: Owned[], boss: BossId | nul
     const base = kindBase(x.kind, lv);
     let c = base.c, m = base.m;
     const steps: Step[] = [{ who: KINDS[x.kind].name, c, m, kind: 'base' }];
-    for (const card of x.scored) {
+    const firstOk = x.scored.find(cd => x.ok.has(cd.uid + ''));
+    const seq = owned.some(o => charmOf(o.id).mirror) && firstOk ? [firstOk, ...x.scored] : x.scored;
+    for (const card of seq) {
         if (!x.ok.has(card.uid + '')) { if (boss === 'halfM') { m = Math.max(1, m / 2); steps.push({ who: `${card.w} 外し`, c, m, at: card.uid + '', kind: 'miss' }); } continue; }
         const dead = (boss === 'noVerb' && card.p === '動') || (boss === 'noNoun' && card.p === '名');
-        if (!dead) { c += chipsOf(card); steps.push({ who: card.w, c, m, at: card.uid + '', kind: 'card' }); }
+        if (!dead) {
+            c += chipsOf(card); steps.push({ who: card.w, c, m, at: card.uid + '', kind: 'card' });
+            if (card.s === 'red') { m += 6; steps.push({ who: STAMPS.red.name, c, m, at: card.uid + '', kind: 'card' }); }
+            if (card.s === 'blue') { c += 30; steps.push({ who: STAMPS.blue.name, c, m, at: card.uid + '', kind: 'card' }); }
+            if (card.s === 'glass') { m *= 2; steps.push({ who: STAMPS.glass.name, c, m, at: card.uid + '', kind: 'card' }); }
+        }
         for (const o of owned) {
             const d = charmOf(o.id); const e = d.card?.(card, x, o.n); if (!e) continue;
             if (e.c) c += e.c; if (e.m) m += e.m; if (e.x) m *= e.x;
@@ -152,8 +212,8 @@ export const shuffle = <T,>(a: T[]): T[] => { const r = [...a]; for (let i = r.l
 export const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 /** 店の品ぞろえ: お守り2つ + 役の巻物2つ。持っているお守りは出さない。値の高いお守りは浅い階では出にくい */
-export type Offer = { t: 'charm'; id: string; price: number; sold?: boolean } | { t: 'scroll'; kind: Kind; price: number; sold?: boolean };
-export function stock(owned: Owned[], floor: number): Offer[] {
+export type Offer = { t: 'charm'; id: string; price: number; sold?: boolean } | { t: 'scroll'; kind: Kind; price: number; sold?: boolean } | { t: 'stamp'; stamp: StampId; price: number; sold?: boolean };
+export function stock(owned: Owned[], floor: number, asc = 0, sale = false): Offer[] {
     const have = new Set(owned.map(o => o.id));
     const pool = CHARMS.filter(c => !have.has(c.id) && (c.tier < 3 || floor >= 1));
     const w = (c: CharmDef) => (c.tier === 1 ? 6 : c.tier === 2 ? 3 : 1);
@@ -164,7 +224,9 @@ export function stock(owned: Owned[], floor: number): Offer[] {
         for (let i = 0; i < bag.length; i++) { r -= w(bag[i]); if (r <= 0) { at = i; break; } }
         const c = bag.splice(at, 1)[0]; out.push({ t: 'charm', id: c.id, price: c.price });
     }
-    const ks = shuffle(KIND_ORDER.filter(k => k !== 'one')).slice(0, 2);
+    const ks = shuffle(KIND_ORDER.filter(k => k !== 'one')).slice(0, 1);
     ks.forEach(k => out.push({ t: 'scroll', kind: k, price: 3 }));
-    return out;
+    out.push({ t: 'stamp', stamp: pick(STAMP_IDS), price: 3 });
+    const up = asc >= 3 ? 1 : 0;
+    return out.map(o => ({ ...o, price: sale ? Math.max(1, Math.ceil((o.price + up) / 2)) : o.price + up }));
 }
