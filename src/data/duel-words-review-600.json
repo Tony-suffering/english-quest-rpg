@@ -1,0 +1,182 @@
+{
+ "made": "2026-12-09",
+ "model": "gpt-5.5",
+ "band": 600,
+ "n": 198,
+ "rows": [
+  {
+   "id": "tw078",
+   "kind": "ja_missing",
+   "now": "自発性、主導権",
+   "fix": "自発性、主導権、取り組み",
+   "why": "TOEICでは initiative が「新しい取り組み・構想」の意味でもよく出るため。",
+   "decision": "fixed",
+   "note": "「取り組み」を足した(new initiative)"
+  },
+  {
+   "id": "tw079",
+   "kind": "line_unnatural",
+   "now": "We will implement the new system on Monday and blame it by Tuesday.",
+   "fix": "We will implement the new system on Monday and blame it for everything by Tuesday.",
+   "why": "blame it だけだと何を責めるのか不自然。blame it for everything なら自然。",
+   "decision": "fixed",
+   "note": "blame it for everything にした。訳も「何でもそのせいに」"
+  },
+  {
+   "id": "tw432",
+   "kind": "ja_missing",
+   "now": "給与台帳、給与総額",
+   "fix": "給与支払い業務、給与担当部署、給与総額",
+   "why": "例文の payroll は「給与担当部署」の意味。TOEICでもこの意味がよく出る。",
+   "decision": "fixed",
+   "note": "例文の payroll は給与担当の部署。「給与支払い、給与担当(部署)、給与総額」"
+  },
+  {
+   "id": "tw441",
+   "kind": "ja_wrong",
+   "now": "会員資格、会員",
+   "fix": "会員資格、会費",
+   "why": "membership は個々の「会員」ではなく、会員資格や会費を指す。",
+   "decision": "kept",
+   "note": "membership は会員全体の意味でも使う(the membership voted)。会費は membership fee なので入れない"
+  },
+  {
+   "id": "tw442",
+   "kind": "line_unnatural",
+   "now": "The coupon will expire at midnight, she is sprinting through the mall, and she makes it! What a finish!",
+   "fix": "The coupon expires at midnight. She is sprinting through the mall, and she makes it! What a finish!",
+   "why": "will expire と実況調の現在形が混ざり、コンマつなぎも不自然。",
+   "decision": "fixed",
+   "note": "will expire だけ expires に。カンマでつなぐのは実況の口調なので残した"
+  },
+  {
+   "id": "tw458",
+   "kind": "line_unnatural",
+   "now": "The manager steps up to evaluate his work, she opens the folder, and oh, she is frowning!",
+   "fix": "The manager comes over to evaluate his work. She opens the folder, and oh, she is frowning!",
+   "why": "steps up to evaluate はこの文脈では不自然で、文もコンマでつながりすぎている。",
+   "decision": "kept",
+   "note": "steps up は実況の口調として通る。カンマつなぎも実況の型"
+  },
+  {
+   "id": "tw852",
+   "kind": "line_unnatural",
+   "now": "My method is very effective. I finish everything. It just takes me until the next year.",
+   "fix": "My method is very effective. I finish everything. It just takes me until next year.",
+   "why": "この文脈では「until the next year」より「until next year」が自然。",
+   "decision": "fixed",
+   "note": "until the next year → until next year"
+  },
+  {
+   "id": "tw876",
+   "kind": "line_unnatural",
+   "now": "Company simplifies approval process from twelve steps to eleven. Staff celebrate for one step.",
+   "fix": "Company simplifies approval process from twelve steps to eleven. Staff celebrate the one-step improvement.",
+   "why": "「celebrate for one step」は英語として不自然。何を祝うのかを目的語で示すのが自然。",
+   "decision": "fixed",
+   "note": "celebrate for one step は不自然。AI案は笑いが消えるので celebrate one step's worth にした"
+  },
+  {
+   "id": "tw879",
+   "kind": "line_unnatural",
+   "now": "They will publish my report next week. I finished it in life. Barely.",
+   "fix": "They will publish my report next week. I finished it while still alive. Barely.",
+   "why": "「in life」は「生きているうちに」の意味では不自然。",
+   "decision": "fixed",
+   "note": "in life は不自然。AI案 while still alive ではなく in my lifetime にした"
+  }
+ ],
+ "pairs": [
+  {
+   "a": "tw083",
+   "b": "tw102",
+   "why": "どちらも ja に「修正する」があり、amend と revise の区別が出ない。",
+   "fix": "tw083 は「法律・規則などを改正する」、tw102 は「文書・計画などを改訂する」とする。"
+  },
+  {
+   "a": "tw105",
+   "b": "tw873",
+   "why": "「予期する／予測する／見込む」は日本語上かなり重なり、anticipate と predict の判別が難しい。",
+   "fix": "tw105 は「予想して備える、見込む」、tw873 は「データなどから予測する」とする。"
+  },
+  {
+   "a": "tw439",
+   "b": "tw440",
+   "why": "どちらも ja に「登録する」があり、enroll と subscribe の区別が出ない。",
+   "fix": "tw439 は「入学・受講登録する」、tw440 は「定期購読を申し込む」とする。"
+  },
+  {
+   "a": "tw456",
+   "b": "tw839",
+   "why": "inform は「知らせる」、notify も「通知する、知らせる」で重なる。",
+   "fix": "tw456 は「知らせる、情報を伝える」、tw839 は「正式に通知する」とする。"
+  },
+  {
+   "a": "tw457",
+   "b": "tw473",
+   "why": "どちらも ja に「断る」があり、reject と decline の区別が出ない。",
+   "fix": "tw457 は「却下する、拒絶する」、tw473 は「丁重に断る／減少する」とする。"
+  },
+  {
+   "a": "tw468",
+   "b": "tw840",
+   "why": "どちらも ja に「調整する」があり、coordinate と adjust の区別が出ない。",
+   "fix": "tw468 は「人・予定などを調整して取りまとめる」、tw840 は「数値・設定などを調整する」とする。"
+  },
+  {
+   "a": "tw469",
+   "b": "tw847",
+   "why": "どちらも ja に「協力する」があり、collaborate と cooperate の区別が出ない。",
+   "fix": "tw469 は「共同で作業する」、tw847 は「協力する、協調する」とする。"
+  },
+  {
+   "a": "tw106",
+   "b": "tw881",
+   "why": "どちらも ja に「見分ける」があり、distinguish と recognize の区別が出ない。",
+   "fix": "tw106 は「区別する」、tw881 は「それと認識する、認める」とする。"
+  },
+  {
+   "a": "tw861",
+   "b": "tw886",
+   "why": "handle の「対処する」と respond の「対応する」は日本語では重なりやすい。",
+   "fix": "tw861 は「処理する、扱う」、tw886 は「返答する、反応する」とする。"
+  },
+  {
+   "a": "tw076",
+   "b": "tw862",
+   "why": "「収益」と「収入」は日本語で重なり、revenue と income の判別が難しい。",
+   "fix": "tw076 は「売上高、営業収益」、tw862 は「収入、所得」とする。"
+  },
+  {
+   "a": "tw450",
+   "b": "tw490",
+   "why": "premium の「割増金」と surcharge の「追加料金」は同じ意味に読める。",
+   "fix": "tw450 は「保険料、割増料金」、tw490 は「追加料金、サーチャージ」とする。"
+  },
+  {
+   "a": "tw480",
+   "b": "tw876",
+   "why": "どちらも ja に「手順」があり、procedure と process の区別が出ない。",
+   "fix": "tw480 は「手続き、決められた手順」、tw876 は「過程、工程」とする。"
+  },
+  {
+   "a": "tw499",
+   "b": "tw500",
+   "why": "どちらも ja に「不動産」があり、real estate と property の区別が出ない。",
+   "fix": "tw499 は「不動産」、tw500 は「所有物、物件」とする。"
+  },
+  {
+   "a": "tw077",
+   "b": "tw109",
+   "why": "ja がどちらも「かなりの、相当な」で完全に重なる。",
+   "fix": "tw077 は「多大な、実質的な」、tw109 は「かなりの、相当な」とする。"
+  },
+  {
+   "a": "tw443",
+   "b": "tw852",
+   "why": "どちらも ja に「有効な」があり、valid と effective の区別が出ない。",
+   "fix": "tw443 は「法的に有効な、期限内の」、tw852 は「効果的な」とする。"
+  }
+ ],
+ "pairsUse": "訳は書きかえず、全部を選択肢のかぶりの表(src/data/duel-word-clash.json)に入れた"
+}

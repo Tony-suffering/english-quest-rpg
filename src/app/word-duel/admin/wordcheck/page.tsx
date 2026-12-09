@@ -8,13 +8,17 @@
 import { useEffect, useState } from 'react';
 import CLASH from '@/data/duel-word-clash.json';
 import R500 from '@/data/duel-words-review-500.json';
+import R600 from '@/data/duel-words-review-600.json';
+import R700 from '@/data/duel-words-review-700.json';
+import R800 from '@/data/duel-words-review-800.json';
+import R900 from '@/data/duel-words-review-900.json';
 import { INK, LINE, SUB } from '../Shell';
 
 type Card = { id: string; word: string; ja: string; band: number; line: string; lineJa: string };
 type W = { i: string; w: string; j: string; b: number; l: string; lj: string };
 type Row = { id: string; kind: string; now: string; fix: string; why: string; decision: 'fixed' | 'kept'; note: string };
 type Rev = { made: string; model: string; band: number; n: number; rows: Row[]; pairs: { a: string; b: string; why: string }[] };
-const REVIEWS: Rev[] = [R500 as unknown as Rev];
+const REVIEWS: Rev[] = [R500, R600, R700, R800, R900] as unknown as Rev[];
 const CL = CLASH as unknown as Record<string, string[]>;
 const KIND: Record<string, string> = { ja_wrong: '訳がちがう', ja_missing: 'よく出る意味が無い', ja_stiff: '訳がかたい', line_unnatural: '例文が不自然', lineja_mismatch: '例文の訳がずれている' };
 const BANDS = [500, 600, 700, 800, 900];
@@ -43,7 +47,7 @@ export default function Page() {
                 </p>
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12.5, color: SUB }}>
                     {REVIEWS.map(r => <span key={r.band}>{r.band}点 {r.n}語を見た: 直した <b style={{ color: '#047857' }}>{r.rows.filter(x => x.decision === 'fixed').length}</b> ・ 残した <b style={{ color: INK }}>{r.rows.filter(x => x.decision === 'kept').length}</b></span>)}
-                    <span>まだ見ていない帯 <b style={{ color: INK }}>{BANDS.filter(b => !REVIEWS.some(r => r.band === b)).join('・')}</b></span>
+                    <span>まだ見ていない帯 <b style={{ color: INK }}>{BANDS.filter(b => !REVIEWS.some(r => r.band === b)).join('・') || 'なし'}</b></span>
                     <span>かぶりの組 <b style={{ color: '#B91C1C' }}>{total}</b></span>
                 </div>
             </header>
@@ -72,7 +76,7 @@ export default function Page() {
                 <h2 style={{ fontSize: 17, fontWeight: 900, margin: '0 0 4px' }}>選択肢のかぶり</h2>
                 <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.7, color: '#44403c' }}>
                     いまの問題は、外れを「同じ点数帯・ちがう訳の語」から選ぶ。訳の文字がちがっても、意味が同じなら両方が正解に見える(例: 「請求書」と出て invoice と bill が並ぶ)。
-                    下の組は、機械(訳の言葉が重なる組)と別のAI(500点だけ)で拾った。外れの候補は1帯に190語以上あるので、多めに外しても問題は作れる。
+                    下の組は、機械(訳の言葉が重なる組)と別のAI(5帯すべて)で拾った。外れの候補は1帯に190語以上あるので、多めに外しても問題は作れる。
                 </p>
                 <div style={{ fontSize: 13, lineHeight: 1.7, background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px', marginBottom: 10 }}>
                     <b style={{ color: '#92400E' }}>旅で使うには(Quest.tsx の担当へ)</b> 外れを選ぶ2か所(戦いの問題と試験の問題、<code>const pool = words.filter(y =&gt; y.b === x.b …</code>)に <code>&amp;&amp; !CLASH[x.i]?.includes(y.i)</code> を足し、<code>import CLASH from &apos;@/data/duel-word-clash.json&apos;</code>(型は Record&lt;string, string[]&gt;)。まだ入れていない。
@@ -85,7 +89,7 @@ export default function Page() {
                         </div>
                     </details>); })}
             </section>
-            <p style={{ margin: 0, fontSize: 11.5, color: '#a8a29e', lineHeight: 1.6 }}>続きの帯を見るときは node scripts/duel-words-review.mjs --band 600 → このページの REVIEWS に足す → node scripts/duel-word-clash.mjs。直した語は node scripts/monster-dex/words-pack.mjs で旅の表(public/quest/words.json)も作り直す。</p>
+            <p style={{ margin: 0, fontSize: 11.5, color: '#a8a29e', lineHeight: 1.6 }}>見直すときは node scripts/duel-words-review.mjs --band 500 → node scripts/duel-word-clash.mjs。直した語は node scripts/monster-dex/words-pack.mjs で旅の表(public/quest/words.json)も作り直す。英文を直したら public/duel/voice/(語のid).mp3 を消して node scripts/duel-word-generate.mjs --pack toeic --no-art で声も作り直す。</p>
         </div>
     );
 }
