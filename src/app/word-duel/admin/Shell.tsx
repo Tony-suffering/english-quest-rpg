@@ -84,6 +84,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         {DEPTS.map(x => { const c = countOf(x, data); return item(`/word-duel/admin/d/${x.id}`, x.name, c.check ? `確認 ${c.check}` : `${c.done}/${c.all}`, x.color); })}
                         <div className="st-h">見る</div>
                         {item('/word-duel/admin/visitors', '遊んだ人の足あと')}
+                        {item('/word-duel/admin/sound', '音の試聴')}
                         {item('/word-duel/quest/fx', '演出を見る')}
                         {item('/word-duel/quest', '旅を開く')}
                     </nav>
