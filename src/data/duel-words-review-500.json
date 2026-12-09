@@ -1,0 +1,221 @@
+{
+ "made": "2026-12-09",
+ "model": "gpt-5.5",
+ "band": 500,
+ "n": 198,
+ "rows": [
+  {
+   "id": "tw283",
+   "kind": "line_unnatural",
+   "now": "My estimate for the repairs is one ship. We will need a new ship.",
+   "fix": "My estimate for the repairs is the price of a new ship. We will need a new ship.",
+   "why": "estimate の金額として one ship だけだと不自然。price of a new ship なら自然。",
+   "decision": "kept",
+   "note": "「見積もりは船1隻」は、わざと言い切る笑い。次の文で新しい船が要ると落としている"
+  },
+  {
+   "id": "tw320",
+   "kind": "lineja_mismatch",
+   "now": "この建物では私がいちばんの古株だ。それでも駐車スペースはもらえない。",
+   "fix": "私はこの建物でいちばん年上の住人だ。それでも駐車スペースはもらえない。",
+   "why": "oldest resident は通常「最年長の住人」。古株だと居住年数の意味にずれる",
+   "decision": "kept",
+   "note": "oldest resident は「いちばん長く住んでいる人」とも読める。駐車スペースの笑いには古株のほうが合う"
+  },
+  {
+   "id": "tw341",
+   "kind": "line_unnatural",
+   "now": "I sent a request for more paper clips. I received a meeting. I do not understand this planet.",
+   "fix": "I sent a request for more paper clips. I got a meeting instead. I do not understand this planet.",
+   "why": "「receive a meeting」は不自然。会議を設定されたなら「got a meeting」などが自然。",
+   "decision": "fixed",
+   "note": "received a meeting は英語として不自然。got a meeting instead にした"
+  },
+  {
+   "id": "tw398",
+   "kind": "ja_missing",
+   "now": "永久の、常設の",
+   "fix": "常勤の、正規の、永久的な",
+   "why": "TOEICでよく出る permanent position の「常勤の・正規の」がない",
+   "decision": "fixed",
+   "note": "永久の、常勤の、常設の(permanent position の常勤を足した)"
+  },
+  {
+   "id": "tw398",
+   "kind": "lineja_mismatch",
+   "now": "常勤の仕事を勧められた。もう永久にここ勤めだと答えた。",
+   "fix": "常勤のポストを提示された。『もう永久に固まった姿勢ならあります』と答えた。",
+   "why": "I already have one は「ここに永久に勤める」ではなく、position の別義を使った冗談",
+   "decision": "fixed",
+   "note": "position のしゃれが訳から消えていた。「常勤のポジションを勧められた。ポジションならもうあると答えた。」"
+  },
+  {
+   "id": "tw408",
+   "kind": "ja_missing",
+   "now": "届ける、置いていく",
+   "fix": "届ける、置いていく、（車で）降ろす",
+   "why": "drop off は人を車で送って降ろす意味もTOEICでよく出る",
+   "decision": "fixed",
+   "note": "届ける、置いていく、(車で)降ろす"
+  }
+ ],
+ "pairs": [
+  {
+   "a": "tw005",
+   "b": "tw024",
+   "why": "どちらも「確認する」と読める。confirm/verify は日本語だけだと区別しにくい。",
+   "fix": "confirm は「確認して確定する、裏づける」、verify は「正しいか検証する」とする"
+  },
+  {
+   "a": "tw005",
+   "b": "tw379",
+   "why": "confirm も review も「確認する」と訳せる。",
+   "fix": "review は「見直す、再検討する」に寄せる"
+  },
+  {
+   "a": "tw024",
+   "b": "tw379",
+   "why": "verify も review も「確認する」と読める。",
+   "fix": "verify は「正しいか検証する」、review は「見直す、再検討する」とする"
+  },
+  {
+   "a": "tw029",
+   "b": "tw311",
+   "why": "どちらも「促進する」と読める。",
+   "fix": "facilitate は「円滑に進める」、promote は「販売を促進する／昇進させる」とする"
+  },
+  {
+   "a": "tw044",
+   "b": "tw300",
+   "why": "「採用する」は recruit/hire の両方に読める。",
+   "fix": "recruit は「募集する、人材を募る」、hire は「雇用する」とする"
+  },
+  {
+   "a": "tw284",
+   "b": "tw393",
+   "why": "会議などでは attend も participate も「参加する／出席する」と読める。",
+   "fix": "attend は「出席する」、participate は「活動に参加する、加わる」とする"
+  },
+  {
+   "a": "tw004",
+   "b": "tw353",
+   "why": "どちらも「提出する」。",
+   "fix": "hand in は「手渡しで提出する」とする"
+  },
+  {
+   "a": "tw073",
+   "b": "tw056",
+   "why": "どちらも「もたらす」と読める。",
+   "fix": "yield は「産出する、結果を生む」、bring about は「引き起こす」とする"
+  },
+  {
+   "a": "tw281",
+   "b": "tw408",
+   "why": "どちらも「届ける」と読める。",
+   "fix": "drop off は「置いていく、立ち寄って届ける」とする"
+  },
+  {
+   "a": "tw358",
+   "b": "tw405",
+   "why": "どちらも「登録する」と読める。",
+   "fix": "sign up は「申し込む、参加登録する」とする"
+  },
+  {
+   "a": "tw007",
+   "b": "tw402",
+   "why": "どちらも「請求書」と読める。",
+   "fix": "bill は「勘定書、請求額」、invoice は「請求書」とする"
+  },
+  {
+   "a": "tw010",
+   "b": "tw354",
+   "why": "どちらも「保証」と読める。",
+   "fix": "warranty は「製品保証、保証書」、guarantee は「保証、保証する約束」とする"
+  },
+  {
+   "a": "tw028",
+   "b": "tw279",
+   "why": "どちらも「日程／日程表」と読める。",
+   "fix": "itinerary は「旅行日程表」、schedule は「予定表、日程」とする"
+  },
+  {
+   "a": "tw031",
+   "b": "tw362",
+   "why": "どちらも「規定」と読める。",
+   "fix": "protocol は「手順、手順規定」、policy は「方針、社内規定」とする"
+  },
+  {
+   "a": "tw035",
+   "b": "tw401",
+   "why": "consent も agreement も「同意／合意」と読める。",
+   "fix": "consent は「同意、承諾」、agreement は「合意、契約」として契約寄りにする"
+  },
+  {
+   "a": "tw068",
+   "b": "tw072",
+   "why": "どちらも「パンフレット」と読める。",
+   "fix": "brochure は「案内パンフレット」、pamphlet は「小冊子」とする"
+  },
+  {
+   "a": "tw279",
+   "b": "tw280",
+   "why": "appointment も schedule も「予定」と読める場合がある。",
+   "fix": "appointment は「面会の約束、予約」、schedule は「予定表、日程」とする"
+  },
+  {
+   "a": "tw289",
+   "b": "tw399",
+   "why": "どちらも「顧客」と読める。",
+   "fix": "customer は「店・会社の客」、client は「依頼人、取引先」とする"
+  },
+  {
+   "a": "tw296",
+   "b": "tw401",
+   "why": "どちらも「契約」と読める。",
+   "fix": "agreement は「合意、契約合意」、contract は「契約書、正式な契約」とする"
+  },
+  {
+   "a": "tw301",
+   "b": "tw403",
+   "why": "どちらも「書類」と読める。",
+   "fix": "document は「文書、書類」、paperwork は「書類仕事、事務書類」とする"
+  },
+  {
+   "a": "tw315",
+   "b": "tw368",
+   "why": "どちらも「機器」と読める。",
+   "fix": "equipment は「機器類、設備一式」、device は「装置、機器1点」とする"
+  },
+  {
+   "a": "tw315",
+   "b": "tw410",
+   "why": "どちらも「設備」と読める。",
+   "fix": "equipment は「機器、備品」、facility は「施設、設備」とする"
+  },
+  {
+   "a": "tw364",
+   "b": "tw365",
+   "why": "日本語の「荷物」だけだと luggage/package の両方に読める。",
+   "fix": "luggage は「手荷物、旅行かばん」、package は「小包、配送物」とする"
+  },
+  {
+   "a": "tw374",
+   "b": "tw400",
+   "why": "どちらも「研修会」と読める。",
+   "fix": "seminar は「セミナー、講習会」、workshop は「実習型研修会、作業場」とする"
+  },
+  {
+   "a": "tw376",
+   "b": "tw387",
+   "why": "どちらも「料金」と読める。",
+   "fix": "charge は「料金、請求額」、fee は「手数料、参加料」とする"
+  },
+  {
+   "a": "tw313",
+   "b": "tw359",
+   "why": "どちらも価格について「手ごろな」と読める。",
+   "fix": "affordable は「購入可能な価格の」、reasonable は「妥当な、手ごろな価格の」とする"
+  }
+ ],
+ "pairsUse": "訳は書きかえず、全部を選択肢のかぶりの表(src/data/duel-word-clash.json)に入れた"
+}

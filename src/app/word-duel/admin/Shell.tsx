@@ -87,6 +87,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         {item('/word-duel/admin/sound', '音の試聴')}
                         {item('/word-duel/admin/art', '旅の絵')}
                         {item('/word-duel/admin/words', '用語の表')}
+                        {item('/word-duel/admin/wordcheck', '単語の検査')}
                         {item('/word-duel/quest/fx', '演出を見る')}
                         {item('/word-duel/quest', '旅を開く')}
                     </nav>
