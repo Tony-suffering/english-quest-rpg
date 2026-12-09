@@ -1,0 +1,176 @@
+{
+ "made": "2026-12-09",
+ "model": "gpt-5.5",
+ "band": 700,
+ "n": 198,
+ "rows": [
+  {
+   "id": "tw202",
+   "kind": "line_unnatural",
+   "now": "Shouting at the computer will only exacerbate the problem, and your blood pressure.",
+   "fix": "Shouting at the computer will only exacerbate the problem and raise your blood pressure.",
+   "why": "exacerbate は problem には使えるが、blood pressure には通常使わず raise が自然。",
+   "decision": "kept",
+   "note": "「問題も、血圧も」をひとつの exacerbate でかける笑い。exacerbate は病状にも使う"
+  },
+  {
+   "id": "tw512",
+   "kind": "line_unnatural",
+   "now": "There be a discrepancy between the map and the island. The island is wrong.",
+   "fix": "There is a discrepancy between the map and the island. The island is wrong.",
+   "why": "There be は標準英語では不自然。",
+   "decision": "kept",
+   "note": "海賊の事務連絡(41枚)の口調。There be はわざと。discrepancy の使い方は正しい"
+  },
+  {
+   "id": "tw520",
+   "kind": "line_unnatural",
+   "now": "We will fulfill every order, men. Probably. Has anyone seen the orders?",
+   "fix": "We will fulfill every customer order, team. Probably. Has anyone seen the orders?",
+   "why": "fulfill orders は通常「注文を処理する」。命令なら carry out orders が自然。",
+   "decision": "fixed",
+   "note": "命令の意味の fulfill は TOEIC の意味とずれる。将軍の口調は残して supply order(補給の注文)にした"
+  },
+  {
+   "id": "tw520",
+   "kind": "lineja_mismatch",
+   "now": "諸君、命令はすべて遂行する。たぶんだ。で、命令書を見た者はいるか。",
+   "fix": "チームのみんな、すべての注文を処理するぞ。たぶんだ。で、注文書を見た者はいるか。",
+   "why": "orders を「命令」とすると fulfill の用法とずれる。",
+   "decision": "fixed",
+   "note": "訳も「補給の注文にはすべて応じる」「注文書」に"
+  },
+  {
+   "id": "tw555",
+   "kind": "line_unnatural",
+   "now": "Today we unveil our new logo. It be the old skull, but smiling.",
+   "fix": "Today we unveil our new logo. It is the old skull, but smiling.",
+   "why": "It be は標準英語では不自然。",
+   "decision": "kept",
+   "note": "海賊の事務連絡の口調。unveil の使い方は正しい"
+  },
+  {
+   "id": "tw591",
+   "kind": "lineja_mismatch",
+   "now": "最初の締め切りは大目に見ました。2回目もです。9回目まで大目に見るか、試さないでください。",
+   "fix": "最初の締め切りは大目に見ました。2回目もです。9回目も大目に見てもらえるとは思わないでください。",
+   "why": "Do not test the ninth は「9回目まで見るか試すな」ではなく、9回目も許されると思うなという意味。",
+   "decision": "fixed",
+   "note": "「9回目まで甘いと思わないでください」にした(AI案は長い)"
+  },
+  {
+   "id": "tw599",
+   "kind": "line_unnatural",
+   "now": "The crew be skeptical of my new map. To be fair, I drew it after lunch, from memory.",
+   "fix": "The crew is skeptical of my new map. To be fair, I drew it after lunch, from memory.",
+   "why": "be は海賊風の非標準文法で、単語学習用の例文としては不自然。",
+   "decision": "kept",
+   "note": "海賊の事務連絡の口調。skeptical of の使い方は正しい"
+  }
+ ],
+ "pairs": [
+  {
+   "a": "tw016",
+   "b": "tw133",
+   "why": "どちらも ja に「暫定的な」があり、英語では？で区別しにくい。",
+   "fix": "tentative は「仮の、試験的な」、preliminary は「予備的な、事前の」とする。"
+  },
+  {
+   "a": "tw133",
+   "b": "tw206",
+   "why": "どちらも「予備の」と読める。preliminary は事前段階、auxiliary は補助・バックアップの意味。",
+   "fix": "preliminary は「予備的な、事前の」、auxiliary は「補助の、補助的な」とする。"
+  },
+  {
+   "a": "tw173",
+   "b": "tw593",
+   "why": "どちらも ja に「時代遅れの」があり、ほぼ同じ訳で出ている。",
+   "fix": "obsolete は「廃れた、もはや使われていない」、outdated は「古くなった、最新でない」とする。"
+  },
+  {
+   "a": "tw176",
+   "b": "tw908",
+   "why": "「有名な／著名な」の意味で重なり、ja だけでは renowned と prominent を選び分けにくい。",
+   "fix": "renowned は「名高い、有名な」、prominent は「目立つ、重要な地位にある」とする。"
+  },
+  {
+   "a": "tw901",
+   "b": "tw204",
+   "why": "「同等の」「〜に等しい」が重なり、ja からだとどちらも正解に読める。",
+   "fix": "comparable は「匹敵する、比較可能な」、tantamount は「〜に等しい、同然の」とし、tantamount は否定的文脈が多いことを示す。"
+  },
+  {
+   "a": "tw017",
+   "b": "tw608",
+   "why": "promptly の「即座に」と readily の「すぐに」が重なる。",
+   "fix": "promptly は「速やかに、遅滞なく」、readily は「容易に、快く」とする。"
+  },
+  {
+   "a": "tw187",
+   "b": "tw607",
+   "why": "「もっぱら」は「主に」とも「それだけ」とも読め、predominantly と solely の区別があいまい。",
+   "fix": "predominantly は「主として、大部分は」、solely は「〜だけ、単独で」とする。"
+  },
+  {
+   "a": "tw143",
+   "b": "tw560",
+   "why": "metrics の「測定基準」と criteria の「基準」が重なって読める。",
+   "fix": "metrics は「評価指標、測定値」、criteria は「判断基準、選考基準」とする。"
+  },
+  {
+   "a": "tw563",
+   "b": "tw572",
+   "why": "どちらも「経費」と読める。expenditure は支出全般、overhead は間接費。",
+   "fix": "expenditure は「支出、支出額」、overhead は「間接費、固定費」とする。"
+  },
+  {
+   "a": "tw161",
+   "b": "tw162",
+   "why": "nominate の「指名する」は appoint の「任命する」と重なって読める場合がある。",
+   "fix": "nominate は「候補に推薦する」、appoint は「正式に任命する」とする。"
+  },
+  {
+   "a": "tw166",
+   "b": "tw527",
+   "why": "procure の「手に入れる」と obtain の「入手する」が同じ意味に読める。",
+   "fix": "procure は「必要物資などを調達する」、obtain は「許可・情報などを取得する」とする。"
+  },
+  {
+   "a": "tw515",
+   "b": "tw534",
+   "why": "retain も sustain も「維持する」と訳せるため、ja だけでは迷う。",
+   "fix": "retain は「保持する、保有し続ける」、sustain は「持続させる、支える」とする。"
+  },
+  {
+   "a": "tw533",
+   "b": "tw546",
+   "why": "suspend の「一時停止する」と halt の「停止させる」が重なる。",
+   "fix": "suspend は「一時停止する、一時中断する」、halt は「停止させる、止める」とする。"
+  },
+  {
+   "a": "tw526",
+   "b": "tw550",
+   "why": "modify の「修正する」と rectify の「直す」が重なり、どちらも correction の意味に読める。",
+   "fix": "modify は「変更する、一部修正する」、rectify は「誤りを是正する、訂正する」とする。"
+  },
+  {
+   "a": "tw542",
+   "b": "tw554",
+   "why": "どちらも「要望・好みに合わせて調整する／作る」と読める。",
+   "fix": "customize は「顧客の好みに合わせてカスタマイズする」、tailor は「特定の目的・相手に合わせて調整する」とする。"
+  },
+  {
+   "a": "tw535",
+   "b": "tw540",
+   "why": "undertake の「着手する」は commence の「開始する」と重なる。",
+   "fix": "undertake は「引き受ける、遂行することを約束する」、commence は「開始する、始まる」とする。"
+  },
+  {
+   "a": "tw536",
+   "b": "tw551",
+   "why": "redeem の「クーポンなどを使う」は utilize の「利用する」と重なって読める。",
+   "fix": "utilize は「活用する、利用する」、redeem は「クーポンを引き換える、商品券を換金する」とする。"
+  }
+ ],
+ "pairsUse": "訳は書きかえず、全部を選択肢のかぶりの表(src/data/duel-word-clash.json)に入れた"
+}
