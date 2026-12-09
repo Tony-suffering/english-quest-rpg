@@ -354,6 +354,11 @@ export default function Run({ meta }: { meta: Meta }) {
         if (!bossDown && Math.random() < .5) { put(s); setEv(pick(EVENT_IDS)); setPhase('event'); sx('turn'); return; }
         openShop(s);
     };
+    // 確かめ用(開発中だけ): 店を好きな品で開く
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'production') return;
+        (window as unknown as { __shop?: (o: Offer[]) => void }).__shop = (o: Offer[]) => { setSave(s => s ? { ...s, shop: o, rerolls: 0 } : s); setEv(null); setDeckView(null); setPhase('shop'); };
+    });
     const openShop = (s0: Save) => {
         const s = { ...s0, shop: stock(s0.owned, s0.floor, s0.asc || 0, s0.sale), rerolls: 0, sale: false };
         setEv(null); setDeckView(null); put(s); setPhase('shop'); sx('turn');
@@ -691,7 +696,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                         if (o.t === 'stamp') {
                             const st = STAMPS[o.stamp];
                             return (
-                                <button key={k} data-offer={k} onClick={() => buy(k)} disabled={o.sold} style={{ textAlign: 'center', minHeight: 132, borderRadius: 16, padding: 10, boxShadow: '0 8px 20px rgba(0,0,0,.5)', cursor: o.sold ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, opacity: o.sold ? .35 : 1, border: `2px solid ${st.color}`, background: 'linear-gradient(180deg, rgba(30,22,44,.88), rgba(14,10,22,.94))' }}>
+                                <button key={k} data-offer={k} onClick={() => buy(k)} disabled={o.sold} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', minHeight: 132, borderRadius: 16, padding: 10, boxShadow: '0 8px 20px rgba(0,0,0,.5)', cursor: o.sold ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, opacity: o.sold ? .35 : 1, border: `2px solid ${st.color}`, background: 'linear-gradient(180deg, rgba(30,22,44,.88), rgba(14,10,22,.94))' }}>
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img src={icon('st-' + o.stamp)} alt='' className='r-float' style={{ width: 84, height: 84, display: 'block', margin: '0 auto 4px', borderRadius: '50%', clipPath: 'circle(44%)', transform: 'scale(1.15)', filter: `drop-shadow(0 0 12px ${st.color})` }} />
                                     <div style={{ fontSize: 10, fontWeight: 900, color: st.color }}>札の印</div>
@@ -705,11 +710,21 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                             <button key={k} data-offer={k} onClick={() => buy(k)} disabled={o.sold} style={{ textAlign: 'center', minHeight: 132, borderRadius: 16, padding: 10, backdropFilter: 'blur(4px)', boxShadow: '0 8px 20px rgba(0,0,0,.5)', cursor: o.sold ? 'default' : 'pointer', fontFamily: 'inherit', color: INK, opacity: o.sold ? .35 : 1, border: `2px solid ${d ? (d.tier === 3 ? '#E879F9' : d.tier === 2 ? '#60A5FA' : GOLD) : '#34D399'}`, background: d ? 'linear-gradient(180deg, rgba(42,31,12,.86), rgba(20,14,5,.92))' : 'linear-gradient(180deg, rgba(15,42,32,.86), rgba(7,20,15,.92))' }}>
                                 {d ? <img src={icon(d.id)} alt='' className='r-float' style={{ width: 84, height: 84, display: 'block', margin: '0 auto 4px', borderRadius: '50%', clipPath: 'circle(44%)', transform: 'scale(1.15)', filter: `drop-shadow(0 0 12px ${d.tier === 3 ? '#E879F9' : d.tier === 2 ? '#60A5FA' : GOLD})` }} /> : <img src={T + 'c/scroll.webp'} alt='' className='r-float' style={{ width: 84, height: 84, display: 'block', margin: '0 auto 4px', borderRadius: '50%', clipPath: 'circle(44%)', transform: 'scale(1.15)', filter: 'drop-shadow(0 0 12px #34D399)' }} />}
                                 <div style={{ fontSize: 10, fontWeight: 900, color: d ? GOLD : '#34D399' }}>{d ? 'お守り' : '役の巻物'}</div>
-                                <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, margin: '2px 0' }}>{d ? d.name : `${KINDS[o.t === 'scroll' ? o.kind : 'one'].name} Lv+1`}</div>
-                                <div style={{ fontSize: 12, color: '#E8D9A8', lineHeight: 1.4 }}>
-                                    {d ? d.text : o.t === 'scroll' ? `${KINDS[o.kind].name}(${KINDS[o.kind].how})が チップ+${KINDS[o.kind].up[0]} 倍率+${KINDS[o.kind].up[1]}` : ''}
-                                </div>
-                                <div style={{ marginTop: 6, fontWeight: 900, color: can ? '#FDE68A' : '#9A8F72' }}>{o.sold ? '買った' : `金 ${o.price}`}</div>
+                                {d ? <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, margin: '2px 0' }}>{d.name}</div> : (() => {
+                                    // 12/10 長い役名(ストレートフラッシュ)が2行に割れていた。名前は1行、長さで字を詰める。Lv は名前の下の札に
+                                    const kd = KINDS[o.t === 'scroll' ? o.kind : 'one'], len = Array.from(kd.name).length, lvNow = o.t === 'scroll' ? save.lv[o.kind] : 1;
+                                    return <>
+                                        <div style={{ fontFamily: serif, fontSize: len >= 9 ? 13 : len >= 7 ? 15 : 17, fontWeight: 900, margin: '2px 0', whiteSpace: 'nowrap', letterSpacing: len >= 9 ? -.5 : 0 }}>{kd.name}</div>
+                                        <div style={{ display: 'inline-block', margin: '0 0 4px', padding: '1px 9px', borderRadius: 99, fontSize: 11, fontWeight: 900, color: '#062016', background: 'linear-gradient(180deg, #6EE7B7, #10B981)' }}>Lv {lvNow} → {lvNow + 1}</div>
+                                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.35 }}>{kd.how}</div>
+                                        <div style={{ display: 'flex', justifyContent: 'center', gap: 5, marginTop: 4, fontSize: 11.5, fontWeight: 900 }}>
+                                            <span style={{ padding: '1px 7px', borderRadius: 6, border: '1px solid #7CC4FF', color: '#BFE3FF' }}>札の力 +{kd.up[0]}</span>
+                                            <span style={{ padding: '1px 7px', borderRadius: 6, border: '1px solid #FF8A6B', color: '#FFC9B8' }}>倍率 +{kd.up[1]}</span>
+                                        </div>
+                                    </>;
+                                })()}
+                                {d && <div style={{ fontSize: 12, color: '#E8D9A8', lineHeight: 1.4 }}>{d.text}</div>}
+                                <div style={{ marginTop: 'auto', paddingTop: 6, fontWeight: 900, color: can ? '#FDE68A' : '#9A8F72' }}>{o.sold ? '買った' : `金 ${o.price}`}</div>
                             </button>
                         );
                     })}
