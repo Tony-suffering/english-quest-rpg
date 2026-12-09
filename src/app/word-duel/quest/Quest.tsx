@@ -1787,6 +1787,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </div>
                             );
                         })()}
+                        <a href="/word-duel/run" data-menu-tower style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 6px', padding: 10, borderRadius: 16, textDecoration: 'none', color: '#FFF6C8', border: `2px solid ${GOLD}`, background: 'linear-gradient(90deg, rgba(43,31,63,.95), rgba(20,14,8,.95))', boxShadow: '0 0 18px rgba(246,200,95,.25)' }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src="/duel/tower/title.webp" alt="" style={{ width: 56, height: 84, objectFit: 'cover', borderRadius: 10, flex: 'none' }} />
+                            <span style={{ flex: 1 }}><b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>言葉の塔</b><span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>単語の札で役を作って登る。毎回ちがう店とお守り</span></span>
+                            <b style={{ color: GOLD, fontSize: 13 }}>登る</b>
+                        </a>
                         <button className="q-ghost" onClick={() => setView('result')}>デッキと旅立ち</button>
                         {party.length >= 3 && <Ask at="1体仲間にしたあと" />}
                         <FeedbackButton area="quest" style={{ marginTop: 8 }} />
