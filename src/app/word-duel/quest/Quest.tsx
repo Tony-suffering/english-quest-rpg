@@ -29,7 +29,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; shiny?: string[]; day?: number; box?: string[]; full?: boolean; carve?: Record<string, { id: string; w: string; j: string }> }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; carve?: Record<string, { id: string; w: string; j: string }> }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -79,6 +79,10 @@ const mid = (k: string) => OLD[k] || k;
 /** 1体ずつの性格・クセ・図鑑の一言(scripts/duel-charm-generate.mjs) */
 const CHARM = CHARM_JSON as Record<string, { trait: string; quirk: string; dex: string }>;
 const charmOf = (k: string) => CHARM[mid(k)];
+/** ことばLv: 主人公の強さ = 覚えた語の数(2026-12-09 本人「990の言葉を覚えるとは、プレイヤーのレベルも上がるってことだよね？」)。10語で1つ、990語で Lv100 */
+const wordLv = (n: number) => Math.min(100, 1 + Math.floor(n / 10));
+const WLV_TITLE: [number, string][] = [[100, 'ことばの王'], [80, '大賢者'], [60, '賢者'], [40, '語り部'], [25, '言霊使い'], [10, 'ことば使い'], [1, '見習い']];
+const wlvTitle = (lv: number) => (WLV_TITLE.find(([l]) => lv >= l) || WLV_TITLE[WLV_TITLE.length - 1])[1];
 /** その子(または同じ進化の系統の子)に刻んだ言葉 */
 const wordOf = (carve: Record<string, { id: string; w: string; j: string }> | undefined, k: string) => { if (!carve) return undefined; if (carve[k]) return carve[k]; const ln = MON[mid(k)]?.m.line; const hit = Object.keys(carve).find(x => ln && MON[mid(x)]?.m.line === ln && MON[mid(x)]?.m.type === MON[mid(k)]?.m.type); return hit ? carve[hit] : undefined; };
 const monImg = (k: string) => { const m = MON[mid(k)]?.m; return m?.art || `/monster/${mid(k)}.webp`; };
@@ -500,6 +504,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** バッジを受け取る場面(2026-12-09 本人「ジムバッジ作ったの？勝ってもつまらない」) */
     const [badgeGot, setBadgeGot] = useState<{ land: number; then?: string } | null>(null);
     const [badgeStep, setBadgeStep] = useState(0);
+    /** ことばLv が上がった場面 */
+    const [wlvUp, setWlvUp] = useState<{ from: number; to: number; all: number } | null>(null);
     /** 図鑑で開いている子 */
     const [dexPick, setDexPick] = useState<string | null>(null);
     const [p5, setP5] = useState<P5 | null>(null);
@@ -508,8 +514,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const audio = useRef<HTMLAudioElement | null>(null);
     /** 効果音(本編と同じ音)。音 OFF なら鳴らさない */
     const sx = (n: string) => { if (!mute) playSfx(n); };
-    /** その子の鳴き声(scripts/duel-cry-generate.mjs で作った1体1本) */
-    const cry = (k: string, delay = 0) => { if (mute || typeof window === 'undefined') return; window.setTimeout(() => { try { const a = new Audio('/duel/cry/' + mid(k) + '.mp3'); a.volume = .85; a.play().catch(() => { /* 鳴らせない時は黙る */ }); } catch { /* 同上 */ } }, delay); };
+    // モンスターの鳴き声は外した(2026-12-09 本人「鳴き声削除で」)。音のファイル・作る道具も消した。戻すなら git の履歴から
     // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
@@ -747,20 +752,28 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const rest = (ids[wb(land)] || []).filter(id => by.has(id));
         const picks = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k).slice(0, 40);
         if (picks.length < 4) return null;
-        let n = 0;
+        // 知ってる語を多め・新しい語を少し(2026-12-09 本人「知らない単語ばかりだと攻撃もできないし離脱する。知っている単語だけでもだめ。その仕組みがカギ」)
+        // 新しい語 35% / 知ってる語 65%。知ってる語は、前に外した語 → この土地の語 → ほか の順。知ってる語が3つ未満のうちは新しい語だけ
+        const fresh = picks.filter(id => !known(id));
+        const missed = sh((save.miss || []).filter(id => by.has(id) && known(id)));
+        const old = [...missed, ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id))), ...sh(words.filter(w => known(w.i)).map(w => w.i))].filter((id, k, a) => a.indexOf(id) === k).slice(0, 40);
+        let n = 0, o = 0;
+        const next = () => (old.length >= 3 && (fresh.length === 0 || Math.random() < .65)) ? old[o++ % old.length] : (fresh.length ? fresh[n++ % fresh.length] : picks[n++ % picks.length]);
         return (hard, wordId) => {
-            const x = (wordId && by.get(wordId)) || by.get(picks[n++ % picks.length])!;
+            const x = (wordId && by.get(wordId)) || by.get(next())!;
             const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && y.w !== x.w), same = pool.filter(y => y.p === x.p);
             const others = sh(same.length >= 3 ? same : pool).slice(0, hard === 0 ? 2 : 3);
-            if (hard === 2) return { id: x.i, prompt: x.j, tag: '英語では？', choices: sh([x.w, ...others.map(y => y.w)]), answer: x.w, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, rev: true };
-            return { id: x.i, prompt: x.w, tag: '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj };
+            const fr = !known(x.i);
+            if (hard === 2) return { id: x.i, prompt: x.j, tag: fr ? 'NEW ・ 英語では？' : '英語では？', choices: sh([x.w, ...others.map(y => y.w)]), answer: x.w, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, rev: true, fresh: fr };
+            return { id: x.i, prompt: x.w, tag: fr ? 'NEW ・ 意味は？' : '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, fresh: fr };
         };
     };
     const unitOf = (k: string, lv: number, shiny = false): BUnit => ({ id: k, name: MON[k]?.n || '', img: monImg(k), type: tOf(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, lv, shiny, word: wordOf(save?.carve, k) });
     /** 相手の隊。野生は1体。ジムは3体(最後が切り札)、ライバルと白紙団は2体、団長は3体 */
     const foeTeam = (k: string, kind: Pend['kind'], land: number, shiny: boolean): BUnit[] => {
         const i = Math.max(0, BANDS.indexOf(land)), base = 1 + 2 * i, pool = poolOf(land).filter(x => x !== k);
-        if (kind === 'gym') return [unitOf(pool[0] || k, base + 1), unitOf(pool[1] || k, base + 1), unitOf(k, base + 3)];
+        // 森のジムは切り札を1つ下げる(2026-12-09 検証の席 scripts/duel-gym-sim.mts: 正解7割・最短で 炎61/水35/草59% → 案Eで 79/63/80%)
+        if (kind === 'gym') return [unitOf(pool[0] || k, base + 1), unitOf(pool[1] || k, base + 1), unitOf(k, base + (land === 500 ? 2 : 3))];
         if (kind === 'rival') return [unitOf(pool[2] || pool[0] || k, base), unitOf(k, base + 2)];
         if (kind === 'dan') return i === 0 ? [unitOf(k, 1)] : [unitOf(pool[3] || pool[0] || k, base), unitOf(k, base + 1)];
         if (kind === 'boss') return [unitOf(DAN_MON, 10), unitOf(pool[0] || DAN_MON, 11), unitOf(k, 13)];
@@ -773,7 +786,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         const owner = kind === 'gym' ? who(`g${L}`) : kind === 'rival' ? who('kai') : kind === 'dan' ? who('dan') : kind === 'boss' ? who('boss') : '';
         const me = (save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x)), (save.shiny || []).includes(x)));
-        cry(k, 900); setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
+        setEnc(null); setBt({ k, kind, land: L, shy: shiny, me, foe: foeTeam(k, kind, L, shiny), owner, ask });
     };
     /** 戦いのあと: 当てた語と外した語を本編の記録へ。出た子(先頭のほか)にも経験。あとは settle */
     const btDone = (win: boolean, right: string[], wrong: string[], used: string[], downed: number[] = []) => {
@@ -844,7 +857,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
         return { vw, vh, out };
     }; }, []);
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -871,12 +884,20 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const deck = (prog.deck && prog.deck.length ? prog.deck : bag(save)).filter(id => !known(id) && by.has(id));
         const band = (ids[wb(land)] || []).filter(id => !known(id) && by.has(id));
         const rest = (ids[wb(land)] || []).filter(id => by.has(id));
-        const picks = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k).slice(0, n);
+        const all = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k);
+        // 戦いと同じ混ぜ方: 知ってる語を多め、新しい語を少し(3問なら新1・知2、5問なら新2・知3)。知ってる語が足りなければ新しい語で埋める
+        const freshIds = all.filter(id => !known(id));
+        const oldIds = [...sh((save.miss || []).filter(id => by.has(id) && known(id))), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id)))].filter((id, k, a) => a.indexOf(id) === k);
+        const nNew = Math.max(1, Math.round(n * .35)), nOld = Math.min(oldIds.length, n - nNew);
+        // 並び: 知ってる語 → 新しい語 → … (勝ちに要る数を当てる前に、新しい語が必ず1つは出る)
+        const fq = freshIds.slice(0, n - nOld), oq = oldIds.slice(0, nOld), picks: string[] = [];
+        while (picks.length < n && (fq.length || oq.length)) { const p = picks.length % 2 === 1 ? (fq.shift() ?? oq.shift()) : (oq.shift() ?? fq.shift()); if (p) picks.push(p); }
+        for (const id of all) { if (picks.length >= n) break; if (!picks.includes(id)) picks.push(id); }
         return picks.map(id => {
             const x = by.get(id)!;
             const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j), same = pool.filter(y => y.p === x.p);
             const others = sh(same.length >= 2 ? same : pool).slice(0, 2).map(y => y.j);
-            return { id, word: x.w, ja: x.j, choices: sh([x.j, ...others]), line: x.l, lineJa: x.lj };
+            return { id, word: x.w, ja: x.j, choices: sh([x.j, ...others]), line: x.l, lineJa: x.lj, fresh: !known(id) };
         });
     };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
@@ -891,7 +912,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             let nl = false;
             if (land === 500 && !had) { try { const o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); if (!o.done && (o.n || 0) >= 1) nl = true; else if (!o.done) localStorage.setItem(NL_KEY, JSON.stringify({ n: (o.n || 0) + 1 })); } catch { /* 書けなくても続く */ } }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
-            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); cry(k, 500); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
+            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
         }, 1300);
     };
@@ -944,6 +965,21 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** まだ出していない問題から1つ(全部出したら、また最初から) */
     const freshOf = <T extends { k: string }>(a: T[]): T => { const d = save?.qdone || []; const f = a.filter(x => !d.includes(x.k)); return mix(f.length ? f : a)[0]; };
     const persist = (n: Save) => { try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できなくても続く */ } setSave(n); };
+    /** 当てたことのある語の数(全990語のうち) */
+    const wordsAll = (sv: Save | null) => {
+        if (!sv || !wl) return 0;
+        let pw: Record<string, { ok?: string[] }> = {};
+        try { pw = JSON.parse(localStorage.getItem(PROG) || 'null')?.words || {}; } catch { /* 読めなければ空 */ }
+        let n = 0; for (const w of wl) if ((sv.ok || []).includes(w.i) || (pw[w.i]?.ok || []).length > 0) n++;
+        return n;
+    };
+    // 野原に戻った時に ことばLv が上がっていたら、上がった場面を出す(戦い・結果・会話の最中は待つ)
+    useEffect(() => {
+        if (view !== 'field' || !save || !wl || bt || res || enc || talk || exam || badgeGot || wlvUp) return;
+        const all = wordsAll(save), lv = wordLv(all);
+        if (save.wlv === undefined) { persist({ ...save, wlv: lv }); return; }
+        if (lv > save.wlv) setWlvUp({ from: save.wlv, to: lv, all });
+    }, [view, save, wl, bt, res, enc, talk, exam, badgeGot, wlvUp]);   // eslint-disable-line react-hooks/exhaustive-deps
     const openTrial = (x: Omit<Exam, 'i' | 'ok' | 'pick'>, used: string[], more: Partial<Save> = {}) => {
         earSrc.current = '';
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
@@ -1074,7 +1110,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         sx('swing'); setCdrag(null); setCst('fly'); trailOf(cCard.current, 400);
         setCfly({ x: (hit ? mx : xAt) - cx, y: hit ? my - cy : my - cy - 160, hit });
         window.setTimeout(() => {
-            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win'); if (caught) cry(caught.key, 350); { const cw = cWord.current, ck = caught?.key; if (cw && ck) setSave(p => { if (!p) return p; const n = { ...p, carve: { ...(p.carve || {}), [ck]: cw } }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できない時はその場だけ */ } return n; }); } burst({ x: window.innerWidth / 2, y: window.innerHeight * .36 }, fxEl(caught ? tOf(caught.key) : 'light'), 3); confetti(fxEl(caught ? tOf(caught.key) : 'light'), 46); }, 2100); }
+            if (hit) { sx('ward'); setCst('seal'); if (cMon.current) { burst(cMon.current, 'light', 2); sealFx(cMon.current, cCard.current, fxEl(caught ? tOf(caught.key) : '')); } window.setTimeout(() => { setCst('done'); sx('win');  { const cw = cWord.current, ck = caught?.key; if (cw && ck) setSave(p => { if (!p) return p; const n = { ...p, carve: { ...(p.carve || {}), [ck]: cw } }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できない時はその場だけ */ } return n; }); } burst({ x: window.innerWidth / 2, y: window.innerHeight * .36 }, fxEl(caught ? tOf(caught.key) : 'light'), 3); confetti(fxEl(caught ? tOf(caught.key) : 'light'), 46); }, 2100); }
             else { sx('click'); setCtries(t => t + 1); setCfly(null); setCst('aim'); show('外れた'); }
         }, 380);
     };
@@ -1314,7 +1350,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
-            {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={bt.land === 500 ? '/study-monster/battle.webp' : LAND_BG[bt.land] || LAND_BG[500]} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
+            {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={bt.land === 500 ? '/study-monster/battle.webp' : LAND_BG[bt.land] || LAND_BG[500]} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
             {res && save && (
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
                     <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
@@ -1440,9 +1476,18 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <div data-now style={{ fontSize: 13, fontWeight: 800, color: '#FFF8E2', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: GOLD, marginRight: 6 }}>いま</span>{nowStep ? `${nowStep.t}${nowStep.s ? ` ${nowStep.s}` : ''}` : 'この土地はひととおり終わった'}</div>
                             </div>
                             <button data-wordcount onClick={openWords} style={{ flex: 'none', minHeight: 52, padding: '4px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(11,9,7,.92))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
-                                <span style={{ display: 'block', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD }}>ことば</span>
-                                <span style={{ display: 'block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 17, lineHeight: 1.1 }}>{wordsGot.all}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {wordsGot.total || 990}</span></span>
-                                <span style={{ display: 'block', fontSize: 10.5, color: '#E8D9A8' }}>この土地 {wordsGot.here} / {wordsGot.hereTotal || 198}</span>
+                                {/* 使命の札: 151体と990語の2つを集めきる。ことばLv は覚えた語の数そのもの(2026-12-09 本人「151体のコンプと990単語のコンプがミッション。わかりやすく視覚的に」) */}
+                                <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1, color: GOLD }}>ことばLv</span><span data-wlv style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 22, lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 10px ${GOLD}` }}>{wordLv(wordsGot.all)}</span></span>
+                                <span style={{ display: 'block', fontSize: 9.5, color: '#C9BB94' }}>{wlvTitle(wordLv(wordsGot.all))} ・ 次まで {wordLv(wordsGot.all) >= 100 ? 0 : 10 - (wordsGot.all % 10)}語</span>
+                                {/* 次のLvまでの10粒: 1語覚えるたびに1粒灯る(990語は遠いので、目の前の10語を見せる) */}
+                                <span data-wlv-pips style={{ display: 'flex', justifyContent: 'center', gap: 3, margin: '2px 0 3px' }}>{Array.from({ length: 10 }, (_, i) => { const on = wordLv(wordsGot.all) >= 100 || i < wordsGot.all % 10; return <span key={i} style={{ width: 7, height: 7, borderRadius: 2, transform: 'rotate(45deg)', background: on ? GOLD : 'rgba(255,255,255,.14)', boxShadow: on ? `0 0 5px ${GOLD}` : 'none' }} />; })}</span>
+                                {([['ことば', wordsGot.all, wordsGot.total || 990, GOLD], ['図鑑', party.length, 151, '#7DD3FC']] as [string, number, number, string][]).map(([t, v, mx, c]) => (
+                                    <span key={t} data-mission={t} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 800, color: '#E8D9A8', marginTop: 1 }}>
+                                        <span style={{ width: 30, textAlign: 'left' }}>{t}</span>
+                                        <span style={{ flex: 1, minWidth: 44, height: 5, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><span style={{ display: 'block', width: `${Math.max(2, (v / mx) * 100)}%`, height: '100%', background: c, boxShadow: `0 0 6px ${c}` }} /></span>
+                                        <span style={{ fontFamily: 'Arial, sans-serif', fontSize: 10, color: '#FFF8E2', minWidth: 46, textAlign: 'right' }}>{v}/{mx}</span>
+                                    </span>
+                                ))}
                             </button>
                             {side.length > 0 && <div data-side style={{ display: 'grid', gridTemplateColumns: `repeat(${side.length}, minmax(0, 1fr))`, gap: 6, flexBasis: '100%' }}>
                                 {side.map(q => (
@@ -1985,6 +2030,23 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 );
             })()}
 
+            {wlvUp && save && (
+                <div data-wlv-up onClick={() => { persist({ ...save, wlv: wlvUp.to }); setWlvUp(null); }} style={{ position: 'fixed', inset: 0, zIndex: 141, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', background: 'radial-gradient(circle at 50% 40%, rgba(120,90,20,.97), rgba(8,6,2,.98) 60%)', animation: 'q-fade .25s both', cursor: 'pointer' }}>
+                    <div className="q-lbl" style={{ fontSize: 13 }}>WORD LEVEL UP</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 18, margin: '10px 0 4px', fontFamily: 'Arial Black, Arial, sans-serif' }}>
+                        <span style={{ fontSize: 40, color: '#C9BB94', textShadow: '0 2px 0 #000' }}>{wlvUp.from}</span>
+                        <span style={{ fontSize: 26, color: GOLD }}>→</span>
+                        <span data-wlv-to style={{ fontSize: 'min(110px, 26vw)', lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 30px ${GOLD}, 0 4px 0 #000`, animation: 'q-badge-in .7s cubic-bezier(.2,1.5,.4,1) both' }}>{wlvUp.to}</span>
+                    </div>
+                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 3, color: '#FFF6C8', animation: 'q-in .4s .4s both' }}>ことばLv {wlvUp.to} ・ {wlvTitle(wlvUp.to)}</div>
+                    <div style={{ width: 'min(360px, 86vw)', margin: '14px 0 6px', animation: 'q-in .4s .55s both' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginBottom: 4 }}><span>覚えた言葉</span><span style={{ color: '#FFF8E2' }}>{wlvUp.all} / {wl?.length || 990}</span></div>
+                        <div style={{ height: 10, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><div style={{ width: `${(wlvUp.all / (wl?.length || 990)) * 100}%`, height: '100%', background: `linear-gradient(90deg, ${GOLD}, #FFF6C8)`, boxShadow: `0 0 10px ${GOLD}` }} /></div>
+                        <div style={{ marginTop: 6, fontSize: 12.5, color: '#C9BB94' }}>990語で ことばLv 100。{wordLv(wlvUp.all) >= 100 ? '' : `次の Lv まで あと${10 - (wlvUp.all % 10)}語`}</div>
+                    </div>
+                    <button className="q-cta" style={{ maxWidth: 300, marginTop: 10 }} onClick={e => { e.stopPropagation(); persist({ ...save, wlv: wlvUp.to }); setWlvUp(null); }}>つづける</button>
+                </div>
+            )}
             {badgeGot && (() => { const L = badgeGot.land, li = LANDS.findIndex(x => x.b === L), nx = LANDS[li + 1], have = save?.badges || []; return (
                 <div data-badge-get onClick={() => badgeStep >= 3 && badgeClose()} style={{ position: 'fixed', inset: 0, zIndex: 140, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'radial-gradient(ellipse at 50% 42%, rgba(60,44,8,.9), rgba(4,3,1,.97) 70%)', animation: 'q-in .5s both', padding: 20, boxSizing: 'border-box', overflow: 'hidden' }}>
                     <div aria-hidden style={{ position: 'absolute', left: '50%', top: '40%', width: '160vmax', height: '160vmax', marginLeft: '-80vmax', marginTop: '-80vmax', background: 'repeating-conic-gradient(rgba(246,200,95,.16) 0 8deg, transparent 8deg 20deg)', animation: 'q-spin 26s linear infinite', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .8s', pointerEvents: 'none' }} />

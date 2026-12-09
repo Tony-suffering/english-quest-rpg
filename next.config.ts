@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
     // ワークスペースルートの誤検出を防ぐ
     root: process.cwd(),
   },
+  // トップは最新のホーム(/english/home、Cloudflare の tonio-build が返す)へ(2026-12-09 本人「これもう古いからいらない。home のところのやつが最新のHP」)。
+  // 古いトップ(src/app/page.tsx)は消さずに残す。戻すときはこの redirects を消す
+  async redirects() {
+    return [{ source: '/', destination: '/english/home', permanent: false }];
+  },
   // カード対戦の絵・声・曲。サイトは Cloudflare の後ろに Vercel があり、指定が無いと Cloudflare は1枚ごとに Vercel まで確認に行く(1枚 0.4〜0.6 秒)。
   // 端末には1日、Cloudflare には30日、保存させる。ファイルを差し替えたら、古い版が少しのあいだ出てもいい(stale-while-revalidate)。manifest.json は対象外(いつも最新を取る)
   async headers() {

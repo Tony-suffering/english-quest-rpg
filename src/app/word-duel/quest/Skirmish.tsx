@@ -13,7 +13,7 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
  * 当てるたびに名前が1文字ずつ戻り、色も戻る。3問当てて名前を呼べた瞬間だけ、暗転と間を置いて大きく見せる。ふだんの勝ちは紙ふぶきを出さない(節目と区別するため)。
  * カードのデュエルは、ジム・ライバル・白紙団・団長・伝説だけに残す。設計は iwasaki の claudedocs/word-duel-rpg-plan.md「続き12」。
  */
-export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string };
+export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string; fresh?: boolean };   // fresh: まだ当てたことのない語
 
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
@@ -137,9 +137,9 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 {q && !end && (
                     <div key={i} style={{ animation: 'sk-word .3s cubic-bezier(.2,1.3,.4,1) both' }}>
                         <div style={{ position: 'relative', textAlign: 'center', padding: '12px 14px 14px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${GOLD}`, boxShadow: '0 12px 30px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,246,200,.15)' }}>
-                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{shown}が 言葉を放った ・ {i + 1}問目</div>
+                            <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.fresh && <span data-sk-new style={{ marginRight: 6, padding: '1px 7px', borderRadius: 99, background: GOLD, color: '#2A1F08', letterSpacing: 1 }}>NEW</span>}{shown}が 言葉を放った ・ {i + 1}問目</div>
                             <button data-sk-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.word.length > 14 ? 28 : 36, letterSpacing: 1, margin: '4px 0 0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.word}</button>
-                            {answered && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5', animation: 'sk-word .25s both' }}>{ok ? '見切った' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.ja}</div>}
+                            {answered && <div style={{ marginTop: 4, fontSize: 15, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5', animation: 'sk-word .25s both' }}>{ok ? (q.fresh ? '新しい言葉を手に入れた' : '見切った') : pick === null ? '時間切れ' : 'ちがう'} ・ {q.ja}</div>}
                             {answered && !ok && q.line && <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.5, color: '#E8D9A8' }}>{q.line}<br /><span style={{ color: '#C9BB94' }}>{q.lineJa}</span></div>}
                             {/* 時間 */}
                             <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>

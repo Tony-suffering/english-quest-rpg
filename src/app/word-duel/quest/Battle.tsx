@@ -16,7 +16,7 @@ import Mon3D, { mon3dSrc, preload3d } from './Mon3D';
  */
 /** word = 仲間にしたときに札へ刻んだ言葉。その子だけの技になる(2026-12-09) */
 export type BUnit = { id: string; name: string; img: string; type: string; el: string; color: string; lv: number; shiny?: boolean; word?: { id: string; w: string; j: string } };
-export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean };
+export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean; fresh?: boolean };   // fresh: まだ当てたことのない語
 type Eff = 'burn' | 'heal' | 'drain' | 'para' | 'freeze' | 'guard' | 'haste' | 'poison' | 'weaken' | 'power';
 export type Move = { id: string; name: string; type: string; pow: number; hard: 0 | 1 | 2; eff?: Eff; note: string };
 
@@ -73,7 +73,8 @@ const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl)
 const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? 'tackle' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
-export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx }: {
+export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft }: {
+    soft?: boolean;   // 森のジム: 相手の体力の倍率を 1.2/1.5 → 1.0/1.2 に(検証の案E)
     me: BUnit[]; foe: BUnit[];
     kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss';
     owner?: string;
@@ -92,7 +93,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [, re] = useReducer((x: number) => x + 1, 0);
     const mk = (u: BUnit, k: number): F => { const max = Math.round((20 + u.lv * 5) * k); return { u, hp: max, max, st: {}, mv: movesOf(u.type, u.lv, u.word) }; };
     const B = useRef<{ me: F[]; foe: F[]; mi: number; fi: number; used: string[]; right: string[]; wrong: string[] } | null>(null);
-    if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? 1.5 : 1.2)), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
+    if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.2 : 1.5) : (soft ? 1 : 1.2))), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
     const S = B.current;
     const [phase, setPhase] = useState<'intro' | 'menu' | 'ask' | 'act' | 'team' | 'forced' | 'end'>('intro');
     const [msg, setMsg] = useState('');
@@ -112,6 +113,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     /** 山場の3D: 大技・言葉の技で、その子の3Dモデルが飛び出す。終わったら res() で戦いが続く */
     const [m3d, setM3d] = useState<{ src: string; color: string; name: string; move: string; res: () => void } | null>(null);
     const show3d = (src: string, color: string, name: string, move: string) => new Promise<void>(res => setM3d({ src, color, name, move, res }));
+    /** 正解の瞬間: 当てた英単語を大きく打ち出す(2026-12-09 本人「バトルのときの演出とかも英語にも工夫して」)。fresh は初めて当てた語 */
+    const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean } | null>(null);
     useEffect(() => { for (const u of me) { const src = mon3dSrc(u.id); if (src) preload3d(src).catch(() => { /* 読めなければ3Dなしで戦う */ }); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
@@ -221,7 +224,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             setPick(c); ok = c === qq.answer;
             (ok ? S.right : S.wrong).push(qq.id); sfx(ok ? 'strike' : 'die');
             if (qq.rev) say(qq.id);
-            await sleep(ok ? 520 : 1900);
+            if (ok) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh }); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
+            await sleep(ok ? (qq.fresh ? 1100 : 620) : 1900);
         }
         setPhase('act'); setQ(null);
         if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true); return; }
@@ -322,6 +326,13 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
             {m.hp > 0 && m.hp / m.max <= .25 && !end && <div aria-hidden data-bt-low style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none', boxShadow: 'inset 0 0 130px 34px rgba(220,38,38,.6)', animation: 'bt-low 1.05s ease-in-out infinite' }} />}
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
+            {stamp && (
+                <div key={stamp.n} data-bt-stamp aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '26%', zIndex: 55, pointerEvents: 'none', textAlign: 'center', padding: '14px 0 16px', background: 'linear-gradient(90deg, rgba(8,6,2,0), rgba(8,6,2,.78) 18%, rgba(8,6,2,.78) 82%, rgba(8,6,2,0))', animation: 'bt-up .2s both' }}>
+                    {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ ことば +1</div>}
+                    <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontStyle: 'italic', fontSize: `min(64px, 15vw, ${Math.round(150 / Math.max(6, stamp.w.length + 1))}vw)`, lineHeight: 1, whiteSpace: 'nowrap', color: '#FFF8E2', letterSpacing: 1, textShadow: `0 0 22px ${stamp.fresh ? GOLD : '#FFFFFF'}, 0 4px 0 #000`, animation: 'bt-stamp .5s cubic-bezier(.2,1.4,.4,1) both' }}>{stamp.w}!</div>
+                    <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
+                </div>
+            )}
             {m3d && <Mon3D src={m3d.src} color={m3d.color} name={m3d.name} move={m3d.move} onDone={() => { const r = m3d.res; setM3d(null); r(); }} />}
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -429,6 +440,8 @@ const CSS = `
 @keyframes bt-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bt-wordglow { 0%,100% { box-shadow: 0 0 10px rgba(246,200,95,.35); } 50% { box-shadow: 0 0 24px rgba(246,200,95,.8); } }
 @keyframes bt-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes bt-stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-6deg); filter: blur(6px); } 60% { opacity: 1; transform: scale(.94) rotate(-3deg); filter: none; } 100% { opacity: 1; transform: scale(1) rotate(-3deg); } }
+@keyframes bt-new { from { opacity: 0; transform: translateY(-14px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes bt-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bt-enter { from { opacity: 0; transform: scale(.3); filter: brightness(4); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes bt-down { 0% { opacity: 1; transform: none; } 30% { filter: brightness(2.4); } 100% { opacity: 0; transform: translateY(30px) scale(.7); } }
