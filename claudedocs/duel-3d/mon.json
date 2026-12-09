@@ -1,0 +1,38 @@
+{
+ "m001": {
+  "task": "01a25857-b597-7522-8b60-8bae2beb90cf",
+  "credits": 30
+ },
+ "m004": {
+  "task": "01a25857-b894-74a5-99c9-2afe752dd188",
+  "credits": 30
+ },
+ "m007": {
+  "task": "01a25857-aaba-737e-b51e-493465ac9296",
+  "credits": 30
+ },
+ "m002": {
+  "task": "01a2585a-90cc-7618-9fa9-d713c5c17ccc",
+  "credits": 30
+ },
+ "m003": {
+  "task": "01a2585a-b7f9-7127-a5cd-ce676fa6e16c",
+  "credits": 30
+ },
+ "m005": {
+  "task": "01a2585a-962d-75c8-9905-e1461f8796d1",
+  "credits": 30
+ },
+ "m006": {
+  "task": "01a2585a-a25d-7276-aca8-804e9d691db8",
+  "credits": 30
+ },
+ "m008": {
+  "task": "01a2585a-92f9-76a1-bcee-ad1abcb09b7a",
+  "credits": 30
+ },
+ "m009": {
+  "task": "01a2585a-cb5e-7198-bb09-aba13162e773",
+  "credits": 30
+ }
+}

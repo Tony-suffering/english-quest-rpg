@@ -50,7 +50,7 @@ const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);;
 type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key: string; shiny?: boolean; amt?: number };
 /** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
 type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[]; evo?: string };
-type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void };
+type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; carved?: { k: string; w: string; j: string } | null };
 const PEND = 'duel:quest:pend:v1';
 type Caught = { key: string; win: boolean; at: number };
 
@@ -816,16 +816,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')
                 : cnt < UNLOCK ? `次は 草むらで、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
         // まだ言葉を持たない隊の子に、この戦いで当てた語を1つ刻む(相棒も、戦えば自分の言葉を持つ)
-        let carve = save.carve || {}, carved: { k: string; w: string } | null = null;
+        let carve = save.carve || {}, carved: { k: string; w: string; j: string } | null = null;
         if (win && right.length) {
             const wById = new Map((wl || []).map(x => [x.i, x]));
             const tgt = party2.find(x => !wordOf(carve, x));
             const r = [...right].reverse().find(id => wById.has(id) && !Object.values(carve).some(c => c.id === id));
-            if (tgt && r) { const x = wById.get(r)!; carve = { ...carve, [tgt]: { id: r, w: x.w, j: x.j } }; carved = { k: tgt, w: x.w }; }
+            if (tgt && r) { const x = wById.get(r)!; carve = { ...carve, [tgt]: { id: r, w: x.w, j: x.j } }; carved = { k: tgt, w: x.w, j: x.j }; }
         }
-        const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); if (carved) { const c = carved; window.setTimeout(() => { sx('ward'); show(`${MON[c.k]?.n || ''}の札に「${c.w}」を刻んだ ・ 次の戦いから、その子の技になる`); }, 900); } };
+        const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
         setBt(null); setEnc(null);
-        setRes({ win, first, total, rows, next, go });
+        setRes({ win, first, total, rows, next, go, carved });
+        if (carved) window.setTimeout(() => sx('ward'), 700);
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
     // 画面の検査(2026-12-09 本人「PC画面だとみきれてる。100人いるんだから誰かしら気づかないと」): 本番に出す前に、決まった5つの大きさで各場面を開き、これが返す物が0であること
@@ -1352,7 +1353,19 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 );
                             })}
                         </div>
-                        <p style={{ margin: '10px 2px 0', fontSize: 11.5, lineHeight: 1.6, color: '#9C9072' }}>経験値は 倒した相手のLvで決まる。戦った子は全部、控えは半分。技は属性ごとに決まり、Lv 3・7・12 で増える。</p>
+                        {/* 刻んだ言葉は勝利の札の中で大きく(小さな帯で一瞬出すだけだと、集める理由が伝わらない) */}
+                        {res.carved && MON[res.carved.k] && (
+                            <div data-res-carve style={{ margin: '10px 0 0', padding: '10px 12px', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 12, background: `linear-gradient(135deg, ${MON[res.carved.k].c}33, rgba(246,200,95,.14))`, border: `2px solid ${GOLD}`, boxShadow: `0 0 18px ${GOLD}55`, animation: 'q-in .4s .5s both' }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={`/monster/s/${res.carved.k}.webp`} alt="" width={48} height={48} style={{ width: 48, height: 48, objectFit: 'contain', flex: 'none' }} />
+                                <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                                    <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 1, color: GOLD }}>{MON[res.carved.k].n}の札に 言葉が刻まれた</div>
+                                    <div style={{ fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, color: '#FFF8E2', lineHeight: 1.2 }}>{res.carved.w}</div>
+                                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#E8D9A8', lineHeight: 1.45 }}>{res.carved.j}</div>
+                                    <div style={{ fontSize: 11.5, color: '#C9BB94' }}>次の戦いから、この言葉がその子の技になる(威力110)</div>
+                                </div>
+                            </div>
+                        )}
                         <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
                         <button data-res-go className="q-cta" onClick={res.go}>つづける</button>
                     </div>
@@ -1397,6 +1410,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                 ].find(x => !x.done);
+                // 寄り道のクエスト: 本筋の「いま」に加えて、いつも2つ見せる(2026-12-09 本人「いろんなクエストがある。導線がわかりやすい」)
+                const noWord = party.find(x => !wordOf(save.carve, x));
+                const danNow = cur <= 800 && !!ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`));
+                const side = ([
+                    danNow ? { id: 'dan', t: '白紙団を追い払う', d: '言葉を抜く連中', red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) } : null,
+                    mailOn ? { id: 'mail', t: '住人の手紙を読む', d: '全部当てると お礼に1体', on: () => startLetter(cur, gift) } : null,
+                    awakeOn && lead ? { id: 'awake', t: `${MON[lead]?.n || '相棒'}の札を目覚めさせる`, d: '空欄1つで 経験 +20', on: () => startAwake(cur) } : null,
+                    hid ? { id: 'cry', t: '鳴き声の主を当てる', d: '聞いて当てると仲間に', on: () => startCry(hid, cur) } : null,
+                    noWord ? { id: 'carve', t: `${MON[noWord]?.n || ''}に言葉を刻む`, d: '戦って勝つと 当てた語が技に', on: () => show('草むらで戦って勝つと、最後に当てた言葉がその子の札に刻まれる') } : null,
+                ].filter(Boolean) as { id: string; t: string; d: string; red?: boolean; on: () => void }[]).slice(0, 2);
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
                 const wordsGot = (() => {
                     const o = { all: 0, here: 0, total: wl?.length || 0, hereTotal: wl ? wl.filter(w => w.b === cur).length : 0 };
@@ -1408,7 +1431,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div key={`bg${cur}`} style={{ ...bg(LAND_BG[cur] || LAND_BG[500], .05), animation: 'q-fade .6s both, q-kb 38s ease-in-out .6s infinite alternate' }} />
                         <LandFx key={`fx${cur}`} land={cur} />
                         {/* 上: ことばの数(集めるのは単語)と、いま何をするか。本人 2026-12-09「英単語を獲得するというオリジナルのアイデア」 */}
-                        <div data-hud style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, animation: 'q-in .4s both' }} key={`hud${cur}`}>
+                        <div data-hud style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 8, animation: 'q-in .4s both' }} key={`hud${cur}`}>
                             <div style={{ minWidth: 0, flex: 1, padding: '6px 12px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: '1px solid rgba(255,246,200,.25)' }}>
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                                     <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 2, whiteSpace: 'nowrap' }}>{land.name}</b>
@@ -1421,6 +1444,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 <span style={{ display: 'block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 17, lineHeight: 1.1 }}>{wordsGot.all}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {wordsGot.total || 990}</span></span>
                                 <span style={{ display: 'block', fontSize: 10.5, color: '#E8D9A8' }}>この土地 {wordsGot.here} / {wordsGot.hereTotal || 198}</span>
                             </button>
+                            {side.length > 0 && <div data-side style={{ display: 'grid', gridTemplateColumns: `repeat(${side.length}, minmax(0, 1fr))`, gap: 6, flexBasis: '100%' }}>
+                                {side.map(q => (
+                                    <button key={q.id} data-side-q={q.id} onClick={() => { qc(`q_side_${q.id}`); q.on(); }} style={{ minWidth: 0, minHeight: 44, padding: '4px 8px', borderRadius: 10, border: `1px solid ${q.red ? '#EF4444' : 'rgba(246,200,95,.6)'}`, background: q.red ? 'linear-gradient(180deg, rgba(127,29,29,.9), rgba(11,9,7,.9))' : 'linear-gradient(180deg, rgba(90,68,16,.9), rgba(11,9,7,.9))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                                        <span style={{ display: 'block', fontSize: 12.5, fontWeight: 900, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: q.red ? '#FCA5A5' : GOLD, marginRight: 4, fontSize: 10.5 }}>寄り道</span>{q.t}</span>
+                                        <span style={{ display: 'block', fontSize: 10.5, color: '#C9BB94', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.d}</span>
+                                    </button>
+                                ))}
+                            </div>}
                         </div>
                         {(() => {
                             // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
