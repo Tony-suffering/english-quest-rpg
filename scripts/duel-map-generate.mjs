@@ -29,6 +29,15 @@ const LAND = {
 - Lower-left: a bell-ringer's small cottage with dark red tile roof, a small bell on a post, a little fence.
 - Path: worn cobblestones. Edges blocked by tall stone town houses, walls, iron fences and dark trees.
 - Colors: dusk, violet and deep blue sky light, warm orange lamp glow, grey stone, dark red roofs. Slightly mysterious but not dark: everything must stay clearly readable.`,
+    // 雪の峠に住む野生は 氷が7体と多い(氷=水辺)。地も3体(岩場)。だから右の湖は岸を広く歩けるように、岩場は右下に。草むらは雪をかぶった低木の茂み
+    800: `This land is a snowy mountain pass ("Snow Pass"). Replace the forest feel with a bright winter mountain:
+- Top center (goal): a sturdy mountain rescue lodge built of logs and stone with a big wooden door at the end of the path, a red rescue flag, snow on the roof, lanterns.
+- Left-middle: a large patch of tall frosted grass and snow-covered low shrubs, dense and tall, clearly walkable grass where wild monsters hide.
+- Right-middle: a partly frozen mountain lake with cracked ice and dark blue open water, with a wide flat snowy shore all around it that you can walk on, a few ice crystals on the shore.
+- Lower-right: a wide area of grey boulders and scattered rocks poking out of the snow, clearly a rocky open area you can walk on.
+- Lower-left: a small wooden mountain hut with a snowy roof, stacked firewood, a sled leaning on it, a little fence.
+- Path: packed snow with footprints, a few wooden marker poles. Edges blocked by snowy pine trees, steep rock cliffs and deep snowdrifts.
+- Colors: bright overcast winter daylight, white and pale blue snow, dark green pines, warm wood. Light and clearly readable, not dark.`,
 };
 if (!LAND[land]) { console.error('この土地の文がまだ無い:', land); process.exit(1); }
 
