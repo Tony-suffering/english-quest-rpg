@@ -1021,11 +1021,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     // 野原に戻った時に ことばLv が上がっていたら、上がった場面を出す(戦い・結果・会話の最中は待つ)
     useEffect(() => {
-        if (view !== 'field' || !save || !wl || bt || res || enc || talk || exam || badgeGot || wlvUp) return;
+        if (view !== 'field' || !save || !wl || bt || sk || res || enc || talk || exam || badgeGot || wlvUp || book || daily) return;
         const all = wordsAll(save), lv = wordLv(all);
         if (save.wlv === undefined) { persist({ ...save, wlv: lv }); return; }
         if (lv > save.wlv) setWlvUp({ from: save.wlv, to: lv, all });
-    }, [view, save, wl, bt, res, enc, talk, exam, badgeGot, wlvUp]);   // eslint-disable-line react-hooks/exhaustive-deps
+    }, [view, save, wl, bt, sk, res, enc, talk, exam, badgeGot, wlvUp, book, daily]);   // eslint-disable-line react-hooks/exhaustive-deps
     const openTrial = (x: Omit<Exam, 'i' | 'ok' | 'pick'>, used: string[], more: Partial<Save> = {}) => {
         earSrc.current = '';
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });

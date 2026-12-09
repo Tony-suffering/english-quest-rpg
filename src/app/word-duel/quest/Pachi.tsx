@@ -13,6 +13,7 @@
  * 記録は端末の中(PACHI_KEY)。
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export const HEAT = [
     { ja: '白', c: '#F5F1E6', glow: 'rgba(255,255,255,.55)', pj: .03, pr: .1 },
@@ -89,5 +90,40 @@ export function HoldLamp({ heat, size = 22, label = true }: { heat: number; size
 @keyframes ph-spin { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 `}</style>
         </span>
+    );
+}
+
+/** 大当たりの瞬間: 画面いっぱいの金の光と文字(1.6秒)。n が変わるたびに出る */
+export function JackFlash({ n, sub }: { n: number; sub?: string }) {
+    const [on, setOn] = useState(false);
+    useEffect(() => { if (!n) return; setOn(true); const t = window.setTimeout(() => setOn(false), 1600); return () => window.clearTimeout(t); }, [n]);
+    if (!on || typeof document === 'undefined') return null;
+    // body の直下に出す(戦いの画面の重なり順に閉じこめられると、レベルアップの札の下に隠れる)
+    return createPortal(
+        <div data-jack aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 960, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%, rgba(255,246,200,.95), rgba(246,200,95,.55) 35%, rgba(120,60,0,.25) 70%, transparent)', animation: 'ph-flash 1.6s ease-out both' }} />
+            <div style={{ position: 'relative', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 'min(64px, 15vw)', letterSpacing: 8, color: '#FFF', textShadow: '0 0 24px #F6C85F, 0 0 48px #EF4444, 0 4px 0 #7A3A00', animation: 'ph-big .5s cubic-bezier(.2,1.8,.4,1) both, ph-beat .4s .5s ease-in-out 2' }}>大当たり</div>
+            {sub && <div style={{ position: 'relative', marginTop: 8, padding: '4px 16px', borderRadius: 99, background: 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)', border: '2px solid #FFF6C8', color: '#fff', fontWeight: 900, fontSize: 16, letterSpacing: 3, animation: 'ph-big .4s .3s cubic-bezier(.2,1.8,.4,1) both' }}>{sub}</div>}
+            <style>{`
+@keyframes ph-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ph-big { 0% { transform: scale(3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ph-beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+`}</style>
+        </div>,
+        document.body,
+    );
+}
+
+/** 確変中: 画面のふちが金に脈打ち、上に 確変中 あとN */
+export function FeverFrame() {
+    const f = readPachi().fever;
+    if (f <= 0 || typeof document === 'undefined') return null;
+    return createPortal(
+        <div data-fever aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 955, pointerEvents: 'none' }}>
+            <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 0 3px #F6C85F, inset 0 0 40px 10px rgba(246,200,95,.55)', animation: 'ph-fv 1s ease-in-out infinite' }} />
+            <div style={{ position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', padding: '1px 12px', borderRadius: 99, background: 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)', border: '1px solid #FFF6C8', color: '#fff', fontWeight: 900, fontSize: 11, letterSpacing: 3, whiteSpace: 'nowrap' }}>確変中 あと{f}</div>
+            <style>{`@keyframes ph-fv { 0%,100% { opacity: .55; } 50% { opacity: 1; } }`}</style>
+        </div>,
+        document.body,
     );
 }
