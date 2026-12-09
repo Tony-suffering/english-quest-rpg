@@ -1,5 +1,9 @@
-import { Shippori_Mincho, Cormorant_Garamond } from 'next/font/google';
+import './fonts.css';
 
-/** /mine の3ページ(入口・見本・手順)で使う書体。1か所で読む(ビルドのとき取りに行く回数を減らす)。 */
-export const mincho = Shippori_Mincho({ subsets: ['latin'], weight: ['500', '700', '800'], variable: '--font-mine-ja', display: 'swap', preload: false });
-export const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-mine-en', display: 'swap', preload: false });
+/**
+ * /mine の3ページ(入口・見本・手順)で使う書体。
+ * 2026-12-09 に next/font/google がビルドで落ちるようになった(Google の返す書体の URL に拡張子が無く、Next の読み取りが null で止まる)。
+ * 書体は同じまま、CSS の読み込みに替えた。使う側は前と同じく .variable を付けるだけ。
+ */
+export const mincho = { variable: 'mine-font-ja' };
+export const serif = { variable: 'mine-font-en' };
