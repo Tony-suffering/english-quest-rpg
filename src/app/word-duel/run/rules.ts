@@ -20,18 +20,21 @@ export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
 export type W = { i: string; w: string; j: string; b: number; p: string; l?: string; lj?: string; s?: StampId };
 export type Card = W & { uid: number };
 
-export type Kind = 'one' | 'pair' | 'two' | 'three' | 'step' | 'head' | 'house' | 'four' | 'five';
-export const KIND_ORDER: Kind[] = ['one', 'pair', 'two', 'three', 'step', 'head', 'house', 'four', 'five'];
+/** 役。2026-12-09 作り直し: 品詞は「色(スート)」、文字数は「数(ランク)」。品詞が5つしかなく、同じ品詞を積む役が9割を占めていた */
+export type Kind = 'one' | 'pair' | 'two' | 'three' | 'step' | 'head' | 'flush' | 'house' | 'four' | 'sflush' | 'five';
+export const KIND_ORDER: Kind[] = ['one', 'pair', 'two', 'three', 'head', 'step', 'flush', 'house', 'four', 'sflush', 'five'];
 export const KINDS: Record<Kind, { name: string; c: number; m: number; how: string; up: [number, number] }> = {
     one: { name: 'ハイカード', c: 5, m: 1, how: '役なし。一番長い1枚だけで計算', up: [10, 1] },
-    pair: { name: 'ワンペア', c: 10, m: 2, how: '同じ品詞が2枚', up: [15, 1] },
-    two: { name: 'ツーペア', c: 20, m: 2, how: '同じ品詞のペアが2組', up: [20, 1] },
-    three: { name: 'スリーカード', c: 30, m: 3, how: '同じ品詞が3枚', up: [20, 2] },
+    pair: { name: 'ワンペア', c: 10, m: 2, how: '同じ文字数が2枚', up: [15, 1] },
+    two: { name: 'ツーペア', c: 20, m: 2, how: '同じ文字数のペアが2組', up: [20, 1] },
+    three: { name: 'スリーカード', c: 30, m: 3, how: '同じ文字数が3枚', up: [20, 2] },
+    head: { name: 'イニシャル', c: 30, m: 3, how: '同じ頭文字が3枚', up: [15, 2] },
     step: { name: 'ストレート', c: 30, m: 4, how: '文字数が1つずつ続く5枚(例 5・6・7・8・9文字)', up: [30, 3] },
-    head: { name: 'イニシャルフラッシュ', c: 35, m: 4, how: '同じ頭文字が3枚', up: [15, 2] },
-    house: { name: 'フルハウス', c: 40, m: 4, how: '同じ品詞3枚 + 別の品詞2枚', up: [25, 2] },
-    four: { name: 'フォーカード', c: 60, m: 7, how: '同じ品詞が4枚', up: [30, 3] },
-    five: { name: 'ファイブカード', c: 100, m: 8, how: '同じ品詞が5枚', up: [35, 3] },
+    flush: { name: 'フラッシュ', c: 35, m: 4, how: '同じ品詞が5枚', up: [15, 2] },
+    house: { name: 'フルハウス', c: 40, m: 4, how: '同じ文字数3枚 + 別の同じ文字数2枚', up: [25, 2] },
+    four: { name: 'フォーカード', c: 60, m: 7, how: '同じ文字数が4枚', up: [30, 3] },
+    sflush: { name: 'ストレートフラッシュ', c: 100, m: 8, how: '同じ品詞で、文字数が1つずつ続く5枚', up: [40, 4] },
+    five: { name: 'ファイブカード', c: 120, m: 12, how: '同じ文字数が5枚', up: [35, 3] },
 };
 export const POS_NAME: Record<string, string> = { 動: '動詞', 名: '名詞', 形: '形容詞', 副: '副詞', 句: '熟語' };
 export const POS_COLOR: Record<string, string> = { 動: '#F87171', 名: '#60A5FA', 形: '#34D399', 副: '#C084FC', 句: '#F6C85F' };
@@ -41,24 +44,24 @@ export const chipsOf = (c: W) => c.w.replace(/[^A-Za-z]/g, '').length + Math.max
 const len = (c: W) => c.w.replace(/[^A-Za-z]/g, '').length;
 const ini = (c: W) => c.w.trim()[0]?.toLowerCase() || '';
 
-/** 出した札から役と、数える札を決める */
+/** 出した札から役と、数える札を決める。数 = 文字数、色 = 品詞 */
 export function detect(cards: Card[]): { kind: Kind; scored: Card[] } {
     if (!cards.length) return { kind: 'one', scored: [] };
-    const by = new Map<string, Card[]>();
-    cards.forEach(c => by.set(c.p, [...(by.get(c.p) || []), c]));
-    const groups = [...by.values()].sort((a, b) => b.length - a.length);
-    const top = groups[0], second = groups[1];
+    const group = (f: (c: Card) => string) => { const m = new Map<string, Card[]>(); cards.forEach(c => m.set(f(c), [...(m.get(f(c)) || []), c])); return [...m.values()].sort((a, b) => b.length - a.length || len(b[0]) - len(a[0])); };
+    const byLen = group(c => String(len(c)));
+    const top = byLen[0], second = byLen[1];
+    const five = cards.length === 5;
+    const flush = five && cards.every(c => c.p === cards[0].p);
+    const ls = cards.map(len).sort((a, b) => a - b);
+    const step = five && ls.every((v, k) => k === 0 || v === ls[k - 1] + 1);
     if (top.length >= 5) return { kind: 'five', scored: top.slice(0, 5) };
+    if (flush && step) return { kind: 'sflush', scored: cards };
     if (top.length >= 4) return { kind: 'four', scored: top.slice(0, 4) };
-    if (top.length === 3 && second && second.length === 2) return { kind: 'house', scored: cards };
-    const heads = new Map<string, Card[]>();
-    cards.forEach(c => heads.set(ini(c), [...(heads.get(ini(c)) || []), c]));
-    const hd = [...heads.values()].sort((a, b) => b.length - a.length)[0];
+    if (top.length === 3 && second && second.length >= 2) return { kind: 'house', scored: [...top, ...second.slice(0, 2)] };
+    if (flush) return { kind: 'flush', scored: cards };
+    if (step) return { kind: 'step', scored: cards };
+    const hd = group(ini)[0];
     if (hd && hd.length >= 3) return { kind: 'head', scored: hd };
-    if (cards.length === 5) {
-        const ls = cards.map(len).sort((a, b) => a - b);
-        if (ls.every((v, k) => k === 0 || v === ls[k - 1] + 1)) return { kind: 'step', scored: cards };
-    }
     if (top.length === 3) return { kind: 'three', scored: top };
     if (top.length === 2 && second && second.length === 2) return { kind: 'two', scored: [...top, ...second] };
     if (top.length === 2) return { kind: 'pair', scored: top };
@@ -101,10 +104,11 @@ export const CHARMS: CharmDef[] = [
     { id: 'high', name: '上級者の紋', text: '当てた800点帯以上の札1枚ごとに 倍率×1.5', price: 7, tier: 2, card: c => (c.b >= 800 ? { x: 1.5 } : null) },
     { id: 'fast', name: '電光石火', text: '2秒以内に当てた札に チップ+15', price: 5, tier: 1, card: (c, x) => (x.fast.has(c.i) ? { c: 15 } : null) },
     { id: 'lucky', name: '幸運くじ', text: '札を当てるたび4回に1回 倍率+10', price: 5, tier: 1, card: () => (Math.random() < .25 ? { m: 10 } : null) },
-    { id: 'pair', name: 'ペアの灯', text: '同じ品詞2枚以上が入る役なら 倍率+8', price: 4, tier: 1, hand: x => (['pair', 'two', 'three', 'house', 'four', 'five'].includes(x.kind) ? { m: 8 } : null) },
+    { id: 'pair', name: 'ペアの灯', text: '同じ文字数2枚以上が入る役なら 倍率+8', price: 4, tier: 1, hand: x => (['pair', 'two', 'three', 'house', 'four', 'five'].includes(x.kind) ? { m: 8 } : null) },
+    { id: 'suit', name: '同色の灯', text: 'フラッシュ・ストレートフラッシュなら 倍率×3', price: 7, tier: 2, hand: x => (['flush', 'sflush'].includes(x.kind) ? { x: 3 } : null) },
     { id: 'trio', name: '大役の灯', text: 'スリーカード・フルハウス・フォーカード・ファイブカードなら 倍率×2', price: 7, tier: 2, hand: x => (['three', 'house', 'four', 'five'].includes(x.kind) ? { x: 2 } : null) },
-    { id: 'bell', name: 'イニシャルの鈴', text: 'イニシャルフラッシュなら 倍率×3', price: 7, tier: 2, hand: x => (x.kind === 'head' ? { x: 3 } : null) },
-    { id: 'stair', name: 'ストレートの灯', text: 'ストレートなら 倍率×3', price: 7, tier: 2, hand: x => (x.kind === 'step' ? { x: 3 } : null) },
+    { id: 'bell', name: 'イニシャルの鈴', text: 'イニシャルなら 倍率×3', price: 7, tier: 2, hand: x => (x.kind === 'head' ? { x: 3 } : null) },
+    { id: 'stair', name: 'ストレートの灯', text: 'ストレート・ストレートフラッシュなら 倍率×3', price: 7, tier: 2, hand: x => (['step', 'sflush'].includes(x.kind) ? { x: 3 } : null) },
     { id: 'clean', name: '全問正解', text: '出した札を全部当てたら 倍率×2', price: 8, tier: 3, hand: x => (x.played.length >= 3 && x.misses === 0 ? { x: 2 } : null) },
     { id: 'last', name: 'とどめの一手', text: 'その戦いの最後の手なら 倍率×3', price: 6, tier: 2, hand: x => (x.lastHand ? { x: 3 } : null) },
     { id: 'streak', name: '連続正解の数珠', text: 'この挑戦中の連続正解の数だけ 倍率+', price: 6, tier: 2, hand: x => (x.streak > 0 ? { m: x.streak } : null) },
@@ -149,7 +153,7 @@ export const BOSSES: Record<BossId, { name: string; text: string }> = {
 export const BOSS_IDS = Object.keys(BOSSES) as BossId[];
 
 /** 目標点(階ごと)。小 x1、大 x1.5、主 x2 */
-export const FLOOR_BASE = [200, 600, 1500, 3200, 6000, 11000, 19000, 32000];
+export const FLOOR_BASE = [80, 380, 1200, 3000, 6000, 11000, 19000, 32000];   // 12/9 はじめの2階をゆるく(正答65%の人が1階で6割落ちていた)
 export const FLOORS = FLOOR_BASE.length;
 export const STAGE_NAME = ['先鋒', '中堅', '大将'];
 /** 塔の段。登りきるたびに次の段が開く。段ごとに重ねてきびしくなる */

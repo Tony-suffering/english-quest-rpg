@@ -107,6 +107,8 @@ export default function Run({ meta }: { meta: Meta }) {
     const [opened, setOpened] = useState(0);
     const [ascPick, setAscPick] = useState(0);
     const [note, setNote] = useState<string | null>(null);
+    /** 賭け: 全部当てれば この手 x2、1枚でも外せば 0。英語の自信がそのまま賭け金になる */
+    const [bet, setBet] = useState(false);
     const uid = useRef(1);
     const root = useRef<HTMLDivElement>(null);
     const hpRef = useRef<HTMLDivElement>(null);
@@ -118,7 +120,7 @@ export default function Run({ meta }: { meta: Meta }) {
     useEffect(() => {
         fetch('/quest/words.json').then(r => r.json()).then((d: { words: W[] }) => setAll(d.words)).catch(() => setAll([]));
         try {
-            const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.deck) setSave(s);
+            const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.deck) setSave({ ...s, lv: { ...lv0(), ...(s.lv || {}) } });   // 役が増えた(12/9)ので、古い記録に足りない役を Lv1 で埋める
             setBest(JSON.parse(localStorage.getItem(BEST) || 'null'));
             const op = +(localStorage.getItem(ASC_KEY) || 0); setOpened(op); setAscPick(op);
             setMute(localStorage.getItem(MUTE) === '1');
@@ -255,8 +257,15 @@ export default function Run({ meta }: { meta: Meta }) {
         if (gold) msgs.push(`金の印 金 +${gold * 2}`);
         if (broke.length) msgs.push(`硝子が割れた: ${broke.map(c => c.w).join('・')}`);
         setNote(msgs.join(' ・ ') || null);
+        let steps = res.steps, total = res.total;
+        if (bet) {
+            const last = steps[steps.length - 1];
+            if (r.misses === 0 && hitAny) { steps = [...steps, { who: '賭けに勝った', c: last.c, m: last.m * 2, at: 'x2', kind: 'charm' }]; total = total * 2; msgs.push('賭けに勝った。この手 x2'); }
+            else { steps = [...steps, { who: '賭けに負けた', c: 0, m: 0, kind: 'miss' }]; total = 0; msgs.push('1枚外した。賭けに負けて この手は 0'); }
+            setNote(msgs.join(' ・ ') || null); setBet(false);
+        }
         setQuiz(null);
-        setCount({ steps: res.steps, at: 0, total: zero ? 0 : res.total, kind: fin.kind, ids: picked.map(c => c.uid + ''), zero });
+        setCount({ steps, at: 0, total: zero ? 0 : total, kind: fin.kind, ids: picked.map(c => c.uid + ''), zero });
         setPhase('count');
     };
 
@@ -781,7 +790,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                         : pre ? <><span key={pre.kind} className="r-total" style={{ color: pre.kind === 'one' ? INK : GOLD }}>{KINDS[pre.kind].name}</span> <span style={{ color: GOLD, fontSize: 12 }}>Lv{save.lv[pre.kind]}</span> <span style={{ fontSize: 11, color: '#CFC3A0', fontFamily: 'inherit' }}>{KINDS[pre.kind].how}</span></>
                             : <span style={{ color: '#CFC3A0', fontSize: 13, fontFamily: 'inherit' }}>札をえらぶ(最大 {maxPlay}枚)</span>}
                 </div>
-                {!count && pre && <div data-run-pre style={{ fontSize: 12, fontWeight: 900, color: preTotal >= target - dmg ? '#86EFAC' : '#FDE68A', marginTop: 2 }}>全部当てれば {fmt(preTotal)}{preTotal >= target - dmg ? ' ・ これで倒せる' : ` ・ あと ${fmt(Math.max(0, target - dmg))}`}</div>}
+                {!count && pre && <div data-run-pre style={{ fontSize: 12, fontWeight: 900, color: (bet ? preTotal * 2 : preTotal) >= target - dmg ? '#86EFAC' : '#FDE68A', marginTop: 2 }}>全部当てれば {fmt(bet ? preTotal * 2 : preTotal)}{preTotal >= target - dmg ? ' ・ これで倒せる' : ` ・ あと ${fmt(Math.max(0, target - dmg))}`}</div>}
                 {count && note && <div style={{ fontSize: 12, fontWeight: 900, color: '#FCA5A5', marginTop: 2 }}>{note}</div>}
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 }}>
                     {chipBox(showC ? showC.c : preBase ? preBase.c : 0, '#4FB4FF', '#1C6FD6')}
@@ -807,8 +816,9 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 })}
             </div>
             {tip && !save.owned.some(o => o.id === tip) && <div onClick={() => setTip(null)} style={{ textAlign: 'center', fontSize: 13, color: '#FCA5A5', marginTop: 4 }}>{tip}</div>}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 8, marginTop: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr .9fr 1.5fr', gap: 8, marginTop: 8 }}>
                 <button data-run-discard onClick={discard} disabled={phase !== 'play' || !sel.length || discs <= 0} style={btn(phase === 'play' && !!sel.length && discs > 0, '#FF8A75')}>捨てる</button>
+                <button data-run-bet onClick={() => setBet(v => !v)} disabled={phase !== 'play'} aria-pressed={bet} style={{ ...btn(phase === 'play', bet ? '#F97316' : 'rgba(255,255,255,.10)'), color: bet ? '#1A0B02' : '#FDE68A', border: bet ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bet ? '0 0 18px #F97316' : 'none', lineHeight: 1.15, padding: '0 6px' }}><span style={{ display: 'block', fontSize: 15 }}>{bet ? '賭けた' : '賭ける'}</span><span style={{ display: 'block', fontSize: 10, letterSpacing: 0 }}>全問で x2 ・ 外せば 0</span></button>
                 <button data-run-play onClick={play} disabled={phase !== 'play' || !sel.length} style={btn(phase === 'play' && !!sel.length, GOLD)}>出す{sel.length ? ` ${sel.length}枚` : ''}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
