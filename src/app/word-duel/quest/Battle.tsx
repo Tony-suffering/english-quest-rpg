@@ -78,7 +78,7 @@ const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'basic' ? '
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
 export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft }: {
-    soft?: boolean;   // 森のジム: 相手の体力の倍率を 1.2/1.5 → 1.0/1.2 に(検証の案E)
+    soft?: boolean;   // 森のジム: 相手の体力の倍率を 1.2/1.5 → 1.1/1.4 に(検証の案G、コンボあり。最短で正解7割 82% / 5割 41%)
     me: BUnit[]; foe: BUnit[];
     kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss';
     owner?: string;
@@ -97,7 +97,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const [, re] = useReducer((x: number) => x + 1, 0);
     const mk = (u: BUnit, k: number): F => { const max = Math.round((20 + u.lv * 5) * k); return { u, hp: max, max, st: {}, mv: movesOf(u.type, u.lv, u.word) }; };
     const B = useRef<{ me: F[]; foe: F[]; mi: number; fi: number; used: string[]; right: string[]; wrong: string[] } | null>(null);
-    if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.2 : 1.5) : (soft ? 1 : 1.2))), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
+    if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.4 : 1.5) : (soft ? 1.1 : 1.2))), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
     const S = B.current;
     const [phase, setPhase] = useState<'intro' | 'menu' | 'ask' | 'act' | 'team' | 'forced' | 'end'>('intro');
     const [msg, setMsg] = useState('');
