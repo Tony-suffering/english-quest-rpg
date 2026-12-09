@@ -17,6 +17,9 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 export type BUnit = { id: string; name: string; img: string; type: string; el: string; color: string; lv: number; shiny?: boolean; word?: { id: string; w: string; j: string } };
 /** 例文を「語の前 / 語(活用形も) / 後ろ」に割る。奇数番目が語 */
 const splitWord = (line: string, word: string): string[] => { const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return line.split(new RegExp('(' + esc + '\\w*)', 'i')); };
+/** コンボの倍率: 2連続 1.15 → 5連続以上 1.6(上限) */
+const comboMul = (n: number) => n <= 1 ? 1 : Math.min(1.6, 1 + (n - 1) * .15);
+const COMBO_WORD = ['', '', 'NICE', 'GREAT', 'AWESOME', 'UNSTOPPABLE'];
 export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean; fresh?: boolean };   // fresh: まだ当てたことのない語
 type Eff = 'burn' | 'heal' | 'drain' | 'para' | 'freeze' | 'guard' | 'haste' | 'poison' | 'weaken' | 'power';
 export type Move = { id: string; name: string; type: string; pow: number; hard: 0 | 1 | 2; eff?: Eff; note: string };
@@ -113,7 +116,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const reels = useRef<ReelsHandle | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
     /** 正解の瞬間: 当てた英単語を大きく打ち出す(2026-12-09 本人「バトルのときの演出とかも英語にも工夫して」)。fresh は初めて当てた語 */
-    const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean } | null>(null);
+    const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean; combo: number } | null>(null);
+    // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
+    const combo = useRef(0);
+    const [comboNow, setComboNow] = useState(0);
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
@@ -220,9 +226,10 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             answerRef.current = null;
             if (!alive.current || done.current) return;
             setPick(c); ok = c === qq.answer;
+            combo.current = ok ? combo.current + 1 : 0; setComboNow(combo.current);
             (ok ? S.right : S.wrong).push(qq.id); sfx(ok ? 'strike' : 'die');
             if (qq.rev) say(qq.id);
-            if (ok) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh }); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
+            if (ok) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh, combo: combo.current }); if (combo.current >= 3) window.setTimeout(() => sfx('strike'), 180); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
             // 外したら、例文を全文と訳で読ませる。押すまで待つ(最長7秒)。外したときが一番覚えるところ(2026-12-09 本質)
             if (!ok && qq.line) { await new Promise<void>(res => { const t = window.setTimeout(() => { goOn.current = null; res(); }, 7000); goOn.current = () => { window.clearTimeout(t); goOn.current = null; res(); }; }); if (!alive.current) return; }
             else await sleep(ok ? (qq.fresh ? 1100 : 620) : 1900);
@@ -235,7 +242,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv.pow > 0) {
             let crit = false;
             if (strip && strip.length >= 2 && reels.current) { const res = rollSlot(strip, .12, .2, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; }
-            const r = hit(m, f, mv, crit, 1); dealt = r.dmg;
+            const r = hit(m, f, mv, crit, comboMul(combo.current)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re();
             await sleep(560); await effect(r.m, crit);
@@ -330,9 +337,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ ことば +1</div>}
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontStyle: 'italic', fontSize: `min(64px, 15vw, ${Math.round(150 / Math.max(6, stamp.w.length + 1))}vw)`, lineHeight: 1, whiteSpace: 'nowrap', color: '#FFF8E2', letterSpacing: 1, textShadow: `0 0 22px ${stamp.fresh ? GOLD : '#FFFFFF'}, 0 4px 0 #000`, animation: 'bt-stamp .5s cubic-bezier(.2,1.4,.4,1) both' }}>{stamp.w}!</div>
                     <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
+                    {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>威力 x{comboMul(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
                 </div>
             )}
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto' }}>
+                {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboMul(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
                     {strip && strip.length >= 2 && <div style={{ marginLeft: 'auto' }}><Reels ref={reels} strip={strip} size={26} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} /></div>}
