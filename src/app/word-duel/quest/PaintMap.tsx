@@ -239,7 +239,22 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
     const since = useRef(0);
     const frozen = useRef(false);
-    const [VH] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
+    // 縦の長さ: 最初は画面の高さから決め、そのあと下のボタン(data-dock-btn)が画面の下に出ていたら、出た分だけ地図を縮める。余ったら元の高さまで戻す
+    // (12/9 単語帳の札や「札が光っている」の帯が増えると、スマホでも PC でも下のボタンがスクロールしないと見えなくなっていた。上下の札の高さは場面で変わるので、決め打ちでなく測る)
+    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
+    const [VH, setVH] = useState(VH0);
+    useEffect(() => {
+        const fit = () => {
+            const ds = [...document.querySelectorAll('[data-dock-btn]')]; if (!ds.length) return;
+            // スクロールした分は足し戻す(スクロール位置で地図の高さが変わらないように)
+            let sc: HTMLElement | null = ds[0].parentElement, top = window.scrollY; while (sc) { if (/auto|scroll/.test(getComputedStyle(sc).overflowY)) top += sc.scrollTop; sc = sc.parentElement; }
+            const d = ds.map(x => x.getBoundingClientRect().bottom + top);
+            const over = Math.max(...d) - window.innerHeight + 8;
+            setVH(v => { const n = Math.round(Math.max(200, Math.min(VH0, v - over))); return Math.abs(n - v) < 2 ? v : n; });
+        };
+        fit(); const t = window.setInterval(fit, 700); window.addEventListener('resize', fit);
+        return () => { window.clearInterval(t); window.removeEventListener('resize', fit); };
+    }, [VH0]);
     const TS = Math.max(32, vw / W);                  // 1マス。広い画面では絵を横いっぱいに
 
     useEffect(() => {

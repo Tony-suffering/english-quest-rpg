@@ -5,6 +5,7 @@
 import fs from 'fs'; import os from 'os'; import path from 'path'; import puppeteer from 'puppeteer';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://localhost:3027'), OUT = arg('--out', path.join(os.tmpdir(), 'duel-screens'));
+const ONLY = arg('--only', '');   // 例: --only field,book で場面をしぼる
 const SIZES = [[360, 640], [390, 844], [1008, 548], [1366, 657], [1920, 950]];
 const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -18,13 +19,16 @@ const SCENES = [
     ['badge-trial', async () => { window.__exam(500); }],
     ['catch', async () => { window.__catch('m010'); }],
     ['badge-get', async () => { window.__badge(500); await new Promise(r => setTimeout(r, 2500)); }],
+    // 単語帳(12/9 本体になった)。開いた所と、2枚めくった所
+    ['book', async () => { document.querySelector('[data-book-open]')?.click(); }],
+    ['book-flip', async () => { document.querySelector('[data-book-open]')?.click(); await new Promise(r => setTimeout(r, 1500)); for (let i = 0; i < 2; i++) { [...document.querySelectorAll('button')].find(b => /知ってる/.test(b.textContent || ''))?.click(); await new Promise(r => setTimeout(r, 1200)); } }],
 ];
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await puppeteer.launch({ headless: 'shell', protocolTimeout: 240000, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const report = [];
 const page = await browser.newPage();
 for (const [w, h] of SIZES) {
-    for (const [name, open] of SCENES) {
+    for (const [name, open] of SCENES.filter(([n]) => !ONLY || ONLY.split(',').includes(n))) {
         await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: w < 768, hasTouch: w < 768 });
         if (!page.__seeded) { page.__seeded = 1; await page.evaluateOnNewDocument((seed) => { localStorage.setItem('duel:quest:v1', JSON.stringify(seed)); localStorage.setItem('duel:quest:mute:v1', '1'); window.open = () => null; }, SEED); }
         try {
@@ -36,6 +40,8 @@ for (const [w, h] of SIZES) {
             await page.evaluate(open);
             await wait(2200);
             const fit = await page.evaluate(() => window.__fit ? window.__fit() : { out: ['__fit が無い'] });
+            // 野原: 下の4つのボタンがスクロールせずに見えるか(__fit は中のスクロールで届く物を数えない。12/9 単語帳の札が増えて 360x640〜390x800 で下が切れていた)
+            if (name === 'field') { const low = await page.evaluate(() => { const d = [...document.querySelectorAll('[data-dock-btn]')].map(x => x.getBoundingClientRect().bottom); return d.length ? Math.max(...d) - innerHeight : 0; }); if (low > 1) fit.out.push(`下のボタンが画面の下 ${Math.round(low)}px 外`); }
             await page.screenshot({ path: `${OUT}/${name}-${w}x${h}.png` });
             report.push({ name, size: `${w}x${h}`, out: fit.out });
             console.log(name, `${w}x${h}`, fit.out.length ? fit.out.join(' / ') : 'ok');
