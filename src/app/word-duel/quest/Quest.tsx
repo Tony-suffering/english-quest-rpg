@@ -185,11 +185,11 @@ const LANDS: { b: number; name: string }[] = [
 const BADGE_NAME: Record<number, string> = { 500: '若葉のバッジ', 600: '錨のバッジ', 700: '時鐘のバッジ', 800: '風見のバッジ', 900: '王冠のバッジ' };
 /** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
 const PLOT: Record<number, string> = {
-    500: 'ホサクから相棒をもらった。森のジムに勝った日、トワキの相棒が白紙団に札を抜かれ、自分の名前を失った。',
-    600: '港町。取り返した札の裏には、誰かが言えずに飲みこんだ一言が書いてある。白紙団の船を追う。',
-    700: 'トワキは、白紙にすれば相棒は楽になると言いだした。時計塔の時計は、誰かが黙った瞬間で止まっている。',
-    800: '雪の峠の隊長ユキマサは、昔 白紙団にいた。団長ムクサが言葉を消そうとする理由を、知っている。',
-    900: '王城の書庫は塔になっていた。言葉の塔。抜かれた札の山の上で、団長ムクサが待っている。',
+    500: '名送りの夜まで、あと三十日。森のジムに勝った日、トワキの相棒が白紙団に札を抜かれ、名前を失った。',
+    600: '港町。名送りの舟が一艘だけ戻ってきた。中の札には、子どもの字で「おねえちゃん、どこ」。',
+    700: '時計塔の帳面。名送りの夜には毎年、子どもが一人、島じゅうから忘れられている。去年の欄に、トワキの姓。',
+    800: '雪の峠。白紙団は、名前を盗む連中ではなかった。流される子を救うために、名前を白くしている。',
+    900: '王城の書庫は、言葉の塔。名送りの祭主はホサクだった。団長ムクサが、塔の上で待っている。',
 };
 /** この旅で出会うもの。いま遊べる物だけ href を付ける */
 const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
@@ -1473,7 +1473,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
-            {sk && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
+            {sk && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} team={(save.party || []).filter(k => MON[k]).slice(0, 3).map(k => ({ name: MON[k].n, img: monImg(k), el: MON[k].el, color: MON[k].c }))} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {

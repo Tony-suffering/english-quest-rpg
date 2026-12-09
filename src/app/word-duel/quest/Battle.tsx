@@ -148,7 +148,9 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const reels = useRef<ReelsHandle | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
     /** 正解の瞬間: 当てた英単語を大きく打ち出す(2026-12-09 本人「バトルのときの演出とかも英語にも工夫して」)。fresh は初めて当てた語 */
-    const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean; combo: number } | null>(null);
+    const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean; combo: number; grade: number } | null>(null);
+    /** 答えの速さの判定: 0 NICE / 1 GREAT / 2 EXCELLENT(威力 x1.2) */
+    const gradeRef = useRef(0);
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
     const qn = useRef(0);   // 出題の番号(保留の鍵)
@@ -274,6 +276,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         const lim = (slow && !quick ? 20000 : lim0) * (m.st.para ? .5 : 1);
         qn.current += 1; setLimit(lim); setMvNow(mv); setQ(qq); setPick(undefined); setPhase('ask'); setMsg(label);
         if (!qq.rev) window.setTimeout(() => { if (alive.current) say(qq.id); }, quick ? 0 : 250);
+        const t0 = performance.now();
         const c = await new Promise<string | null>(res => { answerRef.current = res; const tmo = () => { if (document.hidden) { timer.current = window.setTimeout(tmo, lim); return; } res(null); }; timer.current = window.setTimeout(tmo, lim + 250); });
         if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
         answerRef.current = null;
@@ -281,9 +284,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         setPick(c); const ok = c === qq.answer; heatNow.current = holdRef.current?.fin ?? 0; if (!ok) afterMiss();
         combo.current = ok ? combo.current + 1 : 0; setComboNow(combo.current);
         if (ok) m.g = Math.min(GAUGE, m.g + 1);
+        const took = (performance.now() - t0) / lim;
+        gradeRef.current = ok ? (took < .3 ? 2 : took < .6 ? 1 : 0) : 0;
         (ok ? S.right : S.wrong).push(qq.id); sfx(ok ? 'strike' : 'die');
         if (qq.rev) say(qq.id);
-        if (ok && !quick) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh, combo: combo.current }); if (combo.current >= 3) window.setTimeout(() => sfx('strike'), 180); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
+        if (ok && !quick) { const n = Date.now(); setStamp({ n, w: qq.word, j: qq.ja, fresh: !!qq.fresh, combo: combo.current, grade: gradeRef.current }); if (combo.current >= 3) window.setTimeout(() => sfx('strike'), 180); if (qq.fresh) window.setTimeout(() => sfx('win'), 260); window.setTimeout(() => setStamp(s => s && s.n === n ? null : s), qq.fresh ? 1500 : 1000); }
         // 外したら、例文を全文と訳で読ませる。押すまで待つ(最長7秒)。外したときが一番覚えるところ(2026-12-09 本質)
         if (!ok && qq.line && !quick) { await new Promise<void>(res => { const t = window.setTimeout(() => { goOn.current = null; res(); }, 7000); goOn.current = () => { window.clearTimeout(t); goOn.current = null; res(); }; }); if (!alive.current) return null; }
         else await sleep(quick ? (ok ? 260 : 900) : ok ? (qq.fresh ? 1100 : 620) : 1900);
@@ -342,7 +347,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             let reach = false;
             if (!crit && strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); if (crit) { setJackN(Date.now()); sfx('win'); await sleep(900); } }
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
-            const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1)); dealt = r.dmg;
+            const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re();
             await sleep(560); await effect(r.m, crit);
@@ -439,6 +444,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
             {stamp && (
                 <div key={stamp.n} data-bt-stamp aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '26%', zIndex: 55, pointerEvents: 'none', textAlign: 'center', padding: '14px 0 16px', background: 'linear-gradient(90deg, rgba(8,6,2,0), rgba(8,6,2,.78) 18%, rgba(8,6,2,.78) 82%, rgba(8,6,2,0))', animation: 'bt-up .2s both' }}>
+                    <div data-bt-grade={stamp.grade} style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.grade === 2 ? 30 : stamp.grade === 1 ? 24 : 19, letterSpacing: 2, marginBottom: 4, color: stamp.grade === 2 ? '#FDE68A' : stamp.grade === 1 ? '#7DD3FC' : '#E2E8F0', WebkitTextStroke: '1.5px #000', paintOrder: 'stroke fill', textShadow: stamp.grade === 2 ? '0 0 22px #F59E0B, 0 3px 0 #000' : '0 3px 0 #000', animation: 'bt-grade .18s cubic-bezier(.2,1.6,.4,1) both' }}>{['NICE', 'GREAT', 'EXCELLENT'][stamp.grade]}{stamp.grade > 0 && <span style={{ fontSize: 12, fontStyle: 'normal', marginLeft: 6 }}>威力 x{stamp.grade === 2 ? '1.2' : '1.1'}</span>}</div>
+                    {stamp.grade === 2 && <div aria-hidden style={{ position: 'absolute', left: '50%', top: '30%', width: 40, height: 40, margin: '-20px 0 0 -20px', borderRadius: '50%', border: '3px solid #FDE68A', animation: 'bt-ringx .5s ease-out both', pointerEvents: 'none' }} />}
                     {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ ことば +1</div>}
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontStyle: 'italic', fontSize: `min(64px, 15vw, ${Math.round(150 / Math.max(6, stamp.w.length + 1))}vw)`, lineHeight: 1, whiteSpace: 'nowrap', color: '#FFF8E2', letterSpacing: 1, textShadow: `0 0 22px ${stamp.fresh ? GOLD : '#FFFFFF'}, 0 4px 0 #000`, animation: 'bt-stamp .5s cubic-bezier(.2,1.4,.4,1) both' }}>{stamp.w}!</div>
                     <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
@@ -604,5 +611,7 @@ const CSS = `
 @keyframes bt-cutimgr { 0% { transform: translateX(80%); opacity: 0 } 18% { transform: translateX(0); opacity: 1 } 78% { transform: translateX(-6%); opacity: 1 } 100% { transform: translateX(-60%); opacity: 0 } }
 @keyframes bt-cutname { 0% { opacity: 0; transform: scale(2.2); filter: blur(8px) } 22% { opacity: 1; transform: scale(.96); filter: none } 30% { transform: scale(1) } 82% { opacity: 1 } 100% { opacity: 0; transform: scale(1.1) } }
 @keyframes bt-speed { from { background-position: 0 0 } to { background-position: 40px 0 } }
+@keyframes bt-grade { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes bt-ringx { from { transform: scale(.3); opacity: 1; } to { transform: scale(9); opacity: 0; } }
 @keyframes bt-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 `;
