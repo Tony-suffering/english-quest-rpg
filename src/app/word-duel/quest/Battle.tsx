@@ -3,7 +3,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
-import Mon3D, { mon3dSrc, preload3d } from './Mon3D';
 
 /**
  * 旅の戦い(2026-12-08 本人「とにかくポケモンバトルに近づけてみて」)。
@@ -110,12 +109,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const timer = useRef<number | null>(null);
     const reels = useRef<ReelsHandle | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
-    /** 山場の3D: 大技・言葉の技で、その子の3Dモデルが飛び出す。終わったら res() で戦いが続く */
-    const [m3d, setM3d] = useState<{ src: string; color: string; name: string; move: string; res: () => void } | null>(null);
-    const show3d = (src: string, color: string, name: string, move: string) => new Promise<void>(res => setM3d({ src, color, name, move, res }));
     /** 正解の瞬間: 当てた英単語を大きく打ち出す(2026-12-09 本人「バトルのときの演出とかも英語にも工夫して」)。fresh は初めて当てた語 */
     const [stamp, setStamp] = useState<{ n: number; w: string; j: string; fresh: boolean } | null>(null);
-    useEffect(() => { for (const u of me) { const src = mon3dSrc(u.id); if (src) preload3d(src).catch(() => { /* 読めなければ3Dなしで戦う */ }); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
     const sleep = (ms: number) => new Promise<void>(r => { window.setTimeout(() => { if (alive.current) r(); }, ms); });
     const tell = async (t: string, ms = 850) => { setMsg(t); await sleep(ms); };
     const M = () => S.me[S.mi], E = () => S.foe[S.fi];
@@ -230,7 +225,6 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         setPhase('act'); setQ(null);
         if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true); return; }
         ready(meRef.current, fxOf(mv.type), true);
-        { const src = castKind(mv) === 'big' ? mon3dSrc(m.u.id) : null; if (src) { sfx('strike'); await show3d(src, m.u.color, m.u.name, mv.name); } }
         await tell(`${m.u.name}の ${mv.name}`, 420);
         let dealt = 0;
         if (mv.pow > 0) {
@@ -333,7 +327,6 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
                 </div>
             )}
-            {m3d && <Mon3D src={m3d.src} color={m3d.color} name={m3d.name} move={m3d.move} onDone={() => { const r = m3d.res; setM3d(null); r(); }} />}
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>

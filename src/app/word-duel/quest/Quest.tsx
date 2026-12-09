@@ -756,25 +756,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         // 知ってる語を多め・新しい語を少し(2026-12-09 本人「知らない単語ばかりだと攻撃もできないし離脱する。知っている単語だけでもだめ。その仕組みがカギ」)
         // 新しい語 35% / 知ってる語 65%。知ってる語は、前に外した語 → この土地の語 → ほか の順。知ってる語が3つ未満のうちは新しい語だけ
         const fresh = picks.filter(id => !known(id));
-        const missed = sh((save.miss || []).filter(id => by.has(id) && known(id)));
-        const old = [...missed, ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id))), ...sh(words.filter(w => known(w.i)).map(w => w.i))].filter((id, k, a) => a.indexOf(id) === k).slice(0, 40);
-        let n = 0, o = 0;
-        const pick1 = () => (old.length >= 3 && (fresh.length === 0 || Math.random() < .65)) ? old[o++ % old.length] : (fresh.length ? fresh[n++ % fresh.length] : picks[n++ % picks.length]);
+        // 外した語は、当てるまで戻ってくる(2026-12-09 本質: 外して終わりでは覚えない)。最後の結果が外れの語。前の save.miss は最初の判定の名残なので使わない
+        const retry = sh(Object.keys(pw).filter(id => (pw[id] as { last?: number })?.last === 0 && by.has(id)));
+        const old = [ ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id))), ...sh(words.filter(w => known(w.i)).map(w => w.i))].filter((id, k, a) => a.indexOf(id) === k).slice(0, 40);
+        let n = 0, o = 0, r = 0;
+        const pick1 = () => (retry.length && Math.random() < .3) ? retry[r++ % retry.length] : (old.length >= 3 && (fresh.length === 0 || Math.random() < .65)) ? old[o++ % old.length] : (fresh.length ? fresh[n++ % fresh.length] : picks[n++ % picks.length]);
         // 同じ語が続かない: 直近8問に出た語は飛ばす(2026-12-09 本人「ベンダーばっかでてくる」)
         const recent: string[] = [];
         const next = () => { let id = pick1(); for (let t = 0; t < 12 && recent.includes(id); t++) id = pick1(); return id; };
-        let carvedAsked = false;
         return (hard, wordId) => {
-            // 刻んだ語の技: その語を聞くのは1戦に1回だけ。2回目からは技の強さはそのまま、語はふつうに混ぜる
-            const useCarved = !!(wordId && by.get(wordId) && !carvedAsked && !recent.includes(wordId));
-            if (useCarved) carvedAsked = true;
-            const x = (useCarved ? by.get(wordId!) : undefined) || by.get(next())!;
+            const x = (wordId && by.get(wordId)) || by.get(next())!;
             recent.push(x.i); if (recent.length > 8) recent.shift();
             const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && y.w !== x.w), same = pool.filter(y => y.p === x.p);
             const others = sh(same.length >= 3 ? same : pool).slice(0, hard === 0 ? 2 : 3);
-            const fr = !known(x.i);
-            if (hard === 2) return { id: x.i, prompt: x.j, tag: fr ? 'NEW ・ 英語では？' : '英語では？', choices: sh([x.w, ...others.map(y => y.w)]), answer: x.w, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, rev: true, fresh: fr };
-            return { id: x.i, prompt: x.w, tag: fr ? 'NEW ・ 意味は？' : '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, fresh: fr };
+            const fr = !known(x.i), again = retry.includes(x.i);
+            if (hard === 2) return { id: x.i, prompt: x.j, tag: again ? 'もう一度 ・ 英語では？' : fr ? 'NEW ・ 英語では？' : '英語では？', choices: sh([x.w, ...others.map(y => y.w)]), answer: x.w, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, rev: true, fresh: fr };
+            return { id: x.i, prompt: x.w, tag: again ? 'もう一度 ・ 意味は？' : fr ? 'NEW ・ 意味は？' : '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, fresh: fr };
         };
     };
     const unitOf = (k: string, lv: number, shiny = false): BUnit => ({ id: k, name: MON[k]?.n || '', img: monImg(k), type: tOf(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, lv, shiny, word: wordOf(save?.carve, k) });
@@ -806,8 +803,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
             if (p) {
                 p.words = p.words || {}; const mark = `q${today()}`;
-                right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; p.words[id] = o; });
-                wrong.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.miss = (o.miss || 0) + 1; p.words[id] = o; });
+                right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; o.last = 1; p.words[id] = o; });
+                wrong.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.miss = (o.miss || 0) + 1; o.last = 0; p.words[id] = o; });
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
@@ -891,7 +888,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const all = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k);
         // 戦いと同じ混ぜ方: 知ってる語を多め、新しい語を少し(3問なら新1・知2、5問なら新2・知3)。知ってる語が足りなければ新しい語で埋める
         const freshIds = all.filter(id => !known(id));
-        const oldIds = [...sh((save.miss || []).filter(id => by.has(id) && known(id))), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id)))].filter((id, k, a) => a.indexOf(id) === k);
+        const oldIds = [...sh(Object.keys(pw).filter(id => (pw[id] as { last?: number })?.last === 0 && by.has(id))), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id)))].filter((id, k, a) => a.indexOf(id) === k);
         const nNew = Math.max(1, Math.round(n * .35)), nOld = Math.min(oldIds.length, n - nNew);
         // 並び: 知ってる語 → 新しい語 → … (勝ちに要る数を当てる前に、新しい語が必ず1つは出る)
         const fq = freshIds.slice(0, n - nOld), oq = oldIds.slice(0, nOld), picks: string[] = [];
@@ -927,8 +924,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
             if (p) {
                 p.words = p.words || {}; const mark = `q${today()}`;
-                right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; p.words[id] = o; });
-                wrong.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.miss = (o.miss || 0) + 1; p.words[id] = o; });
+                right.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.ok = [...new Set([...(o.ok || []), mark])]; o.last = 1; p.words[id] = o; });
+                wrong.forEach(id => { const o = p.words[id] || { seen: 0, ok: [], miss: 0 }; o.seen = (o.seen || 0) + 1; o.miss = (o.miss || 0) + 1; o.last = 0; p.words[id] = o; });
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
