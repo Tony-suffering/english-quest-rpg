@@ -81,7 +81,9 @@ export class ReelSet {
     layout(w: number, h: number, start: [number, number, number]) {
         if (w < 12 || h < 12) return;   // 隠れているあいだ(大きさ 0)は絵を作らない
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
+        const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+        if (this.sharp.length && this.cv.width === cw && this.cv.height === ch) return;   // 大きさが変わっていなければ、帯を作り直さない
+        this.dpr = dpr; this.cv.width = cw; this.cv.height = ch;
         this.cell = this.cv.height / 3; this.gap = Math.round(this.cv.width * .018); this.rw = (this.cv.width - this.gap * 2) / 3;
         const built = this.build(); this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null; this.skins = [built.skin, built.skin, built.skin];
         start.forEach((s, i) => { if (this.reels[i].mode === 'idle') this.reels[i].pos = s; });
@@ -127,11 +129,14 @@ export class ReelSet {
             }
             sharp.push(c);
             // ぶれた帯: 縦にずらして何度も重ねる
-            const b = document.createElement('canvas'); b.width = c.width; b.height = H; const y = b.getContext('2d'); if (!y) continue;
-            y.fillStyle = '#fbf7ee'; y.fillRect(0, 0, b.width, H);
-            const taps = 28, span = this.cell * 1.5;
+            // ぶれて見えるあいだは細かい絵が要らないので、小さく縮めた帯の上で重ねる(元の大きさで重ねると、古いスマホで1秒以上止まる)
+            const bw = Math.max(8, Math.round(c.width / 2)), bh = Math.max(8, Math.round(H / 4));
+            const sm = document.createElement('canvas'); sm.width = bw; sm.height = bh; sm.getContext('2d')?.drawImage(c, 0, 0, bw, bh);
+            const b = document.createElement('canvas'); b.width = bw; b.height = bh; const y = b.getContext('2d'); if (!y) continue;
+            y.fillStyle = '#fbf7ee'; y.fillRect(0, 0, bw, bh);
+            const taps = 16, span = this.cell * 1.5 * (bh / H);
             y.globalAlpha = 1 / taps * 1.9;
-            for (let t = 0; t < taps; t++) { const off = (t / (taps - 1) - .5) * span; for (const w2 of [-H, 0, H]) y.drawImage(c, 0, off + w2); }
+            for (let t = 0; t < taps; t++) { const off = (t / (taps - 1) - .5) * span; for (const w2 of [-bh, 0, bh]) y.drawImage(sm, 0, off + w2); }
             y.globalAlpha = 1;
             blur.push(b);
         }
@@ -317,9 +322,9 @@ export class ReelSet {
             const sy = (((r.pos - 1) * cell) % SH + SH) % SH;
             const b = r.mode === 'idle' ? 0 : Math.min(1, Math.max(0, (r.iv - 7) / 13));
             const put = (img: HTMLCanvasElement) => {
-                const h1 = Math.min(H, SH - sy);
-                c.drawImage(img, 0, sy, img.width, h1, x + sx, 0, this.rw, h1);
-                if (h1 < H) c.drawImage(img, 0, 0, img.width, H - h1, x + sx, h1, this.rw, H - h1);
+                const h1 = Math.min(H, SH - sy), k = img.height / SH;   // ぶれた帯は縮めてあるので、切り出す場所も同じ比で縮める
+                c.drawImage(img, 0, sy * k, img.width, h1 * k, x + sx, 0, this.rw, h1);
+                if (h1 < H) c.drawImage(img, 0, 0, img.width, (H - h1) * k, x + sx, h1, this.rw, H - h1);
             };
             if (b < .98) put(this.sharp[i]);
             if (b > .02) { c.globalAlpha = b; put(this.blur[i]); c.globalAlpha = 1; }
