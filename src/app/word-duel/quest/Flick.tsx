@@ -32,7 +32,7 @@ const GOLD = '#F6C85F';
 const SHOTS = 3;
 const NEED = { wild: 100, rival: 135, boss: 110 } as const;
 /** 目盛りへの効き(全体のさじ加減)と、画面に出す数字の倍率 */
-const DMG = .085, SHOW = 31;
+const DMG = .072, SHOW = 31;
 type Combo = 'blast' | 'homing' | 'bolt' | 'laser' | 'cross';
 const KIND: Record<string, Combo> = { fire: 'blast', earth: 'blast', water: 'homing', ice: 'homing', spirit: 'homing', thunder: 'bolt', sky: 'bolt', grass: 'laser', light: 'laser', dark: 'cross', poison: 'cross' };
 const KIND_JA: Record<Combo, string> = { blast: '爆炎', homing: '追尾弾', bolt: '雷撃', laser: '光線', cross: '十字砲' };
@@ -57,6 +57,10 @@ type Part = { x: number; y: number; vx: number; vy: number; life: number; max: n
 type Txt = { x: number; y: number; vx: number; vy: number; life: number; max: number; s: string; size: number; fill: string; stroke: string };
 type Line = { pts: number[]; life: number; max: number; c: string; w: number; jag: boolean; seed: number };
 type Proj = { x0: number; y0: number; x: number; y: number; t: number; dur: number; bow: number; c: string; dmg: number; wait: number };
+/** 1投ごとの予告の色。光る的に当てた瞬間、この確率で確変に入る(虹はどこに当てても入る) */
+const LAMP_P = [.02, .1, .3, .7, 1], LAMP_C = ['255,214,110', '96,165,250', '74,222,128', '248,113,113', '255,255,255'], LAMP_JA = ['', 'CHANCE', 'HOT', '激アツ', '虹'];
+const hueRgb = (h: number) => { const f = (n: number) => { const kk = (n + h / 30) % 12; return Math.round(255 * (.62 - .38 * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)))); }; return `${f(0)},${f(8)},${f(4)}`; };
+const ART = ['gem', 'shield', 'orb', 'portal', 'ice', 'weak', 'ring', 'circle'];
 type Peg = { x: number; y: number; r: number; kind: 'bump' | 'ice' | 'warp' | 'swing'; alive: boolean; flash: number; pair: number; side: number };
 
 export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, land = 500, sfx, onDone, mode = 'seal', prize = '経験 +30', z = 5000, debug = false }: Props) {
@@ -66,7 +70,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
     const [phase, setPhase] = useState<'aim' | 'slot' | 'got' | 'gone'>('aim');
     const [shots, setShots] = useState(SHOTS);
     const [slot, setSlot] = useState<'jack' | 'reach' | 'miss' | null>(null);
-    const [vw, setVw] = useState(390);
+    const [vw, setVw] = useState(390), [ai, setAi] = useState(0);
     const root = useRef<HTMLDivElement>(null), cvs = useRef<HTMLCanvasElement>(null);
     const barEl = useRef<HTMLDivElement>(null), lagEl = useRef<HTMLDivElement>(null), pctEl = useRef<HTMLSpanElement>(null), barBox = useRef<HTMLDivElement>(null);
     const reels = useRef<ReelsHandle>(null);
@@ -97,7 +101,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             orb: { x: 0, y: 0, on: false }, pegs: [] as Peg[],
             drag: null as null | { sx: number; sy: number; id: number; step: number }, aim: { ux: 0, uy: 0, p: 0, on: false }, aimT: 0,
             ts: 1, tsT: 1, zoom: 1, zoomT: 1, cfx: 0, cfy: 0, trauma: 0, shx: 0, shy: 0, white: 0, dim: 0,
-            bsq: 0, bnx: 0, bny: 1, spin: 0, hist: [] as number[], advSaid: false,
+            bsq: 0, bnx: 0, bny: 1, spin: 0, hist: [] as number[], advSaid: false, just: false, guardFx: null as null | { x: number; y: number; t: number }, lamp: 0, fever: 0, feverT: 0, fmul: 1.3, feverN: 0, punch: 0, slowUntil: 0, shotHits: 0, rolled: false, extra: false, given: 0, nth: 0, million: false,
             phase: 'aim' as 'aim' | 'break' | 'slot' | 'end', ended: false, hint: true,
             banner: null as null | { s: string; sub: string; life: number; max: number; c: string }, foeOut: null as null | { k: 'seal' | 'flee'; t: number },
             parts: [] as Part[], txts: [] as Txt[], lines: [] as Line[], projs: [] as Proj[], walls: [] as { x: number; y: number; hz: boolean; life: number }[],
@@ -105,18 +109,20 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
 
         // ---- 絵 ----
         const load = (src: string, done: (i: HTMLImageElement) => void) => { const i = new Image(); i.onload = () => done(i); i.src = src; };
+        const art: Record<string, HTMLImageElement | null> = {};
         let foeImg: HTMLImageElement | null = null, foeWhite: HTMLCanvasElement | null = null, bgImg: HTMLImageElement | null = null;
         const disc: (HTMLCanvasElement | null)[] = team.map(() => null), uImg: (HTMLImageElement | null)[] = team.map(() => null);
         const mkDisc = (i: number) => {
-            const m = team[i]; if (!m) return; const sz = Math.ceil((r + 8) * 2 * 2), c = document.createElement('canvas'); c.width = c.height = sz; const g = c.getContext('2d'); if (!g) return;
+            const m = team[i]; if (!m) return; const sz = Math.ceil((r + 14) * 2 * 2), c = document.createElement('canvas'); c.width = c.height = sz; const g = c.getContext('2d'); if (!g) return;
             const q = sz / 2, rr = r * 2, col = rgbOf(m.color);
-            g.beginPath(); g.arc(q, q, rr + 5, 0, 7); g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
+            if (!art.ring) { g.beginPath(); g.arc(q, q, rr + 5, 0, 7); g.fillStyle = 'rgba(255,255,255,.95)'; g.fill(); }
             g.beginPath(); g.arc(q, q, rr + 1, 0, 7); g.fillStyle = `rgb(${col})`; g.fill();
             const gr = g.createRadialGradient(q - rr * .3, q - rr * .4, 2, q, q, rr); gr.addColorStop(0, '#fff'); gr.addColorStop(.55, `rgba(${col},.35)`); gr.addColorStop(1, `rgba(${col},.85)`);
             g.beginPath(); g.arc(q, q, rr - 5, 0, 7); g.fillStyle = '#1b1710'; g.fill(); g.fillStyle = gr; g.fill();
             const im = uImg[i]; if (im) { g.save(); g.beginPath(); g.arc(q, q, rr - 5, 0, 7); g.clip(); const s = Math.min((rr * 2.3) / im.width, (rr * 2.3) / im.height); g.drawImage(im, q - im.width * s / 2, q - im.height * s / 2 + rr * .08, im.width * s, im.height * s); g.restore(); }
             const hl = g.createLinearGradient(0, q - rr, 0, q); hl.addColorStop(0, 'rgba(255,255,255,.5)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
             g.beginPath(); g.ellipse(q, q - rr * .5, rr * .7, rr * .36, 0, 0, 7); g.fillStyle = hl; g.fill();
+            if (art.ring) g.drawImage(art.ring, q - rr * 1.36, q - rr * 1.36, rr * 2.72, rr * 2.72);
             disc[i] = c;
         };
         const glowCache = new Map<string, HTMLCanvasElement>();
@@ -139,7 +145,8 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             rrect(g, ax + 3, ay + 3, w - 6, h - 6, 22); g.fillStyle = 'rgba(8,10,26,.36)'; g.fill();
             g.save(); rrect(g, ax + 3, ay + 3, w - 6, h - 6, 22); g.clip();
             const fl = g.createRadialGradient(ax + w / 2, ay + h * .3, 10, ax + w / 2, ay + h * .3, h * .7); fl.addColorStop(0, `rgba(${foeC},.2)`); fl.addColorStop(1, `rgba(${foeC},0)`); g.fillStyle = fl; g.fillRect(ax, ay, w, h);
-            g.strokeStyle = 'rgba(255,255,255,.055)'; g.lineWidth = 1;
+            if (art.circle) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .15; const cs = w * 1.02; g.drawImage(art.circle, ax + w / 2 - cs / 2, ay + h * .58 - cs / 2, cs, cs); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+            g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1;
             for (let i = 1; i < 7; i++) { g.beginPath(); g.ellipse(ax + w / 2, ay + h * .56, i * w * .16, i * w * .16, 0, 0, 7); g.stroke(); }
             for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(ax + w / 2 + Math.cos(a) * w * .16, ay + h * .56 + Math.sin(a) * w * .16); g.lineTo(ax + w / 2 + Math.cos(a) * h, ay + h * .56 + Math.sin(a) * h); g.stroke(); }
             g.restore();
@@ -179,6 +186,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             if (g) { g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); foeWhite = c; }
         });
         team.forEach((m, i) => load(m.img, im => { uImg[i] = im; mkDisc(i); }));
+        ART.forEach(nm => load(`/duel/flick/${nm}.webp`, im => { art[nm] = im; if (nm === 'ring') team.forEach((_, j) => mkDisc(j)); if (nm === 'circle') mkBase(); }));
 
         // ---- 演出の部品 ----
         const emit = (x: number, y: number, cnt: number, cs: string[], o: { sp?: [number, number]; ang?: [number, number]; life?: [number, number]; size?: [number, number]; kind?: 0 | 1 | 3; g?: number; drag?: number; grow?: number; spread?: number } = {}) => {
@@ -204,7 +212,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         const add = (v: number) => {
             if (S.ended || S.phase !== 'aim') return;
             S.dmg += v * DMG; S.shotDmg += v * DMG; paintBar();
-            if (pctOf() >= 100) doBreak();
+            if (pctOf() >= 100 && S.fever <= 0) doBreak();
         };
         const doBreak = () => {
             S.phase = 'break'; S.drag = null; S.aim.on = false;
@@ -259,30 +267,33 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         };
         /** 弱点の場所。1投目は下(狙いやすい)、2投目は横、3投目は上の肩(壁に当てて回り込む) */
         const newWeak = () => {
-            const i = SHOTS - S.shots, sd = Math.random() < .5 ? 1 : -1;
+            const i = S.nth, sd = Math.random() < .5 ? 1 : -1, rl = Math.random();
+            S.lamp = rl < .015 ? 4 : rl < .065 ? 3 : rl < .185 ? 2 : rl < .435 ? 1 : 0; if (S.lamp >= 3) { play('ward'); buzz([10, 30, 10, 30, 10]); }
             S.wa = i <= 0 ? Math.PI / 2 + R(-.5, .5) : i === 1 ? Math.PI / 2 - sd * R(1.15, 1.5) : -Math.PI / 2 + sd * R(.75, 1.05);
             const X = S.fx + Math.cos(S.wa) * RR, Y = S.fy + Math.sin(S.wa) * RR; ring(X, Y, '253,224,71', 70, 420, 4);
         };
         newOrb(); S.fx = w / 2; S.fy = RR + r * 1.3 + 8; newWeak(); S.u[0].pop = 1;
 
         const endShot = () => {
-            S.moving = false; S.vx = S.vy = 0; S.combo = 0; S.mult = 1; S.charge = 0; S.hist = []; S.shots--;
+            S.moving = false; S.vx = S.vy = 0; S.combo = 0; S.mult = 1; S.charge = 0; S.hist = []; S.shots--; S.nth++;
+            const whiff = S.shotHits === 0 && S.phase === 'aim';
+            if (whiff && S.shots > 0) { S.shots--; S.banner = { s: 'からぶり', sub: '1投 へった', life: 0, max: 1, c: '#FCA5A5' }; play('die'); buzz(70); kick(R(-1, 1), 1, 10, .4); }
             const d = (S.shotDmg / need) * 100;
             const rate = d >= 40 ? 'EXCELLENT' : d >= 24 ? 'GREAT' : d >= 12 ? 'NICE' : '';
-            if (rate && S.phase === 'aim') { S.banner = { s: rate, sub: `+${Math.round(d)}%`, life: 0, max: 1, c: rate === 'EXCELLENT' ? GOLD : rate === 'GREAT' ? '#6EE7B7' : '#fff' }; if (rate === 'EXCELLENT') { play('heal'); buzz([20, 30, 60]); } }
+            if (rate && !whiff && S.phase === 'aim') { S.banner = { s: rate, sub: `+${Math.round(d)}%`, life: 0, max: 1, c: rate === 'EXCELLENT' ? GOLD : rate === 'GREAT' ? '#6EE7B7' : '#fff' }; if (rate === 'EXCELLENT') { play('heal'); buzz([20, 30, 60]); } }
             S.shotDmg = 0; S.u.forEach(u => { u.used = false; });
-            S.ai = (S.ai + 1) % n; setShots(S.shots);
+            S.ai = (S.ai + 1) % n; setShots(S.shots); setAi(S.ai);
             if (S.phase !== 'aim') return;
-            if (S.shots <= 0) later(rate ? 750 : 380, toSlot); else { play('draw'); newOrb(); newWeak(); S.u[S.ai].pop = 1; S.advSaid = false; }
+            if (S.shots <= 0) later(rate || whiff ? 750 : 380, toSlot); else { play('draw'); newOrb(); newWeak(); S.u[S.ai].pop = 1; S.advSaid = false; }
         };
 
         const hitFoe = (nx: number, ny: number, speed: number, now: number) => {
             if (now - S.lastHit < 55) return;
-            S.lastHit = now; S.combo++; S.hits++; S.maxCombo = Math.max(S.maxCombo, S.combo); S.comboPunch = 1;
-            const m = team[S.ai], weak = angDiff(Math.atan2(ny, nx), S.wa) < .52, adv = advOf(m), ch = 1 + S.charge * .3;
-            const v = (3 + speed / (260 * k)) * Math.min(3, 1 + (S.combo - 1) * .12) * (weak ? 3 : 1) * adv * S.mult * ch;
+            S.lastHit = now; const first = S.shotHits === 0; S.shotHits++; S.combo = S.fever > 0 ? Math.min(9_999_999, Math.ceil(S.combo * S.fmul + 4)) : S.combo + 1; S.hits++; S.maxCombo = Math.max(S.maxCombo, S.combo); S.comboPunch = 1;
+            const m = team[S.ai], weak = angDiff(Math.atan2(ny, nx), S.wa) < .52; if (first) S.just = weak; const jm = S.fever > 0 ? 1 : S.just ? 1.5 : .3, adv = advOf(m), ch = 1 + S.charge * .3;
+            const v = (3 + speed / (260 * k)) * Math.min(3, 1 + (S.combo - 1) * .12) * (weak ? 3 : 1) * adv * S.mult * ch * (S.fever > 0 ? 1.5 : 1) * jm;
             const X = S.fx + nx * RR, Y = S.fy + ny * RR, col = rgbOf(m?.color || '#ffffff');
-            if (weak || now - S.lastStop > 170) { S.stop = now + (weak ? 120 : S.charge ? 85 : 48); S.lastStop = now; }
+            if (S.fever > 0) { if (now - S.lastStop > 240) { S.stop = now + 26; S.lastStop = now; } } else if (weak || now - S.lastStop > 170) { S.stop = now + (weak ? 130 : S.charge ? 85 : 48); S.lastStop = now; }
             S.flash = 1; S.sq = Math.min(1, .5 + speed / (2400 * k)); S.kvx -= nx * (140 + speed * .12); S.kvy -= ny * (140 + speed * .12);
             S.bsq = 1; S.bnx = nx; S.bny = ny;
             kick(-nx, -ny, weak ? 16 : 6 + Math.min(8, S.combo), weak ? .5 : .16 + Math.min(.2, S.combo * .02));
@@ -290,13 +301,39 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             emit(X, Y, weak ? 26 : 10 + Math.min(10, S.combo), [WHITE, col, GLD], { ang: [a0 - 1.1, a0 + 1.1], sp: [160, weak ? 900 : 560], life: [.2, .5], size: [2, 4.5], kind: 1 });
             emit(X, Y, weak ? 8 : 3, [col, WHITE], { sp: [20, 120], life: [.2, .45], size: [12, weak ? 34 : 22], grow: -20 });
             ring(X, Y, weak ? '253,224,71' : WHITE, weak ? 170 : 70 + S.charge * 30, weak ? 420 : 260, weak ? 8 : 4);
-            if (weak) { S.white = Math.max(S.white, .32); ring(X, Y, col, 260, 560, 5); text(X, Y - 34 * k, 'WEAK!', 22, '#FDE047', '#7C2D12', 1.15); }
+            emit(X, Y, weak ? 12 : 4, [col, WHITE, GLD], { ang: [a0 - 1.3, a0 + 1.3], sp: [160, 620], life: [.4, .9], size: [4, 9], kind: 3, g: 1100, drag: .7 });
+            if (weak) {
+                S.white = Math.max(S.white, S.fever > 0 ? .1 : .5); ring(X, Y, col, 260, 560, 5); ring(X, Y, WHITE, 360, 640, 4); text(X, Y - 38 * k, first ? 'JUST!' : 'WEAK!', first ? 34 : 26, '#FDE047', '#7C2D12', 1.15);
+                if (S.fever <= 0) { S.slowUntil = now + 240; S.punch = 1; }
+                for (let j = 0; j < 8; j++) { const a = a0 + (j - 3.5) * .42 + R(-.1, .1), L = R(120, 240) * k; line([X, Y, X + Math.cos(a) * L, Y + Math.sin(a) * L], j % 2 ? '253,224,71' : col, 300, 5); }
+                emit(X, Y, 40, ['253,224,71', WHITE, col], { sp: [300, 1300], life: [.25, .6], size: [2, 5], kind: 1, drag: 1.6 });
+                if (first && !S.extra && S.given < 2 && S.phase === 'aim') { S.extra = true; S.given++; S.shots++; setShots(S.shots); later(260, () => { text(X, Y + 44 * k, 'もう1投!', 19, '#86EFAC', '#14532D', .6); play('heal'); }); }
+            }
+            if (first && !weak && S.fever <= 0) { S.guardFx = { x: X + nx * 14 * k, y: Y + ny * 14 * k, t: 0 }; text(X, Y - 34 * k, 'ガード', 20, '#C4B5FD', '#1E1B4B', .7); ring(X, Y, '167,139,250', 120, 320, 6); play('ward'); }
+            if (S.fever > 0) {
+                const hc = hueRgb((clock * .5) % 360); ring(X, Y, hc, 200, 360, 7); S.white = Math.max(S.white, .1);
+                const ex = Math.random() < .5 ? (Math.random() < .5 ? 0 : w) : R(0, w), ey = ex === 0 || ex === w ? R(0, h) : (Math.random() < .5 ? 0 : h); line([ex, ey, X, Y], hc, 220, 5, true);
+                if (S.combo >= 1_000_000 && !S.million) { S.million = true; S.banner = { s: '1,000,000 HIT', sub: 'ミリオン コンボ', life: 0, max: 1.6, c: '#fff' }; S.white = 1; S.trauma = 1; S.punch = 1; play('win'); buzz([60, 40, 60, 40, 300]); }
+            } else if (!S.rolled && S.phase === 'aim' && ((first && weak) || S.lamp === 4)) { S.rolled = true; if (Math.random() < LAMP_P[S.lamp]) startFever(now); }
             if (S.charge) text(X + 30 * k, Y - 10 * k, `CHARGE ×${ch.toFixed(1)}`, 13, '#6EE7B7', '#064E3B', .8);
             if (!S.advSaid && adv !== 1) { S.advSaid = true; text(X, Y + 30 * k, adv > 1 ? '効果ばつぐん' : 'いまひとつ', 14, adv > 1 ? '#86EFAC' : '#D6D3D1', adv > 1 ? '#14532D' : '#44403C', .5); }
             text(X, Y, `${Math.max(1, Math.round(v * SHOW))}`, weak ? 34 : 20 + Math.min(12, v * .5), weak ? '#FFF6C8' : '#fff', weak ? '#B45309' : '#1c1917');
             S.charge = 0;
             play(weak ? 'strike' : 'hit'); buzz(weak ? [20, 20, 40] : 12);
             add(v);
+        };
+        /** 確変: しばらく止まらず相手へ向かいつづけ、当たるたびに連続の数が掛け算で増える。目盛りの 100% は確変が終わってから */
+        const startFever = (now: number) => {
+            S.fever = 4.4; S.feverT = 0; S.fmul = S.lamp === 4 || Math.random() < .2 ? 1.42 : R(1.14, 1.24); S.shotAt = now; S.white = 1; S.trauma = 1; S.punch = 1; S.slowUntil = now + 420; S.combo = Math.max(S.combo, 3); S.feverN++;
+            S.banner = { s: '確変', sub: '当たるたびに 連続が はねあがる', life: 0, max: 1.4, c: '#fff' }; play('win'); buzz([40, 30, 40, 30, 200]);
+            const cs = [GLD, '248,113,113', '96,165,250', '74,222,128', '232,121,249', WHITE];
+            for (let i = 0; i < 6; i++) ring(S.fx, S.fy, cs[i], 300 + i * 90, 700 + i * 120, 9 - i);
+            emit(S.fx, S.fy, 120, cs, { sp: [200, 1300], life: [.6, 1.5], size: [2, 6], kind: 1, drag: 1.1 });
+            const sp = Math.hypot(S.vx, S.vy) || 1, up = Math.max(1, 1700 * k / sp); S.vx *= up; S.vy *= up;
+        };
+        const endFever = () => {
+            S.fever = 0; S.banner = { s: `${S.combo.toLocaleString()} HIT`, sub: '確変 おわり', life: 0, max: 1.3, c: GOLD }; play('heal'); S.white = Math.max(S.white, .4);
+            if (pctOf() >= 100 && S.phase === 'aim') later(500, () => { if (S.phase === 'aim' && !S.ended) doBreak(); });
         };
         /** 仲間の技。当たる瞬間に目盛りへ足す */
         const comboHit = (v: number, c: string, label?: string) => {
@@ -346,6 +383,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     emit(px, py, 6 + Math.min(10, sp / (220 * k)), [WHITE, GLD], { ang: [a0 - 1.2, a0 + 1.2], sp: [80, 420], life: [.15, .4], size: [1.5, 3.5], kind: 1 });
                     kick(-wx, -wy, Math.min(7, sp / (300 * k)), .06);
                     if (now - S.lastClick > 70) { S.lastClick = now; play('click'); buzz(5); }
+                    if (S.fever > 0) { const a = Math.atan2(S.fy - b.y, S.fx - b.x) + R(-.3, .3), v2 = Math.max(1700 * k, sp); S.vx = Math.cos(a) * v2; S.vy = Math.sin(a) * v2; }
                 }
                 // 相手
                 let dx = b.x - S.fx, dy = b.y - S.fy, dist = Math.hypot(dx, dy);
@@ -393,11 +431,12 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                 // 仲間
                 if (now - S.shotAt > 140) for (let j = 0; j < S.u.length; j++) { if (j === S.ai || S.u[j].used) continue; if (Math.hypot(b.x - S.u[j].x, b.y - S.u[j].y) < r * 2) friend(j); }
             }
-            const sp = Math.hypot(S.vx, S.vy), kd = Math.exp(-(sp < 380 * k ? 2.6 : .44) * dt); S.vx *= kd; S.vy *= kd;
+            const sp = Math.hypot(S.vx, S.vy), kd = S.fever > 0 ? 1 : Math.exp(-(sp < 380 * k ? 2.6 : .44) * dt); S.vx *= kd; S.vy *= kd;
+            if (S.fever > 0) { S.fever -= dt; S.feverT += dt; if (Math.random() < .9) emit(b.x, b.y, 2, [hueRgb((clock * .5) % 360), WHITE], { sp: [20, 140], life: [.25, .6], size: [5, 13], grow: -14, spread: 10 * k }); if (S.fever <= 0) endFever(); }
             S.spin += sp * dt / r * .35;
             if (S.moving) { S.hist.unshift(b.x, b.y); if (S.hist.length > 32) S.hist.length = 32; }
             if (sp > 380 * k && Math.random() < .7) emit(b.x, b.y, 1, [rgbOf(team[S.ai]?.color || '#fff'), WHITE, GLD], { sp: [10, 60], life: [.2, .5], size: [4, 10 + S.charge * 3], grow: -14, spread: 8 * k });
-            if (S.moving && (sp < 80 * k || now - S.shotAt > 7000)) endShot();
+            if (S.moving && S.fever <= 0 && (sp < 80 * k || now - S.shotAt > 7000)) endShot();
         };
 
         /** 狙いの道すじ(壁・相手・結晶ではね返る。相手に当たった少し先まで) */
@@ -441,9 +480,9 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         const cancel = (e: PointerEvent) => { if (!S.drag || e.pointerId !== S.drag.id) return; S.drag = null; S.aim.on = false; };
         const shoot = (ux: number, uy: number, p: number) => {
             const b = S.u[S.ai]; if (!b) return; const mx = p >= 1;
-            const sp = (620 + p * 1650) * k * (mx ? 1.08 : 1); S.vx = ux * sp; S.vy = uy * sp; S.moving = true; S.shotAt = clock; S.shotDmg = 0; S.hist = [];
+            const sp = (620 + p * 1650) * k * (mx ? 1.08 : 1); S.vx = ux * sp; S.vy = uy * sp; S.moving = true; S.shotAt = clock; S.shotDmg = 0; S.hist = []; S.shotHits = 0; S.rolled = false; S.extra = false; S.just = false;
             const c = rgbOf(team[S.ai]?.color || '#fff'), a0 = Math.atan2(-uy, -ux);
-            ring(b.x, b.y, WHITE, 80 + p * 90, 300, 6); if (mx) ring(b.x, b.y, '248,113,113', 190, 420, 8);
+            ring(b.x, b.y, WHITE, 80 + p * 90, 300, 6); if (mx) { ring(b.x, b.y, '248,113,113', 190, 420, 8); for (let j = 0; j < 5; j++) { const o = (j - 2) * 9 * k; line([b.x - uy * o - ux * 30 * k, b.y + ux * o - uy * 30 * k, b.x - uy * o - ux * (150 + R(0, 90)) * k, b.y + ux * o - uy * (150 + R(0, 90)) * k], j % 2 ? WHITE : '248,113,113', 260, 3); } }
             emit(b.x, b.y, 10 + p * 16, [c, WHITE, GLD], { ang: [a0 - .5, a0 + .5], sp: [120, 700], life: [.2, .5], size: [2, 4], kind: 1 });
             kick(-ux, -uy, 5 + p * 9, .1 + p * .16); play('swing'); buzz(mx ? [10, 10, 40] : 22);
         };
@@ -454,17 +493,18 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             /** 1コマ描くのにかかる時間(ミリ秒)。確かめ用 */
             bench: (nf = 30) => { const t0 = performance.now(); for (let i = 0; i < nf; i++) frame(prev + 16.7); cx0.getImageData(0, 0, 1, 1); return (performance.now() - t0) / nf; },
             /** 最初の形に戻す。確かめ用 */
-            reset: () => { queue = []; const xs = n === 1 ? [.5] : n === 2 ? [.3, .7] : [.2, .5, .8]; S.u.forEach((q, i) => { q.x = w * xs[i]; q.y = h * .87; q.used = false; }); S.pegs.forEach(q => { q.alive = true; }); Object.assign(S, { dmg: 0, shots: SHOTS, ai: 0, hits: 0, maxCombo: 0, combo: 0, moving: false, phase: 'aim', ended: false, shotDmg: 0, mult: 1, charge: 0, ts: 1, tsT: 1, zoomT: 1, banner: null, stop: 0 }); newOrb(); newWeak(); } };
+            reset: () => { queue = []; const xs = n === 1 ? [.5] : n === 2 ? [.3, .7] : [.2, .5, .8]; S.u.forEach((q, i) => { q.x = w * xs[i]; q.y = h * .87; q.used = false; }); S.pegs.forEach(q => { q.alive = true; }); Object.assign(S, { dmg: 0, shots: SHOTS, ai: 0, hits: 0, maxCombo: 0, combo: 0, moving: false, phase: 'aim', ended: false, shotDmg: 0, mult: 1, charge: 0, fever: 0, nth: 0, given: 0, million: false, shotHits: 0, ts: 1, tsT: 1, zoomT: 1, banner: null, stop: 0 }); newOrb(); newWeak(); } };
 
         // ---- 描く ----
         const dot = (x: number, y: number, rad: number, c: string, al: number) => { if (al <= 0 || rad <= 0) return; cx.globalAlpha = Math.min(1, al); cx.drawImage(glow(c), x - rad, y - rad, rad * 2, rad * 2); };
         const label = (s: string, x: number, y: number, size: number, fill: string, stroke: string, align: CanvasTextAlign = 'center', lw = .16) => { cx.font = `900 ${size}px ${FONT}`; cx.textAlign = align; cx.textBaseline = 'middle'; cx.lineJoin = 'round'; cx.lineWidth = Math.max(2, size * lw); cx.strokeStyle = stroke; cx.strokeText(s, x, y); cx.fillStyle = fill; cx.fillText(s, x, y); };
         const drawDisc = (i: number, x: number, y: number, sc: number, ax2 = 0, sx2 = 1, sy2 = 1) => {
-            const d = disc[i]; if (!d) return; const hs = (r + 8) * sc;
+            const d = disc[i]; if (!d) return; const hs = (r + 14) * sc;
             cx.save(); cx.translate(x, y); if (sx2 !== 1 || sy2 !== 1) { cx.rotate(ax2); cx.scale(sx2, sy2); cx.rotate(-ax2); }
             cx.drawImage(d, -hs, -hs, hs * 2, hs * 2); cx.restore();
         };
 
+        const spr = (nm: string, x: number, y: number, size: number, rot = 0, al = 1, add = false) => { const im = art[nm]; if (!im) return false; cx.save(); cx.translate(x, y); if (rot) cx.rotate(rot); cx.globalAlpha = al; if (add) cx.globalCompositeOperation = 'lighter'; cx.drawImage(im, -size / 2, -size / 2, size, size); cx.restore(); return true; };
         let raf = 0, prev = performance.now();
         const frame = (t: number) => {
             // 場の時計は、描けたコマの分だけ進む(コマが落ちても、演出と待ち合わせがずれない)
@@ -474,7 +514,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             if (queue.length) { const due = queue.filter(q => q.at <= now); if (due.length) { queue = queue.filter(q => q.at > now); due.forEach(q => q.f()); } }
             const aiming = !!S.drag && S.aim.on;
             S.aimT += ((aiming ? 1 : 0) - S.aimT) * Math.min(1, real * 12);
-            const tsGoal = S.phase === 'break' ? S.tsT : aiming ? .35 : 1;
+            const tsGoal = S.phase === 'break' ? S.tsT : aiming ? .35 : now < S.slowUntil ? .2 : 1;
             S.ts += (tsGoal - S.ts) * Math.min(1, real * 14);
             const frozen = now < S.stop, dt = frozen ? 0 : real * S.ts, fdt = frozen ? real * .06 : real * Math.max(.3, S.ts);
             S.t += dt;
@@ -486,7 +526,8 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             S.u.forEach(u => { u.pop *= Math.exp(-6 * real); });
             if (S.moving && dt > 0) stepBall(dt, now);
             // カメラ
-            const zg = S.phase === 'break' ? S.zoomT : 1 + .035 * S.aimT, b = S.u[S.ai];
+            S.punch *= Math.exp(-4.5 * real);
+            const zg = S.phase === 'break' ? S.zoomT : 1 + .035 * S.aimT + S.punch * .11, b = S.u[S.ai];
             const gx = S.phase === 'break' ? ax + S.fx : aiming && b ? W / 2 + (ax + b.x - W / 2) * .3 : W / 2, gy = S.phase === 'break' ? ay + S.fy : aiming && b ? H / 2 + (ay + b.y - H / 2) * .3 : H / 2;
             S.zoom += (zg - S.zoom) * Math.min(1, real * 9); S.cfx += (gx - S.cfx) * Math.min(1, real * 9); S.cfy += (gy - S.cfy) * Math.min(1, real * 9);
             S.trauma = Math.max(0, S.trauma - real * 1.9); S.shx *= Math.exp(-16 * real); S.shy *= Math.exp(-16 * real);
@@ -505,7 +546,8 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             const FX = S.fx + S.kx, FY = S.fy + S.ky, live = S.phase === 'aim' || S.phase === 'break';
             // 足もとの陣
             cx.save(); cx.translate(S.fx, S.fy + RR * .9); cx.scale(1, .34); cx.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < 2; i++) { cx.save(); cx.rotate(S.t * (i ? -.5 : .35)); cx.setLineDash(i ? [5 * k, 12 * k] : [26 * k, 10 * k]); cx.strokeStyle = `rgba(${foeC},${i ? .55 : .8})`; cx.lineWidth = (i ? 2 : 3.5) * k; cx.beginPath(); cx.arc(0, 0, RR * (i ? 1.75 : 1.45), 0, 7); cx.stroke(); cx.restore(); }
+            if (art.circle) { cx.save(); cx.rotate(S.t * .35); cx.globalAlpha = .9; cx.drawImage(art.circle, -RR * 2.1, -RR * 2.1, RR * 4.2, RR * 4.2); cx.restore(); if (S.fever > 0) { cx.save(); cx.rotate(-S.t * 2.2); cx.drawImage(art.circle, -RR * 3.6, -RR * 3.6, RR * 7.2, RR * 7.2); cx.restore(); } cx.globalAlpha = 1; }
+            else for (let i = 0; i < 2; i++) { cx.save(); cx.rotate(S.t * (i ? -.5 : .35)); cx.setLineDash(i ? [5 * k, 12 * k] : [26 * k, 10 * k]); cx.strokeStyle = `rgba(${foeC},${i ? .55 : .8})`; cx.lineWidth = (i ? 2 : 3.5) * k; cx.beginPath(); cx.arc(0, 0, RR * (i ? 1.75 : 1.45), 0, 7); cx.stroke(); cx.restore(); }
             cx.setLineDash([]); cx.restore();
             cx.globalAlpha = .5; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(S.fx, S.fy + RR * .98, RR * .8, RR * .2, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
             // 壁の光
@@ -517,31 +559,25 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             for (const pg of S.pegs) {
                 if (!pg.alive) continue; const f = pg.flash, pr = pg.r * (1 + f * .5);
                 if (pg.kind === 'warp') {
-                    cx.globalCompositeOperation = 'lighter'; dot(pg.x, pg.y, pr * 2.4, '139,92,246', .7 + f * .3);
-                    cx.strokeStyle = 'rgba(221,214,254,.95)'; cx.lineWidth = 2.5 * k;
-                    for (let i = 0; i < 3; i++) { cx.beginPath(); cx.arc(pg.x, pg.y, pr * (1 - i * .27), S.t * (3 + i) + i * 2, S.t * (3 + i) + i * 2 + 4.2); cx.stroke(); }
-                    cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#0b0620'; cx.beginPath(); cx.arc(pg.x, pg.y, pr * .32, 0, 7); cx.fill();
+                    cx.globalCompositeOperation = 'lighter'; dot(pg.x, pg.y, pr * 2.6, '139,92,246', .7 + f * .3); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+                    if (!spr('portal', pg.x, pg.y, pr * 3.3, -S.t * 2.4)) { cx.fillStyle = '#0b0620'; cx.beginPath(); cx.arc(pg.x, pg.y, pr, 0, 7); cx.fill(); }
+                    if (f > .05) spr('portal', pg.x, pg.y, pr * 3.3, -S.t * 2.4, f, true);
                 } else if (pg.kind === 'ice') {
-                    cx.save(); cx.translate(pg.x, pg.y); cx.rotate(.3);
-                    const g = cx.createLinearGradient(-pr, -pr, pr, pr); g.addColorStop(0, '#F0F9FF'); g.addColorStop(.5, '#7DD3FC'); g.addColorStop(1, '#0369A1');
-                    cx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; cx.lineTo(Math.cos(a) * pr, Math.sin(a) * pr); } cx.closePath(); cx.fillStyle = g; cx.fill(); cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 2 * k; cx.stroke();
-                    cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(-pr * .5, -pr * .2); cx.lineTo(pr * .1, pr * .1); cx.lineTo(pr * .4, -pr * .4); cx.stroke(); cx.restore();
+                    cx.globalAlpha = .35; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(pg.x + 3 * k, pg.y + pr * .8, pr * .9, pr * .3, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
+                    if (!spr('ice', pg.x, pg.y, pr * 2.8, Math.sin(S.t * 1.2 + pg.x) * .06)) { cx.fillStyle = '#7DD3FC'; cx.beginPath(); cx.arc(pg.x, pg.y, pr, 0, 7); cx.fill(); }
                 } else {
                     cx.globalCompositeOperation = 'lighter'; dot(pg.x, pg.y, pr * (2.2 + f * 1.5), pg.kind === 'swing' ? foeC : GLD, .55 + f * .45); cx.globalCompositeOperation = 'source-over';
-                    cx.save(); cx.translate(pg.x, pg.y); cx.rotate(Math.PI / 4 + (pg.kind === 'swing' ? S.t * 2 : Math.sin(S.t * 1.4 + pg.x) * .12));
-                    const g = cx.createLinearGradient(-pr, -pr, pr, pr); g.addColorStop(0, '#FFFBE8'); g.addColorStop(.45, pg.kind === 'swing' ? foe.color : '#F6C85F'); g.addColorStop(1, pg.kind === 'swing' ? '#1c1917' : '#8A5A12');
-                    rrect(cx, -pr * .8, -pr * .8, pr * 1.6, pr * 1.6, pr * .3); cx.fillStyle = g; cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 2 * k; cx.stroke();
-                    if (f > .05) { cx.globalAlpha = f; cx.fillStyle = '#fff'; cx.fill(); cx.globalAlpha = 1; }
-                    cx.restore();
+                    cx.globalAlpha = 1; const nm = pg.kind === 'swing' ? 'shield' : 'gem', rot = pg.kind === 'swing' ? S.t * 2 : Math.sin(S.t * 1.4 + pg.x) * .14, sz = pr * (pg.kind === 'swing' ? 3.3 : 3.2);
+                    if (!spr(nm, pg.x, pg.y, sz, rot)) { cx.fillStyle = GOLD; cx.beginPath(); cx.arc(pg.x, pg.y, pr, 0, 7); cx.fill(); }
+                    if (f > .05) spr(nm, pg.x, pg.y, sz, rot, f, true);
                 }
             }
             // 光の玉
             if (S.orb.on && live) {
                 const oy2 = S.orb.y + Math.sin(S.t * 3) * 3 * k, or = 17 * k;
                 cx.globalCompositeOperation = 'lighter'; dot(S.orb.x, oy2, or * (2.3 + Math.sin(S.t * 5) * .2), '52,211,153', .8); cx.globalCompositeOperation = 'source-over';
-                const g = cx.createRadialGradient(S.orb.x - or * .3, oy2 - or * .35, 1, S.orb.x, oy2, or); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#A7F3D0'); g.addColorStop(1, '#059669');
-                cx.beginPath(); cx.arc(S.orb.x, oy2, or, 0, 7); cx.fillStyle = g; cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 2 * k; cx.stroke();
-                label('×2', S.orb.x, oy2 + 1, 13 * k, '#064E3B', 'rgba(255,255,255,.8)', 'center', .12);
+                cx.globalAlpha = 1; if (!spr('orb', S.orb.x, oy2, or * 3.9)) { cx.fillStyle = '#34D399'; cx.beginPath(); cx.arc(S.orb.x, oy2, or, 0, 7); cx.fill(); }
+                label('×2', S.orb.x, oy2 + or * 1.55, 13 * k, '#A7F3D0', '#064E3B', 'center', .22);
             }
             // 狙い
             if (aiming && b && S.phase === 'aim') {
@@ -589,9 +625,9 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                 cx.globalCompositeOperation = 'lighter'; dot(X, Y, wr * 3, '253,224,71', .85);
                 cx.strokeStyle = 'rgba(253,224,71,.8)'; cx.lineWidth = 4 * k; cx.beginPath(); cx.arc(FX, FY, RR + 4 * k, S.wa - .52, S.wa + .52); cx.stroke();
                 cx.globalCompositeOperation = 'source-over';
-                cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X, Y, wr, 0, 7); cx.fill(); cx.fillStyle = '#DC2626'; cx.beginPath(); cx.arc(X, Y, wr * .78, 0, 7); cx.fill();
-                cx.fillStyle = '#FDE047'; cx.beginPath(); cx.arc(X, Y, wr * .5, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X, Y, wr * .2, 0, 7); cx.fill();
+                cx.globalAlpha = 1; if (!spr('weak', X, Y, wr * 3.7, S.t * 1.3)) { cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X, Y, wr, 0, 7); cx.fill(); cx.fillStyle = '#DC2626'; cx.beginPath(); cx.arc(X, Y, wr * .78, 0, 7); cx.fill();                 cx.fillStyle = '#FDE047'; cx.beginPath(); cx.arc(X, Y, wr * .5, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(X, Y, wr * .2, 0, 7); cx.fill(); }
             }
+            if (S.guardFx) { const gq = S.guardFx; gq.t += real; if (gq.t > .5) S.guardFx = null; else spr('shield', gq.x, gq.y, (60 + gq.t * 90) * k, gq.t * 3, 1 - gq.t / .5); cx.globalAlpha = 1; }
             // 弾く子
             if (b) {
                 const c = rgbOf(team[S.ai]?.color || '#fff'), sp = Math.hypot(S.vx, S.vy);
@@ -608,10 +644,13 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     dot(px, py, r * (2.1 + S.charge * .45 + (S.mult > 1 ? .5 : 0)), S.mult > 1 ? '52,211,153' : c, .75);
                     cx.globalCompositeOperation = 'source-over';
                 } else if (S.phase === 'aim' && !S.moving) {
-                    cx.globalCompositeOperation = 'lighter'; dot(px, py, r * (2.2 + Math.sin(S.t * 5) * .3), GLD, .7);
+                    const lc = S.lamp === 4 ? hueRgb((clock * .5) % 360) : LAMP_C[S.lamp];
+                    cx.globalCompositeOperation = 'lighter'; dot(px, py, r * (2.2 + S.lamp * .35 + Math.sin(S.t * (5 + S.lamp * 2)) * .3), lc, .7 + S.lamp * .07);
                     cx.strokeStyle = `rgba(246,200,95,${.9 - ((S.t * 1.2) % 1) * .9})`; cx.lineWidth = 3 * k; cx.beginPath(); cx.arc(px, py, r + 6 * k + ((S.t * 1.2) % 1) * 22 * k, 0, 7); cx.stroke();
                     cx.globalCompositeOperation = 'source-over';
                 }
+                if (S.lamp > 0 && S.phase === 'aim' && !S.moving) { const lc = S.lamp === 4 ? hueRgb((clock * .5) % 360) : LAMP_C[S.lamp]; label(LAMP_JA[S.lamp], px, py - r - 24 * k - (aiming ? 22 * k : 0), (13 + S.lamp * 2) * k * (1 + Math.sin(S.t * 9) * .05), `rgb(${lc})`, '#1c1917', 'center', .24); }
+                if (S.fever > 0) { cx.globalCompositeOperation = 'lighter'; dot(px, py, r * 3.4, hueRgb((clock * .5) % 360), .9); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
                 cx.globalAlpha = .45; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(px, py + r * 1.02, r * .9, r * .28, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
                 if (S.bsq > .06) drawDisc(S.ai, px, py, 1.08, Math.atan2(S.bny, S.bnx), 1 - .32 * S.bsq, 1 + .22 * S.bsq);
                 else if (S.moving) { const st = Math.min(.26, sp / (5200 * k)); drawDisc(S.ai, px, py, 1.08, Math.atan2(S.vy, S.vx), 1 + st, 1 - st * .55); }
@@ -658,7 +697,11 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             }
             cx.globalAlpha = 1;
             // 連続の数
-            if (S.combo >= 2 && S.phase === 'aim') {
+            if (S.fever > 0 && S.phase === 'aim') {
+                const sz = Math.min(64, 34 + Math.log10(S.combo + 1) * 6) * k * (1 + S.comboPunch * .3), hc = hueRgb((clock * .6) % 360);
+                label(S.combo.toLocaleString(), w / 2, h * .62, sz, `rgb(${hc})`, '#3b0764'); label('HIT', w / 2, h * .62 + sz * .75, 18 * k, '#F6C85F', '#1c1917');
+                cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(w * .2, h * .62 + sz * 1.15, w * .6, 5 * k); cx.fillStyle = `rgb(${hc})`; cx.fillRect(w * .2, h * .62 + sz * 1.15, w * .6 * clamp(S.fever / 4.4, 0, 1), 5 * k);
+            } else if (S.combo >= 2 && S.phase === 'aim') {
                 const sc = 1 + S.comboPunch * .5, sz = (34 + Math.min(26, S.combo * 2.2)) * k * sc, hot = S.combo >= 8;
                 label(`${S.combo}`, w - 58 * k, h * .5, sz, hot ? '#FDE047' : '#fff', hot ? '#B91C1C' : '#7C2D12', 'right');
                 label('HIT', w - 12 * k, h * .5 + sz * .12, 17 * k, '#F6C85F', '#7C2D12', 'right');
@@ -668,17 +711,23 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             if (S.banner) {
                 const bn = S.banner; bn.life += real; const q = bn.life / bn.max;
                 if (q >= 1) S.banner = null; else {
-                    const big = bn.s === 'BREAK!!', sc = q < .12 ? 2.4 - (q / .12) * 1.4 : 1 + Math.sin(q * 30) * .012, al = q > .78 ? 1 - (q - .78) / .22 : 1, by = big ? h * .46 : h * .55;
+                    const big = bn.s === 'BREAK!!' || bn.s === '確変' || bn.s.startsWith('1,000,000'), sc = q < .12 ? 2.4 - (q / .12) * 1.4 : 1 + Math.sin(q * 30) * .012, al = q > .78 ? 1 - (q - .78) / .22 : 1, by = big ? h * .46 : h * .55;
                     cx.globalAlpha = al * .55; const g = cx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(0, by - (big ? 46 : 30) * k, w, (big ? 104 : 66) * k);
-                    cx.globalAlpha = al; label(bn.s, w / 2, by, (big ? 58 : 34) * k * sc, bn.c, big ? '#7C2D12' : '#1c1917');
+                    cx.globalAlpha = al; label(bn.s, w / 2, by, (bn.s.length > 8 ? 40 : big ? 58 : 34) * k * sc, bn.s === 'BREAK!!' || !big ? bn.c : `rgb(${hueRgb((clock * .6) % 360)})`, bn.s === 'BREAK!!' ? '#7C2D12' : big ? '#fff' : '#1c1917', 'center', big && bn.s !== 'BREAK!!' ? .08 : .16);
                     label(bn.sub, w / 2, by + (big ? 44 : 28) * k, (big ? 15 : 14) * k, '#fff', '#1c1917'); cx.globalAlpha = 1;
                 }
             }
-            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label('引っぱって はなす', w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label(n > 1 ? '光る的をねらう ・ 仲間に触れると技が出る' : '光る的をねらう', w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
+            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label('引っぱって はなす', w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label('最初に 光る的へ。当たれば もう1投 ・ 外すと はじかれる', w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
 
             // 画面ぜんたい
             cx.setTransform(dpr, 0, 0, dpr, 0, 0);
             if (S.dim > .01) { cx.fillStyle = `rgba(4,3,10,${S.dim})`; cx.fillRect(0, 0, W, H); }
+            if (S.fever > 0) {
+                const hue = S.feverT * 220, hs = (hh: number, a: number) => `hsla(${hh % 360},95%,62%,${a})`; cx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 4; i++) { const g = i < 2 ? cx.createLinearGradient(0, i ? H : 0, 0, i ? H - 100 * k : 100 * k) : cx.createLinearGradient(i === 2 ? 0 : W, 0, i === 2 ? 76 * k : W - 76 * k, 0); g.addColorStop(0, hs(hue + i * 90, .55)); g.addColorStop(1, hs(hue + i * 90, 0)); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
+                cx.globalAlpha = .13; const ox2 = ax + S.fx, oy3 = ay + S.fy; for (let i = 0; i < 10; i++) { const a = S.feverT * .9 + i * Math.PI / 5; cx.fillStyle = hs(hue + i * 36, 1); cx.beginPath(); cx.moveTo(ox2, oy3); cx.lineTo(ox2 + Math.cos(a) * H * 1.3, oy3 + Math.sin(a) * H * 1.3); cx.lineTo(ox2 + Math.cos(a + .13) * H * 1.3, oy3 + Math.sin(a + .13) * H * 1.3); cx.closePath(); cx.fill(); }
+                cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+            }
             if (S.white > .01) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = `rgba(255,250,235,${Math.min(1, S.white)})`; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; }
             if (S.phase === 'break') { const g = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
         };
@@ -693,7 +742,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
     }, []);
 
     const reelSize = Math.max(64, Math.min(96, Math.floor((vw - 70) / 3)));
-    const turn = (SHOTS - shots) % n;
+    const turn = ai;
     const plate: React.CSSProperties = { background: 'linear-gradient(180deg, rgba(22,18,12,.9), rgba(8,7,5,.88))', border: '1px solid rgba(246,200,95,.75)', boxShadow: '0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)' };
     return (
         <div ref={root} data-flick data-flick-phase={phase} onContextMenu={e => e.preventDefault()}
@@ -707,7 +756,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: '0 1px 3px #000' }}>{foe.name}</span>
                     <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none', textShadow: '0 1px 2px #000' }}>{foe.el} Lv{foe.lv}</span>
                     <span data-flick-shots={shots} style={{ marginLeft: 'auto', flex: 'none', display: 'flex', gap: 5, alignItems: 'center' }}>
-                        {Array.from({ length: SHOTS }, (_, i) => <i key={i} style={{ width: 11, height: 11, rotate: '45deg', borderRadius: 2, background: i < shots ? 'linear-gradient(135deg,#FFF6C8,#F6C85F)' : 'rgba(255,255,255,.14)', boxShadow: i < shots ? '0 0 8px #F6C85F' : 'none', transition: 'background .2s' }} />)}
+                        {Array.from({ length: Math.max(SHOTS, shots) }, (_, i) => <i key={i} style={{ width: 11, height: 11, rotate: '45deg', borderRadius: 2, background: i < shots ? 'linear-gradient(135deg,#FFF6C8,#F6C85F)' : 'rgba(255,255,255,.14)', boxShadow: i < shots ? '0 0 8px #F6C85F' : 'none', transition: 'background .2s' }} />)}
                     </span>
                     {!seal && phase === 'aim' ? <button type="button" data-flick-ui data-flick-skip onClick={() => api.current.skip()}
                         style={{ pointerEvents: 'auto', flex: 'none', minWidth: 46, height: 30, marginLeft: 6, padding: '0 10px', borderRadius: 99, border: '1px solid rgba(246,200,95,.7)', background: 'rgba(246,200,95,.12)', color: '#FFF6C8', fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>とばす</button> : <span style={{ width: 6 }} />}

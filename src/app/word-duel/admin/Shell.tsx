@@ -95,6 +95,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         {item('/word-duel/admin/words', '用語の表')}
                         {item('/word-duel/admin/wordcheck', '単語の検査')}
                         {item('/word-duel/quest/fx', '演出を見る')}
+                        {item('/word-duel/admin/gacha', 'ガチャ(試し引き)')}
                     </nav>
                 </aside>
                 <main className="st-main">

@@ -8,3 +8,4 @@ scripts/generate-image-dalle.js
 
 .vercel
 scripts/monster-dex/raw/
+scripts/duel-flick-raw/
