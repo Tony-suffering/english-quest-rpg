@@ -27,6 +27,8 @@ export type Slot = {
     setTable: (t: Table) => void;
     reset: (seed?: number) => void;
     seed: () => number;
+    /** 試し打ち用: 状態を直接書きかえる(RUSH の途中から見る、天井の直前に飛ぶ、など) */
+    patch: (p: Partial<State>) => void;
 };
 
 export const emptyPlan = (): Plan => ({ lever: 'normal', freeze: false, pre: false, cutin: 0, button: '', stopHigh: false, reach: false, sup: false, giji: 0, revive: false, yaku: false, hold: 1, stage: 0, crack: 0, lamp: false });
@@ -291,5 +293,6 @@ export function createSlot(opt: SlotOptions = {}): Slot {
         setTable: t => { table = t; },
         reset: s => { if (s !== undefined) seed = s >>> 0; rng.set(seed); st = freshState(); save(); onState.forEach(fn => fn(clone(st))); },
         seed: () => seed,
+        patch: p => { st = { ...st, ...p }; save(); },
     };
 }
