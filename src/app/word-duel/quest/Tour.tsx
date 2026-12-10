@@ -80,7 +80,8 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
                         </div>
                     </div>
                 )}
-                {step === 'slot' && <DeluxeSlot app="quest-tour" band={500} mute={mute} bar={<Bar title="言の葉スロット" sub="めくるたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
+                {/* 台は絵と字が重く、本番では開くまで10秒ほど黒い。祭壇の間に裏で組み立てておく */}
+                {(step === 'gacha' || step === 'slot') && <DeluxeSlot app="quest-tour" band={500} mute={mute || step !== 'slot'} hidden={step !== 'slot'} bar={<Bar title="言の葉スロット" sub="めくるたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
                 {step === 'pool-how' && (
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.55), rgba(8,7,12,.92)), center / cover url(/quest/bg900.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 24px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
                         <div style={{ fontSize: 11, letterSpacing: 5, color: GOLD, fontWeight: 900 }}>旅立ちの祝福 3 / 3</div>

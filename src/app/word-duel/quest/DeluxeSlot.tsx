@@ -20,7 +20,7 @@ const img = (m: DM) => m.art || `/monster/${m.id}.webp`;
 type W = { id: string; word: string; ja: string; band: number; extra?: boolean };
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-export default function DeluxeSlot({ app, band, pool, mute, bar, onHit }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void }) {
+export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, hidden }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; hidden?: boolean }) {
     const [slot, setSlot] = useState<Slot | null>(null);
     useEffect(() => { setSlot(createSlot({ app })); }, [app]);
     const ref = useRef<SlotMachineHandle>(null);
@@ -54,8 +54,14 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit }: { app:
     const onGame = useCallback((g: Game) => { if (g.hit) onHit?.(g); }, [onHit]);
     const onAnswer = (correct: boolean) => { if (ref.current?.busy()) return; setCi(i => i + 1); void ref.current?.spin({ correct }); };
     return (
-        <div data-deluxe-slot style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 66 }}>
-            {slot && deck.length > 0 && <div style={{ width: 'min(100%, calc((100dvh - 66px) / 2))' }}><SlotMachine ref={ref} slot={slot} size="full" theme={THEME_DUEL} deal={deal} study={deck[ci % deck.length]} onAnswer={onAnswer} onGame={onGame} nextCard={nextCard} /></div>}
+        <div data-deluxe-slot aria-hidden={hidden || undefined} style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 66, ...(hidden ? { visibility: 'hidden', pointerEvents: 'none', zIndex: -1 } : {}) }}>
+            {/* 台の絵がそろうまでの間(台は揃うまで透明)。台が出ると上にかぶさる */}
+            <div aria-hidden style={{ position: 'absolute', inset: '66px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, color: '#F6C85F', fontWeight: 900, letterSpacing: 2, fontSize: 14 }}>
+                <span style={{ width: 44, height: 44, borderRadius: '50%', border: '3px solid rgba(246,200,95,.25)', borderTopColor: '#F6C85F', animation: 'dx-spin .8s linear infinite' }} />
+                台を組み立て中
+                <style>{'@keyframes dx-spin { to { transform: rotate(360deg) } }'}</style>
+            </div>
+            {slot && deck.length > 0 && <div style={{ position: 'relative', width: 'min(100%, calc((100dvh - 66px) / 2))' }}><SlotMachine ref={ref} slot={slot} size="full" theme={THEME_DUEL} deal={deal} study={deck[ci % deck.length]} onAnswer={onAnswer} onGame={onGame} nextCard={nextCard} /></div>}
             {bar}
         </div>
     );
