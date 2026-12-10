@@ -164,7 +164,7 @@ const SFX_SET: Record<string, { vol: number; vary?: number }> = {
     play: { vol: 0.85 }, draw: { vol: 1.0, vary: 0.06 }, select: { vol: 1.5, vary: 0.05 }, swing: { vol: 1.4, vary: 0.08 }, hit: { vol: 0.95, vary: 0.08 }, face: { vol: 0.85, vary: 0.04 },
     die: { vol: 0.95, vary: 0.06 }, turn: { vol: 1.0 }, end: { vol: 1.1 }, heal: { vol: 1.3 }, strike: { vol: 0.85 }, ward: { vol: 1.0 }, click: { vol: 1.5, vary: 0.04 }, win: { vol: 1.3 }, lose: { vol: 0.95 },
 };
-const SFX_V = 1;
+const SFX_V = 2;   // 2026-12-10 曲を 64kbps に作り直した(home 2.6MB → 1.5MB)。Cloudflare の古い版を避けるため上げる
 const sfxBuf: Record<string, AudioBuffer> = {};
 let sfxAsked = false;
 export function loadSfx() {
