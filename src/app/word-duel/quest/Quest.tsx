@@ -17,7 +17,7 @@ import DEX from '@/data/monster-dex-lite.json';
 import CHARM_JSON from '@/data/monster-charm.json';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
-import Capture, { type CapRes } from './Capture';
+import type { CapRes } from './Capture';
 import Spin from '../spin/Spin';
 
 /**
@@ -1160,6 +1160,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { if (view !== 'evolve') return; const a = window.setTimeout(() => sx('heal'), 500), b = window.setTimeout(() => sx('win'), 2500); return () => { window.clearTimeout(a); window.clearTimeout(b); }; }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
 
+    // 勝って捕まえる場面に入ったら、少し見せてから そのまま仲間にする(はじく場面は無し)
+    useEffect(() => { if (view !== 'catch' || cst !== 'aim' || !caught) return; const t = window.setTimeout(() => cSeal({ caught: true, slot: 'miss', gauge: 0, hits: 0, maxCombo: 0 }), 900); return () => window.clearTimeout(t); }, [view, cst, caught]);   // eslint-disable-line react-hooks/exhaustive-deps
     /** 隊の子を弾き終わった(Capture)。回転の当たりを経験に足して、言葉を札に刻む場面へ。仲間になるのは勝った時点で決まっている */
     const cSeal = (r: CapRes) => {
         const ck = caught?.key, add = r.slot === 'jack' ? 30 : r.slot === 'reach' ? 8 : 0, fe = fxEl(ck ? tOf(ck) : 'light');
@@ -2124,7 +2126,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img ref={cMon} src={monImg(caught.key)} alt="" width={220} height={220} style={{ position: 'relative', width: 'min(220px, 30vh)', height: 'min(220px, 30vh)', objectFit: 'contain', filter: `${shinyF(caught.key) ? SHINY + ' ' : ''}${cst === 'aim' || cst === 'fly' ? 'saturate(.55) brightness(.9) ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.75))`, animation: cst === 'seal' ? 'q-sealin .9s .5s forwards' : 'q-float 2s ease-in-out infinite' }} />
                             </div>
-                            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: '#E8D9A8', textShadow: '0 1px 4px #000' }}>{cst === 'seal' ? '仲間になる' : `${M.n}は言葉を抜かれかけている`}</div>
+                            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 800, color: '#E8D9A8', textShadow: '0 1px 4px #000' }}>仲間になる</div>
                         </div>
                     )}
                     {/* 白い札: 投げて当たると、言葉が刻まれていく */}
@@ -2136,7 +2138,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         </div>
                     )}
                     {/* 隊の子を引っぱって弾く → 絵が3つ回る。終わったら下の「言葉を札に刻んでいる」へ */}
-                    {cst === 'aim' && save && <Capture key={caught.key + ':' + caught.at} mode="bonus" dark z={139} foe={unitOf(caught.key, lvOf(xpIn(save, caught.key)), !!shinyF(caught.key))} team={((t => t.length ? t : (save.party || []).filter(k => MON[k]))((save.party || []).filter(k => k !== caught.key && MON[k]))).slice(0, 3).map(k => unitOf(k, lvOf(xpIn(save, k))))} kind="wild" bonus={0} sure={false} fresh strip={[caught.key, ...(save.party || []).filter(k => k !== caught.key && MON[k]).slice(0, 5)].map(k => ({ id: k, img: monImg(k) }))} bg={fieldCur === 500 || !LAND_BG[fieldCur] ? '/study-monster/battle.webp' : LAND_BG[fieldCur]} prize="経験 +30" sfx={sx} onDone={cSeal} />}
+                    {/* 捕まえるときの はじく場面は外した(12/10 本人「モンスト演出は正直いらない」「外して」)。勝てば そのまま仲間になる */}
                     {cst === 'done' && (
                         <div style={{ animation: 'q-in .5s both', position: 'relative' }}>
                             <div style={{ width: 'min(210px, 52vw)', aspectRatio: '1100 / 1536', background: `url(/duel/quest/blank.webp) center / 100% 100% no-repeat, radial-gradient(circle at 50% 40%, ${col2}55, transparent 60%)`, filter: `drop-shadow(0 0 26px ${col2}) drop-shadow(0 0 40px ${GOLD}88)`, position: 'relative', animation: 'q-flipin 1s cubic-bezier(.2,1.2,.4,1) both', padding: '15% 13% 12%', boxSizing: 'border-box', color: '#3A2A08', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between' }}>
