@@ -165,6 +165,17 @@ function Trial({ slot }: { slot: Slot }) {
                         <button type="button" style={btn(!film)} onClick={() => setFilm(false)}>絵だけ(前の形)</button>
                         <span style={{ fontSize: 11.5, color: SUB }}>RUSH 突入・BONUS 確定・スーパーリーチ・CZ の4本(WORD DUEL の台だけ)</span>
                     </div>
+                    <details style={{ marginTop: 8 }}>
+                        <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 800 }}>動画だけ見る(4本)</summary>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8, marginTop: 8 }}>
+                            {([['rush', 'RUSH 突入'], ['bonus', 'BONUS 確定'], ['battle', 'スーパーリーチ'], ['zone', 'CZ']] as const).map(([k, t]) => (
+                                <div key={k}>
+                                    <div style={{ fontSize: 11.5, fontWeight: 800, color: SUB, marginBottom: 3 }}>{t}</div>
+                                    <video src={`/slot/video/duel-${k}.mp4`} controls muted loop playsInline preload="none" style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', borderRadius: 10, background: '#0b0a12' }} />
+                                </div>
+                            ))}
+                        </div>
+                    </details>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, fontSize: 12.5, fontWeight: 700 }}>
                         音量
                         <input type="range" min={0} max={1} step={.05} value={vol} onChange={e => { const v = Number(e.target.value); setVol(v); ref.current?.sound()?.save({ vol: v }); }} style={{ flex: 1 }} />
