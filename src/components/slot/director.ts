@@ -98,10 +98,29 @@ export class Director {
     private land(i: number) {
         if (this.dead) return;
         this.o.snd.stop(i, i === 0 && this.landHigh); this.cue({ t: 'stop', n: i });
+        this.shelf(i);
         if (i === 0 && this.landHigh) { this.tier(Math.max(3, Number(this.o.root.getAttribute('data-heat')) || 0)); this.rflash(.5, 300); this.landHigh = false; }
         if (this.o.reels.spinning() <= 1) this.o.snd.spin(false);
     }
 
+    /** 上の画面の棚。止まったリールの中段のカード・モンスターを、大きく出す。i を渡さなければ全部しまう */
+    private shelf(i?: number) {
+        const box = this.q('shelf'); if (!box) return;
+        const cells = Array.from(box.children) as HTMLElement[];
+        if (i == null) { box.classList.remove('hit'); cells.forEach(c => c.classList.remove('on')); return; }
+        const a = this.o.reels.artAt(i), c = cells[i]; if (!c) return;
+        if (!a) { c.classList.remove('on'); return; }
+        c.classList.toggle('mon', a.kind === 'monster');
+        c.style.backgroundImage = `url("${a.src}")`; c.style.setProperty('--rc', a.color);
+        const [b, sp] = [c.querySelector('b'), c.querySelector('span')];
+        if (b) b.textContent = a.label || ''; if (sp) sp.textContent = a.sub || '';
+        c.classList.add('on');
+    }
+    /** 中段に同じ絵が3つそろったら、棚を光らせて、意味も出す */
+    private shelfLine() {
+        const a = [0, 1, 2].map(i => this.o.reels.artAt(i));
+        if (a[0] && a[1] && a[2] && a[0].sym === a[1].sym && a[1].sym === a[2].sym) this.q('shelf')?.classList.add('hit');
+    }
     /** 画面を、いまの状態に合わせる(読みこんだ直後・状態を戻したとき) */
     sync(s: Game['state']) {
         this.attr('data-mode', s.mode);
@@ -169,6 +188,7 @@ export class Director {
         if (!p.pre) this.lamp(false);
         this.tier(0); this.cls('glow', 'on', false);
         snd.lever(p.lever); this.cue({ t: 'lever', mode: g.modeBefore, flag: p.lever });
+        this.shelf();
         void this.anim('big', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(calc(var(--u) * 5)) scale(.96)' }, { transform: 'translateY(0) scale(1)' }], 140, { fill: 'none' });
         if (p.lever === 'heavy') this.shake(.8, 260);
         this.pre(g);
@@ -229,6 +249,7 @@ export class Director {
 
         // ── 結果 ──
         await this.result(g);
+        this.shelfLine();
         this.cue({ t: 'result', game: g });
         for (const e of g.events) await this.event(e, g);
         const s = g.state;

@@ -42,17 +42,27 @@ type Props = {
     onCue?: (c: SlotCue) => void;
     /** リールの絵をカードやモンスターにする。台を出したときと、1ゲーム終わるたびに呼ばれる(次のゲームの絵を返す)。無ければ元の絵柄 */
     deal?: () => ReelSkin | null;
+    /**
+     * 英語の1枚を、台の上の画面に出す(めくる → 覚えていた / 忘れていた)。答えたら onAnswer。呼ぶ側が spin({ correct }) を呼び、次の札を渡す。
+     * 渡さなければ出さない(札は台の外でめくる形)。RUSH 中と、回っているあいだは出ない。小さい台では出ない
+     */
+    study?: StudyCard | null;
+    onAnswer?: (correct: boolean) => void;
     /** RUSH で流す札(今日まわしたカード)。1ゲームごとに1枚もらう */
     nextCard?: () => RushCard | null;
     className?: string;
 };
+export type StudyCard = { en: string; ja: string; src?: string; tag?: string };
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
-const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, nextCard, className }, ref) {
+const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, nextCard, className }, ref) {
     const root = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
     const cb = useRef({ onLever, onGame, onCue, deal, nextCard }); cb.current = { onLever, onGame, onCue, deal, nextCard };
+    const [flip, setFlip] = useState(false);
+    const studyOn = useRef(false), flipRef = useRef(false), cb2 = useRef<((ok: boolean) => void) | undefined>(undefined);
+    useEffect(() => { setFlip(false); }, [study?.en]);
     const skinWait = useRef<LoadedSkin | null>(null);   // 読みこめた次の絵。回っている最中には帯を作らない(重いので、止まってから)
     const [hud, setHudState] = useState<Hud>(() => { const s = slot.state(); return { mode: s.mode, big: s.bonusBig, since: s.since, credit: s.credit, win: 0, czLeft: s.czLeft, rushLeft: s.rushLeft, chain: s.chain, result: null, btn: '', busy: false }; });
     const [ready, setReady] = useState(false), [mute, setMute] = useState(false), [eye, setEye] = useState(false);
@@ -107,9 +117,13 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
         frames: () => reels.current?.frames ?? [],
     }), [spin, slot]);
 
+    const answer = (ok: boolean) => { snd.current?.unlock(); if (!dir.current || dir.current.busy) return; cb2.current?.(ok); };
+    const turn = () => { snd.current?.unlock(); snd.current?.buttonTick(4); setFlip(true); };
     const down = () => {
         snd.current?.unlock();
         const d = dir.current; if (!d) return;
+        // 上の画面に札が出ているあいだは、大きいボタンが めくる → 覚えていた になる
+        if (studyOn.current) { if (!flipRef.current) turn(); else answer(true); return; }
         if (d.press(true)) { if (d.busy && (hud.mode === 'RUSH' || hud.mode === 'FEVER' || hud.mode === 'BONUS')) queued.current = true; return; }
         lever.current();
     };
@@ -118,7 +132,9 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
     const toggleEye = () => { meoshi.current = !meoshi.current; setEye(meoshi.current); };
 
     const rushy = hud.mode === 'RUSH' || hud.mode === 'FEVER';
-    const label = hud.btn ? WORDS.push : hud.busy && eye ? WORDS.stop : WORDS.spin;
+    const showStudy = !!study && !!onAnswer && !mini && !hud.busy && !rushy && ready;
+    studyOn.current = showStudy; flipRef.current = flip; cb2.current = onAnswer;
+    const label = hud.btn ? WORDS.push : showStudy ? (flip ? WORDS.knew : WORDS.turn) : hud.busy && eye ? WORDS.stop : WORDS.spin;
     const modeWord = hud.mode === 'BONUS' && hud.big ? WORDS.mode.BIG : WORDS.mode[hud.mode];
     const ceil = Math.max(0, slot.table().ceiling - hud.since);
     return (
@@ -153,7 +169,25 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                         <div className="sx-dim" />
                         <div className="sx-pal" data-k="pal"><img src={theme.partner} alt="" /></div>
                         <div className="sx-riv" data-k="riv"><img src={theme.rival} alt="" /></div>
+                        {/* 止まった中段のカード・モンスターを、上の画面に大きく並べる(リールの絵を差しかえているときだけ) */}
+                        <div className="sx-shelf" data-k="shelf">{[0, 1, 2].map(i => <div key={i} className="sx-sh"><b /><span /></div>)}</div>
                         <div className="sx-hit" data-k="hit" />
+                        {/* 英語の1枚。回っていないあいだ、上の画面いっぱいに出る */}
+                        <div className={`sx-study ${showStudy ? 'on' : ''} ${flip ? 'fl' : ''} ${study?.src ? '' : 'noart'}`} style={{ transitionDelay: showStudy ? (hud.result ? '1.9s' : hud.win > 0 || hud.mode !== 'NORMAL' ? '1.3s' : '.9s') : '0s' }}>
+                            {study && <>
+                                {study.src && <div className="art" style={{ backgroundImage: `url(${study.src})` }} />}
+                                <div className="tx">
+                                    {study.tag && <small>{study.tag}</small>}
+                                    <b className={study.en.length > 15 ? 's2' : study.en.length > 10 ? 's1' : ''}>{study.en}</b>
+                                    <i key={flip ? 'a' : 'q'}>{flip ? study.ja : WORDS.ask}</i>
+                                    <div className="bt">
+                                        {!flip
+                                            ? <button type="button" onClick={turn}>{WORDS.turn}</button>
+                                            : <><button type="button" className="ng" onClick={() => answer(false)}>{WORDS.forgot}</button><button type="button" onClick={() => answer(true)}>{WORDS.knew}</button></>}
+                                    </div>
+                                </div>
+                            </>}
+                        </div>
                         <div className="sx-vig" />
                         <div className="sx-glow" data-k="glow" />
                         <div className="sx-mode">{modeWord}</div>
@@ -195,7 +229,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
 
                 <div className="sx-deck" style={{ backgroundImage: `url(${theme.panelBottom})` }}>
                     <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>目押し<i>{eye ? 'ON' : 'OFF'}</i></button>
-                    <button type="button" className="sx-big" data-k="big" onPointerDown={e => { e.preventDefault(); down(); }} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}><b>{label}</b></button>
+                    <button type="button" className="sx-big" data-k="big" onPointerDown={e => { e.preventDefault(); down(); }} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}><b style={label.length > 4 ? { fontSize: 'calc(var(--u) * 17)' } : undefined}>{label}</b></button>
                     <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>音<i>{mute ? 'OFF' : 'ON'}</i></button>
                 </div>
             </div>
