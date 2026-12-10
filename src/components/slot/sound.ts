@@ -212,7 +212,7 @@ export class SlotSound {
         const old = this.bgmEl; this.bgmName = name; this.bgmEl = null;
         if (old) { let v = old.volume; const t = window.setInterval(() => { v -= .06; if (v <= 0) { old.pause(); window.clearInterval(t); } else old.volume = v; }, 40); }
         if (!name) return;
-        const el = new Audio(`/slot/audio/${name}.mp3?v=2`); el.loop = true; el.volume = this.set.mute ? 0 : this.set.vol * .55; el.playbackRate = rate;
+        const el = new Audio(`/slot/audio/${name}.mp3?v=3`); el.loop = true; el.volume = this.set.mute ? 0 : this.set.vol * .55; el.playbackRate = rate;
         el.play().catch(() => { /* 自動再生を止められたら、無音で続ける */ });
         this.bgmEl = el;
     }
