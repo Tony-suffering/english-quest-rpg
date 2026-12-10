@@ -52,7 +52,10 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
         let given = false;
         try { given = localStorage.getItem(TOUR_KEY) === '1'; localStorage.setItem(TOUR_KEY, '1'); } catch { /* 書けなくても進む */ }
         if (!given) earnStones(100);
-        setG(readGacha());
+        const now = readGacha();
+        // 途中で閉じて戻った人: 石はもう使ってある。「10連を引こう」で止めず、引いた後の画面から(次はスロット)
+        if (given && now.stones < 100) setTen(true);
+        setG(now);
         setSound(!mute);
     }, [mute]);
 
