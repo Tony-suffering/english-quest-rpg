@@ -78,6 +78,8 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
             dir.current?.resize(w, el.clientHeight);
         };
         el.style.setProperty('--u', `${el.clientWidth / 390}px`);
+        // 最初のリールの絵(カード・モンスター)は、絵柄と同時に読みはじめる(順番に読むと、そのぶん台が出るのが遅れる)
+        const first = cb.current.deal?.(); const firstSkin = first ? loadSkin(first) : null;
         loadImages(theme.face).then(images => {
             if (dead) return;
             const rs = new ReelSet(canvas, images); reels.current = rs;
@@ -85,8 +87,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
             rs.layout(win?.clientWidth || 300, win?.clientHeight || 200, [1, 3, 5]);
             const d = new Director({ root: el, reels: rs, snd: sound, theme, mini, setHud: p => setHudState(h => ({ ...h, ...p })), meoshi: () => meoshi.current, nextCard: () => cb.current.nextCard?.() ?? null, onCue: c => cb.current.onCue?.(c) });
             dir.current = d; d.resize(el.clientWidth, el.clientHeight); d.sync(slot.state());
-            const first = cb.current.deal?.();
-            if (first) loadSkin(first).then(sk => { if (!dead) rs.setSkin(sk, 'now'); setReady(true); });
+            if (firstSkin) firstSkin.then(sk => { if (!dead) rs.setSkin(sk, 'now'); setReady(true); });
             else setReady(true);
         }).catch(() => { /* 絵が読めなければ、台は出さない */ });
         const ro = new ResizeObserver(fit); ro.observe(el);

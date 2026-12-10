@@ -42,7 +42,7 @@ export type LoadedSkin = Partial<Record<Sym, { im: HTMLImageElement; src: string
 export type ShownArt = { sym: Sym; src: string; kind: 'card' | 'monster'; label?: string; sub?: string; color: string };
 export const loadSkin = (skin: ReelSkin): Promise<LoadedSkin> => {
     const keys = Object.keys(skin) as Exclude<Sym, 'FACE'>[];
-    return Promise.all(keys.map(k => new Promise<HTMLImageElement | null>(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = skin[k]!.src; }))).then(a => {
+    return Promise.all(keys.map(k => new Promise<HTMLImageElement | null>(res => { const im = new Image(); (im as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'high'; im.onload = () => res(im); im.onerror = () => res(null); im.src = skin[k]!.src; }))).then(a => {
         const out: LoadedSkin = {}; keys.forEach((k, i) => { const im = a[i]; if (im) out[k] = { im, src: skin[k]!.src, kind: skin[k]!.kind, label: skin[k]!.label, sub: skin[k]!.sub }; }); return out;
     });
 };
@@ -50,7 +50,7 @@ export const loadSkin = (skin: ReelSkin): Promise<LoadedSkin> => {
 const ROLE: Record<Sym, [string, string]> = { '7R': ['#ff6a5a', '#8f0d0d'], '7G': ['#ffe27a', '#a86a00'], BAR: ['#f1f1f6', '#3a3a48'], BELL: ['#ffd34d', '#b27600'], CHERRY: ['#ff9dba', '#b0123c'], REPLAY: ['#8fd0ff', '#0d4fb0'], FACE: ['#9be8ff', '#0d2a66'] };
 type Built = { syms: Record<Sym, HTMLCanvasElement>; sharp: HTMLCanvasElement[]; blur: HTMLCanvasElement[]; skin: LoadedSkin | null };
 export const loadImages = (face: string): Promise<Images> => {
-    const one = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
+    const one = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); (im as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'high'; im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
     const keys = Object.keys(SYM_SRC) as Exclude<Sym, 'FACE'>[];
     return Promise.all([...keys.map(k => one(SYM_SRC[k])), one(face)]).then(a => {
         const out = {} as Images; keys.forEach((k, i) => { out[k] = a[i]; }); out.FACE = a[a.length - 1]; return out;
