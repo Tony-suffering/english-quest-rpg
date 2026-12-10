@@ -17,7 +17,8 @@ import type { BetOpt, Game } from '../../lib/slot/types';
 import { SLOT_CSS } from './css';
 import { Director, type Hud, type RushCard, type SlotCue } from './director';
 export type { SlotCue } from './director';
-import { ReelSet, loadImages } from './reels';
+import { ReelSet, loadImages, loadSkin, type LoadedSkin, type ReelSkin } from './reels';
+export type { ReelSkin, SymArt } from './reels';
 import { SlotSound } from './sound';
 import { LCD, THEME_DUEL, WORDS, type SlotTheme } from './theme';
 
@@ -39,17 +40,20 @@ type Props = {
     onGame?: (g: Game) => void;
     /** 演出の合図(予告の段の色・リーチ・当たり・状態の出入り)。台のうしろで騒ぐものが聞く */
     onCue?: (c: SlotCue) => void;
+    /** リールの絵をカードやモンスターにする。台を出したときと、1ゲーム終わるたびに呼ばれる(次のゲームの絵を返す)。無ければ元の絵柄 */
+    deal?: () => ReelSkin | null;
     /** RUSH で流す札(今日まわしたカード)。1ゲームごとに1枚もらう */
     nextCard?: () => RushCard | null;
     className?: string;
 };
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
-const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, nextCard, className }, ref) {
+const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, nextCard, className }, ref) {
     const root = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
-    const cb = useRef({ onLever, onGame, onCue, nextCard }); cb.current = { onLever, onGame, onCue, nextCard };
+    const cb = useRef({ onLever, onGame, onCue, deal, nextCard }); cb.current = { onLever, onGame, onCue, deal, nextCard };
+    const skinWait = useRef<LoadedSkin | null>(null);   // 読みこめた次の絵。回っている最中には帯を作らない(重いので、止まってから)
     const [hud, setHudState] = useState<Hud>(() => { const s = slot.state(); return { mode: s.mode, big: s.bonusBig, since: s.since, credit: s.credit, win: 0, czLeft: s.czLeft, rushLeft: s.rushLeft, chain: s.chain, result: null, btn: '', busy: false }; });
     const [ready, setReady] = useState(false), [mute, setMute] = useState(false), [eye, setEye] = useState(false);
     const mini = size === 'mini';
@@ -71,7 +75,9 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
             rs.layout(win?.clientWidth || 300, win?.clientHeight || 200, [1, 3, 5]);
             const d = new Director({ root: el, reels: rs, snd: sound, theme, mini, setHud: p => setHudState(h => ({ ...h, ...p })), meoshi: () => meoshi.current, nextCard: () => cb.current.nextCard?.() ?? null, onCue: c => cb.current.onCue?.(c) });
             dir.current = d; d.resize(el.clientWidth, el.clientHeight); d.sync(slot.state());
-            setReady(true);
+            const first = cb.current.deal?.();
+            if (first) loadSkin(first).then(sk => { if (!dead) rs.setSkin(sk, 'now'); setReady(true); });
+            else setReady(true);
         }).catch(() => { /* 絵が読めなければ、台は出さない */ });
         const ro = new ResizeObserver(fit); ro.observe(el);
         return () => { dead = true; ro.disconnect(); dir.current?.destroy(); dir.current = null; reels.current?.destroy(); reels.current = null; sound.dispose(); snd.current = null; };
@@ -83,6 +89,10 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
         const g = slot.bet(o);
         await d.play(g);
         cb.current.onGame?.(g);
+        // 次のゲームの絵を用意する。回りだして、ぶれて見えなくなったところで入れかわる
+        const nx = cb.current.deal?.();
+        if (nx) void loadSkin(nx).then(sk => { if (dir.current !== d) return; if (d.busy) skinWait.current = sk; else reels.current?.setSkin(sk, 'spin'); });
+        if (skinWait.current && !d.busy) { reels.current?.setSkin(skinWait.current, 'spin'); skinWait.current = null; }
         if (queued.current) { queued.current = false; window.setTimeout(() => lever.current(), 0); }
         return g;
     }, [slot]);
