@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
 import GachaMachine from '@/components/gacha/GachaMachine';
 import { NIGHT } from '@/components/gacha/css';
-import { setSound } from '@/components/gacha/sound';
+import { setSound, sfx, wake } from '@/components/gacha/sound';
+import { setBgm } from '@/app/english/duel/DuelGame';
 import { WORDS } from '@/components/gacha/words';
 import { monsFromDex, readGacha, writeGacha, type Pull, type Save } from '@/lib/gacha';
 import { track } from '@/lib/duel-track';
@@ -26,12 +27,27 @@ const HEAT: Heat[] = ['none', 'white', 'blue', 'green', 'red', 'gold', 'rainbow'
 export default function Gacha() {
     const [save, setSave] = useState<Save | null>(null);
     const [party, setParty] = useState<string[]>([]);
+    const [on, setOn] = useState(true);   // 音(旅と同じ消音の記録を使う)
     useEffect(() => {
         setSave(readGacha());
         try { setParty((JSON.parse(localStorage.getItem('duel:quest:v1') || 'null')?.party as string[]) || []); } catch { /* 旅の記録が無くても遊べる */ }
-        try { setSound(localStorage.getItem('duel:quest:mute:v1') !== '1'); } catch { /* 同上 */ }
+        try { setOn(localStorage.getItem('duel:quest:mute:v1') !== '1'); } catch { /* 同上 */ }
         track('quest', 'gacha_open');
     }, []);
+    // 曲: 祭壇は旅立ちの祝福と同じ home。最初に押すまでは鳴らせない端末が多いので、押すたびに合わせる(2026-12-10 本人「すべてに適切に音」)
+    useEffect(() => {
+        setSound(on);
+        const sync = () => setBgm(on ? 'home' : null);
+        sync();
+        window.addEventListener('pointerdown', sync);
+        return () => window.removeEventListener('pointerdown', sync);
+    }, [on]);
+    useEffect(() => () => setBgm(null), []);
+    const toggle = useCallback(() => {
+        const n = !on; setOn(n);
+        try { localStorage.setItem('duel:quest:mute:v1', n ? '0' : '1'); } catch { /* 残せなくても切りかわる */ }
+        if (n) { wake(); window.setTimeout(() => sfx.tap(), 30); }
+    }, [on]);
     // 旅で何が起きるか(Quest.tsx の altarStars と同じ決まり: 一族が野原で出やすくなり、仲間にすると星の数だけ Lv が上がる)
     const note = useCallback((p: Pull) => {
         const m = LINE[p.mon.id];
@@ -49,7 +65,7 @@ export default function Gacha() {
     return (
         <main style={{ minHeight: '100dvh', background: NIGHT, display: 'flex', justifyContent: 'center' }}>
             <div style={{ width: '100%', maxWidth: 460 }}>
-                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} />}
+                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on, toggle }} />}
             </div>
         </main>
     );

@@ -18,7 +18,7 @@ import { WORDS } from './words';
 
 type Show = { kind: 'one' | 'ten' | 'swap'; pulls: Pull[]; dex: number } | null;
 
-export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [], note, guide, onClosed, glowTen }: {
+export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [], note, guide, onClosed, glowTen, sound }: {
     mons: Mon[]; save: Save; onSave: (s: Save) => void;
     /** 試し引きの台から、次の1回の演出を指定する */
     force?: Force | null; onForceUsed?: () => void;
@@ -27,6 +27,8 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     height?: number | string;
     /** 左上の戻る(本番のページだけ) */
     back?: { label: string; href?: string; on?: () => void };
+    /** 音の切りかえ(曲と効果音)。渡すと右上に「音」の札が出る */
+    sound?: { on: boolean; toggle: () => void };
     /** 台の上に出す案内(旅立ちの祝福など) */
     guide?: React.ReactNode;
     /** 演出を閉じたとき(何を引いたあとか) */
@@ -86,14 +88,15 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {back && (back.on ? <button data-back className="gc-btn" onClick={() => { sfx.tap(); back.on?.(); }} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
+                    {back && (back.on ? <button data-back className="gc-btn" onClick={() => { sfx.tap(); back.on?.(); }} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} onClick={() => sfx.tap()} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: 4, color: GOLD }}>{WORDS.sub}</div>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
+                        <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: sound ? 2 : 4, color: GOLD, whiteSpace: 'nowrap' }}>{WORDS.sub}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: sound ? 17 : 19, letterSpacing: sound ? 1 : 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
                         <button data-dexbtn className="gc-btn" onClick={() => { sfx.tap(); setDexOpen(true); }} style={chip}>{WORDS.dex} <b style={{ color: CREAM }}>{owned}</b><span style={{ opacity: .5 }}>/{mons.length}</span></button>
                         <div data-stones style={{ ...chip, gap: 6 }}><StoneIcon /> <b style={{ color: CREAM, fontVariantNumeric: 'tabular-nums' }}>{save.stones.toLocaleString()}</b></div>
+                        {sound && <button data-sound className="gc-btn" aria-label={sound.on ? '音を消す' : '音を出す'} onClick={() => { sound.toggle(); }} style={{ ...chip, flex: 'none', padding: '0 9px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>音</button>}
                     </div>
                 </div>
 
