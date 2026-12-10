@@ -71,7 +71,7 @@ function Trial({ slot }: { slot: Slot }) {
             const pools: SkinPools = {}; let n = 0;
             for (const x of mons) {
                 const k: SkinRole = x.rarity === 'legend' ? '7G' : x.rarity === 'rare' ? '7R' : x.rarity === 'partner' ? 'BAR' : x.rarity === 'uncommon' ? (n++ % 2 ? 'BELL' : 'CHERRY') : 'REPLAY';
-                (pools[k] ||= []).push({ src: x.art || `/monster/${x.id}.webp`, kind: 'monster' });
+                (pools[k] ||= []).push({ src: `/monster/r/${x.id}.webp`, kind: 'monster' });
             }
             setDeal({ kind: 'monster', fn: makeDealer(pools) });
             setPoolNote(`モンスター ${mons.length}体。伝説 = 金の7、レア = 赤の7、相棒 = BAR、ほかはベル・チェリー・リプレイ。1ゲームごとに2つの役が入れかわる`);

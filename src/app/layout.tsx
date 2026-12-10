@@ -10,14 +10,16 @@ const zenKaku = Zen_Kaku_Gothic_New({
   variable: '--font-zen-kaku',
   weight: ['400', '700'], // 使用頻度の高いウェイトのみ
   display: 'swap',
-  preload: true
+  // 日本語の書体は 120 ほどに分かれていて、先読みにすると全ページで 66 本(約 1.4MB)を最初に取りに行き、画面を動かす JS の読みこみを押しのけていた(2026-12-10 /word-duel/quest で計測)。
+  // 先読みをやめても、画面に出た字の分だけ、あとから取りに行く(それまでは端末の書体で出る)
+  preload: false
 })
 const notoSansJP = Noto_Sans_JP({
   subsets: ['latin'],
   variable: '--font-noto-sans-jp',
   weight: ['400', '700'], // 使用頻度の高いウェイトのみ
   display: 'swap',
-  preload: true
+  preload: false   // 上の Zen Kaku と同じ理由
 })
 
 // 以下は遅延読み込み（preload: false）

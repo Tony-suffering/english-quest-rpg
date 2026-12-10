@@ -48,7 +48,7 @@ export class SlotSound {
                 this.nz = this.ac.createBuffer(1, this.ac.sampleRate, this.ac.sampleRate);
                 const d = this.nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
                 for (const n of SAMPLES) {
-                    fetch(`/slot/audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => this.ac?.decodeAudioData(b)).then(b => { if (b) this.buf[n] = b; }).catch(() => { /* 無くても合成の音で鳴る */ });
+                    fetch(`/slot/audio/${n}.mp3`, { priority: 'low' } as RequestInit).then(r => r.arrayBuffer()).then(b => this.ac?.decodeAudioData(b)).then(b => { if (b) this.buf[n] = b; }).catch(() => { /* 無くても合成の音で鳴る */ });
                 }
             }
             if (this.ac.state === 'suspended') void this.ac.resume();

@@ -17,7 +17,8 @@ import { SlotSound } from '@/components/slot/sound';
 
 type DM = { id: string; rarity: string; art: string | null };
 const MONS = (DEX as unknown as { mons: DM[] }).mons;
-const img = (m: DM) => m.art || `/monster/${m.id}.webp`;
+// リールと上の画面に出すのは、小さく作り直した版(public/monster/r/、1体およそ 19KB。元は 62KB)。作り方は scripts/slot-thumbs.mjs
+const img = (m: DM) => `/monster/r/${m.id}.webp`;
 type W = { id: string; word: string; ja: string; band: number; extra?: boolean };
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 

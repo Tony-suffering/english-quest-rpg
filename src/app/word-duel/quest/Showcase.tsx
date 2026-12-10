@@ -12,36 +12,36 @@ const TILES: { h: string; s: string; art: React.ReactNode; bg: string }[] = [
     {
         h: '151体の相棒', s: 'コンプ目指して図鑑制覇', bg: 'radial-gradient(circle at 50% 40%, #3a2a5a, #120d1c)',
         art: <>
-            <img src="/study-monster/grass-3.webp" alt="" style={{ position: 'absolute', left: '-6%', top: '8%', width: '56%', animation: 'q-sc-bob 3s ease-in-out infinite' }} />
-            <img src="/study-monster/water-3.webp" alt="" style={{ position: 'absolute', right: '-8%', top: '4%', width: '56%', animation: 'q-sc-bob 3s ease-in-out .8s infinite' }} />
-            <img src="/study-monster/fire-3.webp" alt="" style={{ position: 'absolute', left: '20%', top: '14%', width: '62%', animation: 'q-sc-bob 3s ease-in-out .4s infinite' }} />
+            <img src="/quest/sc/study-monster-grass-3.webp" alt="" style={{ position: 'absolute', left: '-6%', top: '8%', width: '56%', animation: 'q-sc-bob 3s ease-in-out infinite' }} />
+            <img src="/quest/sc/study-monster-water-3.webp" alt="" style={{ position: 'absolute', right: '-8%', top: '4%', width: '56%', animation: 'q-sc-bob 3s ease-in-out .8s infinite' }} />
+            <img src="/quest/sc/study-monster-fire-3.webp" alt="" style={{ position: 'absolute', left: '20%', top: '14%', width: '62%', animation: 'q-sc-bob 3s ease-in-out .4s infinite' }} />
         </>,
     },
     {
-        h: '単語バトル', s: '当てるほど技が炸裂', bg: 'center / cover url(/study-monster/battle.webp)',
+        h: '単語バトル', s: '当てるほど技が炸裂', bg: 'center / cover url(/quest/sc/study-monster-battle.webp)',
         art: <>
-            <img src="/study-monster/fire-2.webp" alt="" style={{ position: 'absolute', left: '22%', top: '2%', width: '56%' }} />
+            <img src="/quest/sc/study-monster-fire-2.webp" alt="" style={{ position: 'absolute', left: '22%', top: '2%', width: '56%' }} />
             <span style={{ position: 'absolute', left: '50%', top: '44%', zIndex: 1, transform: 'translateX(-50%)', padding: '2px 8px', borderRadius: 6, background: 'rgba(12,9,4,.85)', border: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 900, fontSize: 13, color: '#FFF6C8', whiteSpace: 'nowrap', animation: 'q-sc-pulse 1.6s ease-in-out infinite' }}>salary</span>
         </>,
     },
     {
         h: '名前を救え', s: '3問クリアで仲間入り', bg: 'radial-gradient(circle at 50% 40%, #4a3a12, #140f05)',
         art: <>
-            <img src="/duel/quest/blank.webp" alt="" style={{ position: 'absolute', left: '26%', top: '4%', width: '48%', transform: 'rotate(-6deg)', filter: `drop-shadow(0 0 10px ${GOLD})` }} />
-            <img src="/study-monster/dark-1.webp" alt="" style={{ position: 'absolute', left: '24%', top: '10%', width: '52%' }} />
+            <img src="/quest/sc/quest-blank.webp" alt="" style={{ position: 'absolute', left: '26%', top: '4%', width: '48%', transform: 'rotate(-6deg)', filter: `drop-shadow(0 0 10px ${GOLD})` }} />
+            <img src="/quest/sc/study-monster-dark-1.webp" alt="" style={{ position: 'absolute', left: '24%', top: '10%', width: '52%' }} />
         </>,
     },
     {
-        h: '5つの土地', s: 'ジム制覇でバッジ獲得', bg: 'center / cover url(/quest/bg600.webp)',
+        h: '5つの土地', s: 'ジム制覇でバッジ獲得', bg: 'center / cover url(/quest/sc/quest-bg600.webp)',
         art: <div style={{ position: 'absolute', inset: '12% 4% 38%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 2 }}>
-            {[500, 600, 700, 800, 900].map((b, i) => <img key={b} src={`/duel/quest/badge-${b}.webp`} alt="" style={{ width: '30%', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.7))', animation: `q-sc-pulse 2.5s ease-in-out ${i * .3}s infinite` }} />)}
+            {[500, 600, 700, 800, 900].map((b, i) => <img key={b} src={`/quest/sc/quest-badge-${b}.webp`} alt="" style={{ width: '30%', filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.7))', animation: `q-sc-pulse 2.5s ease-in-out ${i * .3}s infinite` }} />)}
         </div>,
     },
     {
-        h: '叡智の祭壇', s: '英語でためた石でガチャ', bg: 'center / cover url(/gacha/sky.webp)',
+        h: '叡智の祭壇', s: '英語でためた石でガチャ', bg: 'center / cover url(/quest/sc/gacha-sky.webp)',
         art: <>
-            <img src="/gacha/altar.webp" alt="" style={{ position: 'absolute', left: '4%', bottom: '30%', width: '92%' }} />
-            <img src="/gacha/egg-6.webp" alt="" style={{ position: 'absolute', left: '32%', top: '4%', width: '36%', animation: 'q-sc-bob 2.4s ease-in-out infinite, q-sc-hue 4s linear infinite' }} />
+            <img src="/quest/sc/gacha-altar.webp" alt="" style={{ position: 'absolute', left: '4%', bottom: '30%', width: '92%' }} />
+            <img src="/quest/sc/gacha-egg-6.webp" alt="" style={{ position: 'absolute', left: '32%', top: '4%', width: '36%', animation: 'q-sc-bob 2.4s ease-in-out infinite, q-sc-hue 4s linear infinite' }} />
         </>,
     },
     {

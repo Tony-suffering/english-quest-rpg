@@ -173,7 +173,7 @@ export function loadSfx() {
     if (!ac) return;
     sfxAsked = true;
     for (const name of Object.keys(SFX_SET)) {
-        fetch(`/duel/sfx/${name}.mp3?v=${SFX_V}`).then(r => r.arrayBuffer()).then(d => ac.decodeAudioData(d)).then(buf => { sfxBuf[name] = buf; }).catch(() => { /* 無ければ発振の音 */ });
+        fetch(`/duel/sfx/${name}.mp3?v=${SFX_V}`, { priority: 'low' } as RequestInit).then(r => r.arrayBuffer()).then(d => ac.decodeAudioData(d)).then(buf => { sfxBuf[name] = buf; }).catch(() => { /* 無ければ発振の音 */ });
     }
 }
 export function playSfx(name: string) {

@@ -19,8 +19,12 @@ import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Showcase from './Showcase';
-import Tour, { Bar as TourBar } from './Tour';
-import DeluxeSlot from './DeluxeSlot';
+import dynamic from 'next/dynamic';
+import { Bar as TourBar } from './TourBar';
+// 祭壇・スロット・はじく場面は重いので、入口の画面には入れない。入口が出たあと、裏で先に読んでおく(下の useEffect)
+const loadTour = () => import('./Tour'), loadSlot = () => import('./DeluxeSlot');
+const Tour = dynamic(loadTour, { ssr: false });
+const DeluxeSlot = dynamic(loadSlot, { ssr: false });
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
 import { starsOf } from '@/lib/gacha/engine';
 
@@ -513,6 +517,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [book, setBook] = useState<number | null>(null);
     const [daily, setDaily] = useState(false);   // 今日の依頼と宝箱   // 単語帳の周回を開いている章
     const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean } | null>(null);   // 一騎(野生との短い勝負)
+    // 入口が出て少ししたら、「はじめる」の先(祭壇とスロット)の部品を裏で読んでおく。押した瞬間に待たせない
+    useEffect(() => {
+        const go = () => { void loadTour(); void loadSlot(); };
+        const t = window.setTimeout(go, 1200);
+        return () => window.clearTimeout(t);
+    }, []);
     useEffect(() => { if (view === 'field' && !wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([])); }, [view, wl]);
     const [fled, setFled] = useState<string | null>(null);
     /** ことばの箱を開けたところ */

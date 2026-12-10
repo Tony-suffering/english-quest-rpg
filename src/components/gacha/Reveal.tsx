@@ -39,6 +39,14 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
     const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
     const fx = useRef(onFx); fx.current = onFx;
     const size = typeof window !== 'undefined' ? Math.min(170, Math.round(window.innerWidth * .4)) : 150;
+    // 出る子の絵は、卵が割れるまでのあいだに読んでおく。割れる時点で届いていなければ、光ったまま少し待つ(最大4秒)。
+    // 2026-12-10 本人「最初でうつらなかったら終わり」: 絵を割れたあとに読みはじめていたので、回線が遅いと光だけで子が出なかった
+    const art = useRef<Promise<void> | null>(null);
+    if (art.current === null && typeof window !== 'undefined') {
+        const im = new Image(); (im as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'high'; im.src = mon.img;
+        art.current = (im.decode ? im.decode() : new Promise<void>(r => { im.onload = () => r(); })).catch(() => { /* 読めなくても先へ */ });
+    }
+    const artReady = () => Promise.race([art.current || Promise.resolve(), new Promise<void>(r => window.setTimeout(r, 4000))]);
 
     const toShow = useCallback((delay: number) => {
         at(delay, () => {
@@ -46,12 +54,12 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
             if (plan.final >= 5) buzz(plan.final === 6 ? [90, 50, 90, 50, 260] : [140]);
             fx.current?.({ mood: plan.final >= 5 ? 'win' : 'stir', heat: plan.final });
         });
-        at(delay + 650, () => {
+        at(delay + 650, () => void artReady().then(() => {
             setPhase('show');
             if (plan.final === 6) sfx.fanfare();
             if (pull.starUp) at(500, () => sfx.star());
             fx.current?.({ mood: plan.final >= 4 ? 'win' : 'idle', heat: 0 });
-        });
+        }));
     }, [plan.final, pull.starUp]);
 
     useEffect(() => {

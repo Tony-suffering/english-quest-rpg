@@ -57,6 +57,8 @@ export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgai
     const [dex, setDex] = useState(false);
     const timers = useRef<number[]>([]);
     useEffect(() => () => timers.current.forEach(clearTimeout), []);
+    // 10体の絵を、めくる前に読んでおく(めくった札が空にならないように)
+    useEffect(() => { pulls.forEach(p => { const im = new Image(); im.src = p.mon.img; }); }, [pulls]);
     const at = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
     const best = pulls[9];
     const bestBig = best.plan.final >= 3 || best.plan.freeze;

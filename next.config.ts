@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
   // 端末には1日、Cloudflare には30日、保存させる。ファイルを差し替えたら、古い版が少しのあいだ出てもいい(stale-while-revalidate)。manifest.json は対象外(いつも最新を取る)
   async headers() {
     return [
+      // ほかの置き場の絵・音・動画(gacha / slot / duel の official・quest・anthem など)。2026-12-10 に本番で測ったら、Cloudflare が1枚ごとに Vercel へ確かめに行っていて(REVALIDATED)1枚 0.8〜1.7 秒かかっていた。 個別の指定より前に置く(同じ見出しは後ろの指定が勝つので、/duel などの30日はそのまま残る)
+      // 同じ名前で描き直すことがあるので、Cloudflare は1日。急いで差し替えたいときはファイル名を変えるか、URL に ?v= を付ける。manifest(.json / .webmanifest)は拡張子が違うので入らない
+      { source: '/:all*(webp|png|jpg|jpeg|gif|svg|avif|mp3|mp4|webm|wav|ogg|m4a|glb|gltf|woff2)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       // SCOREPASS 模試の音声と写真 (public/toeic)。差し替えるときはファイル名を変えるか、Cloudflare の古い版が消えるのを待つ
       { source: '/toeic/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
       { source: '/karuta/:dir(art|voice)/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800' }, { key: 'CDN-Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=604800' }] },
