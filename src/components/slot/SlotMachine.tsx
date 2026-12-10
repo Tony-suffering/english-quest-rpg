@@ -172,6 +172,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                         {/* 止まった中段のカード・モンスターを、上の画面に大きく並べる(リールの絵を差しかえているときだけ) */}
                         <div className="sx-shelf" data-k="shelf">{[0, 1, 2].map(i => <div key={i} className="sx-sh"><b /><span /></div>)}</div>
                         <div className="sx-hit" data-k="hit" />
+                        <video className="sx-mov" data-k="mov" muted playsInline preload="none" />
                         {/* 英語の1枚。回っていないあいだ、上の画面いっぱいに出る */}
                         <div className={`sx-study ${showStudy ? 'on' : ''} ${flip ? 'fl' : ''} ${study?.src ? '' : 'noart'}`} style={{ transitionDelay: showStudy ? (hud.result ? '1.9s' : hud.win > 0 || hud.mode !== 'NORMAL' ? '1.3s' : '.9s') : '0s' }}>
                             {study && <>

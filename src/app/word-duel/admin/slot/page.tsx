@@ -7,7 +7,7 @@
  *   - 演出を1つずつ出すボタン、状態を飛ばすボタン、設定(確率)のつまみ、信頼度の表
  * ここは本番の記録(D1)には何も送らない。台の状態は localStorage の slot:v1:admin-slot だけ。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createSlot, type Slot, fxDefs, fxIds, preDefs, preTrust, simulate, trust, TABLES, type BetOpt, type Force, type Game, type Notice, type Plan, type SimStats, type State, type Table } from '@/lib/slot';
 import SlotMachine, { type SlotCue, type SlotMachineHandle, type StudyCard } from '@/components/slot/SlotMachine';
 import { THEME_DUEL, THEME_TONIO } from '@/components/slot/theme';
@@ -46,6 +46,8 @@ function Trial({ slot }: { slot: Slot }) {
     const [deck, setDeck] = useState<StudyCard[]>(CARDS);
     // 英語の札の置き場: 上の画面に出す(台の中でめくる) / 右のパネル(前の形)
     const [place, setPlace] = useState<'lcd' | 'side'>('lcd');
+    // 演出の動画(RUSH 突入・BONUS 確定・スーパーリーチ・CZ)を流すか、絵だけ(前の形)か
+    const [film, setFilm] = useState(true);
     // 990枚の名簿は最初に読む(札に絵を付けるため)。読めるまでは見本の8枚
     useEffect(() => { let dead = false; void import('@/data/english/duel-words-toeic.json').then(m => { if (dead) return; const cards = (m.default as unknown as { cards: { id: string; word: string; ja: string; band?: number; extra?: boolean }[] }).cards.filter(c => !c.extra); setDeck(cards.map(c => ({ en: c.word, ja: c.ja, src: `/duel/art-s/card-${c.id}.webp`, tag: c.band ? `TOEIC ${c.band}` : undefined }))); }); return () => { dead = true; }; }, []);
     const [poolNote, setPoolNote] = useState('');
@@ -107,9 +109,10 @@ function Trial({ slot }: { slot: Slot }) {
     const flip = (correct: boolean) => { if (ref.current?.busy()) return; seen.current.push(deck[ci % deck.length]); setOpen(false); setCi(i => i + 1); spin({ correct }); };
     const setNum = (k: keyof Table, v: number) => setTable(t => ({ ...t, name: 'つまみで変えた', [k]: v }));
     const card = deck[ci % deck.length];
-    const theme = who === 'duel' ? THEME_DUEL : THEME_TONIO;
+    const base = who === 'duel' ? THEME_DUEL : THEME_TONIO;
+    const theme = useMemo(() => film ? base : { ...base, video: undefined }, [base, film]);
 
-    const machine = <SlotMachine key={`${size}-${who}-${deal?.kind || 'classic'}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} deal={deal?.fn} study={place === 'lcd' && size === 'full' ? card : null} onAnswer={flip} />;
+    const machine = <SlotMachine key={`${size}-${who}-${deal?.kind || 'classic'}-${film}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} deal={deal?.fn} study={place === 'lcd' && size === 'full' ? card : null} onAnswer={flip} />;
     const all = stats ? stats.normal.hit + stats.normal.miss : 0;
     const ph = stats ? (stats.normal.hit - stats.normal.prem) / all : 0, pp = stats ? stats.normal.prem / all : 0, pm = stats ? stats.normal.miss / all : 0;
     const czAll = stats ? stats.czStage.hit + stats.czStage.miss : 0;
@@ -155,6 +158,12 @@ function Trial({ slot }: { slot: Slot }) {
                         <span style={{ fontSize: 12, fontWeight: 800, color: SUB }}>英語の札</span>
                         <button type="button" style={btn(place === 'lcd')} onClick={() => setPlace('lcd')}>上の画面に出す</button>
                         <button type="button" style={btn(place === 'side')} onClick={() => setPlace('side')}>右のパネル(前の形)</button>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: SUB }}>演出の動画</span>
+                        <button type="button" style={btn(film)} onClick={() => setFilm(true)}>動画あり</button>
+                        <button type="button" style={btn(!film)} onClick={() => setFilm(false)}>絵だけ(前の形)</button>
+                        <span style={{ fontSize: 11.5, color: SUB }}>RUSH 突入・BONUS 確定・スーパーリーチ・CZ の4本(WORD DUEL の台だけ)</span>
                     </div>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, fontSize: 12.5, fontWeight: 700 }}>
                         音量
