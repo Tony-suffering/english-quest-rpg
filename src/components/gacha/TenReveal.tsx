@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RARITY_COLOR, TIER_COLOR, type Pull, type Tier } from '../../lib/gacha';
 import { CREAM, GLOW, GOLD, NIGHT, RAINBOW, serif } from './css';
-import { DexEntry, Rays, Stars } from './parts';
+import { ART, DexEntry, Rays, Sky, Stars } from './parts';
 import Reveal, { type Fx } from './Reveal';
 import { buzz, sfx } from './sound';
 import { WORDS } from './words';
@@ -28,9 +28,8 @@ function Card({ p, face, w, big, onTap, i }: { p: Pull; face: Face; w: number; b
             <div style={{ position: 'absolute', inset: -w * .18, borderRadius: 18, background: `radial-gradient(ellipse, ${GLOW[t]} 0%, transparent 68%)`, opacity: t >= 2 || front ? 1 : .5, animation: !front && t >= 3 ? 'gc-blink 1s ease-in-out infinite' : undefined, transition: 'background .2s' }} />
             {face === 'promo' && <div style={{ position: 'absolute', left: '50%', top: '50%', width: w * 1.6, height: w * 1.6, borderRadius: '50%', border: `5px solid ${col}`, boxShadow: `0 0 26px ${GLOW[t]}`, animation: 'gc-ring .5s ease-out both' }} />}
             {!front ? (
-                <div style={{ position: 'absolute', inset: 0, borderRadius: big ? 14 : 9, overflow: 'hidden', background: 'linear-gradient(160deg, #1B1530, #0B0A12 60%, #241A08)', border: `${big ? 3 : 2}px solid ${face === 'promo' ? col : t >= 2 ? col : GOLD}`, boxShadow: `0 6px 14px rgba(0,0,0,.6), 0 0 ${big ? 24 : 12}px ${GLOW[t]}`, transform: face === 'promo' ? 'scale(1.08)' : undefined, transition: 'transform .2s, border-color .2s' }}>
-                    <div style={{ position: 'absolute', inset: big ? 8 : 4, borderRadius: big ? 9 : 6, border: '1px solid rgba(246,200,95,.45)', background: 'repeating-linear-gradient(45deg, rgba(246,200,95,.07) 0 6px, transparent 6px 12px)' }} />
-                    <div style={{ position: 'absolute', left: '50%', top: '50%', width: w * .46, height: w * .46, transform: 'translate(-50%,-50%) rotate(45deg)', background: t === 6 ? RAINBOW : `radial-gradient(circle, #fff 0%, ${col} 45%, rgba(0,0,0,.5) 100%)`, border: `2px solid ${GOLD}`, boxShadow: `0 0 ${big ? 26 : 14}px ${GLOW[t]}` }} />
+                <div style={{ position: 'absolute', inset: 0, borderRadius: big ? 14 : 9, overflow: 'hidden', background: `#140F24 center / 100% 100% no-repeat url(${ART.card})`, border: `${big ? 3 : 2}px solid ${face === 'promo' ? col : t >= 2 ? col : 'rgba(246,200,95,.6)'}`, boxShadow: `0 6px 14px rgba(0,0,0,.6), 0 0 ${big ? 24 : 12}px ${GLOW[t]}`, transform: face === 'promo' ? 'scale(1.08)' : undefined, transition: 'transform .2s, border-color .2s' }}>
+                    <div style={{ position: 'absolute', left: '50%', top: '50%', width: w * .27, height: w * .27, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: t === 6 ? RAINBOW : `radial-gradient(circle at 38% 32%, #fff 0%, ${col} 40%, rgba(0,0,0,.55) 100%)`, boxShadow: `0 0 ${big ? 26 : 14}px ${GLOW[t]}, 0 0 ${big ? 8 : 4}px ${GLOW[t]}` }} />
                     {big && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 10, textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 12, letterSpacing: 4, color: CREAM }}>{WORDS.last}</div>}
                     <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '35%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.22), transparent)', animation: 'gc-sweep 2.4s ease-in-out infinite' }} />
                 </div>
@@ -98,7 +97,7 @@ export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgai
 
     return (
         <div data-ten className="gc-root" style={{ position: 'fixed', inset: 0, zIndex: 590, background: NIGHT, color: CREAM, overflowY: 'auto' }}>
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 30%, rgba(90,60,160,.35), transparent 60%), radial-gradient(ellipse at 50% 110%, rgba(246,200,95,.2), transparent 55%)', pointerEvents: 'none' }} />
+            <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none' }}><Sky dark={.55} /></div>
             {backdrop && <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: '34%', opacity: .45, pointerEvents: 'none', zIndex: 0 }}>{backdrop}</div>}
             <div style={{ position: 'relative', zIndex: 1, maxWidth: 460, margin: '0 auto', padding: 'calc(env(safe-area-inset-top) + 16px) 16px 24px', minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, letterSpacing: 6, fontSize: 18, color: CREAM, textShadow: `0 0 16px ${GOLD}` }}>{WORDS.ten}</div>

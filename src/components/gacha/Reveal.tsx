@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RARITY_COLOR, RARITY_JA, STAR_MAX, TIER_COLOR, type Pull, type Tier } from '../../lib/gacha';
 import { CREAM, GLOW, GOLD, NIGHT, RAINBOW, serif } from './css';
-import { Confetti, DexEntry, Egg, Rays, Stars } from './parts';
+import { ART, Altar, Confetti, DexEntry, Egg, Rays, Sky, Stars } from './parts';
 import { buzz, sfx } from './sound';
 import { WORDS } from './words';
 
@@ -107,6 +107,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
 
     return (
         <div data-reveal data-phase={phase} data-tier={tier} onClick={tap} className="gc-root" style={{ position: 'fixed', inset: 0, zIndex: 600, background: NIGHT, color: CREAM, cursor: 'pointer', animation: hot && phase === 'shake' ? 'gc-shake .3s linear' : undefined }}>
+            <Sky dark={.5} />
             {/* 段の色のにじみ */}
             <div key={`bg${tier}`} style={{ position: 'absolute', inset: 0, background: rb ? 'radial-gradient(ellipse at 50% 44%, rgba(255,255,255,.55) 0%, rgba(255,90,209,.45) 24%, rgba(80,40,200,.35) 46%, transparent 70%)' : `radial-gradient(ellipse at 50% 46%, ${GLOW[tier]} 0%, transparent 62%)`, opacity: phase === 'freeze' || phase === 'drop' ? 0 : rb ? 1 : hot ? .75 : .5, transition: 'opacity .4s', animation: rb ? 'gc-hue 3s linear infinite' : undefined }} />
             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 120%, rgba(246,200,95,.16), transparent 55%)' }} />
@@ -125,7 +126,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
             {!showing && phase !== 'freeze' && (
                 <>
                     {hot && <div style={{ position: 'absolute', left: 0, top: '-4%', width: '100%', height: '100%' }}><Rays tier={tier} size={W * 2} turn hold={.6} /></div>}
-                    <div style={{ position: 'absolute', left: '50%', top: '72%', width: size * 2.1, height: size * .5, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(246,200,95,.5), rgba(80,55,10,.85) 55%, rgba(20,14,4,.9) 72%, transparent 74%)', boxShadow: `0 0 50px ${phase === 'drop' ? 'rgba(246,200,95,.3)' : GLOW[tier]}` }} />
+                    <div style={{ position: 'absolute', left: '50%', top: '72%', transform: `translate(-50%, -${Math.round(size * 2.3 * .5 * .3)}px)` }}><Altar w={size * 2.3} glow={phase === 'drop' ? 'rgba(246,200,95,.35)' : GLOW[tier]} /></div>
                     {phase !== 'drop' && <div style={{ position: 'absolute', left: '50%', top: 0, bottom: '28%', width: size * .9, transform: 'translateX(-50%)', background: `linear-gradient(0deg, ${GLOW[tier]}, transparent)`, opacity: .55, filter: 'blur(8px)' }} />}
                     <div style={{ position: 'absolute', left: '50%', top: '72%', transform: `translate(-50%, -96%)` }}>
                         <div style={{ animation: phase === 'drop' ? 'gc-drop .7s cubic-bezier(.3,.7,.4,1) both' : phase === 'glow' ? 'gc-float 2s ease-in-out infinite' : undefined }}>
@@ -152,7 +153,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
                     <div style={{ position: 'fixed', inset: 0, background: '#fff', animation: 'gc-flash .6s ease-out both' }} />
                     {Array.from({ length: 12 }, (_, i) => {
                         const a = (i / 12) * Math.PI * 2;
-                        return <span key={i} style={{ position: 'absolute', left: -14, top: -18, width: 28, height: 36, clipPath: 'polygon(50% 0, 100% 60%, 60% 100%, 0 70%)', background: `linear-gradient(135deg, #fff, ${fin === 6 ? '#ff5ad1' : TIER_COLOR[fin]})`, ['--dx' as string]: `${Math.cos(a) * 46}vw`, ['--dy' as string]: `${Math.sin(a) * 46}vh`, ['--dr' as string]: `${i * 70}deg`, animation: 'gc-shard .65s ease-out both' } as React.CSSProperties} />;
+                        return <span key={i} style={{ position: 'absolute', left: -22, top: -26, width: 44, height: 52, clipPath: ['polygon(50% 0, 100% 55%, 62% 100%, 0 72%)', 'polygon(0 10%, 90% 0, 100% 80%, 30% 100%)', 'polygon(20% 0, 100% 30%, 70% 100%, 0 60%)'][i % 3], background: `${(i * 23) % 100}% ${(i * 37) % 100}% / 260% auto url(${ART.egg(fin)})`, filter: `drop-shadow(0 0 6px ${GLOW[fin]})`, ['--dx' as string]: `${Math.cos(a) * 46}vw`, ['--dy' as string]: `${Math.sin(a) * 46}vh`, ['--dr' as string]: `${i * 70}deg`, animation: 'gc-shard .65s ease-out both' } as React.CSSProperties} />;
                     })}
                 </div>
             )}

@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CEILING, COST, RARITY_COLOR, RARITY_JA, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
 import { CREAM, GACHA_CSS, GLOW, GOLD, NIGHT, serif } from './css';
-import { Egg, Stars } from './parts';
+import { Altar, Egg, Sky, Stars, preloadArt } from './parts';
 import Reveal, { type Fx } from './Reveal';
 import TenReveal from './TenReveal';
 import { sfx, wake } from './sound';
@@ -39,6 +39,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     const [swapOpen, setSwapOpen] = useState(false);
     const [dexOpen, setDexOpen] = useState(false);
     const [msg, setMsg] = useState('');
+    useEffect(() => { preloadArt(); }, []);
     // 保存を外から差しかえたとき(初期化・読み込み)は群れも合わせる
     useEffect(() => { if (!show) setSeen(save.dex.length); }, [save.dex.length, show]);
 
@@ -70,9 +71,8 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     return (
         <div data-gacha className="gc-root" style={{ height, background: NIGHT, color: CREAM, borderRadius: 'inherit' }}>
             <style>{GACHA_CSS}</style>
-            {/* 空 */}
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 34%, rgba(110,70,200,.38), transparent 58%), radial-gradient(ellipse at 50% 108%, rgba(246,200,95,.28), transparent 50%), linear-gradient(180deg, #120E22, #0B0A12 60%, #120C04)' }} />
-            <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 8%, #FFF6C8, transparent), radial-gradient(1px 1px at 90% 30%, #fff, transparent), radial-gradient(1px 1px at 24% 36%, #fff, transparent), radial-gradient(1.5px 1.5px at 62% 26%, #fff, transparent)', opacity: .7 }} />
+            {/* 空(夜の祭壇) */}
+            <Sky dark={.35} />
             {backdrop && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 150, height: '42%', zIndex: 0 }}>{backdrop}</div>}
 
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
@@ -91,7 +91,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
 
                 {/* 台と卵 */}
                 <div style={{ flex: 1, position: 'relative', minHeight: 240 }}>
-                    <div style={{ position: 'absolute', left: '50%', top: '58%', width: 230, height: 58, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(246,200,95,.55), rgba(80,55,10,.9) 55%, rgba(20,14,4,.95) 72%, transparent 74%)', boxShadow: '0 0 40px rgba(246,200,95,.35)' }} />
+                    <div style={{ position: 'absolute', left: '50%', top: '58%', transform: 'translate(-50%, -44px)' }}><Altar w={290} glow="rgba(246,200,95,.45)" /></div>
                     <div style={{ position: 'absolute', left: '50%', top: '58%', width: 140, height: 260, transform: 'translate(-50%,-100%)', background: 'linear-gradient(0deg, rgba(246,200,95,.35), transparent)', filter: 'blur(10px)' }} />
                     <div style={{ position: 'absolute', left: '50%', top: '58%', transform: 'translate(-50%,-96%)' }}>
                         <div style={{ animation: 'gc-float 2.6s ease-in-out infinite' }}><Egg tier={1} size={128} /></div>
