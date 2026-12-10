@@ -54,7 +54,7 @@ function prize(from: M[], fever: boolean, owned: string[]): M {
     return pool[0].m;
 }
 type Q = { w: W; choices: string[]; hot: boolean; heat: number };
-export type Journey = { band: number; pool: string[]; owned: string[]; lead?: string; onJack: (id: string) => void; onExit: () => void };
+export type Journey = { band: number; pool: string[]; owned: string[]; lead?: string; onJack: (id: string) => void; onExit: () => void; exitLabel?: string; hint?: string };
 
 export default function Spin({ journey }: { journey?: Journey }) {
     const [words, setWords] = useState<W[] | null>(null);
@@ -184,15 +184,16 @@ export default function Spin({ journey }: { journey?: Journey }) {
             <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', padding: '10px 14px 26px', boxSizing: 'border-box' }}>
                 {/* 上: 帯・図鑑・音 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {journey ? <button data-exit disabled={phase === 'spin'} onClick={() => { if (phase !== 'spin') journey.onExit(); }} style={{ ...chip, borderColor: GOLD, color: GOLD, opacity: phase === 'spin' ? .45 : 1 }}>野原へ戻る</button> : (
+                    {journey ? <button data-exit disabled={phase === 'spin'} onClick={() => { if (phase !== 'spin') journey.onExit(); }} style={{ ...chip, borderColor: GOLD, color: GOLD, opacity: phase === 'spin' ? .45 : 1 }}>{journey.exitLabel || '野原へ戻る'}</button> : (
                         <div style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0 }}>
                             {BANDS.map(b => <button key={b} onClick={() => setBand(b)} style={{ flex: 1, minWidth: 0, border: `1px solid ${b === save.band ? GOLD : 'rgba(255,246,200,.25)'}`, background: b === save.band ? 'rgba(246,200,95,.22)' : 'rgba(0,0,0,.35)', color: b === save.band ? GOLD : '#C9BB94', borderRadius: 99, padding: '5px 0', fontSize: 12, fontWeight: 900, cursor: 'pointer', fontFamily: 'inherit' }}>{b}</button>)}
                         </div>
                     )}
-                    {journey && <div style={{ flex: 1, textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 3 }}>言の葉スロット</div>}
+                    {journey && <div style={{ flex: 1, minWidth: 0, textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 'min(15px, 3.6vw)', letterSpacing: 2, whiteSpace: 'nowrap' }}>言の葉スロット</div>}
                     <button data-book onClick={() => setBook(true)} style={chip}>{journey ? 'この土地' : '図鑑'} {owned}/{total}</button>
                     <button onClick={() => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } }} style={chip}>{mute ? '音 OFF' : '音 ON'}</button>
                 </div>
+                {journey?.hint && <div data-hint style={{ marginTop: 8, padding: '7px 10px', borderRadius: 10, border: `1px solid ${GOLD}`, background: 'rgba(20,14,4,.75)', textAlign: 'center', fontSize: 13, fontWeight: 900, color: '#FFF6C8' }}>{journey.hint}</div>}
 
                 {/* 天井・確変・連続・コイン */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0 14px' }}>

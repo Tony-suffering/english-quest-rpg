@@ -20,6 +20,10 @@ import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Spin from '../spin/Spin';
 import Showcase from './Showcase';
+import GachaMachine from '@/components/gacha/GachaMachine';
+import { monsFromDex } from '@/lib/gacha/engine';
+import { writeGacha } from '@/lib/gacha/store';
+import type { Save as GSave } from '@/lib/gacha/engine';
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
 import { starsOf } from '@/lib/gacha/engine';
 
@@ -151,6 +155,10 @@ const xpIn = (s: Save, k: string) => s.mxp?.[k] ?? (k === s.party?.[0] ? s.xp ||
 const altarStars = (k: string) => { try { const line = MON[k]?.m.line; let s = 0; for (const [id, n] of Object.entries(gachaGot())) if (MON[id]?.m.line === line) s = Math.max(s, starsOf(n)); return s; } catch { return 0; } };
 /** 祭壇で出会った一族は、野原で出やすい(4割でその子が出る)。まだ仲間にいない一族だけ */
 const ALTAR_LURE = .4;
+const TOUR_KEY = 'duel:quest:tour:v1', GIFT_KEY = 'duel:quest:gift:v1';
+/** 祝福のスロットでそろった子(旅の記録ができたときに仲間に入れる) */
+const tourGifts = (): string[] => { try { return (JSON.parse(localStorage.getItem(GIFT_KEY) || '[]') as string[]).filter(k => MON[k]); } catch { return []; } };
+const GMONS = monsFromDex(DEX as Parameters<typeof monsFromDex>[0]);
 /** 相棒のLvが本編の対戦の体力になる(本編の既定は10。Lv 2つで +1、上限20) */
 const hpOfLv = (lv: number) => Math.min(20, 10 + Math.floor((lv - 1) / 2));
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
@@ -460,7 +468,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const all = judge.flat();
     const byId = (id: string) => all.find(c => c.id === id);
 
-    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words' | 'slot'>('title');
+    const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words' | 'slot' | 'tour'>('title');
+    // 旅立ちの祝福: 物語の前に、祭壇の10連と言の葉スロットを先に遊ばせる(2026-12-10 本人「最初から盛沢山で全部経験させてからストーリー」)
+    const [tour, setTour] = useState<{ step: 0 | 1; ten: boolean; g: GSave } | null>(null);
     const [enc, setEnc] = useState<{ k: string; shy: boolean } | null>(null);   // 野生を押した瞬間の、出会いの場面
     /** ことば帳: 990語の表(開いたときだけ読む)、いま見ている帯、開いている語 */
     const [wl, setWl] = useState<{ i: string; w: string; j: string; b: number; p: string; l: string; lj: string }[] | null>(null);
@@ -742,7 +752,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         qc('q_judge');
         setFlash(k => k + 1); setWildHp(0); setPhase('win');
         window.setTimeout(() => { burst($fx('[data-fx-foe]') || { x: window.innerWidth / 2, y: window.innerHeight * .3 }, fxEl(el || ''), 3, 'とどめ'); confetti(fxEl(el || '')); }, 60);
-        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [LEADS[el as El], WILD.id], caughtAt: Date.now(), xp: 0, land: 500, full: true };
+        const s: Save = { el: el as El, start: startBand(), ok, miss, at: Date.now(), spell, party: [...new Set([LEADS[el as El], WILD.id, ...tourGifts()])], caughtAt: Date.now(), xp: 0, land: 500, full: true };
         try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 保存できなくても続く */ }
         setSave(s);
         show(spell ? '必殺 ・ 詠唱成功！' : '押し切った！');
@@ -1004,6 +1014,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         settle(shareTeam(save, add), { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
     };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
+    /** 旅立ちの祝福: 石100を一度だけ贈って、祭壇へ */
+    const startTour = () => {
+        qc('q_tour');
+        let given = false;
+        try { given = localStorage.getItem(TOUR_KEY) === '1'; localStorage.setItem(TOUR_KEY, '1'); } catch { /* 書けなくても進む */ }
+        if (!given) earnStones(100);
+        window.scrollTo(0, 0); setTour({ step: 0, ten: false, g: readGacha() }); setView('tour');
+    };
+    /** 祝福が終わって物語へ */
+    const endTour = () => { qc('q_tour_done'); setTour(null); setView('title'); setTalk({ id: 'intro', then: 'view:pick' }); };
     const goNext = (then?: string) => {
         if (!then) return;
         const [head, ...rest] = then.split('>');
@@ -1249,7 +1269,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 10px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br /><span style={{ color: '#F6C85F', fontWeight: 800 }}>ぜんぶ無料。登録なしで即スタート</span></p>
                         <Showcase />
                         <div style={{ height: 14 }} />
-                        <button className="q-cta" onClick={() => setTalk({ id: 'intro', then: 'view:pick' })}>はじめる</button>
+                        <button className="q-cta" data-start onClick={startTour}>はじめる</button>
                         <button className="q-ghost" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌を見る(40秒)</button>
                         <p style={{ fontSize: 10, color: 'rgba(255,246,200,.55)', lineHeight: 1.6, margin: '16px 0 0' }}>TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
                     </div>
@@ -1972,6 +1992,28 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* ── 図鑑 ── */}
+            {view === 'tour' && tour && (
+                <div data-tour style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#07050C', display: 'flex', justifyContent: 'center' }}>
+                    <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative' }}>
+                        {tour.step === 0 ? (
+                            <GachaMachine mons={GMONS} save={tour.g} onSave={g => { writeGacha(g); setTour(t => t && { ...t, g }); }} height="100dvh"
+                                back={{ label: 'とばす', on: endTour }} glowTen={!tour.ten}
+                                onPull={k => qc(`q_tour_${k}`)} onClosed={k => { if (k === 'ten') setTour(t => t && { ...t, ten: true }); }}
+                                guide={
+                                    <div style={{ width: '92%', padding: '10px 12px', borderRadius: 14, background: 'rgba(14,10,22,.86)', border: `1px solid ${GOLD}`, boxShadow: '0 0 24px rgba(246,200,95,.35)', textAlign: 'center', animation: 'q-in .5s both' }}>
+                                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 3, color: '#FFF6C8', textShadow: `0 0 12px ${GOLD}` }}>{tour.ten ? '出会いが君の旅路になる' : '旅立ちの祝福'}</div>
+                                        <div style={{ fontSize: 12.5, fontWeight: 800, color: GOLD, marginTop: 3 }}>{tour.ten ? '出会った一族は、野原で見つかりやすくなる' : '石100個進呈。10連を引こう'}</div>
+                                        {tour.ten && <button className="q-cta" data-tour-next onClick={() => { qc('q_tour_slot'); setTour(t => t && { ...t, step: 1 }); }} style={{ marginTop: 10, padding: '12px 0', fontSize: 16 }}>次は言の葉スロットへ</button>}
+                                    </div>
+                                } />
+                        ) : (
+                            <Spin journey={{ band: 500, pool: poolOf(500), owned: tourGifts(), exitLabel: '物語をはじめる', hint: '単語を当てて回転。3つ揃えば仲間に',
+                                onJack: id => { try { localStorage.setItem(GIFT_KEY, JSON.stringify([...new Set([...tourGifts(), id])])); } catch { /* 書けなくても進む */ } qc('q_tour_jack'); },
+                                onExit: endTour }} />
+                        )}
+                    </div>
+                </div>
+            )}
             {view === 'slot' && save && (() => {
                 const land = fieldCur;
                 return <Spin journey={{ band: wb(land), pool: poolOf(land), owned: save.party || [], lead: save.party?.[0], onJack: slotJack, onExit: () => { setView('field'); window.scrollTo(0, 0); } }} />;

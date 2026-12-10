@@ -18,7 +18,7 @@ import { WORDS } from './words';
 
 type Show = { kind: 'one' | 'ten' | 'swap'; pulls: Pull[]; dex: number } | null;
 
-export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [], note }: {
+export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [], note, guide, onClosed, glowTen }: {
     mons: Mon[]; save: Save; onSave: (s: Save) => void;
     /** 試し引きの台から、次の1回の演出を指定する */
     force?: Force | null; onForceUsed?: () => void;
@@ -26,7 +26,13 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     crowd?: (fx: Fx, seen: number) => React.ReactNode;
     height?: number | string;
     /** 左上の戻る(本番のページだけ) */
-    back?: { label: string; href: string };
+    back?: { label: string; href?: string; on?: () => void };
+    /** 台の上に出す案内(旅立ちの祝福など) */
+    guide?: React.ReactNode;
+    /** 演出を閉じたとき(何を引いたあとか) */
+    onClosed?: (kind: 'one' | 'ten' | 'swap') => void;
+    /** 10連のボタンを光らせる */
+    glowTen?: boolean;
     /** 引いたことを呼ぶ側へ(足あと) */
     onPull?: (kind: 'one' | 'ten' | 'swap') => void;
     /** ほかで仲間にした子(旅の仲間)。図鑑の数と図鑑の画面に入れる */
@@ -61,7 +67,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
         onSave(r.save); onPull?.('swap'); setSwapOpen(false); setPick(null);
         setShow({ kind: 'swap', pulls: [r.pull], dex: new Set([...r.save.dex, ...also]).size });
     };
-    const done = () => { setShow(null); setFx({ mood: 'idle', heat: 0 }); setSeen(save.dex.length); };
+    const done = () => { if (show) onClosed?.(show.kind); setShow(null); setFx({ mood: 'idle', heat: 0 }); setSeen(save.dex.length); };
     const onFx = (f: Fx) => { setFx(f); if (f.joined) setSeen(save.dex.length); };
     const backdrop = crowd ? crowd(fx, seen) : null;
 
@@ -80,7 +86,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {back && <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>}
+                    {back && (back.on ? <button data-back className="gc-btn" onClick={back.on} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: 4, color: GOLD }}>{WORDS.sub}</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
@@ -98,6 +104,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
                     <div style={{ position: 'absolute', left: '50%', top: '58%', transform: 'translate(-50%,-96%)' }}>
                         <div style={{ animation: 'gc-float 2.6s ease-in-out infinite' }}><Egg tier={1} size={128} /></div>
                     </div>
+                    {guide && <div data-guide style={{ position: 'absolute', left: 0, right: 0, top: 6, zIndex: 2, display: 'flex', justifyContent: 'center' }}>{guide}</div>}
                     {msg && <div style={{ position: 'absolute', left: 0, right: 0, top: '8%', textAlign: 'center', fontWeight: 900, color: '#FCA5A5', animation: 'gc-rise .3s ease-out both' }}>{msg}</div>}
                 </div>
 
@@ -120,7 +127,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
                         <span style={{ fontSize: 19, letterSpacing: 4 }}>{WORDS.one}</span>
                         <span style={cost}><StoneIcon s={11} /> {COST.one}</span>
                     </button>
-                    <button data-ten-btn className="gc-btn" onClick={() => go(10)} disabled={save.stones < COST.ten} style={pull(true)}>
+                    <button data-ten-btn className="gc-btn" onClick={() => go(10)} disabled={save.stones < COST.ten} style={{ ...pull(true), ...(glowTen ? { animation: 'gc-blink 1.1s ease-in-out infinite', boxShadow: '0 0 26px rgba(246,200,95,.9)' } : {}) }}>
                         <span style={{ fontSize: 19, letterSpacing: 4 }}>{WORDS.ten}</span>
                         <span style={{ ...cost, color: '#5A3A02' }}><StoneIcon s={11} /> {COST.ten}</span>
                         <span style={{ fontSize: 10, fontWeight: 900, color: '#7A1010', marginTop: 1 }}>{WORDS.tenNote}</span>
