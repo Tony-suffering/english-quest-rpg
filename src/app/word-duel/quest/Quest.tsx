@@ -19,6 +19,7 @@ import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Spin from '../spin/Spin';
+import Showcase from './Showcase';
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
 import { starsOf } from '@/lib/gacha/engine';
 
@@ -1241,11 +1242,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {view === 'title' && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: '100vh' }}>
                     <div style={bg('/duel/official/hero-tall.webp', .1)} />
-                    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: '58%', background: 'linear-gradient(180deg, transparent, rgba(11,9,7,.72) 45%, rgba(11,9,7,.92))', zIndex: -1 }} />
+                    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: '72%', background: 'linear-gradient(180deg, transparent, rgba(11,9,7,.72) 30%, rgba(11,9,7,.92))', zIndex: -1 }} />
                     <div style={{ animation: 'q-in .7s both' }}>
-                        <div className="q-lbl">TOEIC&reg; L&amp;R 頻出990語の単語RPG</div>
-                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 52, lineHeight: 1.05, letterSpacing: 3, margin: '10px 0 10px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>WORD<br />DUEL</h1>
-                        <p style={{ fontSize: 15, lineHeight: 1.9, margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br />最初の1戦で、旅の出発点が決まる。</p>
+                        <div className="q-lbl" style={{ textShadow: '0 1px 4px #000, 0 0 10px #000' }}>TOEIC&reg; L&amp;R 頻出990語の単語RPG</div>
+                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 46, lineHeight: 1, letterSpacing: 3, margin: '8px 0 6px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>WORD DUEL</h1>
+                        <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 10px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br /><span style={{ color: '#F6C85F', fontWeight: 800 }}>ぜんぶ無料。登録なしで即スタート</span></p>
+                        <Showcase />
+                        <div style={{ height: 14 }} />
                         <button className="q-cta" onClick={() => setTalk({ id: 'intro', then: 'view:pick' })}>はじめる</button>
                         <button className="q-ghost" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌を見る(40秒)</button>
                         <p style={{ fontSize: 10, color: 'rgba(255,246,200,.55)', lineHeight: 1.6, margin: '16px 0 0' }}>TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
