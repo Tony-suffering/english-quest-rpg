@@ -3,11 +3,12 @@
 import { useEffect, useRef } from 'react';
 import { Stage, type GameProps } from './kit';
 import { pool } from './Pool';
+import { pool2 } from './Pool2';
 import { bowl } from './Bowl';
 import { curl } from './Curl';
 
-export type ArcadeKind = 'pool' | 'bowl' | 'curl';
-const MAKE = { pool, bowl, curl };
+export type ArcadeKind = 'pool' | 'pool1' | 'bowl' | 'curl';
+const MAKE = { pool: pool2, pool1: pool, bowl, curl };   // pool1 = 玉突きの1版め(見比べ用に残す)
 
 export default function Arcade({ kind, debug, ...p }: GameProps & { kind: ArcadeKind; debug?: boolean }) {
     const cv = useRef<HTMLCanvasElement>(null), props = useRef(p); props.current = p;

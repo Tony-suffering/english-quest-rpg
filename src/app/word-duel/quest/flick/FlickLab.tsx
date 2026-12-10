@@ -22,7 +22,7 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const GOLD = '#F6C85F';
 type Kind = 'flick' | ArcadeKind;
 const GAMES: { id: Kind; ja: string; sub: string; how: string; img: string }[] = [
-    { id: 'pool', ja: '玉突き', sub: '意味の合う子を 渡り門へ送る', how: '相棒を引っぱって突く。続けて決めるほど倍率が上がる。相棒が止まった場所から次を狙う', img: '/quest/bg900.webp' },
+    { id: 'pool', ja: '玉突き', sub: '意味の合う子を 金の穴へ落とす', how: '相棒を引っぱって突く。続けて決めるほど倍率が上がる。相棒が止まった場所から次を狙う', img: '/quest/bg900.webp' },
     { id: 'bowl', ja: 'ボウリング', sub: '正しい意味の山だけを 倒す', how: '上へなぞって投げる。転がるあいだ、指を置いた側へ曲がる', img: '/duel/flick/lane.webp' },
     { id: 'curl', ja: '氷すべり', sub: '正しい意味の輪の中で 止める', how: '引っぱって出す。すべるあいだ、こすると遠くまでのびる', img: '/duel/flick/sheet.webp' },
     { id: 'flick', ja: 'はじく(元の案)', sub: 'ぶつけて目盛りをためる', how: '単語は使わない。土地ごとに仕掛けが変わる', img: '/study-monster/battle.webp' },
@@ -30,13 +30,13 @@ const GAMES: { id: Kind; ja: string; sub: string; how: string; img: string }[] =
 
 export default function FlickLab({ qs }: { qs: Q[] }) {
     const [round, setRound] = useState(0), [land, setLand] = useState(500), [mute, setMute] = useState(false), [res, setRes] = useState<CapRes | null>(null), [on, setOn] = useState(false);
-    const [fix, setFix] = useState<{ foe?: string }>({}), [game, setGame] = useState<Kind>('pool'), [ares, setAres] = useState<GameRes | null>(null);
+    const [fix, setFix] = useState<{ foe?: string }>({}), [game, setGame] = useState<Kind>('pool'), [ares, setAres] = useState<GameRes | null>(null), [poolV, setPoolV] = useState<'pool' | 'pool1'>('pool');
     const bufs = useRef<Record<string, HTMLAudioElement[]>>({});
     useEffect(() => {
         const q = new URLSearchParams(location.search);
         const l = Number(q.get('land')); if (BG[l]) setLand(l);
         if (q.has('mute')) setMute(true);
-        const g = q.get('game') as Kind | null; if (g && GAMES.some(x => x.id === g)) setGame(g);
+        const g = q.get('game') as Kind | null; if (g === 'pool1') { setGame('pool'); setPoolV('pool1'); } else if (g && GAMES.some(x => x.id === g)) setGame(g);
         if (q.get('foe')) setFix({ foe: q.get('foe') || undefined });
         if (q.has('go')) setOn(true);
     }, []);
@@ -52,7 +52,7 @@ export default function FlickLab({ qs }: { qs: Q[] }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [round, land, fix.foe]);
 
-    if (on && game !== 'flick') return <Arcade key={round} kind={game} debug qs={qs} team={cast.team} foe={cast.foe} mons={cast.mons} bg={BG[land]} sfx={sfx} onDone={r => { setAres(r); setOn(false); }} />;
+    if (on && game !== 'flick') return <Arcade key={round} kind={game === 'pool' ? poolV : game} debug qs={qs} team={cast.team} foe={cast.foe} mons={cast.mons} bg={BG[land]} sfx={sfx} onDone={r => { setAres(r); setOn(false); }} />;
     if (on) return <Flick key={round} debug mode="bonus" land={land} foe={cast.foe} team={cast.team} kind="wild" bonus={0} sure={false} fresh strip={cast.strip} bg={BG[land]} prize="経験 +30" sfx={sfx} onDone={r => { setRes(r); setOn(false); }} />;
     return (
         <div style={{ minHeight: '100dvh', background: `linear-gradient(180deg, rgba(8,7,12,.72), rgba(8,7,12,.94)), url(${BG[land]}) center/cover`, color: '#FFF6C8', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, padding: 20, boxSizing: 'border-box' }}>
@@ -71,6 +71,10 @@ export default function FlickLab({ qs }: { qs: Q[] }) {
             {game === 'flick' && res && <div data-lab-res style={{ textAlign: 'center', padding: '12px 22px', borderRadius: 16, border: `1px solid ${GOLD}88`, background: 'rgba(0,0,0,.5)' }}>
                 <div style={{ fontSize: 26, fontWeight: 900, color: res.slot === 'jack' ? GOLD : '#fff' }}>{res.slot === 'jack' ? '大当たり' : res.slot === 'reach' ? 'おしい' : 'はずれ'}</div>
                 <div style={{ fontSize: 13, marginTop: 4, color: '#E8D9A8' }}>目盛り {res.gauge}% ・ {res.hits} HIT ・ 最大 {res.maxCombo} 連続</div>
+            </div>}
+            {game === 'pool' && <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 11, color: '#C9BB94' }}>版</span>
+                {([['pool', '2版め(金の台)'], ['pool1', '1版め(土地の絵と渡り門)']] as const).map(([id, ja]) => <button key={id} type="button" data-lab-poolv={id} onClick={() => setPoolV(id)} style={{ padding: '7px 12px', borderRadius: 12, border: `1.5px solid ${id === poolV ? GOLD : 'rgba(255,255,255,.2)'}`, background: id === poolV ? 'rgba(246,200,95,.18)' : 'rgba(255,255,255,.05)', color: '#fff', fontWeight: 900, fontSize: 12, cursor: 'pointer' }}>{ja}</button>)}
             </div>}
             {(game === 'flick' || game === 'pool') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {[500, 600, 700, 800, 900].map(l => <button key={l} type="button" onClick={() => setLand(l)} style={{ padding: '8px 12px', borderRadius: 12, border: `1.5px solid ${l === land ? GOLD : 'rgba(255,255,255,.2)'}`, background: l === land ? 'rgba(246,200,95,.18)' : 'rgba(255,255,255,.05)', color: '#fff', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>{LAND_JA[l]}</button>)}
