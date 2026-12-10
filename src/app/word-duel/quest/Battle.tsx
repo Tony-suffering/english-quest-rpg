@@ -167,6 +167,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const gradeRef = useRef(0);
     const [bold, setBold] = useState(false);
     const intentRef = useRef<Move | null>(null);
+    /** かわす(12/10 現在地の穴A「相手の必殺をよける手が無い」): 必殺が来る番だけ出る。言葉を当てたら、その必殺は空を切る */
+    const dodgeRef = useRef(false);
     const [intent, setIntent] = useState<Move | null>(null);
     const boldRef = useRef(false); boldRef.current = bold;
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
@@ -260,6 +262,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv.id === 'rush') mv = { ...mv, pow: 60 };
         if (bigMv) { f.g = 0; await cutIn(f, mv.name, true); }
         await tell(`${f.u.name}の ${mv.name}`, 520);
+        const dodged = dodgeRef.current && !!bigMv; dodgeRef.current = false;
+        if (dodged) { if (meRef.current) burst(meRef.current, 'sky', 2, 'MISS'); sfx('ward'); await tell(`${m.u.name}は ひらりと身をかわした`, 1000); return; }
         let dealt = 0, mlt = 1;
         if (mv.pow > 0) {
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
@@ -284,7 +288,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (S.me.some(x => x.hp > 0)) { setPhase('forced'); setMsg('次に出す子を えらべ'); return false; }
         finish('lose'); return false;
     };
-    const toMenu = () => { if (done.current) return; const f = E(); if (f.hp > 0) { intentRef.current = pickFoe(Math.min(GAUGE, f.g + 1)); setIntent(intentRef.current); } setPhase('menu'); setMsg(`${M().u.name}は どうする？`); };
+    const toMenu = () => { if (done.current) return; const f = E(); if (f.hp > 0) { intentRef.current = pickFoe(Math.min(GAUGE, f.g + 1)); setIntent(intentRef.current); } setPhase('menu'); setMsg(intentRef.current?.id === 'big' ? '必殺が来る' : `${M().u.name}は どうする？`); };
     /** 1ターンのしめ: 相手の番 → やけど・毒 → 次の番へ */
     const endTurn = async (pen: boolean, foeDone = false) => {
         if (E().hp <= 0) { if (await foeDown()) toMenu(); return; }
@@ -405,6 +409,16 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         const em = applyEff(m, f, mv, dealt, true);
         if (em) { aura(mv.eff || '', meRef.current, foeRef.current, fxOf(mv.type)); re(); await tell(em, 900); }
         await endTurn(false, first);
+    };
+    const dodge = async () => {
+        if (phase !== 'menu' || done.current) return;
+        setPhase('act');
+        await tell(`${M().u.name}は 身構えた`, 500);
+        const ok = await quiz({ id: 'dodge', name: 'かわす', type: 'none', pow: 0, hard: 0, note: '' }, 'かわす ・ 言葉で必殺をかわす', 6000, true);
+        if (ok === null) return;
+        dodgeRef.current = !!ok;
+        if (!ok) await tell(`${M().u.name}は かわしそこねた`, 700);
+        await endTurn(false);
     };
     const swap = async (i: number) => {
         if (done.current || i === S.mi || S.me[i].hp <= 0) return;
@@ -565,7 +579,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 <div className="bt-slotmsg">
                 {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? '本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5' : `${M().u.name}は どうする？`); }} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? '本気 ON x1.5' : '本気 x1.5'}</button>}</div>
+                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}{phase === 'menu' && !end && intent?.id === 'big' && E().hp > 0 && <button data-bt-dodge onClick={() => void dodge()} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 11px', borderRadius: 99, cursor: 'pointer', fontFamily: serif, fontSize: 13.5, fontWeight: 900, letterSpacing: 2, whiteSpace: 'nowrap', color: '#FFF1F1', background: 'linear-gradient(180deg, #DC2626, #7F1D1D)', border: '1.5px solid #FCA5A5', boxShadow: '0 0 12px rgba(239,68,68,.7)', animation: 'bt-pulse 1.2s ease-in-out infinite' }}>かわす</button>}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? '本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5' : `${M().u.name}は どうする？`); }} style={{ marginLeft: intent?.id === 'big' && E().hp > 0 ? 0 : 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? '本気 ON x1.5' : '本気 x1.5'}</button>}</div>
                 </div>
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
