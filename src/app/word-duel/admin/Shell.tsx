@@ -78,18 +78,22 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         <div style={{ fontSize: 11.5, color: SUB, marginTop: 2 }}>総合ディレクター: 本人 ・ 10部門 100席</div>
                     </div>
                     <nav className="st-nav">
-                        {item('/word-duel/admin', '方針')}
+                        {item('/word-duel/admin', '現在地')}
                         {item('/word-duel/admin/board', '全体の表')}
-                        <div className="st-h">部門</div>
+                        {item('/word-duel/admin/policy', '方針と決まり')}
+                        <div className="st-h">開く</div>
+                        {item('/word-duel/quest', '旅')}
+                        {item('/word-duel/run', '言葉の塔')}
+                        {item('/english/duel', '本編')}
+                        <div className="st-h">部門の台帳</div>
                         {DEPTS.map(x => { const c = countOf(x, data); return item(`/word-duel/admin/d/${x.id}`, x.name, c.check ? `確認 ${c.check}` : `${c.done}/${c.all}`, x.color); })}
-                        <div className="st-h">見る</div>
+                        <div className="st-h">検査の道具</div>
                         {item('/word-duel/admin/visitors', '遊んだ人の足あと')}
                         {item('/word-duel/admin/sound', '音の試聴')}
                         {item('/word-duel/admin/art', '旅の絵')}
                         {item('/word-duel/admin/words', '用語の表')}
                         {item('/word-duel/admin/wordcheck', '単語の検査')}
                         {item('/word-duel/quest/fx', '演出を見る')}
-                        {item('/word-duel/quest', '旅を開く')}
                     </nav>
                 </aside>
                 <main className="st-main">
