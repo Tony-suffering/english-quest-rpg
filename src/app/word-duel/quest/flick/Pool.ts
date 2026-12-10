@@ -1,40 +1,40 @@
 /**
- * 案1 玉突き: 相棒の玉を突いて、正しい意味の玉だけを渦の穴に落とす。
- * ちがう玉を落とす・自分の玉が落ちる = 灯が消える。2回突いて入らなくても消える。1回で決めると確変に入りやすい。
+ * 案1 玉突き(WORD DUEL の絵とキャラで)。
+ * 場は土地の絵と金の結界。玉は野生のモンスター(それぞれ意味を1つ持つ)、突くのは相棒、穴は渡り門。
+ * 台は片づけない: 上に出た英単語の意味を持つ子を渡り門へ送ると、相棒が止まった場所から次の単語を狙う(止める位置まで考える)。送った分は門から新しい子が出てくる。
+ * 続けて決めるほど倍率が上がる。1回入らないと倍率が切れ、同じ単語で2回入らないと灯が消える。ちがう子を先に送る・相棒だけ落ちる = すぐ灯が消える(正しい子のあとの巻き添えは数えない)。
  */
-import { Stage, type Game, type GameProps, deal, R, clamp, GLD, WHITE, buzz, payout, gauge, shuffle, rgbOf } from './kit';
+import { Stage, type Game, type GameProps, type Q, type Unit, R, clamp, GLD, WHITE, buzz, payout, gauge, rgbOf } from './kit';
 
-type B = { x: number; y: number; vx: number; vy: number; r: number; cue: boolean; label: string; ok: boolean; color: string; sink: number; px: number; py: number; rot: number };
-const COLORS = ['#EF4444', '#3B82F6', '#A855F7'];
+type B = { x: number; y: number; vx: number; vy: number; r: number; cue: boolean; q: Q | null; u: Unit; sink: number; px: number; py: number; pop: number };
+const ON_TABLE = 5;
 
 export function pool(st: Stage, p: GameProps): Game {
-    let balls: B[] = [], pockets: { x: number; y: number }[] = [], qi = 0, shots = 0, live = false, wait = false, shotT = 0, feverT = 0;
+    let balls: B[] = [], pockets: { x: number; y: number }[] = [], qi = 0, mi = 0, shots = 0, live = false, wait = false, shotT = 0, feverT = 0, target: B | null = null, mult = 1, multPunch = 0;
     let aim: null | { x0: number; y0: number; x: number; y: number } = null; const sunk: B[] = [];
-    let L = 0, T = 0, Rr = 0, Bm = 0, br = 15, pr = 22;
+    let L = 0, T = 0, Rr = 0, Bm = 0, br = 19, pr = 25;
+    const wild = p.mons?.length ? p.mons : [p.foe, ...p.team];
     const cue = () => balls[0];
-    const layout = () => { const { w, h, k } = st; L = w * .088; Rr = w - L; T = h * .056; Bm = h - T; br = 15 * k; pr = 23 * k; pockets = [[L, T], [Rr, T], [L, h / 2], [Rr, h / 2], [L, Bm], [Rr, Bm]].map(([x, y]) => ({ x: x + (x < w / 2 ? 5 : -5) * k, y: y + (y < h * .3 ? 5 : y > h * .7 ? -5 : 0) * k })); };
-    const next = () => {
-        layout(); const { w, k } = st, d = deal(p.qs[qi++ % p.qs.length]); st.word = d.word; st.prompt = '正しい意味の玉だけを 穴に落とす'; st.rollLamp(); shots = 0; sunk.length = 0;
-        const c: B = { x: w / 2 + R(-40, 40) * k, y: Bm - 78 * k, vx: 0, vy: 0, r: br * 1.08, cue: true, label: '', ok: false, color: p.team[0].color, sink: -1, px: 0, py: 0, rot: 0 };
-        balls = [c]; const hard = Math.min(1, qi / 8), pk = shuffle([0, 1, 2, 3]).slice(0, 3);
-        d.labels.forEach((label, i) => {
-            const P = pockets[pk[i]]; let x = 0, y = 0;
-            for (let n = 0; n < 40; n++) { const a = Math.atan2(c.y - P.y, c.x - P.x) + R(-.3, .3) * (1 + hard), dist = R(74, 120 + 70 * hard) * k; x = clamp(P.x + Math.cos(a) * dist, L + br * 2, Rr - br * 2); y = clamp(P.y + Math.sin(a) * dist, T + br * 2, Bm - 150 * k); if (balls.every(b => Math.hypot(b.x - x, b.y - y) > br * 4.2)) break; }
-            balls.push({ x, y, vx: 0, vy: 0, r: br, cue: false, label, ok: i === d.ok, color: COLORS[i], sink: -1, px: 0, py: 0, rot: R(0, 6) });
-        });
-        live = false; wait = false;
-    };
+    const layout = () => { const { w, h, k } = st; L = 12 * k; Rr = w - L; T = 12 * k; Bm = h - 12 * k; br = 19 * k; pr = 25 * k; const i = 24 * k; pockets = [[L + i, T + i], [Rr - i, T + i], [L + i * .6, h / 2], [Rr - i * .6, h / 2], [L + i, Bm - i], [Rr - i, Bm - i]].map(([x, y]) => ({ x, y })); };
+    const free = (x: number, y: number, gap: number) => balls.every(b => b.sink >= 0 || Math.hypot(b.x - x, b.y - y) > gap) && pockets.every(P => Math.hypot(P.x - x, P.y - y) > pr * 2.7);
+    const spot = (): [number, number] => { let x = st.w / 2, y = st.h * .4; for (let n = 0; n < 80; n++) { x = R(L + br * 2.2, Rr - br * 2.2); y = R(T + br * 2.6, Bm - br * 4); if (free(x, y, br * (n < 50 ? 4.4 : 3))) break; } return [x, y]; };
+    const nextQ = (): Q => { for (let n = 0; n < p.qs.length; n++) { const q = p.qs[qi++ % p.qs.length]; if (!balls.some(b => b.sink < 0 && b.q && (b.q.ja === q.ja || b.q.id === q.id))) return q; } return p.qs[qi++ % p.qs.length]; };
+    const spawn = (from?: { x: number; y: number }) => { const [x, y] = spot(), b: B = { x, y, vx: 0, vy: 0, r: br, cue: false, q: nextQ(), u: wild[mi++ % wild.length], sink: -1, px: 0, py: 0, pop: 1 }; balls.push(b); if (from) { st.beam([from.x, from.y, x, y], '167,139,250', 320, 4, true); st.ring(x, y, '167,139,250', 90, 320, 5); } return b; };
+    const pick = () => { const c = balls.filter(b => !b.cue && b.sink < 0 && b !== target); target = c.length ? c[Math.floor(Math.random() * c.length)] : null; st.word = target?.q?.word || ''; st.prompt = 'この意味を持つ子を 渡り門へ送る'; st.rollLamp(); shots = 0; wait = false; };
+    const begin = () => { layout(); balls = [{ x: st.w / 2, y: Bm - 64 * st.k, vx: 0, vy: 0, r: br * 1.12, cue: true, q: null, u: p.team[0], sink: -1, px: 0, py: 0, pop: 1 }]; for (let i = 0; i < ON_TABLE; i++) spawn(); target = null; pick(); };
     const drop = (b: B, P: { x: number; y: number }) => {
-        b.sink = 0; b.px = P.x; b.py = P.y; b.vx = b.vy = 0; sunk.push(b); st.stop(60); st.kick(0, 1, 6, .25); st.ring(P.x, P.y, rgbOf(b.color), 120, 380, 6); st.emit(P.x, P.y, 22, [rgbOf(b.color), WHITE, '167,139,250'], { sp: [80, 420], life: [.3, .7], size: [3, 9] }); st.sfx('ward'); buzz(25);
+        b.sink = 0; b.px = P.x; b.py = P.y; b.vx = b.vy = 0; sunk.push(b); st.stop(70); st.kick(0, 1, 7, .3); const c = rgbOf(b.u.color);
+        st.ring(P.x, P.y, c, 130, 380, 7); st.ring(P.x, P.y, '167,139,250', 190, 480, 4); st.emit(P.x, P.y, 26, [c, WHITE, '167,139,250'], { sp: [80, 460], life: [.3, .7], size: [3, 9] }); st.sfx('ward'); buzz(25);
     };
     const settle = () => {
-        live = false; const c = cue(), right = sunk.find(b => b.ok), wrong = sunk.find(b => !b.ok && !b.cue), scratch = sunk.includes(c), X = (right || wrong || c).px || c.x, Y = (right || wrong || c).py || c.y;
-        if (wrong) st.fail(X, Y, 'ちがう玉');
-        else if (scratch) st.fail(X, Y, '自分が落ちた');
-        else if (right) st.success(X, Y, shots === 0 ? 500 : 300, shots === 0 ? '一発!' : 'ポケット!', shots === 0);
-        else if (++shots >= 2) st.fail(c.x, c.y, '入らず');
-        else { st.text(st.w / 2, st.h * .5, 'もう1回 突ける', 17, '#FFF6C8', '#1c1917', .5, true); return; }
-        wait = true; st.later(1500, () => { if (!st.fever.on && !st.over) next(); });
+        live = false; const c = cue(), right = target && sunk.includes(target) ? target : null, firstObj = sunk.find(b => !b.cue), wrong = firstObj && firstObj !== target ? firstObj : undefined, scratch = sunk.includes(c), at = right || wrong || c, X = at.sink >= 0 ? at.px : at.x, Y = at.sink >= 0 ? at.py : at.y;
+        const refill = () => { for (const b of sunk) { if (b.cue) { b.sink = -1; b.x = st.w / 2; b.y = Bm - 64 * st.k; b.pop = 1; } else st.later(500, () => { if (!st.over) spawn({ x: b.px, y: b.py }); }); } balls = balls.filter(b => b.cue || b.sink < 0); sunk.length = 0; };
+        if (wrong || (scratch && !right)) { mult = 1; st.fail(X, Y, wrong ? 'ちがう子を 送った' : '相棒が 落ちた'); }
+        else if (right && scratch) { st.success(right.px, right.py, 200, '送った!'); mult = 1; st.later(300, () => st.text(st.w / 2, st.h * .46, '相棒も落ちた 倍率が きれた', 15, '#FCA5A5', '#1c1917', .5, true)); }
+        else if (right) { const first = shots === 0; st.success(X, Y, Math.round((first ? 400 : 250) * mult), first ? (mult >= 2 ? `一発! ×${mult}` : '一発!') : '送った!', first); mult = Math.min(9, mult + 1); multPunch = 1; }
+        else if (++shots >= 2) { mult = 1; st.fail(c.x, c.y, '入らず'); }
+        else { if (mult > 1) st.text(st.w / 2, st.h * .46, '倍率が きれた', 16, '#FCA5A5', '#1c1917', .5, true); mult = 1; st.streak = 0; st.text(st.w / 2, st.h * .52, 'もう1回 突ける', 17, '#FFF6C8', '#1c1917', .5, true); return; }
+        refill(); wait = true; st.later(1250, () => { if (!st.fever.on && !st.over) pick(); });
     };
     const guide = () => {
         if (!aim) return null; const c = cue(), dx = aim.x0 - aim.x, dy = aim.y0 - aim.y, len = Math.hypot(dx, dy), pw = clamp(len / (130 * st.k), 0, 1); if (len < 10 * st.k) return null;
@@ -43,23 +43,23 @@ export function pool(st: Stage, p: GameProps): Game {
         let wall = 1e9; if (ux > 0) wall = Math.min(wall, (Rr - c.r - c.x) / ux); if (ux < 0) wall = Math.min(wall, (L + c.r - c.x) / ux); if (uy > 0) wall = Math.min(wall, (Bm - c.r - c.y) / uy); if (uy < 0) wall = Math.min(wall, (T + c.r - c.y) / uy);
         if (hit && best < wall) return { ux, uy, pw, gx: c.x + ux * best, gy: c.y + uy * best, hit }; return { ux, uy, pw, gx: c.x + ux * wall, gy: c.y + uy * wall, hit: null };
     };
-    next();
+    begin();
     return {
-        resize: layout, peek: () => ({ balls, pockets, pr }),
-        onFever(n) { feverT = 0; payout(st, n, i => { const P = pockets[(i * 5 + 1) % 6]; return [P.x, P.y]; }, (i, x, y) => { st.beam([st.w / 2, st.h / 2, x, y], i % 2 ? GLD : '167,139,250', 260, 5, true); st.emit(x, y, 10, [GLD, WHITE], { sp: [80, 380], life: [.3, .6], size: [4, 11] }); }, next); },
+        resize: layout, peek: () => ({ balls, pockets, pr, target, mult }),
+        onFever(n) { feverT = 0; payout(st, n, i => { const P = pockets[(i * 5 + 1) % 6]; return [P.x, P.y]; }, (i, x, y) => { st.beam([st.w / 2, st.h / 2, x, y], i % 2 ? GLD : '167,139,250', 260, 5, true); st.emit(x, y, 10, [GLD, WHITE], { sp: [80, 380], life: [.3, .6], size: [4, 11] }); }, pick); },
         down(x, y) { if (!live && !wait && !st.fever.on) aim = { x0: x, y0: y, x, y }; },
         move(x, y) { if (aim) { aim.x = x; aim.y = y; } },
-        up() { const g = guide(); aim = null; if (!g || g.pw < .08) return; const c = cue(), sp = (320 + 1250 * g.pw) * st.k; c.vx = g.ux * sp; c.vy = g.uy * sp; live = true; shotT = 0; sunk.length = 0; st.sfx('swing'); buzz(15); st.kick(-g.ux, -g.uy, 7 * g.pw, .1); st.emit(c.x, c.y, 10, [WHITE, GLD], { sp: [60, 240], life: [.2, .4], size: [3, 7] }); },
+        up() { const g = guide(); aim = null; if (!g || g.pw < .08) return; const c = cue(), sp = (320 + 1250 * g.pw) * st.k; c.vx = g.ux * sp; c.vy = g.uy * sp; live = true; shotT = 0; sunk.length = 0; st.sfx('swing'); buzz(15); st.kick(-g.ux, -g.uy, 7 * g.pw, .1); st.emit(c.x, c.y, 12, [WHITE, rgbOf(c.u.color), GLD], { sp: [60, 300], life: [.2, .45], size: [3, 7] }); },
         cancel() { aim = null; },
         step(dt) {
-            feverT += dt; for (const b of balls) if (b.sink >= 0) b.sink += dt;
+            feverT += dt; multPunch *= Math.exp(-6 * dt); for (const b of balls) { if (b.sink >= 0) b.sink += dt; b.pop *= Math.exp(-5 * dt); }
             if (!live) return; shotT += dt; const N = 4, h = dt / N, k = st.k;
             for (let s = 0; s < N; s++) {
                 for (const b of balls) {
-                    if (b.sink >= 0) continue; b.x += b.vx * h; b.y += b.vy * h; b.rot += (b.vx * h) / b.r;
-                    for (const P of pockets) { const d = Math.hypot(b.x - P.x, b.y - P.y); if (d < pr) { drop(b, P); break; } if (d < pr * 1.9) { b.vx += (P.x - b.x) / d * 260 * k * h; b.vy += (P.y - b.y) / d * 260 * k * h; } }
+                    if (b.sink >= 0) continue; b.x += b.vx * h; b.y += b.vy * h;
+                    for (const P of pockets) { const d = Math.hypot(b.x - P.x, b.y - P.y); if (d < pr * (b.cue ? .72 : 1)) { drop(b, P); break; } if (!b.cue && d < pr * 1.6) { b.vx += (P.x - b.x) / d * 260 * k * h; b.vy += (P.y - b.y) / d * 260 * k * h; } }
                     if (b.sink >= 0) continue;
-                    const hitW = (nx: number, ny: number) => { const sp = Math.hypot(b.vx, b.vy); if (sp > 220 * k) { st.emit(b.x - nx * b.r, b.y - ny * b.r, 5, [WHITE], { sp: [40, 200], life: [.15, .35], size: [2, 5] }); st.kick(nx, ny, 2, .04); st.sfx('click'); } };
+                    const hitW = (nx: number, ny: number) => { const sp = Math.hypot(b.vx, b.vy); if (sp > 220 * k) { st.emit(b.x - nx * b.r, b.y - ny * b.r, 6, [WHITE, GLD], { sp: [40, 240], life: [.15, .35], size: [2, 4], kind: 1 }); st.kick(nx, ny, 2, .04); st.sfx('click'); } };
                     if (b.x < L + b.r) { b.x = L + b.r; b.vx = Math.abs(b.vx) * .82; hitW(1, 0); } else if (b.x > Rr - b.r) { b.x = Rr - b.r; b.vx = -Math.abs(b.vx) * .82; hitW(-1, 0); }
                     if (b.y < T + b.r) { b.y = T + b.r; b.vy = Math.abs(b.vy) * .82; hitW(0, 1); } else if (b.y > Bm - b.r) { b.y = Bm - b.r; b.vy = -Math.abs(b.vy) * .82; hitW(0, -1); }
                 }
@@ -67,32 +67,37 @@ export function pool(st: Stage, p: GameProps): Game {
                     const a = balls[i], b = balls[j]; if (a.sink >= 0 || b.sink >= 0) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r; if (d >= m || d === 0) continue;
                     const nx = dx / d, ny = dy / d, ov = (m - d) / 2; a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
                     const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (rel <= 0) continue; const imp = rel * .97; a.vx -= nx * imp; a.vy -= ny * imp; b.vx += nx * imp; b.vy += ny * imp;
-                    const cxm = (a.x + b.x) / 2, cym = (a.y + b.y) / 2, pw = clamp(rel / (900 * k), 0, 1);
-                    st.stop(20 + 50 * pw); st.kick(nx, ny, 5 * pw, .08 + .2 * pw); st.ring(cxm, cym, WHITE, 50 + 60 * pw, 240, 4); st.emit(cxm, cym, 6 + Math.round(12 * pw), [WHITE, GLD], { sp: [80, 480], life: [.15, .45], size: [2, 4], kind: 1 }); st.sfx('hit'); buzz(10);
+                    const cxm = (a.x + b.x) / 2, cym = (a.y + b.y) / 2, pw = clamp(rel / (900 * k), 0, 1); a.pop = b.pop = Math.max(.5, pw);
+                    st.stop(20 + 50 * pw); st.kick(nx, ny, 5 * pw, .08 + .2 * pw); st.ring(cxm, cym, WHITE, 50 + 60 * pw, 240, 4); st.emit(cxm, cym, 6 + Math.round(14 * pw), [WHITE, GLD, rgbOf(b.u.color)], { sp: [80, 520], life: [.15, .45], size: [2, 4], kind: 1 }); st.sfx('hit'); buzz(10);
                 }
                 const fr = Math.exp(-.95 * h); for (const b of balls) { b.vx *= fr; b.vy *= fr; if (Math.hypot(b.vx, b.vy) < 14 * k) b.vx = b.vy = 0; }
             }
             if (shotT > .3 && (balls.every(b => b.sink >= 0 || (b.vx === 0 && b.vy === 0)) || shotT > 9)) settle();
         },
         draw() {
-            const cx = st.cx, { w, h, k } = st; st.cover(p.bg, .55);
-            const tb = st.img('/duel/flick/table.webp'); if (tb) { cx.save(); cx.shadowColor = 'rgba(0,0,0,.7)'; cx.shadowBlur = 24 * k; cx.drawImage(tb, 0, 0, w, h); cx.restore(); } else { cx.fillStyle = '#0d3b24'; cx.fillRect(0, 0, w, h); }
-            if (st.fever.on) st.sprite('/duel/flick/circle.webp', w / 2, h / 2, w * 1.05, { rot: feverT * 1.2, add: true, al: .85 });
-            for (const P of pockets) { cx.globalCompositeOperation = 'lighter'; st.dot(P.x, P.y, pr * 2.3, '139,92,246', .5); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; st.sprite('/duel/flick/portal.webp', P.x, P.y, pr * 2.9, { rot: -st.clock * .0022 }); }
+            const cx = st.cx, { w, h, k } = st; st.cover(p.bg, .3);
+            // 場: 暗い床に陣、金の結界(はじく場面と同じ見た目)
+            st.rrect(3, 3, w - 6, h - 6, 22 * k); cx.fillStyle = 'rgba(8,10,26,.5)'; cx.fill();
+            cx.save(); st.rrect(3, 3, w - 6, h - 6, 22 * k); cx.clip(); st.sprite('/duel/flick/circle.webp', w / 2, h / 2, w * 1.02, { rot: st.clock * .00006, add: true, al: st.fever.on ? .9 : .2 }); if (st.fever.on) st.sprite('/duel/flick/circle.webp', w / 2, h / 2, w * 1.5, { rot: -feverT * 1.2, add: true, al: .5 }); cx.restore();
+            cx.save(); cx.shadowColor = '#F6C85F'; cx.shadowBlur = 16 * k; st.rrect(3, 3, w - 6, h - 6, 22 * k); cx.strokeStyle = 'rgba(246,200,95,.95)'; cx.lineWidth = 2.5 * k; cx.stroke(); cx.restore();
+            st.rrect(7, 7, w - 14, h - 14, 18 * k); cx.strokeStyle = 'rgba(255,255,255,.22)'; cx.lineWidth = 1; cx.stroke();
+            for (const P of pockets) { cx.globalCompositeOperation = 'lighter'; st.dot(P.x, P.y, pr * 2.4, '139,92,246', .6); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; st.sprite('/duel/flick/portal.webp', P.x, P.y, pr * 3, { rot: -st.clock * .0022 }); }
             const g = guide();
             if (g) {
-                const c = cue(); cx.lineCap = 'round'; cx.setLineDash([2, 9 * k]); cx.lineWidth = 3.5 * k; cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.beginPath(); cx.moveTo(c.x, c.y); cx.lineTo(g.gx, g.gy); cx.stroke(); cx.setLineDash([]);
-                cx.lineWidth = 2 * k; cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.beginPath(); cx.arc(g.gx, g.gy, c.r, 0, 7); cx.stroke();
-                if (g.hit) { const nx = g.hit.x - g.gx, ny = g.hit.y - g.gy, d = Math.hypot(nx, ny) || 1, ln = (70 + 150 * g.pw) * k; cx.lineWidth = 4 * k; cx.strokeStyle = g.hit.color; cx.beginPath(); cx.moveTo(g.hit.x, g.hit.y); cx.lineTo(g.hit.x + nx / d * ln, g.hit.y + ny / d * ln); cx.stroke(); cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 1.5 * k; cx.stroke(); }
-                gauge(st, c.x, c.y, g.pw, c.r + 13 * k);
+                const c = cue(); cx.globalCompositeOperation = 'lighter'; const dx = g.gx - c.x, dy = g.gy - c.y, dl = Math.hypot(dx, dy) || 1, n = Math.floor(dl / (13 * k));
+                for (let i = 1; i <= n; i++) st.dot(c.x + dx * i / n, c.y + dy * i / n, 5.5 * k, GLD, .55 + .45 * Math.sin(st.clock * .02 - i * .6) ** 2);
+                cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.lineWidth = 2.5 * k; cx.setLineDash([6 * k, 6 * k]); cx.strokeStyle = '#fff'; cx.beginPath(); cx.arc(g.gx, g.gy, c.r, 0, 7); cx.stroke(); cx.setLineDash([]);
+                if (g.hit) { const nx = g.hit.x - g.gx, ny = g.hit.y - g.gy, d = Math.hypot(nx, ny) || 1, ln = (80 + 170 * g.pw) * k, col = rgbOf(g.hit.u.color); cx.globalCompositeOperation = 'lighter'; for (let i = 1; i <= 10; i++) st.dot(g.hit.x + nx / d * ln * i / 10, g.hit.y + ny / d * ln * i / 10, (7 - i * .4) * k, col, 1 - i * .07); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
+                gauge(st, c.x, c.y, g.pw, c.r + 14 * k);
             }
             for (const b of balls) {
-                const q = b.sink >= 0 ? clamp(b.sink / .32, 0, 1) : 0; if (q >= 1) continue; const x = b.sink >= 0 ? b.x + (b.px - b.x) * q : b.x, y = b.sink >= 0 ? b.y + (b.py - b.y) * q : b.y, r = b.r * (1 - q * .85);
-                cx.globalAlpha = .4; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(x + 3 * k, y + 5 * k, r, r * .9, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
-                if (b.cue) { if (st.lamp > 0 && !st.fever.on) { cx.globalCompositeOperation = 'lighter'; st.dot(x, y, r * (2.6 + Math.sin(st.clock * .01) * .3), st.lampColor(), .8); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; } st.ball(p.team[0].img, x, y, r, b.color, { ring: true }); }
-                else st.ball('', x, y, r, b.color, { glass: true });
+                const q = b.sink >= 0 ? clamp(b.sink / .32, 0, 1) : 0; if (q >= 1) continue; const x = b.sink >= 0 ? b.x + (b.px - b.x) * q : b.x, y = b.sink >= 0 ? b.y + (b.py - b.y) * q : b.y, r = b.r * (1 - q * .85) * (1 + b.pop * .22);
+                cx.globalAlpha = .45; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(x, y + r * .98, r * .9, r * .28, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
+                if (b.cue && !live) { cx.globalCompositeOperation = 'lighter'; st.dot(x, y, r * (2.5 + st.lamp * .3 + Math.sin(st.clock * .008) * .3), st.lamp > 0 ? st.lampColor() : GLD, .75); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
+                st.ball(b.u.img, x, y, r, b.u.color, { ring: true });
             }
-            for (const b of balls) if (!b.cue && b.sink < 0) st.plate(b.label, clamp(b.x, L + 50 * k, Rr - 50 * k), b.y + b.r + 19 * k, 150 * k);
+            for (const b of balls) if (!b.cue && b.sink < 0 && b.q) st.plate(b.q.ja, clamp(b.x, 58 * k, w - 58 * k), b.y + b.r * 1.36 + 13 * k, 132 * k, 0, .9);
+            if (mult >= 2 && !st.fever.on) { const s = (22 + Math.min(14, mult * 2)) * k * (1 + multPunch * .5); st.label(`×${mult}`, 16 * k, h * .34, s, mult >= 5 ? '#FDE047' : '#fff', mult >= 5 ? '#B91C1C' : '#7C2D12', 'left'); st.label('倍率', 16 * k, h * .34 + s * .72, 11 * k, '#F6C85F', '#1c1917', 'left', true); }
         },
     };
 }

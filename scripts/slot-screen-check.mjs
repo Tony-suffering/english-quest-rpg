@@ -1,10 +1,10 @@
 // スロットの試し打ち(/word-duel/admin/slot)を、裏の Chrome(390x780)で開いて、演出を1つずつコマ撮りする。
-// 使い方: (dev サーバーを起こしてから) node scripts/slot-screen-check.mjs --base http://localhost:3032 [--only reach,super] [--out <置き場>] [--size mini] [--who tonio]
+// 使い方: (dev サーバーを起こしてから) node scripts/slot-screen-check.mjs --base http://localhost:3032 [--only reach,super] [--out <置き場>] [--size mini] [--who tonio] [--reel card|monster]
 // 出力: <out>/<演出>.png(コマを横に並べた1枚)と report.json(コンソールのエラー・リールの描画の間隔)。
 // 音は止める。GET 以外の通信は止める(本番の D1 に何も送らない)。CPU は 4倍遅くして 60fps を見る。
 import fs from 'fs'; import os from 'os'; import path from 'path'; import puppeteer from 'puppeteer'; import sharp from 'sharp';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const BASE = arg('--base', 'http://localhost:3032'), OUT = arg('--out', path.join(os.tmpdir(), 'slot-screens')), ONLY = arg('--only', ''), SIZE = arg('--size', 'full'), WHO = arg('--who', 'duel');
+const BASE = arg('--base', 'http://localhost:3032'), OUT = arg('--out', path.join(os.tmpdir(), 'slot-screens')), ONLY = arg('--only', ''), SIZE = arg('--size', 'full'), WHO = arg('--who', 'duel'), REEL = arg('--reel', 'classic');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // [名前, 押すボタンの文字(null = 台のまわすボタン), コマを撮る時刻(ms), 先に「外れ」を選ぶか]
 const S = [
@@ -75,6 +75,8 @@ await wait(2500);
 const click = async text => page.evaluate(t => { const all = [...document.querySelectorAll('button')]; const b = all.find(x => (x.textContent || '').trim() === t) || all.find(x => (x.textContent || '').trim().startsWith(t)); if (!b) return false; b.click(); return true; }, text);
 if (SIZE === 'mini') await click('小さい台');
 if (WHO === 'tonio') await click('英語魂');
+if (REEL === 'card') { await click('カード990枚'); await wait(3500); }
+if (REEL === 'monster') { await click('モンスター'); await wait(3500); }
 await click('台だけ表示');
 await wait(1500);
 const idle = async () => { for (let i = 0; i < 200; i++) { const busy = await page.evaluate(() => /とめる|PUSH/.test(document.querySelector('.sx-big b')?.textContent || '') || !!window.__slotBusy?.()); if (!busy) return; await wait(150); } };

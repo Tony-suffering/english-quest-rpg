@@ -13,7 +13,7 @@
 export type Q = { id: string; word: string; ja: string; choices: string[] };   // choices[0] が正解
 export type Unit = { id: string; name: string; img: string; color: string };
 export type GameRes = { score: number; correct: number; miss: number; maxChain: number; fever: number; best: number };
-export type GameProps = { qs: Q[]; team: Unit[]; foe: Unit; bg: string; sfx: (n: string) => void; onDone: (r: GameRes) => void };
+export type GameProps = { qs: Q[]; team: Unit[]; foe: Unit; mons?: Unit[]; bg: string; sfx: (n: string) => void; onDone: (r: GameRes) => void };
 export interface Game { step(dt: number): void; draw(): void; down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void; cancel?(): void; resize?(): void; onFever?(n: number): void; onFeverEnd?(): void; peek?(): unknown }
 
 export const GOLD = '#F6C85F', WHITE = '255,255,255', GLD = '255,214,110';
