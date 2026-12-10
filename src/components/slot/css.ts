@@ -84,6 +84,8 @@ export const SLOT_CSS = `
 .sx-sh.mon { background-color: #fffdf7; background-size: 92% auto; background-position: center 30%; background-image: none; }
 .sx-sh b { position: absolute; left: 0; right: 0; bottom: 0; padding: ${u(14)} ${u(3)} ${u(5)}; text-align: center; font-size: ${u(14)}; line-height: 1.15; font-weight: 800; color: #fff; background: linear-gradient(180deg,rgba(8,5,14,0),rgba(8,5,14,.88) 45%,rgba(8,5,14,.96)); font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; overflow-wrap: anywhere; }
 .sx-sh span { display: none; position: absolute; left: 0; right: 0; top: 0; padding: ${u(4)} ${u(3)}; text-align: center; font-size: ${u(11)}; line-height: 1.25; font-weight: 800; color: #1c1917; background: rgba(255,253,247,.94); font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; }
+.sx-sh b:empty { display: none; }
+.sx-sh.mon { background-size: 96% auto; background-position: center 50%; }
 .sx-shelf.hit .sx-sh { animation: sx-shhit .5s ease-in-out infinite alternate; }
 .sx-shelf.hit .sx-sh span:not(:empty) { display: block; }
 @keyframes sx-shhit { from { box-shadow: 0 0 0 ${u(2.5)} var(--rc,#fff), 0 0 ${u(6)} ${u(2)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1); } to { box-shadow: 0 0 0 ${u(3.5)} #fff, 0 0 ${u(18)} ${u(6)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1.045); } }

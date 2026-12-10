@@ -160,19 +160,21 @@ export class ReelSet {
             rr(ax0, ay0, ax1, ay1, r); x.strokeStyle = hi; x.lineWidth = lw * .5; x.stroke();
         } else {
             // モンスター: 白いリールの上にそのまま。うしろに役の色をうっすら
-            const cx = w / 2, cy = (py + ph * .4) / 2 + h * .02;
+            const cx = w / 2, cy = art.label ? (py + ph * .4) / 2 + h * .02 : h / 2;
             const g = x.createRadialGradient(cx, cy, 0, cx, cy, w * .46); g.addColorStop(0, hi + 'aa'); g.addColorStop(.6, hi + '44'); g.addColorStop(1, hi + '00');
             x.fillStyle = g; x.fillRect(0, 0, w, h);
-            const mh = py + ph * .5, k2 = Math.min((w * .94) / im.width, mh / im.height), dw = im.width * k2, dh = im.height * k2;
+            const mh = art.label ? py + ph * .5 : h * .98, k2 = Math.min((w * .94) / im.width, mh / im.height), dw = im.width * k2, dh = im.height * k2;
             x.drawImage(im, (w - dw) / 2, mh - dh + h * .01, dw, dh);
         }
-        // 下の帯
+        // 下の帯(文字が無ければ帯は出さず、役の印だけを左下に置く)
         const bx0 = w * .015, bx1 = w * .985, r = ph / 2;
+        if (art.label) {
         const g = x.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, lo); g.addColorStop(1, '#17111f');
         x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = h * .05; x.shadowOffsetY = h * .015;
         rr(bx0, py, bx1, py + ph, r); x.fillStyle = g; x.fill();
         x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetY = 0;
         rr(bx0, py, bx1, py + ph, r); x.strokeStyle = hi; x.lineWidth = Math.max(1.5, h * .028); x.stroke();
+        }
         // 左の丸に元の絵柄(何の役か)
         const b = this.images[k], bd = ph * 1.3, bcx = bx0 + bd * .5, bcy = py + ph / 2;
         x.beginPath(); x.arc(bcx, bcy, bd / 2, 0, Math.PI * 2); x.fillStyle = '#fffdf7'; x.fill(); x.strokeStyle = lo; x.lineWidth = Math.max(1.5, h * .03); x.stroke();
