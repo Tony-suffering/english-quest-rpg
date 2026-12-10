@@ -1149,7 +1149,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     const openSlot = () => {
         qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); setSlotIds(undefined);
-        slotRun.current = { xp: 0, known: new Set(), unknown: new Set(), lap: null, band: bookBand };
+        slotRun.current = { xp: 0, known: new Set(), unknown: new Set(), lap: null, band: bookBand, stones: 0, carry: 0 };
         if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
         if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot');
     };
@@ -1164,7 +1164,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const leaveSlot = (then?: () => void) => {
         const r = slotRun.current;
         if (r.xp > 0) bookDone({ xp: r.xp, known: [...r.known], unknown: [...r.unknown], lap: r.lap, band: r.band });
-        slotRun.current = { ...r, xp: 0, known: new Set(), unknown: new Set(), lap: null };
+        if (r.stones > 0) window.setTimeout(() => show(`石 +${r.stones} ・ 祭壇で引ける`), r.xp > 0 ? 2600 : 0);
+        slotRun.current = { ...r, xp: 0, known: new Set(), unknown: new Set(), lap: null, stones: 0 };
         setView('field'); window.scrollTo(0, 0); then?.();
     };
     const resetCatch = () => { setCst('aim'); setCbonus(0); };
@@ -1239,7 +1240,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const bookBand = BANDS.includes(fieldCur) ? fieldCur : 500;
     const [slotIds, setSlotIds] = useState<string[] | undefined>(undefined);
     const [, setSlotTick] = useState(0);
-    const slotRun = useRef<{ xp: number; known: Set<string>; unknown: Set<string>; lap: number | null; band: number }>({ xp: 0, known: new Set(), unknown: new Set(), lap: null, band: 500 });
+    const slotRun = useRef<{ xp: number; known: Set<string>; unknown: Set<string>; lap: number | null; band: number; stones: number; carry: number }>({ xp: 0, known: new Set(), unknown: new Set(), lap: null, band: 500, stones: 0, carry: 0 });
+    // 石は1つの通貨(2026-12-10 本人と決めた輪: めくる→戦う→大当たり→祭壇)。払い出し2枚で石1つ。60枚めくって平均およそ60個(60枚×2000回の試算: 払い出しの平均 124・下位1割 63・上位1割 195)
+    const STONE_PER_PAY = 2;
+    const slotPay = (n: number) => {
+        const r = slotRun.current, t = r.carry + n, got = Math.floor(t / STONE_PER_PAY);
+        r.carry = t % STONE_PER_PAY;
+        if (got > 0) { earnStones(got); r.stones += got; setSlotTick(x => x + 1); }
+    };
     useEffect(() => { if (view === 'slot' && wl && !slotIds) setSlotIds(slotOrder(wl, bookBand)); }, [view, wl, slotIds, bookBand]);
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
@@ -1705,7 +1713,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 const stones = readGacha().stones;
                                 const items: { k: string; t: string; img?: string; sub?: string; lit?: boolean; on: () => void }[] = [
                                     { k: 'team', t: '手持ち', img: lead ? monImg(lead) : undefined, on: () => setSheet('team') },
-                                    { k: 'altar', t: '祭壇', img: '/gacha/egg-6.webp', sub: `石 ${stones}`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
+                                    { k: 'altar', t: '祭壇', img: '/gacha/egg-6.webp', sub: stones >= 100 ? '10連できる' : `石 ${stones}/100`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
                                     { k: 'slot', t: 'スロット', img: '/slot/sym/7g.webp', on: openSlot },
                                     { k: 'dex', t: `${BADGE[cur]}の子`, img: pool[0] ? monImg(pool.find(x => !party.includes(x)) || pool[0]) : undefined, sub: `${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, on: () => setSheet('dex') },
                                     { k: 'menu', t: 'メニュー', on: () => setSheet('menu') },
@@ -2046,9 +2054,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
-                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={setSlotLoud} ids={slotIds} onCard={slotCard}
+                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={setSlotLoud} ids={slotIds} onCard={slotCard} onPay={slotPay}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
-                                bar={<TourBar title="単語帳スロット" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `${bookBand}章 第${(bk.lap[bookBand] || 0) + 1}周 ${d}/${n} ・ 復習 ${due}語 ・ 当たれば${LANDS[BANDS.indexOf(land)]?.name || ''}の子が仲間に`; })()} next="野原へ戻る" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
+                                bar={<TourBar title="単語帳スロット" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; const st = readGacha().stones; return `${bookBand}章 第${(bk.lap[bookBand] || 0) + 1}周 ${d}/${n} ・ 復習 ${due}語 ・ 石 ${st}${slotRun.current.stones ? `(+${slotRun.current.stones})` : ''} ・ 当たれば${LANDS[BANDS.indexOf(land)]?.name || ''}の子が仲間に`; })()} next="野原へ戻る" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
                         </div>
                     </div>
                 );

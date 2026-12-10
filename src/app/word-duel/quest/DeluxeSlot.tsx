@@ -21,7 +21,7 @@ const img = (m: DM) => m.art || `/monster/${m.id}.webp`;
 type W = { id: string; word: string; ja: string; band: number; extra?: boolean };
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, hidden, ids, onCard }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; onLoud?: (loud: boolean) => void; hidden?: boolean; /** めくる順(単語帳の復習から)。無ければ章からまぜて出す */ ids?: string[]; /** 1枚答えるたび(知ってた=true) */ onCard?: (id: string, known: boolean) => void }) {
+export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, hidden, ids, onCard, onPay }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; onLoud?: (loud: boolean) => void; hidden?: boolean; /** めくる順(単語帳の復習から)。無ければ章からまぜて出す */ ids?: string[]; /** 1枚答えるたび(知ってた=true) */ onCard?: (id: string, known: boolean) => void; /** 払い出しがあったゲームごと(枚数) */ onPay?: (n: number) => void }) {
     const [slot, setSlot] = useState<Slot | null>(null);
     useEffect(() => { setSlot(createSlot({ app })); }, [app]);
     const ref = useRef<SlotMachineHandle>(null);
@@ -57,7 +57,7 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
     const flow = useRef(0);
     const nextCard = useCallback(() => deck.length ? deck[flow.current++ % deck.length] : null, [deck]);
     // 台が自分の曲を鳴らすのは BONUS・RUSH・FEVER の間だけ。その間は旅の曲を止めてもらう
-    const onGame = useCallback((g: Game) => { onLoud?.(g.mode === 'BONUS' || g.mode === 'RUSH' || g.mode === 'FEVER'); if (g.hit) onHit?.(g); }, [onHit, onLoud]);
+    const onGame = useCallback((g: Game) => { onLoud?.(g.mode === 'BONUS' || g.mode === 'RUSH' || g.mode === 'FEVER'); if (g.payout > 0) onPay?.(g.payout); if (g.hit) onHit?.(g); }, [onHit, onLoud, onPay]);
     const onAnswer = (correct: boolean) => { if (ref.current?.busy()) return; const c = list[ci % Math.max(1, list.length)]; if (c) onCard?.(c.id, correct); setCi(i => i + 1); void ref.current?.spin({ correct }); };
     return (
         <div data-deluxe-slot data-own-sfx aria-hidden={hidden || undefined} style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 66, ...(hidden ? { visibility: 'hidden', pointerEvents: 'none', zIndex: -1 } : {}) }}>
