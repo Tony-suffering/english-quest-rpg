@@ -27,7 +27,7 @@ const HEAT: Heat[] = ['none', 'white', 'blue', 'green', 'red', 'gold', 'rainbow'
 export default function Gacha() {
     const [save, setSave] = useState<Save | null>(null);
     const [party, setParty] = useState<string[]>([]);
-    const [on, setOn] = useState(true);   // 音(旅と同じ消音の記録を使う)
+    const [on, setOn] = useState<boolean | null>(null);   // 音(旅と同じ消音の記録を使う)。読むまでは null で、何も鳴らさない
     useEffect(() => {
         setSave(readGacha());
         try { setParty((JSON.parse(localStorage.getItem('duel:quest:v1') || 'null')?.party as string[]) || []); } catch { /* 旅の記録が無くても遊べる */ }
@@ -36,6 +36,7 @@ export default function Gacha() {
     }, []);
     // 曲: 祭壇は旅立ちの祝福と同じ home。最初に押すまでは鳴らせない端末が多いので、押すたびに合わせる(2026-12-10 本人「すべてに適切に音」)
     useEffect(() => {
+        if (on === null) return;
         setSound(on);
         const sync = () => setBgm(on ? 'home' : null);
         sync();
@@ -65,7 +66,7 @@ export default function Gacha() {
     return (
         <main style={{ minHeight: '100dvh', background: NIGHT, display: 'flex', justifyContent: 'center' }}>
             <div style={{ width: '100%', maxWidth: 460 }}>
-                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on, toggle }} />}
+                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on: !!on, toggle }} />}
             </div>
         </main>
     );
