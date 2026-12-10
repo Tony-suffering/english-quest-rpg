@@ -18,13 +18,19 @@ import { WORDS } from './words';
 
 type Show = { kind: 'one' | 'ten' | 'swap'; pulls: Pull[]; dex: number } | null;
 
-export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720 }: {
+export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [] }: {
     mons: Mon[]; save: Save; onSave: (s: Save) => void;
     /** 試し引きの台から、次の1回の演出を指定する */
     force?: Force | null; onForceUsed?: () => void;
     /** 背後の群れ。fx = いまの演出の空気、seen = 群れに出してよい図鑑の数 */
     crowd?: (fx: Fx, seen: number) => React.ReactNode;
     height?: number | string;
+    /** 左上の戻る(本番のページだけ) */
+    back?: { label: string; href: string };
+    /** 引いたことを呼ぶ側へ(足あと) */
+    onPull?: (kind: 'one' | 'ten' | 'swap') => void;
+    /** ほかで仲間にした子(旅の仲間)。図鑑の数と図鑑の画面に入れる */
+    also?: string[];
 }) {
     const [show, setShow] = useState<Show>(null);
     const [fx, setFx] = useState<Fx>({ mood: 'idle', heat: 0 });
@@ -38,19 +44,19 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
 
     const go = (count: 1 | 10) => {
         wake(); sfx.tap();
-        const r = draw(save, mons, count, { force: force ?? undefined });
+        const r = draw(save, mons, count, { force: force ?? undefined, known: also });
         if (!r.ok) { setMsg(WORDS.noStone); window.setTimeout(() => setMsg(''), 1600); return; }
         if (force) onForceUsed?.();
-        onSave(r.save);
-        setShow({ kind: count === 1 ? 'one' : 'ten', pulls: r.pulls, dex: r.save.dex.length });
+        onSave(r.save); onPull?.(count === 1 ? 'one' : 'ten');
+        setShow({ kind: count === 1 ? 'one' : 'ten', pulls: r.pulls, dex: new Set([...r.save.dex, ...also]).size });
     };
     const swap = () => {
         if (!pick) return;
         wake(); sfx.tap();
-        const r = exchange(save, mons, pick);
+        const r = exchange(save, mons, pick, also);
         if (!r.ok) return;
-        onSave(r.save); setSwapOpen(false); setPick(null);
-        setShow({ kind: 'swap', pulls: [r.pull], dex: r.save.dex.length });
+        onSave(r.save); onPull?.('swap'); setSwapOpen(false); setPick(null);
+        setShow({ kind: 'swap', pulls: [r.pull], dex: new Set([...r.save.dex, ...also]).size });
     };
     const done = () => { setShow(null); setFx({ mood: 'idle', heat: 0 }); setSeen(save.dex.length); };
     const onFx = (f: Fx) => { setFx(f); if (f.joined) setSeen(save.dex.length); };
@@ -58,7 +64,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
 
     const marks = Math.min(save.marks, CEILING);
     const full = save.marks >= CEILING;
-    const owned = save.dex.length;
+    const owned = new Set([...save.dex, ...also]).size;
     const byNo = useMemo(() => [...mons].sort((a, b) => a.no - b.no), [mons]);
 
     return (
@@ -72,9 +78,10 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
+                    {back && <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>}
+                    <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: 4, color: GOLD }}>{WORDS.sub}</div>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 21, letterSpacing: 3, lineHeight: 1.15, background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
                         <button data-dexbtn className="gc-btn" onClick={() => { sfx.tap(); setDexOpen(true); }} style={chip}>{WORDS.dex} <b style={{ color: CREAM }}>{owned}</b><span style={{ opacity: .5 }}>/{mons.length}</span></button>
@@ -133,7 +140,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             {/* 図鑑 */}
             {dexOpen && (
                 <Sheet title={`${WORDS.dex} ${owned} / ${mons.length}`} onClose={() => setDexOpen(false)}>
-                    <Grid mons={byNo} save={save} />
+                    <Grid mons={byNo} save={save} also={also} />
                 </Sheet>
             )}
 
@@ -164,11 +171,11 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
     );
 }
-function Grid({ mons, save, pick, onPick, reveal }: { mons: Mon[]; save: Save; pick?: string | null; onPick?: (id: string) => void; reveal?: boolean }) {
+function Grid({ mons, save, pick, onPick, reveal, also = [] }: { mons: Mon[]; save: Save; pick?: string | null; onPick?: (id: string) => void; reveal?: boolean; also?: string[] }) {
     return (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
             {mons.map(m => {
-                const n = save.got[m.id] ?? 0, on = pick === m.id;
+                const n = save.got[m.id] ?? (also.includes(m.id) ? 1 : 0), on = pick === m.id;
                 return (
                     <div key={m.id} data-mon={m.id} onClick={onPick ? () => onPick(m.id) : undefined} style={{ aspectRatio: '1 / 1.18', borderRadius: 9, position: 'relative', overflow: 'hidden', cursor: onPick ? 'pointer' : 'default', background: n ? 'rgba(255,246,200,.08)' : 'rgba(255,255,255,.03)', border: `${on ? 2 : 1}px solid ${on ? '#fff' : n || reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.08)'}`, boxShadow: on ? `0 0 16px ${GLOW[5]}` : undefined }}>
                         <img src={m.img} alt="" loading="lazy" style={{ position: 'absolute', left: '8%', top: '4%', width: '84%', height: '70%', objectFit: 'contain', filter: n || reveal ? undefined : 'brightness(0) opacity(.35)' }} />

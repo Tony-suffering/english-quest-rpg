@@ -93,7 +93,7 @@ export default function GachaLab() {
                             <button onClick={() => setSave(s => ({ ...s, stones: 0 }))} style={chip}>0にする</button>
                         </div>
                         <div style={{ fontSize: 11.5, color: SUB, marginTop: 8, lineHeight: 1.7 }}>
-                            1回 {COST.one} ・ 10連 {COST.ten}。つなぐときの石の落ち方(案): カード1枚当てる +{EARN.card} / スロット BONUS +{EARN.bonus} / BIG +{EARN.big} / RUSH の上乗せ1回 +{EARN.rushAdd} / その日の最初 +{EARN.firstOfDay}
+                            1回 {COST.one} ・ 10連 {COST.ten}。本番では、旅で単語を1つ当てるたびに +{EARN.card}(つないである)。スロットを本番につないだら BONUS +{EARN.bonus} / BIG +{EARN.big} / RUSH の上乗せ1回 +{EARN.rushAdd}。この台の石は本番(/word-duel/gacha)とは別
                         </div>
                     </Box>
 
