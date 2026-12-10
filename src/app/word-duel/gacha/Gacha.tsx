@@ -12,12 +12,15 @@ import GachaMachine from '@/components/gacha/GachaMachine';
 import { NIGHT } from '@/components/gacha/css';
 import { setSound } from '@/components/gacha/sound';
 import { WORDS } from '@/components/gacha/words';
-import { monsFromDex, readGacha, writeGacha, type Save } from '@/lib/gacha';
+import { monsFromDex, readGacha, writeGacha, type Pull, type Save } from '@/lib/gacha';
 import { track } from '@/lib/duel-track';
 import Crowd, { type Heat } from '../admin/crowd/Crowd';
 
 const MONS = monsFromDex(DEX as Parameters<typeof monsFromDex>[0]);
 const BY = Object.fromEntries(MONS.map(m => [m.id, m]));
+const LAND: Record<number, string> = { 500: 'はじまりの森', 600: '港町', 700: '時計塔', 800: '雪の峠', 900: '王城' };
+const RAW = (DEX as { mons: { id: string; land: number; line: number; rarity: string }[] }).mons;
+const LINE = Object.fromEntries(RAW.map(m => [m.id, m]));
 const HEAT: Heat[] = ['none', 'white', 'blue', 'green', 'red', 'gold', 'rainbow'];
 
 export default function Gacha() {
@@ -29,6 +32,14 @@ export default function Gacha() {
         try { setSound(localStorage.getItem('duel:quest:mute:v1') !== '1'); } catch { /* 同上 */ }
         track('quest', 'gacha_open');
     }, []);
+    // 旅で何が起きるか(Quest.tsx の altarStars と同じ決まり: 一族が野原で出やすくなり、仲間にすると星の数だけ Lv が上がる)
+    const note = useCallback((p: Pull) => {
+        const m = LINE[p.mon.id];
+        if (!m || !LAND[m.land] || ['legend', 'myth', 'partner'].includes(m.rarity)) return null;
+        if (party.some(id => LINE[id]?.line === m.line)) return null;
+        const st = Math.max(...Object.entries(save?.got || {}).filter(([id]) => LINE[id]?.line === m.line).map(([, n]) => Math.min(5, n)), p.stars);
+        return `旅の${LAND[m.land]}で出やすくなる ・ 仲間にすると Lv +${st}`;
+    }, [party, save?.got]);
     const onSave = useCallback((s: Save) => { setSave(s); writeGacha(s); }, []);
     const crowd = useCallback(function CrowdLayer(fx: { mood: 'idle' | 'stir' | 'reach' | 'win' | 'miss'; heat: number }, seen: number) {
         const ids = [...new Set([...party, ...(save?.dex || []).slice(0, seen)])].filter(id => BY[id]).slice(-36);
@@ -38,7 +49,7 @@ export default function Gacha() {
     return (
         <main style={{ minHeight: '100dvh', background: NIGHT, display: 'flex', justifyContent: 'center' }}>
             <div style={{ width: '100%', maxWidth: 460 }}>
-                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} />}
+                {save && <GachaMachine mons={MONS} save={save} onSave={onSave} crowd={crowd} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} />}
             </div>
         </main>
     );

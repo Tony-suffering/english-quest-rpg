@@ -22,7 +22,7 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const GOLD = '#F6C85F';
 type Kind = 'flick' | ArcadeKind;
 const GAMES: { id: Kind; ja: string; sub: string; how: string; img: string }[] = [
-    { id: 'pool', ja: '玉突き', sub: '正しい意味の玉だけを 穴に落とす', how: '引っぱって突く。ちがう玉を落とすと灯が消える', img: '/duel/flick/table.webp' },
+    { id: 'pool', ja: '玉突き', sub: '意味の合う子を 渡り門へ送る', how: '相棒を引っぱって突く。続けて決めるほど倍率が上がる。相棒が止まった場所から次を狙う', img: '/quest/bg900.webp' },
     { id: 'bowl', ja: 'ボウリング', sub: '正しい意味の山だけを 倒す', how: '上へなぞって投げる。転がるあいだ、指を置いた側へ曲がる', img: '/duel/flick/lane.webp' },
     { id: 'curl', ja: '氷すべり', sub: '正しい意味の輪の中で 止める', how: '引っぱって出す。すべるあいだ、こすると遠くまでのびる', img: '/duel/flick/sheet.webp' },
     { id: 'flick', ja: 'はじく(元の案)', sub: 'ぶつけて目盛りをためる', how: '単語は使わない。土地ごとに仕掛けが変わる', img: '/study-monster/battle.webp' },
@@ -48,11 +48,11 @@ export default function FlickLab({ qs }: { qs: Q[] }) {
         const pool = D.mons.filter(m => m.land === land), foe = D.mons.find(m => m.id === fix.foe) || pick(pool.length ? pool : D.mons);
         const others = D.mons.filter(m => m.id !== foe.id && m.stage >= 2), team: DM[] = [];
         while (team.length < 3) { const m = pick(others); if (!team.some(t => t.type === m.type)) team.push(m); }
-        return { foe: unit(foe, 3 + Math.floor(Math.random() * 30)), team: team.map(m => unit(m, 12)), strip: [foe, ...team, ...pool.slice(0, 3)].map(m => ({ id: m.id, img: img(m) })) };
+        return { foe: unit(foe, 3 + Math.floor(Math.random() * 30)), team: team.map(m => unit(m, 12)), strip: [foe, ...team, ...pool.slice(0, 3)].map(m => ({ id: m.id, img: img(m) })), mons: [...(pool.length >= 8 ? pool : D.mons)].sort(() => Math.random() - .5).slice(0, 14).map(m => unit(m, 5)) };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [round, land, fix.foe]);
 
-    if (on && game !== 'flick') return <Arcade key={round} kind={game} debug qs={qs} team={cast.team} foe={cast.foe} bg={BG[land]} sfx={sfx} onDone={r => { setAres(r); setOn(false); }} />;
+    if (on && game !== 'flick') return <Arcade key={round} kind={game} debug qs={qs} team={cast.team} foe={cast.foe} mons={cast.mons} bg={BG[land]} sfx={sfx} onDone={r => { setAres(r); setOn(false); }} />;
     if (on) return <Flick key={round} debug mode="bonus" land={land} foe={cast.foe} team={cast.team} kind="wild" bonus={0} sure={false} fresh strip={cast.strip} bg={BG[land]} prize="経験 +30" sfx={sfx} onDone={r => { setRes(r); setOn(false); }} />;
     return (
         <div style={{ minHeight: '100dvh', background: `linear-gradient(180deg, rgba(8,7,12,.72), rgba(8,7,12,.94)), url(${BG[land]}) center/cover`, color: '#FFF6C8', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 18, padding: 20, boxSizing: 'border-box' }}>
@@ -72,7 +72,7 @@ export default function FlickLab({ qs }: { qs: Q[] }) {
                 <div style={{ fontSize: 26, fontWeight: 900, color: res.slot === 'jack' ? GOLD : '#fff' }}>{res.slot === 'jack' ? '大当たり' : res.slot === 'reach' ? 'おしい' : 'はずれ'}</div>
                 <div style={{ fontSize: 13, marginTop: 4, color: '#E8D9A8' }}>目盛り {res.gauge}% ・ {res.hits} HIT ・ 最大 {res.maxCombo} 連続</div>
             </div>}
-            {game === 'flick' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {(game === 'flick' || game === 'pool') && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
                 {[500, 600, 700, 800, 900].map(l => <button key={l} type="button" onClick={() => setLand(l)} style={{ padding: '8px 12px', borderRadius: 12, border: `1.5px solid ${l === land ? GOLD : 'rgba(255,255,255,.2)'}`, background: l === land ? 'rgba(246,200,95,.18)' : 'rgba(255,255,255,.05)', color: '#fff', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>{LAND_JA[l]}</button>)}
             </div>}
             {game === 'flick' && <div style={{ fontSize: 12, color: '#C9BB94' }}>この土地の仕掛け: {GIM[land]}</div>}

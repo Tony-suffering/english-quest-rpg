@@ -33,6 +33,8 @@ const ART = {
     'egg-1': { size: '1024x1536', prompt: `${EGG} ${COLOR['egg-1']} ${ISO}` },
     altar: { size: '1536x1024', prompt: 'A round ceremonial altar pedestal for a premium fantasy mobile game, rendered as a polished 3D game asset, seen from slightly above at a low angle. A short wide drum of dark carved stone with an inlaid polished gold rim and engraved gold runic patterns (abstract shapes, no letters) around its side. Its flat top is a shallow round dish of dark glass with a faint gold glow, ready for an egg to stand on. Centered, filling about 90% of the frame width. ' + ISO },
     sky: { size: '1024x1536', prompt: 'Background art for a premium fantasy mobile game: the inside of an ancient sacred shrine at night, seen from the front. Tall dark stone columns on the left and right edges, an open arch in the back showing a deep indigo night sky full of stars and a soft violet nebula. Faint floating golden dust motes. A beam of soft pale light falls from above onto an empty space in the center of the floor. The center of the picture is calm and empty so a game object can be placed there. Deep indigo, violet and midnight blue palette with small warm gold accents. Painterly, cinematic, high detail, no characters, no text.', bg: 'opaque', ext: 'jpeg' },
+    stone: { size: '1024x1024', prompt: 'One single magic crystal gem icon for a premium fantasy mobile game currency, rendered as a polished 3D game icon: a faceted elongated octahedral crystal of clear sky-blue sapphire with a bright inner white glow, sharp specular highlights on its facets, and a thin gold filigree cap at its base. Front view, perfectly centered, filling about 80% of the frame. ' + ISO },
+    plate: { size: '1536x1024', prompt: 'An empty ornate horizontal name plate banner for a premium fantasy mobile game, rendered as a polished 3D game asset, front view, perfectly centered, filling about 95% of the frame width. A wide flat dark midnight-indigo enamel panel with pointed ends, framed by an engraved polished gold border with small gold filigree flourishes at both ends and a tiny diamond gem at the top center. The panel is completely empty so a name can be written on it. ' + ISO },
     card: { size: '1024x1536', prompt: 'The back side of a premium fantasy trading card, front view, perfectly flat and centered, filling the whole frame. A dark midnight-indigo lacquer surface with an ornate engraved polished gold border, gold filigree corner ornaments, and a fine diagonal gold lattice pattern. In the exact center sits an empty round gold gem socket with a dark interior (no gem). Glossy surface, soft highlights. No text, no letters, no logo.', bg: 'opaque' },
 };
 
@@ -69,11 +71,11 @@ async function make(key) {
     if (key === 'card') { await sharp(src).resize(300, 420, { fit: 'cover' }).webp({ quality: 85 }).toFile(dst); return; }
     // 透明の余白を切って大きさをそろえる
     const cut = await sharp(src).trim({ threshold: 10 }).toBuffer();
-    const box = key === 'altar' ? [720, 360] : [400, 512];
+    const box = key === 'altar' ? [720, 360] : key === 'plate' ? [720, 240] : key === 'stone' ? [128, 128] : [400, 512];
     await sharp(cut).resize(box[0], box[1], { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 90, alphaQuality: 100 }).toFile(dst);
 }
 
-const all = ['egg-1', 'altar', 'sky', 'card', 'egg-2', 'egg-3', 'egg-4', 'egg-5', 'egg-6'];
+const all = ['egg-1', 'altar', 'sky', 'card', 'stone', 'plate', 'egg-2', 'egg-3', 'egg-4', 'egg-5', 'egg-6'];
 const todo = all.filter(k => !fs.existsSync(path.join(OUT, `${k}.webp`)));
 console.log(`作る: ${todo.join(' ') || '(無し)'}`);
 const first = todo.filter(k => !k.startsWith('egg-') || k === 'egg-1');

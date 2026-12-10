@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CEILING, COST, RARITY_COLOR, RARITY_JA, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
 import { CREAM, GACHA_CSS, GLOW, GOLD, NIGHT, serif } from './css';
-import { Altar, Egg, Sky, Stars, preloadArt } from './parts';
+import { ART, Altar, Egg, Sky, Stars, preloadArt } from './parts';
 import Reveal, { type Fx } from './Reveal';
 import TenReveal from './TenReveal';
 import { sfx, wake } from './sound';
@@ -18,7 +18,7 @@ import { WORDS } from './words';
 
 type Show = { kind: 'one' | 'ten' | 'swap'; pulls: Pull[]; dex: number } | null;
 
-export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [] }: {
+export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [], note }: {
     mons: Mon[]; save: Save; onSave: (s: Save) => void;
     /** 試し引きの台から、次の1回の演出を指定する */
     force?: Force | null; onForceUsed?: () => void;
@@ -30,6 +30,8 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     /** 引いたことを呼ぶ側へ(足あと) */
     onPull?: (kind: 'one' | 'ten' | 'swap') => void;
     /** ほかで仲間にした子(旅の仲間)。図鑑の数と図鑑の画面に入れる */
+    /** 結果の下に出す一言(旅で何が起きるか) */
+    note?: (p: Pull) => string | null;
     also?: string[];
 }) {
     const [show, setShow] = useState<Show>(null);
@@ -145,18 +147,18 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             )}
 
             {show?.kind === 'ten' && (
-                <TenReveal pulls={show.pulls} dexCount={show.dex} total={mons.length} onFx={onFx} onDone={done} backdrop={backdrop}
+                <TenReveal pulls={show.pulls} dexCount={show.dex} total={mons.length} onFx={onFx} onDone={done} backdrop={backdrop} note={note}
                     canAgain={save.stones >= COST.ten} onAgain={() => { setShow(null); window.setTimeout(() => go(10), 30); }} />
             )}
             {(show?.kind === 'one' || show?.kind === 'swap') && (
-                <Reveal key={show.pulls[0].mon.id + save.pulls + save.marks} pull={show.pulls[0]} dexCount={show.dex} total={mons.length} onFx={onFx} onDone={done} backdrop={backdrop} />
+                <Reveal key={show.pulls[0].mon.id + save.pulls + save.marks} pull={show.pulls[0]} dexCount={show.dex} total={mons.length} onFx={onFx} onDone={done} backdrop={backdrop} note={note} />
             )}
         </div>
     );
 }
 
 function StoneIcon({ s = 13 }: { s?: number }) {
-    return <span style={{ display: 'inline-block', width: s, height: s, transform: 'rotate(45deg)', borderRadius: 2, background: 'linear-gradient(135deg, #E0F2FE, #38BDF8 50%, #1E3A8A)', boxShadow: '0 0 6px rgba(125,211,252,.8)', flex: 'none' }} />;
+    return <img src={ART.stone} alt="" draggable={false} style={{ display: 'inline-block', width: s * 1.45, height: s * 1.45, objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 0 4px rgba(125,211,252,.8))' }} />;
 }
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
     return (
