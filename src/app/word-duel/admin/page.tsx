@@ -2,7 +2,7 @@
 /** 開発室の最初のページ: 現在地。何がどこにあるか、最近なにが入ったか、なにが残っているか を1枚で見る。中身は now.ts */
 import Link from 'next/link';
 import { DEPTS } from './studio';
-import { DECIDED, HOLES, LANDED, NOW_DATE, PLACES, type Place } from './now';
+import { DECIDED, DESIGN, HOLES, LANDED, NOW_DATE, PLACES, type Place } from './now';
 import { GOLD, INK, LINE, SUB, countOf, useStore } from './Shell';
 
 const card: React.CSSProperties = { background: '#fff', border: `1px solid ${LINE}`, borderRadius: 16, padding: '16px 18px', boxShadow: '0 4px 14px rgba(28,25,23,.04)' };
@@ -38,6 +38,17 @@ export default function Page() {
                     <span>完了 <b style={{ color: '#047857', fontSize: 20 }}>{total.done}</b> / {total.all}</span>
                 </div>
                 <ul style={{ margin: '12px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 14, lineHeight: 1.7, color: '#292524' }}>{DECIDED.map(x => <li key={x}>{x}</li>)}</ul>
+            </section>
+
+            <section style={{ ...card, borderLeft: `6px solid ${GOLD}` }}>
+                <div style={h2}>根本の設計(12/10 決めた) ・ ローグライク x RPG ・ 手本は Hades</div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                    {DESIGN.map(x => (
+                        <div key={x.head} data-design style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr)', gap: 12, fontSize: 14, lineHeight: 1.7 }}>
+                            <b>{x.head}</b><span style={{ color: '#292524' }}>{x.body}</span>
+                        </div>
+                    ))}
+                </div>
             </section>
 
             <section style={card}>
