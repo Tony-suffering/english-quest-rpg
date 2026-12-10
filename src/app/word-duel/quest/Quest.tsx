@@ -18,6 +18,7 @@ import CHARM_JSON from '@/data/monster-charm.json';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
+import Flick from './Flick';
 import Showcase from './Showcase';
 import dynamic from 'next/dynamic';
 import { Bar as TourBar } from './TourBar';
@@ -591,7 +592,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         return () => document.removeEventListener('click', on, true);
     });
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : 'home') : view === 'slot' ? (slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud]);
+    /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
+    const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number } | null>(null);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);
@@ -1158,10 +1161,26 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if ((n.party || []).length >= 6) qc('q_catch5');
     };
     const openSlot = () => {
-        qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); setSlotIds(undefined);
+        qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); wasLoud.current = false; setJack(null); setSlotIds(undefined);
         slotRun.current = { xp: 0, known: new Set(), unknown: new Set(), lap: null, band: bookBand, stones: 0, carry: 0 };
         if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
         if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot');
+    };
+    const wasLoud = useRef(false);
+    const JACK_STONES = { jack: 30, reach: 15, miss: 5 } as const;
+    const slotMode = (loud: boolean) => {
+        setSlotLoud(loud);
+        if (wasLoud.current && !loud && save) {
+            const land = fieldCur, lp = poolOf(land), i = Math.max(0, BANDS.indexOf(land));
+            const k = lp[Math.floor(Math.random() * lp.length)];
+            const team = (save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))));
+            if (k && team.length) window.setTimeout(() => setJack({ foe: unitOf(k, 3 + 2 * i), team, land }), 900);
+        }
+        wasLoud.current = loud;
+    };
+    const jackDone = (r: CapRes) => {
+        const n = JACK_STONES[r.slot]; earnStones(n); slotRun.current.stones += n; setSlotTick(x => x + 1);
+        setJack(null); show(`はじく ${r.slot === 'jack' ? '大当たり' : r.slot === 'reach' ? 'おしい' : 'おつかれ'} ・ 石 +${n}`);
     };
     const slotCard = (id: string, known: boolean) => {
         if (!wl) return;
@@ -2064,9 +2083,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
-                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={setSlotLoud} ids={slotIds} onCard={slotCard} onPay={slotPay}
+                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={slotMode} ids={slotIds} onCard={slotCard} onPay={slotPay}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
                                 bar={<TourBar title="単語帳スロット" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; const st = readGacha().stones; return `${bookBand}章 第${(bk.lap[bookBand] || 0) + 1}周 ${d}/${n} ・ 復習 ${due}語 ・ 石 ${st}${slotRun.current.stones ? `(+${slotRun.current.stones})` : ''} ・ 当たれば${LANDS[BANDS.indexOf(land)]?.name || ''}の子が仲間に`; })()} next="野原へ戻る" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
+                            {jack && <div data-own-sfx data-slot-jack style={{ position: 'absolute', inset: 0, zIndex: 900 }}>
+                                <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} sfx={sx} onDone={jackDone} />
+                            </div>}
                         </div>
                     </div>
                 );
