@@ -34,18 +34,21 @@ export type Images = Record<Sym, HTMLImageElement>;
  * リールの絵の差しかえ。絵柄の役(7・BAR・ベル…)はそのままで、絵だけをカードやモンスターにする。
  * 役は、枠の色と、左上の小さな元の絵柄で分かるようにする。渡さなかった絵柄は元の絵のまま(顔はいつも台の顔)
  */
-export type SymArt = { src: string; kind: 'card' | 'monster'; label?: string };
+/** label = コマの帯に出す文字(単語・名前)。sub = 上の画面で、そろったときに添える文字(意味など) */
+export type SymArt = { src: string; kind: 'card' | 'monster'; label?: string; sub?: string };
 export type ReelSkin = Partial<Record<Exclude<Sym, 'FACE'>, SymArt>>;
-export type LoadedSkin = Partial<Record<Sym, { im: HTMLImageElement; kind: 'card' | 'monster'; label?: string }>>;
+export type LoadedSkin = Partial<Record<Sym, { im: HTMLImageElement; src: string; kind: 'card' | 'monster'; label?: string; sub?: string }>>;
+/** いま中段に止まっている絵(上の画面に大きく出すために渡す) */
+export type ShownArt = { sym: Sym; src: string; kind: 'card' | 'monster'; label?: string; sub?: string; color: string };
 export const loadSkin = (skin: ReelSkin): Promise<LoadedSkin> => {
     const keys = Object.keys(skin) as Exclude<Sym, 'FACE'>[];
     return Promise.all(keys.map(k => new Promise<HTMLImageElement | null>(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = skin[k]!.src; }))).then(a => {
-        const out: LoadedSkin = {}; keys.forEach((k, i) => { const im = a[i]; if (im) out[k] = { im, kind: skin[k]!.kind, label: skin[k]!.label }; }); return out;
+        const out: LoadedSkin = {}; keys.forEach((k, i) => { const im = a[i]; if (im) out[k] = { im, src: skin[k]!.src, kind: skin[k]!.kind, label: skin[k]!.label, sub: skin[k]!.sub }; }); return out;
     });
 };
 /** 役ごとの枠の色(明るい側・暗い側) */
 const ROLE: Record<Sym, [string, string]> = { '7R': ['#ff6a5a', '#8f0d0d'], '7G': ['#ffe27a', '#a86a00'], BAR: ['#f1f1f6', '#3a3a48'], BELL: ['#ffd34d', '#b27600'], CHERRY: ['#ff9dba', '#b0123c'], REPLAY: ['#8fd0ff', '#0d4fb0'], FACE: ['#9be8ff', '#0d2a66'] };
-type Built = { syms: Record<Sym, HTMLCanvasElement>; sharp: HTMLCanvasElement[]; blur: HTMLCanvasElement[] };
+type Built = { syms: Record<Sym, HTMLCanvasElement>; sharp: HTMLCanvasElement[]; blur: HTMLCanvasElement[]; skin: LoadedSkin | null };
 export const loadImages = (face: string): Promise<Images> => {
     const one = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
     const keys = Object.keys(SYM_SRC) as Exclude<Sym, 'FACE'>[];
@@ -63,6 +66,7 @@ export class ReelSet {
     private skin: LoadedSkin | null = null;
     private next: Built | null = null;   // 次の絵。リールが速く回っているあいだに、1本ずつ入れかえる
     private swapped = [false, false, false];
+    private skins: (LoadedSkin | null)[] = [null, null, null];   // リールごとに、いま帯に描いてある絵の名簿
     private raf = 0; private last = 0;
     private rw = 0; private gap = 0; private cell = 0; private dpr = 1;
     private glow: { sym: Sym | null; t: number; rows: number[] } = { sym: null, t: 0, rows: [1, 1, 1] };
@@ -79,7 +83,7 @@ export class ReelSet {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
         this.cell = this.cv.height / 3; this.gap = Math.round(this.cv.width * .018); this.rw = (this.cv.width - this.gap * 2) / 3;
-        const built = this.build(); this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null;
+        const built = this.build(); this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null; this.skins = [built.skin, built.skin, built.skin];
         start.forEach((s, i) => { if (this.reels[i].mode === 'idle') this.reels[i].pos = s; });
         this.draw();
     }
@@ -131,44 +135,59 @@ export class ReelSet {
             y.globalAlpha = 1;
             blur.push(b);
         }
-        return { syms, sharp, blur };
+        return { syms, sharp, blur, skin: this.skin };
     }
-    /** カード・モンスターの1コマ。横長の札。役は枠の色と、左上の元の絵柄で見せる */
+    /**
+     * カード・モンスターの1コマ。見やすさを先に取る:
+     *   絵の上には何も重ねない(役の印も文字も、下の帯にまとめる)
+     *   カードは角の丸い絵 + 役の色の枠。モンスターは白いリールの上にそのまま大きく(元の絵柄と同じ見え方)
+     *   下の帯は役の色のベタ。左に元の絵柄、右に単語(名前)を白い太字で
+     */
     private tile(k: Sym, art: NonNullable<LoadedSkin[Sym]>): HTMLCanvasElement {
-        const w = Math.max(4, Math.round(this.rw * .9)), h = Math.max(4, Math.round(this.cell * .9)), r = h * .13, lw = Math.max(2, h * .075);
+        const w = Math.max(8, Math.round(this.rw * .96)), h = Math.max(8, Math.round(this.cell * .97));
         const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (!x) return c;
         const [hi, lo] = ROLE[k], im = art.im;
-        const path = (inset: number) => { const a = inset, rr = Math.max(1, r - inset); x.beginPath(); x.moveTo(a + rr, a); x.arcTo(w - a, a, w - a, h - a, rr); x.arcTo(w - a, h - a, a, h - a, rr); x.arcTo(a, h - a, a, a, rr); x.arcTo(a, a, w - a, a, rr); x.closePath(); };
-        x.save(); path(lw * .5); x.clip();
+        const ph = h * .3, py = h - ph - h * .02, lw = Math.max(2, h * .05);
+        const rr = (x0: number, y0: number, x1: number, y1: number, r: number) => { x.beginPath(); x.moveTo(x0 + r, y0); x.arcTo(x1, y0, x1, y1, r); x.arcTo(x1, y1, x0, y1, r); x.arcTo(x0, y1, x0, y0, r); x.arcTo(x0, y0, x1, y0, r); x.closePath(); };
         if (art.kind === 'card') {
-            // 絵は幅いっぱい。縦は上寄りを見せる(顔や主役は上にいることが多い)
-            const k2 = Math.max(w / im.width, h / im.height), dw = im.width * k2, dh = im.height * k2;
-            x.drawImage(im, (w - dw) / 2, -(dh - h) * .26, dw, dh);
+            // 絵: 帯の下に少しもぐらせる。縦は上寄り(主役は上にいることが多い)
+            const ax0 = lw * .5, ay0 = h * .03 + lw * .5, ax1 = w - lw * .5, ay1 = py + ph * .55, r = h * .1;
+            x.save(); rr(ax0, ay0, ax1, ay1, r); x.clip();
+            const aw = ax1 - ax0, ah = ay1 - ay0, k2 = Math.max(aw / im.width, ah / im.height), dw = im.width * k2, dh = im.height * k2;
+            x.drawImage(im, ax0 + (aw - dw) / 2, ay0 - (dh - ah) * .2, dw, dh);
+            x.restore();
+            rr(ax0, ay0, ax1, ay1, r); x.strokeStyle = lo; x.lineWidth = lw; x.stroke();
+            rr(ax0, ay0, ax1, ay1, r); x.strokeStyle = hi; x.lineWidth = lw * .5; x.stroke();
         } else {
-            const g = x.createRadialGradient(w / 2, h * .45, h * .1, w / 2, h / 2, w * .62); g.addColorStop(0, '#fffdf7'); g.addColorStop(.55, hi); g.addColorStop(1, lo);
+            // モンスター: 白いリールの上にそのまま。うしろに役の色をうっすら
+            const cx = w / 2, cy = art.label ? (py + ph * .4) / 2 + h * .02 : h / 2;
+            const g = x.createRadialGradient(cx, cy, 0, cx, cy, w * .46); g.addColorStop(0, hi + 'aa'); g.addColorStop(.6, hi + '44'); g.addColorStop(1, hi + '00');
             x.fillStyle = g; x.fillRect(0, 0, w, h);
-            const k2 = Math.min((w * .8) / im.width, (h * .96) / im.height), dw = im.width * k2, dh = im.height * k2;
-            x.drawImage(im, (w - dw) / 2 + w * .06, (h - dh) / 2, dw, dh);
+            const mh = art.label ? py + ph * .5 : h * .98, k2 = Math.min((w * .94) / im.width, mh / im.height), dw = im.width * k2, dh = im.height * k2;
+            x.drawImage(im, (w - dw) / 2, mh - dh + h * .01, dw, dh);
         }
+        // 下の帯(文字が無ければ帯は出さず、役の印だけを左下に置く)
+        const bx0 = w * .015, bx1 = w * .985, r = ph / 2;
         if (art.label) {
-            const bh = h * .34, g = x.createLinearGradient(0, h - bh, 0, h); g.addColorStop(0, 'rgba(8,5,14,0)'); g.addColorStop(.45, 'rgba(8,5,14,.82)'); g.addColorStop(1, 'rgba(8,5,14,.94)');
-            x.fillStyle = g; x.fillRect(0, h - bh, w, bh);
-            let fs = h * .2; const font = (n: number) => `800 ${n}px "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif`;
-            x.font = font(fs); const tw = x.measureText(art.label).width, max = w * .86;
-            if (tw > max) { fs = Math.max(h * .11, fs * max / tw); x.font = font(fs); }
-            x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
-            x.strokeStyle = 'rgba(0,0,0,.85)'; x.lineWidth = Math.max(1.5, fs * .16); x.strokeText(art.label, w / 2, h - lw - h * .05, max);
-            x.fillStyle = '#fff'; x.fillText(art.label, w / 2, h - lw - h * .05, max);
+        const g = x.createLinearGradient(0, py, 0, py + ph); g.addColorStop(0, lo); g.addColorStop(1, '#17111f');
+        x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = h * .05; x.shadowOffsetY = h * .015;
+        rr(bx0, py, bx1, py + ph, r); x.fillStyle = g; x.fill();
+        x.shadowColor = 'transparent'; x.shadowBlur = 0; x.shadowOffsetY = 0;
+        rr(bx0, py, bx1, py + ph, r); x.strokeStyle = hi; x.lineWidth = Math.max(1.5, h * .028); x.stroke();
         }
-        x.restore();
-        const ring = x.createLinearGradient(0, 0, 0, h); ring.addColorStop(0, '#fff'); ring.addColorStop(.18, hi); ring.addColorStop(.6, hi); ring.addColorStop(1, lo);
-        path(lw * .5); x.strokeStyle = ring; x.lineWidth = lw; x.stroke();
-        path(lw * 1.05); x.strokeStyle = 'rgba(20,10,0,.55)'; x.lineWidth = Math.max(1, h * .012); x.stroke();
-        // 左上に、元の絵柄を小さく(何の役かが、回っていても止まっても分かる)
-        const b = this.images[k], bs = h * .44, bx = lw * .6, by = lw * .6;
-        x.fillStyle = 'rgba(255,253,247,.94)'; x.beginPath(); x.arc(bx + bs / 2, by + bs / 2, bs * .56, 0, Math.PI * 2); x.fill();
-        x.strokeStyle = lo; x.lineWidth = Math.max(1, h * .02); x.stroke();
-        const k3 = Math.min((bs * .9) / b.width, (bs * .9) / b.height); x.drawImage(b, bx + (bs - b.width * k3) / 2, by + (bs - b.height * k3) / 2, b.width * k3, b.height * k3);
+        // 左の丸に元の絵柄(何の役か)
+        const b = this.images[k], bd = ph * 1.3, bcx = bx0 + bd * .5, bcy = py + ph / 2;
+        x.beginPath(); x.arc(bcx, bcy, bd / 2, 0, Math.PI * 2); x.fillStyle = '#fffdf7'; x.fill(); x.strokeStyle = lo; x.lineWidth = Math.max(1.5, h * .03); x.stroke();
+        const k3 = Math.min((bd * .8) / b.width, (bd * .8) / b.height); x.drawImage(b, bcx - b.width * k3 / 2, bcy - b.height * k3 / 2, b.width * k3, b.height * k3);
+        // 単語(名前)
+        if (art.label) {
+            const tx0 = bx0 + bd + h * .02, tx1 = bx1 - ph * .3, max = tx1 - tx0;
+            let fs = ph * .66; const font = (n: number) => `800 ${n}px "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif`;
+            x.font = font(fs); const tw = x.measureText(art.label).width;
+            if (tw > max) { fs = Math.max(ph * .4, fs * max / tw); x.font = font(fs); }
+            x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
+            x.fillText(art.label, (tx0 + tx1) / 2, py + ph / 2 + fs * .04, max);
+        }
         return c;
     }
     /**
@@ -178,10 +197,15 @@ export class ReelSet {
     setSkin(skin: LoadedSkin | null, when: 'now' | 'spin' = 'spin') {
         this.skin = skin; if (!this.rw) return;
         const built = this.build();
-        if (when === 'now') { this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null; this.draw(); }
+        if (when === 'now') { this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null; this.skins = [built.skin, built.skin, built.skin]; this.draw(); }
         else { this.next = built; this.swapped = [false, false, false]; }
     }
 
+    /** リール i の中段に止まる(止まった)絵。差しかえていない絵柄なら null */
+    artAt(i: number): ShownArt | null {
+        const r = this.reels[i], sym = STRIPS[i][mod(Math.round(r.mode === 'idle' ? r.pos : r.target))], a = this.skins[i]?.[sym];
+        return a ? { sym, src: a.src, kind: a.kind, label: a.label, sub: a.sub, color: ROLE[sym][0] } : null;
+    }
     /** 回っているリールの数 */
     spinning() { return this.reels.filter(r => r.mode !== 'idle').length; }
     busy(i: number) { return this.reels[i].mode !== 'idle'; }
@@ -273,7 +297,7 @@ export class ReelSet {
             // 次の絵が用意できていたら、ぶれきっているあいだに入れかえる(入れかわる瞬間は見えない)
             const n = this.next;
             if (n && !this.swapped[i] && r.iv >= 20.5) {
-                this.sharp[i] = n.sharp[i]; this.blur[i] = n.blur[i]; this.syms[i] = n.syms; this.swapped[i] = true;
+                this.sharp[i] = n.sharp[i]; this.blur[i] = n.blur[i]; this.syms[i] = n.syms; this.skins[i] = n.skin; this.swapped[i] = true;
                 if (this.swapped.every(Boolean)) this.next = null;
             }
         });

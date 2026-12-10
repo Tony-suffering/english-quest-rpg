@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSlot, type Slot, fxDefs, fxIds, preDefs, preTrust, simulate, trust, TABLES, type BetOpt, type Force, type Game, type Notice, type Plan, type SimStats, type State, type Table } from '@/lib/slot';
-import SlotMachine, { type SlotCue, type SlotMachineHandle } from '@/components/slot/SlotMachine';
+import SlotMachine, { type SlotCue, type SlotMachineHandle, type StudyCard } from '@/components/slot/SlotMachine';
 import { THEME_DUEL, THEME_TONIO } from '@/components/slot/theme';
 import { makeDealer, type SkinPools, type SkinRole } from '@/components/slot/skin';
 import type { ReelSkin } from '@/components/slot/SlotMachine';
@@ -43,19 +43,23 @@ function Trial({ slot }: { slot: Slot }) {
     // リールに回す絵: もとの絵柄 / 単語カード990枚 / モンスター。カードとモンスターは、選んだときに名簿を読みこむ
     const [reel, setReel] = useState<'classic' | 'card' | 'monster'>('classic');
     const [deal, setDeal] = useState<null | { kind: string; fn: () => ReelSkin }>(null);
-    const [deck, setDeck] = useState(CARDS);
+    const [deck, setDeck] = useState<StudyCard[]>(CARDS);
+    // 英語の札の置き場: 上の画面に出す(台の中でめくる) / 右のパネル(前の形)
+    const [place, setPlace] = useState<'lcd' | 'side'>('lcd');
+    // 990枚の名簿は最初に読む(札に絵を付けるため)。読めるまでは見本の8枚
+    useEffect(() => { let dead = false; void import('@/data/english/duel-words-toeic.json').then(m => { if (dead) return; const cards = (m.default as unknown as { cards: { id: string; word: string; ja: string; band?: number; extra?: boolean }[] }).cards.filter(c => !c.extra); setDeck(cards.map(c => ({ en: c.word, ja: c.ja, src: `/duel/art-s/card-${c.id}.webp`, tag: c.band ? `TOEIC ${c.band}` : undefined }))); }); return () => { dead = true; }; }, []);
     const [poolNote, setPoolNote] = useState('');
     useEffect(() => {
         let dead = false;
-        if (reel === 'classic') { setDeal(null); setDeck(CARDS); setPoolNote(''); return; }
+        if (reel === 'classic') { setDeal(null); setPoolNote(''); return; }
         if (reel === 'card') void import('@/data/english/duel-words-toeic.json').then(m => {
             if (dead) return;
             const cards = (m.default as unknown as { cards: { id: string; word: string; ja: string; level: number; cost?: number; extra?: boolean }[] }).cards.filter(c => !c.extra);
             // コストの高い札ほど上の役。6 = 金の7(BIG)、5 = 赤の7、4 = BAR、3 = ベル、2 = チェリー、1 = リプレイ
             const ROLE: SkinRole[] = ['REPLAY', 'REPLAY', 'CHERRY', 'BELL', 'BAR', '7R', '7G'];
             const pools: SkinPools = {};
-            for (const c of cards) { const k = ROLE[Math.max(1, Math.min(6, c.cost ?? c.level))]; (pools[k] ||= []).push({ src: `/duel/art-s/card-${c.id}.webp`, kind: 'card', label: c.word }); }
-            setDeal({ kind: 'card', fn: makeDealer(pools) }); setDeck(cards.map(c => ({ en: c.word, ja: c.ja })));
+            for (const c of cards) { const k = ROLE[Math.max(1, Math.min(6, c.cost ?? c.level))]; (pools[k] ||= []).push({ src: `/duel/art-s/card-${c.id}.webp`, kind: 'card', label: c.word, sub: c.ja }); }
+            setDeal({ kind: 'card', fn: makeDealer(pools) });
             setPoolNote(`単語カード ${cards.length}枚。コスト 6 = 金の7、5 = 赤の7、4 = BAR、3 = ベル、2 = チェリー、1 = リプレイ。1ゲームごとに2つの役の札が入れかわる`);
         });
         if (reel === 'monster') void import('@/data/monster-dex-lite.json').then(m => {
@@ -65,9 +69,9 @@ function Trial({ slot }: { slot: Slot }) {
             const pools: SkinPools = {}; let n = 0;
             for (const x of mons) {
                 const k: SkinRole = x.rarity === 'legend' ? '7G' : x.rarity === 'rare' ? '7R' : x.rarity === 'partner' ? 'BAR' : x.rarity === 'uncommon' ? (n++ % 2 ? 'BELL' : 'CHERRY') : 'REPLAY';
-                (pools[k] ||= []).push({ src: x.art || `/monster/${x.id}.webp`, kind: 'monster', label: x.name });
+                (pools[k] ||= []).push({ src: x.art || `/monster/${x.id}.webp`, kind: 'monster' });
             }
-            setDeal({ kind: 'monster', fn: makeDealer(pools) }); setDeck(CARDS);
+            setDeal({ kind: 'monster', fn: makeDealer(pools) });
             setPoolNote(`モンスター ${mons.length}体。伝説 = 金の7、レア = 赤の7、相棒 = BAR、ほかはベル・チェリー・リプレイ。1ゲームごとに2つの役が入れかわる`);
         });
         return () => { dead = true; };
@@ -105,7 +109,7 @@ function Trial({ slot }: { slot: Slot }) {
     const card = deck[ci % deck.length];
     const theme = who === 'duel' ? THEME_DUEL : THEME_TONIO;
 
-    const machine = <SlotMachine key={`${size}-${who}-${deal?.kind || 'classic'}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} deal={deal?.fn} />;
+    const machine = <SlotMachine key={`${size}-${who}-${deal?.kind || 'classic'}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} deal={deal?.fn} study={place === 'lcd' && size === 'full' ? card : null} onAnswer={flip} />;
     const all = stats ? stats.normal.hit + stats.normal.miss : 0;
     const ph = stats ? (stats.normal.hit - stats.normal.prem) / all : 0, pp = stats ? stats.normal.prem / all : 0, pm = stats ? stats.normal.miss / all : 0;
     const czAll = stats ? stats.czStage.hit + stats.czStage.miss : 0;
@@ -147,6 +151,11 @@ function Trial({ slot }: { slot: Slot }) {
                         <button type="button" style={btn(reel === 'monster')} onClick={() => setReel('monster')}>モンスター</button>
                     </div>
                     {poolNote && <p style={{ margin: '6px 0 0', fontSize: 11.5, lineHeight: 1.7, color: SUB }}>{poolNote}</p>}
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: SUB }}>英語の札</span>
+                        <button type="button" style={btn(place === 'lcd')} onClick={() => setPlace('lcd')}>上の画面に出す</button>
+                        <button type="button" style={btn(place === 'side')} onClick={() => setPlace('side')}>右のパネル(前の形)</button>
+                    </div>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, fontSize: 12.5, fontWeight: 700 }}>
                         音量
                         <input type="range" min={0} max={1} step={.05} value={vol} onChange={e => { const v = Number(e.target.value); setVol(v); ref.current?.sound()?.save({ vol: v }); }} style={{ flex: 1 }} />
@@ -156,6 +165,7 @@ function Trial({ slot }: { slot: Slot }) {
                     {size === 'mini' && <button type="button" style={{ ...btn(), width: '100%', padding: 14, fontSize: 15 }} onClick={() => spin({ correct: true })}>まわす(小さい台は、カードをめくると回る)</button>}
                     <H>英語のカードをめくると1ゲーム回る</H>
                     <Note>覚えていたら、外したときより少し当たりやすい(BONUS と CZ の確率が {table.correctBoost} 倍)。RUSH に入ったら、台の真ん中のボタンを押すだけで、めくった札が流れる。</Note>
+                    {place === 'lcd' && size === 'full' ? <Note>いまは、札が台の上の画面に出る。画面の「めくる」か、台の大きいボタンで進む(大きいボタンは めくる → 覚えていた)。</Note> : (
                     <div style={{ border: `1px solid ${LINE}`, borderRadius: 14, background: '#fff', padding: 16, textAlign: 'center' }}>
                         <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: .5 }}>{card.en}</div>
                         <div style={{ fontSize: 15, color: open ? INK : 'transparent', fontWeight: 700, margin: '6px 0 12px', minHeight: 22 }}>{card.ja}</div>
@@ -166,6 +176,7 @@ function Trial({ slot }: { slot: Slot }) {
                                 <button type="button" style={{ ...btn(), padding: '12px 20px', fontSize: 14 }} onClick={() => flip(false)}>忘れていた</button>
                             </div>}
                     </div>
+                    )}
 
                     <H>いまの状態</H>
                     <div style={{ fontSize: 12.5, lineHeight: 1.9, border: `1px solid ${LINE}`, borderRadius: 12, background: '#fff', padding: '8px 12px' }}>

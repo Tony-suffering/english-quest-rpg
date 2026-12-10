@@ -35,6 +35,7 @@ export const WORDS = {
     revive: '復活', giji: 'つづく', reach: 'リーチ',
     rushEnd: 'RUSH 終了', bonusEnd: 'BONUS 終了', gain: '獲得', chain: 'CHAIN', games: 'ゲーム',
     after: 'まだ終わらせるな',
+    turn: 'めくる', knew: '覚えていた', forgot: '忘れていた', ask: '？',
     spin: 'まわす', stop: 'とめる', push: 'PUSH', hold: '長押し', mash: '連打',
     left: 'あと', payout: '払い出し', count: '回転数', ceiling: '天井まで',
 };

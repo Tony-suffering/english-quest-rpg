@@ -78,6 +78,36 @@ export const SLOT_CSS = `
 @keyframes sx-spin { to { transform: rotate(360deg); } }
 
 /* カットイン */
+.sx-shelf { position: absolute; left: 0; right: 0; top: 17%; height: 70%; display: flex; justify-content: center; gap: ${u(9)}; pointer-events: none; }
+.sx-sh { position: relative; height: 100%; aspect-ratio: 2 / 3; border-radius: ${u(7)}; opacity: 0; transform: translate3d(0,26%,0) scale(.72); transition: opacity .14s linear, transform .24s cubic-bezier(.2,1.5,.4,1); background: #14101f center / cover no-repeat; overflow: hidden; box-shadow: 0 0 0 ${u(2.5)} var(--rc,#fff), 0 0 0 ${u(4)} rgba(20,10,0,.75), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); will-change: transform, opacity; }
+.sx-sh.on { opacity: 1; transform: none; }
+.sx-sh.mon { background-color: #fffdf7; background-size: 92% auto; background-position: center 30%; background-image: none; }
+.sx-sh b { position: absolute; left: 0; right: 0; bottom: 0; padding: ${u(14)} ${u(3)} ${u(5)}; text-align: center; font-size: ${u(14)}; line-height: 1.15; font-weight: 800; color: #fff; background: linear-gradient(180deg,rgba(8,5,14,0),rgba(8,5,14,.88) 45%,rgba(8,5,14,.96)); font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; overflow-wrap: anywhere; }
+.sx-sh span { display: none; position: absolute; left: 0; right: 0; top: 0; padding: ${u(4)} ${u(3)}; text-align: center; font-size: ${u(11)}; line-height: 1.25; font-weight: 800; color: #1c1917; background: rgba(255,253,247,.94); font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; }
+.sx-sh b:empty { display: none; }
+.sx-sh.mon { background-size: 96% auto; background-position: center 50%; }
+.sx-shelf.hit .sx-sh { animation: sx-shhit .5s ease-in-out infinite alternate; }
+.sx-shelf.hit .sx-sh span:not(:empty) { display: block; }
+@keyframes sx-shhit { from { box-shadow: 0 0 0 ${u(2.5)} var(--rc,#fff), 0 0 ${u(6)} ${u(2)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1); } to { box-shadow: 0 0 0 ${u(3.5)} #fff, 0 0 ${u(18)} ${u(6)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1.045); } }
+.sx-lcd.scene .sx-shelf, .sx[data-mode="RUSH"] .sx-shelf, .sx[data-mode="FEVER"] .sx-shelf, .sx.mini .sx-shelf { display: none; }
+.sx-study { position: absolute; left: 3%; right: 3%; top: 5%; bottom: 5%; display: flex; gap: ${u(10)}; padding: ${u(9)}; border-radius: ${u(12)}; background: radial-gradient(120% 90% at 80% 0%,rgba(120,70,220,.35),rgba(0,0,0,0) 60%),linear-gradient(160deg,rgba(30,20,56,.95),rgba(8,5,18,.97)); box-shadow: 0 0 0 ${u(1.5)} #ffd76a, 0 0 0 ${u(3.5)} #6b4300, 0 ${u(8)} ${u(22)} rgba(0,0,0,.75), inset 0 0 ${u(26)} rgba(255,200,80,.16); opacity: 0; transform: translate3d(0,16%,0) scale(.93); transition: opacity .2s linear, transform .34s cubic-bezier(.2,1.35,.4,1); pointer-events: none; z-index: 2; font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; font-style: normal; will-change: transform, opacity; }
+.sx-study.on { opacity: 1; transform: none; pointer-events: auto; }
+.sx-study .art { position: relative; flex: none; height: 100%; aspect-ratio: 2 / 3; border-radius: ${u(8)}; background: #14101f center / cover no-repeat; box-shadow: 0 0 0 ${u(2)} #ffd76a, 0 0 0 ${u(3.2)} #5a3800, 0 ${u(4)} ${u(10)} #000; overflow: hidden; }
+.sx-study .art::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 45%; background: linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0)); transform: skewX(-18deg); animation: sx-shine 2.8s ease-in-out infinite; }
+@keyframes sx-shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.sx-study .tx { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: ${u(44)}; }
+.sx-study .tx small { font-size: ${u(9)}; letter-spacing: .32em; color: #ffd76a; font-weight: 800; margin-bottom: ${u(5)}; }
+.sx-study .tx b { font-size: ${u(31)}; line-height: 1.1; font-weight: 900; color: #fff; letter-spacing: .01em; text-shadow: 0 ${u(2)} 0 #3b1c00, 0 0 ${u(14)} rgba(255,205,100,.75); overflow-wrap: anywhere; }
+.sx-study .tx b.s1 { font-size: ${u(25)}; } .sx-study .tx b.s2 { font-size: ${u(20)}; }
+.sx-study.noart .tx b { font-size: ${u(38)}; } .sx-study.noart .tx b.s1 { font-size: ${u(31)}; } .sx-study.noart .tx b.s2 { font-size: ${u(25)}; }
+.sx-study .tx i { font-style: normal; margin-top: ${u(8)}; min-height: ${u(24)}; font-size: ${u(17)}; line-height: 1.3; font-weight: 800; color: rgba(255,233,168,.38); }
+.sx-study.fl .tx i { color: #ffe9a8; animation: sx-ans .3s cubic-bezier(.2,1.5,.4,1) both; text-shadow: 0 0 ${u(10)} rgba(255,190,70,.7); }
+@keyframes sx-ans { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.sx-study .bt { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: ${u(6)}; }
+.sx-study .bt button { flex: 1; height: ${u(36)}; border-radius: ${u(18)}; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: ${u(13.5)}; font-weight: 900; color: #3b1c00; background: linear-gradient(180deg,#fff3b0,#ffc93a 45%,#f09a00); box-shadow: 0 ${u(3)} 0 #7a4a00, 0 ${u(5)} ${u(8)} rgba(0,0,0,.5), inset 0 ${u(1)} 0 rgba(255,255,255,.8); }
+.sx-study .bt button:active { transform: translateY(${u(2)}); box-shadow: 0 ${u(1)} 0 #7a4a00; }
+.sx-study .bt button.ng { color: #e7e5e4; background: linear-gradient(180deg,#4a4458,#262133); box-shadow: 0 ${u(3)} 0 #0e0b16, 0 ${u(5)} ${u(8)} rgba(0,0,0,.5), inset 0 ${u(1)} 0 rgba(255,255,255,.18); }
+.sx.mini .sx-study { display: none; }
 .sx-cut { position: absolute; left: -6%; right: -6%; top: 14%; height: 72%; transform: translate3d(-115%,0,0) skewX(-12deg); will-change: transform; overflow: hidden; pointer-events: none;
   background: linear-gradient(180deg,rgba(255,255,255,.95) 0,var(--tc) 9%,color-mix(in srgb,var(--tc) 55%,#000) 50%,var(--tc) 91%,rgba(255,255,255,.95) 100%); box-shadow: 0 0 ${u(18)} var(--tc); }
 .sx-cut.rb { background: ${RAINBOW}; background-size: 220% 100%; animation: sx-slide 1s linear infinite; }
