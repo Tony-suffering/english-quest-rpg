@@ -63,7 +63,7 @@ export const SLOT_CSS = `
 .sx[data-mode="CZ"] .sx-cz { display: block; }
 .sx-rush { position: absolute; left: 0; right: 0; top: ${u(6)}; text-align: center; display: none; pointer-events: none; }
 .sx[data-mode="RUSH"] .sx-rush, .sx[data-mode="FEVER"] .sx-rush { display: block; }
-.sx-rush .n { display: inline-block; font-size: ${u(46)}; line-height: 1; font-style: italic; background: ${GOLD}; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 ${u(2)} 0 #3b1500) drop-shadow(0 0 ${u(6)} rgba(255,170,0,.9)); will-change: transform; }
+.sx-rush .n { display: inline-block; font-size: ${u(46)}; line-height: 1.15; padding: .08em .2em .04em .1em; margin: -.06em -.08em 0 -.04em; font-style: italic; background: ${GOLD}; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 ${u(2)} 0 #3b1500) drop-shadow(0 0 ${u(6)} rgba(255,170,0,.9)); will-change: transform; }
 .sx-rush .l { font-size: ${u(11)}; margin: 0 ${u(4)}; text-shadow: 0 ${u(1)} ${u(3)} #000; }
 .sx-rush .c { position: absolute; right: ${u(8)}; top: ${u(2)}; font-size: ${u(10)}; letter-spacing: .1em; text-align: right; text-shadow: 0 ${u(1)} ${u(3)} #000; }
 .sx-rush .c b { display: block; font-size: ${u(22)}; line-height: 1; color: #ff8be0; }
@@ -78,6 +78,8 @@ export const SLOT_CSS = `
 @keyframes sx-spin { to { transform: rotate(360deg); } }
 
 /* カットイン */
+/* 結果の札や英語の札が出ているあいだは、下の「まだ終わらせるな」を消す(文字が重なって見えるため) */
+.sx-lcd:has(.sx-res.on) .sx-after, .sx-lcd:has(.sx-study.on) .sx-after { opacity: 0 !important; animation: none !important; }
 .sx-mov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .18s linear; pointer-events: none; }
 .sx-mov.on { opacity: 1; }
 .sx.mini .sx-mov { display: none; }
@@ -94,7 +96,7 @@ export const SLOT_CSS = `
 .sx-shelf.hit .sx-sh span:not(:empty) { display: block; }
 @keyframes sx-shhit { from { box-shadow: 0 0 0 ${u(2.5)} var(--rc,#fff), 0 0 ${u(6)} ${u(2)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1); } to { box-shadow: 0 0 0 ${u(3.5)} #fff, 0 0 ${u(18)} ${u(6)} var(--rc,#fff), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); transform: scale(1.045); } }
 .sx-lcd.scene .sx-shelf, .sx[data-mode="RUSH"] .sx-shelf, .sx[data-mode="FEVER"] .sx-shelf, .sx.mini .sx-shelf { display: none; }
-.sx-study { position: absolute; left: 3%; right: 3%; top: 5%; bottom: 5%; display: flex; gap: ${u(10)}; padding: ${u(9)}; border-radius: ${u(12)}; background: radial-gradient(120% 90% at 80% 0%,rgba(120,70,220,.35),rgba(0,0,0,0) 60%),linear-gradient(160deg,rgba(30,20,56,.95),rgba(8,5,18,.97)); box-shadow: 0 0 0 ${u(1.5)} #ffd76a, 0 0 0 ${u(3.5)} #6b4300, 0 ${u(8)} ${u(22)} rgba(0,0,0,.75), inset 0 0 ${u(26)} rgba(255,200,80,.16); opacity: 0; transform: translate3d(0,16%,0) scale(.93); transition: opacity .2s linear, transform .34s cubic-bezier(.2,1.35,.4,1); pointer-events: none; z-index: 2; font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; font-style: normal; will-change: transform, opacity; }
+.sx-study { position: absolute; left: 3%; right: 3%; top: 5%; bottom: 5%; display: flex; gap: ${u(10)}; padding: ${u(9)}; border-radius: ${u(12)}; background: radial-gradient(120% 90% at 80% 0%,rgba(120,70,220,.35),rgba(0,0,0,0) 60%),linear-gradient(160deg,#1e1438,#080512); box-shadow: 0 0 0 ${u(1.5)} #ffd76a, 0 0 0 ${u(3.5)} #6b4300, 0 ${u(8)} ${u(22)} rgba(0,0,0,.75), inset 0 0 ${u(26)} rgba(255,200,80,.16); opacity: 0; transform: translate3d(0,16%,0) scale(.93); transition: opacity .2s linear, transform .34s cubic-bezier(.2,1.35,.4,1); pointer-events: none; z-index: 2; font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; font-style: normal; will-change: transform, opacity; }
 .sx-study.on { opacity: 1; transform: none; pointer-events: auto; }
 .sx-study .art { position: relative; flex: none; height: 100%; aspect-ratio: 2 / 3; border-radius: ${u(8)}; background: #14101f center / cover no-repeat; box-shadow: 0 0 0 ${u(2)} #ffd76a, 0 0 0 ${u(3.2)} #5a3800, 0 ${u(4)} ${u(10)} #000; overflow: hidden; }
 .sx-study .art::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: -60%; width: 45%; background: linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0)); transform: skewX(-18deg); animation: sx-shine 2.8s ease-in-out infinite; }
@@ -158,7 +160,7 @@ export const SLOT_CSS = `
 .sx-res { position: absolute; left: 8%; right: 8%; top: 12%; bottom: 12%; display: none; flex-direction: column; align-items: center; justify-content: center; gap: ${u(5)}; border-radius: ${u(10)}; background: rgba(8,6,14,.86); border: ${u(1)} solid rgba(255,255,255,.3); }
 .sx-res.on { display: flex; }
 .sx-res h4 { margin: 0; font-size: ${u(15)}; letter-spacing: .2em; color: #d6d3d1; font-weight: 900; }
-.sx-res .big { font-size: ${u(50)}; line-height: 1; font-style: italic; background: ${GOLD}; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 ${u(2)} 0 #3b1500); }
+.sx-res .big { font-size: ${u(50)}; line-height: 1.15; padding: .06em .2em .04em .1em; font-style: italic; background: ${GOLD}; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 ${u(2)} 0 #3b1500); }
 .sx-res .big small { font-size: ${u(13)}; margin-right: ${u(6)}; color: #fff; -webkit-text-fill-color: #e7e5e4; font-style: normal; }
 .sx-res p { margin: 0; font-size: ${u(12)}; letter-spacing: .1em; color: #e7e5e4; }
 .sx-res p b { font-size: ${u(18)}; color: #ff8be0; margin: 0 ${u(4)}; }

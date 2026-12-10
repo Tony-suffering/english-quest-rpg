@@ -174,7 +174,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                         <div className="sx-hit" data-k="hit" />
                         <video className="sx-mov" data-k="mov" muted playsInline preload="none" />
                         {/* 英語の1枚。回っていないあいだ、上の画面いっぱいに出る */}
-                        <div className={`sx-study ${showStudy ? 'on' : ''} ${flip ? 'fl' : ''} ${study?.src ? '' : 'noart'}`} style={{ transitionDelay: showStudy ? (hud.result ? '1.9s' : hud.win > 0 || hud.mode !== 'NORMAL' ? '1.3s' : '.9s') : '0s' }}>
+                        <div className={`sx-study ${showStudy ? 'on' : ''} ${flip ? 'fl' : ''} ${study?.src ? '' : 'noart'}`} style={{ transitionDelay: showStudy ? (hud.result ? '3.2s' : hud.win > 0 || hud.mode !== 'NORMAL' ? '1.3s' : '.9s') : '0s' }}>
                             {study && <>
                                 {study.src && <div className="art" style={{ backgroundImage: `url(${study.src})` }} />}
                                 <div className="tx">
