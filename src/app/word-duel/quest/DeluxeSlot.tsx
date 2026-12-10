@@ -65,7 +65,8 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
                 台を組み立て中
                 <style>{'@keyframes dx-spin { to { transform: rotate(360deg) } }'}</style>
             </div>
-            {slot && deck.length > 0 && <div style={{ position: 'relative', width: 'min(100%, calc((100dvh - 66px) / 2))' }}><SlotMachine ref={ref} slot={slot} size="full" theme={THEME_DUEL} deal={deal} study={deck[ci % deck.length]} onAnswer={onAnswer} onGame={onGame} nextCard={nextCard} /></div>}
+            {/* 単語の名簿(990語)を待たずに台を組み立てる。名簿は効果音や祭壇の絵の後ろで数秒待たされるので、待つと台が出るのがそのぶん遅れる */}
+            {slot && <div style={{ position: 'relative', width: 'min(100%, calc((100dvh - 66px) / 2))' }}><SlotMachine ref={ref} slot={slot} size="full" theme={THEME_DUEL} deal={deal} study={deck.length ? deck[ci % deck.length] : null} onAnswer={onAnswer} onGame={onGame} nextCard={nextCard} /></div>}
             {bar}
         </div>
     );
