@@ -109,7 +109,10 @@ export class Director {
     private filmT = 0;
     private loadFilms() {
         const v = this.o.theme.video; if (!v || this.o.mini) return;
-        (Object.keys(v) as SlotMovie[]).forEach(k => { void fetch(v[k]!).then(r => r.ok ? r.blob() : null).then(b => { if (b && !this.dead) this.films[k] = URL.createObjectURL(b); }).catch(() => { /* 読めなければ絵だけ */ }); });
+        // 台の絵と取り合わないよう、台が出てしばらくしてから、1本ずつ読む
+        const keys = Object.keys(v) as SlotMovie[];
+        const one = (i: number) => { const k = keys[i]; if (!k || this.dead) return; void fetch(v[k]!).then(r => r.ok ? r.blob() : null).then(b => { if (b && !this.dead) this.films[k] = URL.createObjectURL(b); }).catch(() => { /* 読めなければ絵だけ */ }).then(() => one(i + 1)); };
+        window.setTimeout(() => one(0), 3500);
     }
     private movie(name: SlotMovie, rate = 1) {
         const el = this.q('mov') as HTMLVideoElement | null, src = this.films[name]; if (!el || !src) return;
