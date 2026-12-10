@@ -36,6 +36,31 @@ export const readBook = (): BookState => {
     return { m: {}, lap: {}, done: {}, s: {}, t: {} };
 };
 const writeBook = (b: BookState) => { try { localStorage.setItem(BOOK_KEY, JSON.stringify(b)); } catch { /* 保存できなくても続く */ } };
+/** 1語の結果を本へ書く(知ってる=1 / 知らない=0)。章を1周したら新しい周の数を返す。単語帳の めくる と、言の葉スロットの両方が使う */
+export const markBook = (words: BookWord[], id: string, v: 0 | 1, band0: number): { b: BookState; lap: number | null } => {
+    const b = readBook();
+    const was = b.m[id], st = b.s[id] ?? 0, promote = was === undefined || was === 0 || isDue(b, id);
+    b.m[id] = v;
+    b.s[id] = v ? (was === undefined ? 1 : promote ? Math.min(5, st + 1) : st) : 0;
+    if (!v || promote) b.t[id] = Date.now();
+    const wb = words.find(w => w.i === id)?.b ?? band0, n = words.filter(w => w.b === wb).length;
+    const d = new Set(b.done[wb] || []); d.add(id); b.done[wb] = [...d];
+    let lap: number | null = null;
+    if (b.done[wb].length >= n) { b.lap[wb] = (b.lap[wb] || 0) + 1; b.done[wb] = []; lap = b.lap[wb]; }
+    writeBook(b);
+    return { b, lap };
+};
+/** 言の葉スロットで めくる順: 今日の復習 → この章でまだ終えていない語(本の番号順) → 残り */
+export const slotOrder = (words: BookWord[], band: number, max = 120): string[] => {
+    const b = readBook(), due = dueIds(b);
+    const ch = words.filter(w => w.b === band), done = new Set(b.done[band] || []);
+    const out: string[] = [], seen = new Set<string>();
+    const add = (id: string) => { if (!seen.has(id)) { seen.add(id); out.push(id); } };
+    due.forEach(add);
+    ch.filter(w => !done.has(w.i) && b.m[w.i] !== 1).forEach(w => add(w.i));
+    ch.forEach(w => add(w.i));
+    return out.slice(0, max);
+};
 export type BookResult = { xp: number; known: string[]; unknown: string[]; lap: number | null; band: number };
 
 const GOLD = '#F6C85F';
@@ -81,15 +106,9 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
     // 1語の結果を本へ。周回の判定もここ
     const byId = useMemo(() => new Map(words.map(w => [w.i, w])), [words]);
     const put = (id: string, v: 0 | 1, xp: number) => {
-        const b = readBook();
-        const was = b.m[id], st = b.s[id] ?? 0, promote = was === undefined || was === 0 || isDue(b, id);
-        b.m[id] = v;
-        b.s[id] = v ? (was === undefined ? 1 : promote ? Math.min(5, st + 1) : st) : 0;
-        if (!v || promote) b.t[id] = Date.now();
-        const wb = byId.get(id)?.b ?? band, n = words.filter(w => w.b === wb).length;
-        const d = new Set(b.done[wb] || []); d.add(id); b.done[wb] = [...d];
-        if (b.done[wb].length >= n) { b.lap[wb] = (b.lap[wb] || 0) + 1; b.done[wb] = []; lapHit.current = b.lap[wb]; gained.current += LAP_XP; }
-        writeBook(b); setBk(b);
+        const { b, lap } = markBook(words, id, v, byId.get(id)?.b ?? band);
+        if (lap) { lapHit.current = lap; gained.current += LAP_XP; }
+        setBk(b);
         gained.current += xp; touched.current.add(id);
     };
     const closeRef = useRef<() => void>(() => {});

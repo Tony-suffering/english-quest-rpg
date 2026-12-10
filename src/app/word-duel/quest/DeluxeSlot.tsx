@@ -21,7 +21,7 @@ const img = (m: DM) => m.art || `/monster/${m.id}.webp`;
 type W = { id: string; word: string; ja: string; band: number; extra?: boolean };
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, hidden }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; onLoud?: (loud: boolean) => void; hidden?: boolean }) {
+export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, hidden, ids, onCard }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; onLoud?: (loud: boolean) => void; hidden?: boolean; /** めくる順(単語帳の復習から)。無ければ章からまぜて出す */ ids?: string[]; /** 1枚答えるたび(知ってた=true) */ onCard?: (id: string, known: boolean) => void }) {
     const [slot, setSlot] = useState<Slot | null>(null);
     useEffect(() => { setSlot(createSlot({ app })); }, [app]);
     const ref = useRef<SlotMachineHandle>(null);
@@ -31,11 +31,13 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
 
     const [cards, setCards] = useState<W[] | null>(null);
     useEffect(() => { let dead = false; void import('@/data/english/duel-words-toeic.json').then(m => { if (!dead) setCards((m.default as unknown as { cards: W[] }).cards.filter(c => !c.extra)); }); return () => { dead = true; }; }, []);
-    const deck = useMemo<StudyCard[]>(() => {
+    const list = useMemo<W[]>(() => {
         if (!cards) return [];
+        if (ids?.length) { const by = new Map(cards.map(c => [c.id, c])); return ids.map(id => by.get(id)).filter((c): c is W => !!c); }
         const here = cards.filter(c => c.band === band);
-        return shuffle(here.length >= 20 ? here : cards).slice(0, 80).map(c => ({ en: c.word, ja: c.ja, src: `/duel/art-s/card-${c.id}.webp`, tag: `TOEIC ${c.band}` }));
-    }, [cards, band]);
+        return shuffle(here.length >= 20 ? here : cards).slice(0, 80);
+    }, [cards, band, ids]);
+    const deck = useMemo<StudyCard[]>(() => list.map(c => ({ en: c.word, ja: c.ja, src: `/duel/art-s/card-${c.id}.webp`, tag: `TOEIC ${c.band}` })), [list]);
 
     // リール: 珍しいほど上の役。土地の子を渡されたら、その子たちを下の役にまぜる
     const deal = useMemo(() => {
@@ -56,7 +58,7 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
     const nextCard = useCallback(() => deck.length ? deck[flow.current++ % deck.length] : null, [deck]);
     // 台が自分の曲を鳴らすのは BONUS・RUSH・FEVER の間だけ。その間は旅の曲を止めてもらう
     const onGame = useCallback((g: Game) => { onLoud?.(g.mode === 'BONUS' || g.mode === 'RUSH' || g.mode === 'FEVER'); if (g.hit) onHit?.(g); }, [onHit, onLoud]);
-    const onAnswer = (correct: boolean) => { if (ref.current?.busy()) return; setCi(i => i + 1); void ref.current?.spin({ correct }); };
+    const onAnswer = (correct: boolean) => { if (ref.current?.busy()) return; const c = list[ci % Math.max(1, list.length)]; if (c) onCard?.(c.id, correct); setCi(i => i + 1); void ref.current?.spin({ correct }); };
     return (
         <div data-deluxe-slot data-own-sfx aria-hidden={hidden || undefined} style={{ position: 'absolute', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 66, ...(hidden ? { visibility: 'hidden', pointerEvents: 'none', zIndex: -1 } : {}) }}>
             {/* 台の絵がそろうまでの間(台は揃うまで透明)。台が出ると上にかぶさる */}

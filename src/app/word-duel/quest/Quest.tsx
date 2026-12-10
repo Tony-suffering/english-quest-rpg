@@ -8,7 +8,7 @@ import PaintMap, { PAINTED } from './PaintMap';
 import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
-import WordBook, { readBook, dueIds, RUN as BOOK_RUN, type BookResult } from './WordBook';
+import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
 import { useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
@@ -495,7 +495,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const { n, g } = grow(save, r.xp);
         persist(n); setGain(g); sx('win'); if (g.evo) setView('evolve');   // 黙って絵と名前が変わっていた
         dailyNote(dailyAdd('book', r.known.length + r.unknown.length), 2400);
-        show(r.lap ? `単語帳 ${r.band}章 第${r.lap}周 完了 ・ 経験 +${r.xp}` : `単語帳 20語 ・ 経験 +${r.xp}`);
+        show(r.lap ? `単語帳 ${r.band}章 第${r.lap}周 完了 ・ 経験 +${r.xp}` : `単語帳 ${r.known.length + r.unknown.length}語 ・ 経験 +${r.xp}`);
     };
     const [gain, setGain] = useState<{ xp: number; lv0: number; lv: number; evo: { from: string; to: string } | null; daily?: boolean } | null>(null);
     const [seed, setSeed] = useState(0);   // 草むらを探すたびに変わる
@@ -1147,7 +1147,26 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         persist(n); qc('q_slot_jack');
         if ((n.party || []).length >= 6) qc('q_catch5');
     };
-    const openSlot = () => { qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot'); };
+    const openSlot = () => {
+        qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); setSlotIds(undefined);
+        slotRun.current = { xp: 0, known: new Set(), unknown: new Set(), lap: null, band: bookBand };
+        if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
+        if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot');
+    };
+    const slotCard = (id: string, known: boolean) => {
+        if (!wl) return;
+        const r = slotRun.current, { lap } = markBook(wl, id, known ? 1 : 0, r.band);
+        r.xp += BOOK_XP + (lap ? LAP_XP : 0); if (lap) r.lap = lap;
+        (known ? r.known : r.unknown).add(id); (known ? r.unknown : r.known).delete(id);
+        setSlotTick(t => t + 1);
+    };
+    /** 台を離れる: めくった分の経験を相棒へ、知らなかった語は戦いで「もう一度」へ(単語帳と同じ渡し方) */
+    const leaveSlot = (then?: () => void) => {
+        const r = slotRun.current;
+        if (r.xp > 0) bookDone({ xp: r.xp, known: [...r.known], unknown: [...r.unknown], lap: r.lap, band: r.band });
+        slotRun.current = { ...r, xp: 0, known: new Set(), unknown: new Set(), lap: null };
+        setView('field'); window.scrollTo(0, 0); then?.();
+    };
     const resetCatch = () => { setCst('aim'); setCbonus(0); };
     /** 鳴き声・手紙・覚醒のしめくくり: 経験と、封じた子 */
     const finishTrial = (x: Exam) => {
@@ -1216,6 +1235,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
     /** 土地 = 物語の章。出てくる単語の帯は、判定で決まった出発点より下には下がらない */
     const wb = (land: number) => (save?.full ? Math.max(land, save.start) : land);
+    // 単語帳 = 言の葉スロット(2026-12-10 本人「いいよ」: 単語帳をめくると台が回る、を本線に)。1枚めくるたびに1回まわり、知ってた/知らないは単語帳の記録にそのまま書く
+    const bookBand = BANDS.includes(fieldCur) ? fieldCur : 500;
+    const [slotIds, setSlotIds] = useState<string[] | undefined>(undefined);
+    const [, setSlotTick] = useState(0);
+    const slotRun = useRef<{ xp: number; known: Set<string>; unknown: Set<string>; lap: number | null; band: number }>({ xp: 0, known: new Set(), unknown: new Set(), lap: null, band: 500 });
+    useEffect(() => { if (view === 'slot' && wl && !slotIds) setSlotIds(slotOrder(wl, bookBand)); }, [view, wl, slotIds, bookBand]);
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
     // 離れたとき、どの画面だったかが足あとに残る
@@ -1607,13 +1632,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>}
                             {(() => {   // 単語帳が本体(2026-12-09 本人「単語帳の要素を入れたほうがいいのかな」→「作り始めて」)。いちばん目立つ所に置く
                                 const bk = readBook(), due = dueIds(bk).length, band = BANDS.includes(cur) ? cur : 500, n = wl ? wl.filter(w => w.b === band).length : 198, d = (bk.done[band] || []).length, lap = (bk.lap[band] || 0) + 1;
-                                return <button data-book-open className="q-book" onClick={() => openBook(band)} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
+                                return <button data-book-open className="q-book" onClick={openSlot} style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 54, padding: '6px 12px', borderRadius: 14, border: `2px solid ${GOLD}`, background: 'linear-gradient(135deg, rgba(246,200,95,.95), rgba(184,148,30,.95))', color: '#2A1F08', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', boxShadow: '0 6px 18px rgba(0,0,0,.45)' }}>
                                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, flex: 'none' }}>単語帳</span>
                                     <span style={{ flex: 1, minWidth: 0 }}>
                                         <span style={{ display: 'block', fontSize: 12, fontWeight: 900 }}>{band}章 ・ 第{lap}周 {d}/{n}</span>
                                         <span style={{ display: 'block', height: 5, borderRadius: 99, background: 'rgba(42,31,8,.25)', marginTop: 3, overflow: 'hidden' }}><span style={{ display: 'block', width: `${Math.max(2, (d / n) * 100)}%`, height: '100%', background: '#2A1F08' }} /></span>
                                     </span>
-                                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{due ? <>今日の復習<br /><span style={{ fontSize: 15, fontWeight: 900 }}>{due}語</span></> : <>{BOOK_RUN}語めくる<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></>}</span>
+                                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{due ? <>今日の復習<br /><span style={{ fontSize: 15, fontWeight: 900 }}>{due}語</span></> : <>めくって回す<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></>}</span>
                                 </button>;
                             })()}
                         </div>
@@ -2021,9 +2046,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
-                            <DeluxeSlot app="quest-field" band={wb(land)} pool={lp} mute={mute} onLoud={setSlotLoud}
+                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={setSlotLoud} ids={slotIds} onCard={slotCard}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
-                                bar={<TourBar title="言の葉スロット" sub={`${LANDS[BANDS.indexOf(land)]?.name || ''}の子が回る。当たれば仲間に`} next="野原へ戻る" onNext={() => { setView('field'); window.scrollTo(0, 0); }} />} />
+                                bar={<TourBar title="単語帳スロット" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `${bookBand}章 第${(bk.lap[bookBand] || 0) + 1}周 ${d}/${n} ・ 復習 ${due}語 ・ 当たれば${LANDS[BANDS.indexOf(land)]?.name || ''}の子が仲間に`; })()} next="野原へ戻る" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
                         </div>
                     </div>
                 );
