@@ -6,7 +6,7 @@
  *   - 通常の1ゲームは 1.5 秒ほど。熱いときだけ長い。BONUS・RUSH の中は 0.8 秒ほど
  *   - 演出の中身は頭脳の Plan どおり。ここで勝手に足さない(足すと信頼度の表がうそになる)
  */
-import type { Game, Mode, Sym, Tier } from '../../lib/slot/types';
+import type { Ev, Game, Mode, Sym, Tier } from '../../lib/slot/types';
 import { Particles } from './particles';
 import type { ReelSet } from './reels';
 import type { SlotSound } from './sound';
@@ -20,7 +20,18 @@ export type Hud = {
     busy: boolean;
 };
 export type RushCard = { en: string; ja: string };
-type Opts = { root: HTMLElement; reels: ReelSet; snd: SlotSound; theme: SlotTheme; mini: boolean; setHud: (p: Partial<Hud>) => void; meoshi: () => boolean; nextCard: () => RushCard | null };
+/**
+ * 台の外(うしろで騒ぐモンスターなど)に知らせる合図。音・光と同じ瞬間に出る。
+ *   lever  レバーを叩いた / stop  リールが1本止まった(n = 0,1,2)
+ *   heat   予告の段の色が変わった(tier 0 無 1 白 2 青 3 緑 4 赤 5 金 6 虹)
+ *   hold・stage・crack  先読み(tier か n に段)
+ *   cutin・giji・reach・super・button・freeze・yaku  予告とリーチ
+ *   miss・revive・win・small  結果(win の prem = 上の当たり、small の flag = 小役の名前)
+ *   result 1ゲームの結果が画面に出た(game に全部入っている) / ev  頭脳の出来事(CZ・BONUS・RUSH の出入りなど)
+ *   mode   台の状態が変わった
+ */
+export type SlotCue = { t: 'lever' | 'stop' | 'heat' | 'hold' | 'stage' | 'crack' | 'cutin' | 'giji' | 'reach' | 'super' | 'button' | 'freeze' | 'yaku' | 'miss' | 'revive' | 'win' | 'small' | 'result' | 'ev' | 'mode'; tier?: number; n?: number; mode?: Mode; prem?: boolean; flag?: string; game?: Game; ev?: Ev };
+type Opts = { root: HTMLElement; reels: ReelSet; snd: SlotSound; theme: SlotTheme; mini: boolean; setHud: (p: Partial<Hud>) => void; meoshi: () => boolean; nextCard: () => RushCard | null; onCue?: (c: SlotCue) => void };
 const BG = ['day', 'dusk', 'night'] as const;
 
 export class Director {
@@ -58,8 +69,12 @@ export class Director {
         return el.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards', ...o }).finished.then(() => undefined, () => undefined);
     }
     private cls(k: string, name: string, on: boolean) { this.q(k)?.classList.toggle(name, on); }
-    private attr(name: string, v: string) { this.o.root.setAttribute(name, v); }
-    private tier(t: number) { this.o.root.style.setProperty('--tc', TIER_COLOR[t] || '#ffcc33'); this.attr('data-heat', String(t)); }
+    private heat = -1;
+    private mode = '';
+    /** 外への合図。聞く側が転んでも、台は止めない */
+    private cue(c: SlotCue) { try { this.o.onCue?.(c); } catch { /* 聞く側の失敗は台に持ちこまない */ } }
+    private attr(name: string, v: string) { this.o.root.setAttribute(name, v); if (name === 'data-mode' && v !== this.mode) { this.mode = v; this.cue({ t: 'mode', mode: v as Mode }); } }
+    private tier(t: number) { this.o.root.style.setProperty('--tc', TIER_COLOR[t] || '#ffcc33'); this.attr('data-heat', String(t)); if (t !== this.heat) { this.heat = t; this.cue({ t: 'heat', tier: t }); } }
     private flash(op = .85, ms = 260) { void this.anim('flash', [{ opacity: op }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
     private rflash(op = .6, ms = 220) { void this.anim('rflash', [{ opacity: op }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
     private shake(power = 1, ms = 320) {
@@ -70,17 +85,19 @@ export class Director {
     private async word(text: string, o: { cls?: string; ms?: number } = {}) {
         const el = this.q('word'); if (!el) return;
         el.textContent = text; el.className = `sx-word ${o.cls || ''}`;
+        const card = this.q('card'); card?.style.setProperty('opacity', '.1'); // 大きな文字を、札の英語と重ねない
         const y = 'translateY(-50%)';
         await this.anim(el, [{ opacity: 0, transform: `${y} scale(2.6)` }, { opacity: 1, transform: `${y} scale(.92)`, offset: .55 }, { opacity: 1, transform: `${y} scale(1.06)`, offset: .8 }, { opacity: 1, transform: `${y} scale(1)` }], 260);
         await this.wait(o.ms ?? 900);
         await this.anim(el, [{ opacity: 1, transform: `${y} scale(1)` }, { opacity: 0, transform: `${y} scale(1.5)` }], 160, { easing: 'ease-in' });
+        card?.style.removeProperty('opacity');
     }
     private setBg(name: string) { if (this.bg === name) return; this.bg = name; this.q('lcd')?.setAttribute('data-bg', name); }
     private lamp(on: boolean, rb = false) { const l = this.q('lamp'); if (!l) return; l.classList.toggle('on', on); l.classList.toggle('rb', on && rb); this.cls('lampglow', 'on', on); }
     /** リールが止まった瞬間。音・光・振動を同じところで出す */
     private land(i: number) {
         if (this.dead) return;
-        this.o.snd.stop(i, i === 0 && this.landHigh);
+        this.o.snd.stop(i, i === 0 && this.landHigh); this.cue({ t: 'stop', n: i });
         if (i === 0 && this.landHigh) { this.tier(Math.max(3, Number(this.o.root.getAttribute('data-heat')) || 0)); this.rflash(.5, 300); this.landHigh = false; }
         if (this.o.reels.spinning() <= 1) this.o.snd.spin(false);
     }
@@ -127,7 +144,7 @@ export class Director {
             const el = this.q('btnp');
             if (el) { el.style.setProperty('--p', '0'); const b = el.querySelector('b'), i = el.querySelector('i'); if (b) b.textContent = WORDS.push; if (i) i.textContent = kind === 'hold' ? WORDS.hold : kind === 'mash' ? WORDS.mash : ''; }
             this.cls('btnp', 'on', true); this.cls('big', 'hot', true); this.o.setHud({ btn: kind });
-            this.o.snd.buttonUp();
+            this.o.snd.buttonUp(); this.cue({ t: 'button' });
             const t0 = performance.now(), limit = kind === 'push' ? 2600 : 3600;
             const timer = window.setInterval(() => {
                 const p = this.prompt; if (!p) return;
@@ -151,7 +168,7 @@ export class Director {
         snd.unlock();
         if (!p.pre) this.lamp(false);
         this.tier(0); this.cls('glow', 'on', false);
-        snd.lever(p.lever);
+        snd.lever(p.lever); this.cue({ t: 'lever', mode: g.modeBefore, flag: p.lever });
         void this.anim('big', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(calc(var(--u) * 5)) scale(.96)' }, { transform: 'translateY(0) scale(1)' }], 140, { fill: 'none' });
         if (p.lever === 'heavy') this.shake(.8, 260);
         this.pre(g);
@@ -176,7 +193,7 @@ export class Director {
             await this.gap(D[1]); await reels.stop(1, s[1]);
             await this.gap(D[2]); await reels.stop(2, s[2]);
             await this.wait(140);
-            [0, 1, 2].forEach(i => reels.jolt(i)); snd.giji(k + 1); this.tier(Math.min(5, 2 + k * 2)); this.rflash(.5); this.shake(.7);
+            [0, 1, 2].forEach(i => reels.jolt(i)); snd.giji(k + 1); this.cue({ t: 'giji', n: k + 1 }); this.tier(Math.min(5, 2 + k * 2)); this.rflash(.5); this.shake(.7);
             await this.word(`${T.giji} ×${k + 2}`, { cls: 's', ms: 420 });
             startAll();
         }
@@ -187,7 +204,7 @@ export class Director {
         await this.gap(D[1]); await reels.stop(1, fin[1]);
         if (p.reach) {
             // リーチ: 2つそろって、3つめがゆっくり
-            snd.reach(); this.tier(Math.max(p.sup ? 4 : 3, p.cutin)); this.cls('glow', 'on', true);
+            snd.reach(); this.cue({ t: 'reach', tier: p.cutin }); this.tier(Math.max(p.sup ? 4 : 3, p.cutin)); this.cls('glow', 'on', true);
             void this.word(T.reach, { cls: 's', ms: 380 });
             if (p.sup) await this.superReach(g);
             else for (let k = 0; k < 3; k++) { await this.wait(400); snd.pulse(k); this.rflash(.25, 300); }
@@ -198,9 +215,9 @@ export class Director {
             await end; window.clearInterval(beat);
             if (before) {
                 // 復活: 外れで止まったあと、もう一度だけ動いてそろう
-                snd.miss(); this.cls('lcd', 'dim', true); this.cls('glow', 'on', false);
+                snd.miss(); this.cue({ t: 'miss' }); this.cls('lcd', 'dim', true); this.cls('glow', 'on', false);
                 await this.wait(760);
-                snd.revive(); this.cls('lcd', 'dim', false); this.flash(.6, 220); this.tier(5);
+                snd.revive(); this.cue({ t: 'revive' }); this.cls('lcd', 'dim', false); this.flash(.6, 220); this.tier(5);
                 void this.word(T.revive, { ms: 500 });
                 await reels.step(2, fin[2], 420);
             }
@@ -212,6 +229,7 @@ export class Director {
 
         // ── 結果 ──
         await this.result(g);
+        this.cue({ t: 'result', game: g });
         for (const e of g.events) await this.event(e, g);
         const s = g.state;
         this.rushLeft = s.rushLeft;
@@ -229,13 +247,13 @@ export class Director {
         if (orb) {
             const was = orb.getAttribute('data-t') || '1';
             orb.setAttribute('data-t', String(p.hold));
-            if (String(p.hold) !== was && p.hold > 1) { snd.hold(p.hold); void this.anim(orb, [{ transform: 'scale(2.4)' }, { transform: 'scale(1)' }], 320, { fill: 'none' }); if (p.hold >= 4) { this.tier(p.hold); this.rflash(.35, 260); } }
+            if (String(p.hold) !== was && p.hold > 1) { snd.hold(p.hold); this.cue({ t: 'hold', tier: p.hold }); void this.anim(orb, [{ transform: 'scale(2.4)' }, { transform: 'scale(1)' }], 320, { fill: 'none' }); if (p.hold >= 4) { this.tier(p.hold); this.rflash(.35, 260); } }
         }
         if (g.modeBefore !== 'NORMAL') return;
         const want = BG[p.stage];
-        if (want !== this.bg && (this.bg === 'day' || this.bg === 'dusk' || this.bg === 'night')) { this.setBg(want); snd.stage(p.stage); void this.anim('lcd', [{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], 500, { fill: 'none' }); }
+        if (want !== this.bg && (this.bg === 'day' || this.bg === 'dusk' || this.bg === 'night')) { this.setBg(want); snd.stage(p.stage); this.cue({ t: 'stage', n: p.stage }); void this.anim('lcd', [{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], 500, { fill: 'none' }); }
         if (p.crack !== this.crack) {
-            if (p.crack > this.crack) { snd.crack(p.crack); this.shake(p.crack >= 3 ? 1.4 : .5, 260); if (p.crack >= 3) { this.flash(.9, 400); this.tier(5); this.fx?.burst(.5, .24, 40, { hue: 200, power: .9 }); } }
+            if (p.crack > this.crack) { snd.crack(p.crack); this.cue({ t: 'crack', n: p.crack }); this.shake(p.crack >= 3 ? 1.4 : .5, 260); if (p.crack >= 3) { this.flash(.9, 400); this.tier(5); this.fx?.burst(.5, .24, 40, { hue: 200, power: .9 }); } }
             this.crack = p.crack; this.q('lcd')?.setAttribute('data-crack', String(p.crack));
         }
     }
@@ -245,7 +263,7 @@ export class Director {
         const snd = this.o.snd;
         snd.spin(false); snd.bgm(null);
         void this.anim('black', [{ opacity: 0 }, { opacity: .93 }], 120);
-        snd.freeze();
+        snd.freeze(); this.cue({ t: 'freeze' });
         await this.wait(1300);
         for (let k = 0; k < 3; k++) { snd.beat(); void this.anim('black', [{ opacity: .93 }, { opacity: .55 }, { opacity: .93 }], 420, { easing: 'ease-out' }); this.shake(.5, 200); await this.wait(720 - k * 90); }
         this.tier(6); this.flash(1, 600); this.shake(1.6, 500); snd.cutin(6);
@@ -259,7 +277,7 @@ export class Director {
         const th = this.o.theme;
         if (img) img.src = t >= 5 ? th.partner : th.cutin[t <= 2 ? 0 : t === 3 ? 1 : 2];
         el.classList.toggle('rb', t === 6);
-        this.tier(t); this.o.snd.cutin(t);
+        this.tier(t); this.o.snd.cutin(t); this.cue({ t: 'cutin', tier: t });
         if (t >= 4) { this.rflash(.5); this.shake(t >= 5 ? 1.2 : .7); }
         if (t >= 5) { this.flash(.6, 260); this.fx?.burst(.5, .24, t === 6 ? 70 : 36, { rainbow: t === 6, hue: 46, power: 1 }); }
         const sk = 'skewX(-12deg)', hold = t >= 4 ? 820 : 430;
@@ -274,7 +292,7 @@ export class Director {
     private async superReach(g: Game) {
         const snd = this.o.snd, p = g.plan;
         this.superBg = this.bg;
-        snd.superIn();
+        snd.superIn(); this.cue({ t: 'super' });
         void this.anim('lcd', [{ filter: 'brightness(1)' }, { filter: 'brightness(3)' }, { filter: 'brightness(1)' }], 500, { fill: 'none', easing: 'ease-out' });
         this.cls('lcd', 'scene', true);
         await this.wait(200);
@@ -300,7 +318,7 @@ export class Director {
     /** 役物が落ちる */
     private yaku() {
         this.cls('yaku', 'lit', true);
-        this.o.snd.yaku(); this.flash(.8, 300); this.shake(1.8, 460); this.tier(5);
+        this.o.snd.yaku(); this.cue({ t: 'yaku' }); this.flash(.8, 300); this.shake(1.8, 460); this.tier(5);
         this.fx?.burst(.5, .14, 60, { hue: 46, power: 1.1 });
         const m = this.o.mini ? ' scale(.7)' : '';
         void this.anim('yaku', [{ transform: `translate3d(0,-130%,0)${m}` }, { transform: `translate3d(0,6%,0)${m}`, offset: .55 }, { transform: `translate3d(0,-5%,0)${m}`, offset: .78 }, { transform: `translate3d(0,0,0)${m}` }], 300, { easing: 'ease-in' });
@@ -319,7 +337,7 @@ export class Director {
             await this.wait(150);
             this.o.snd.clash(0); this.shake(.8);
             void this.anim('pal', [{ transform: `translate3d(${u(26)},0,0) scale(1.18) rotate(0)` }, { transform: `translate3d(${u(-30)},${u(10)},0) scale(1.05) rotate(-14deg)` }], 320, { easing: 'ease-out' });
-            this.cls('lcd', 'dim', true); this.o.snd.miss();
+            this.cls('lcd', 'dim', true); this.o.snd.miss(); this.cue({ t: 'miss' });
             await this.wait(620);
             void this.anim('riv', [{ opacity: 1 }, { opacity: 0 }], 260);
         }
@@ -338,7 +356,7 @@ export class Director {
             reels.flash(g.lineSym);
             await this.wait(110);
             this.tier(g.prem ? 6 : 5);
-            this.flash(.95, 420); this.shake(g.prem ? 2 : 1.4, 520); snd.win(g.prem);
+            this.flash(.95, 420); this.shake(g.prem ? 2 : 1.4, 520); snd.win(g.prem); this.cue({ t: 'win', prem: g.prem });
             this.lamp(true, g.prem); this.cls('edge', 'on', true); this.cls('edge', 'pulse', true);
             this.fx?.burst(.5, .58, g.prem ? 150 : 90, { coin: true, power: 1.3 });
             this.fx?.burst(.5, .58, 60, { rainbow: g.prem, hue: 46, power: 1.5 });
@@ -355,11 +373,11 @@ export class Director {
             await this.wait(f === 'bell' ? 170 : 60);
             return;
         }
-        if (f === 'bell' || f === 'replay') { reels.flash(g.lineSym); snd.small(f); if (g.payout) coins(g.payout); this.tier(1); this.rflash(.25); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(330); }
-        else if (f === 'cherry') { reels.flash('CHERRY', [1, -1, -1]); snd.small('cherry'); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(300); }
-        else if (f === 'chance') { reels.flash('FACE', [-1, 1, -1]); snd.chance(); this.tier(1); this.rflash(.5, 400); this.cls('edge', 'on', true); await this.wait(520); this.cls('edge', 'on', false); }
+        if (f === 'bell' || f === 'replay') { reels.flash(g.lineSym); snd.small(f); this.cue({ t: 'small', flag: f }); if (g.payout) coins(g.payout); this.tier(1); this.rflash(.25); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(330); }
+        else if (f === 'cherry') { reels.flash('CHERRY', [1, -1, -1]); snd.small('cherry'); this.cue({ t: 'small', flag: 'cherry' }); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(300); }
+        else if (f === 'chance') { reels.flash('FACE', [-1, 1, -1]); snd.chance(); this.cue({ t: 'small', flag: 'chance' }); this.tier(1); this.rflash(.5, 400); this.cls('edge', 'on', true); await this.wait(520); this.cls('edge', 'on', false); }
         else if (f === 'cz') { reels.flash('BAR'); }
-        else if (p.reach && !p.sup && !p.revive) { snd.miss(); void this.anim('pal', [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(0)' }], 420, { fill: 'none' }); await this.wait(360); }
+        else if (p.reach && !p.sup && !p.revive) { snd.miss(); this.cue({ t: 'miss' }); void this.anim('pal', [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(0)' }], 420, { fill: 'none' }); await this.wait(360); }
         else await this.wait(120);
     }
 
@@ -376,6 +394,7 @@ export class Director {
         const box = this.q('adds'); const { snd, setHud } = this.o;
         const steps = amt >= 100 ? [10, 30, 100] : amt >= 30 ? [10, 30] : [amt];
         for (let k = 0; k < steps.length; k++) {
+            this.q('card')?.style.setProperty('opacity', '.12'); // 上乗せの数字を、札の文字と重ねない
             const n = steps[k], last = k === steps.length - 1, t = n >= 100 ? 6 : n >= 30 ? 4 : n >= 10 ? 3 : 2;
             this.tier(fever ? Math.max(t, 5) : t);
             if (box) {
@@ -387,6 +406,7 @@ export class Director {
             else { snd.buttonTick(k * 4); this.rflash(.3, 160); }
             await this.wait(last ? (n >= 100 ? 1000 : n >= 30 ? 520 : 260) : 230);
         }
+        this.q('card')?.style.removeProperty('opacity');
         this.rushLeft += amt; setHud({ rushLeft: this.rushLeft });
         void this.anim('rushn', [{ transform: 'scale(1.7)' }, { transform: 'scale(1)' }], 300, { fill: 'none' });
     }
@@ -400,6 +420,7 @@ export class Director {
 
     private async event(e: Game['events'][number], g: Game) {
         const { snd, setHud } = this.o, T = WORDS;
+        this.cue({ t: 'ev', ev: e });
         switch (e.t) {
             case 'cz_in':
                 this.attr('data-mode', 'CZ'); setHud({ mode: 'CZ', czLeft: g.state.czLeft });

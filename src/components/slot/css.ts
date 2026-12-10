@@ -128,8 +128,9 @@ export const SLOT_CSS = `
 .sx-res .big small { font-size: ${u(13)}; margin-right: ${u(6)}; color: #fff; -webkit-text-fill-color: #e7e5e4; font-style: normal; }
 .sx-res p { margin: 0; font-size: ${u(12)}; letter-spacing: .1em; color: #e7e5e4; }
 .sx-res p b { font-size: ${u(18)}; color: #ff8be0; margin: 0 ${u(4)}; }
-.sx-after { position: absolute; left: 0; right: 0; bottom: ${u(32)}; text-align: center; font-size: ${u(12)}; letter-spacing: .3em; color: #ffd9a0; text-shadow: 0 0 ${u(8)} #ff6a00; opacity: 0; font-weight: 800; font-family: "Hiragino Mincho ProN","Yu Mincho",serif; }
-.sx[data-mode="AFTER"] .sx-after { animation: sx-ember 1.8s ease-in-out infinite; }
+.sx-after { position: absolute; left: 0; right: 0; bottom: ${u(36)}; text-align: center; font-size: ${u(15)}; letter-spacing: .3em; color: #fff3df; text-shadow: 0 ${u(1.5)} 0 #3a0d00, 0 0 ${u(4)} #3a0d00, 0 0 ${u(10)} #ff6a00, 0 0 ${u(18)} #ff6a00; opacity: 0; font-weight: 800; font-family: "Hiragino Mincho ProN","Yu Mincho",serif; }
+.sx[data-mode="AFTER"] .sx-after { animation: sx-ember2 1.8s ease-in-out infinite; }
+@keyframes sx-ember2 { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
 @keyframes sx-ember { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
 /* ── 計器の帯 ── */

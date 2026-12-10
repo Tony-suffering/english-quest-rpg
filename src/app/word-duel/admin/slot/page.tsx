@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSlot, type Slot, fxDefs, fxIds, preDefs, preTrust, simulate, trust, TABLES, type BetOpt, type Force, type Game, type Notice, type Plan, type SimStats, type State, type Table } from '@/lib/slot';
-import SlotMachine, { type SlotMachineHandle } from '@/components/slot/SlotMachine';
+import SlotMachine, { type SlotCue, type SlotMachineHandle } from '@/components/slot/SlotMachine';
 import { THEME_DUEL, THEME_TONIO } from '@/components/slot/theme';
 import { INK, SUB, LINE, GOLD } from '../Shell';
 
@@ -48,6 +48,8 @@ function Trial({ slot }: { slot: Slot }) {
     // 検査の道具(scripts/slot-screen-check.mjs)が外から見るための窓
     useEffect(() => { const w = window as unknown as { __slotBusy?: () => boolean; __slotFrames?: () => number[] }; w.__slotBusy = () => !!ref.current?.busy(); w.__slotFrames = () => ref.current?.frames() || []; return () => { delete w.__slotBusy; delete w.__slotFrames; }; }, []);
     useEffect(() => { try { const j = JSON.parse(localStorage.getItem('slot:v1:sound') || 'null') as { vol?: number; vib?: boolean } | null; if (j) { if (typeof j.vol === 'number') setVol(j.vol); if (typeof j.vib === 'boolean') setVib(j.vib); } } catch { /* 既定のまま */ } }, []);
+    /** 台が外へ出す合図を、確かめ用に溜めておく(うしろで騒ぐ層は、これと同じものを聞く) */
+    const onCue = useCallback((c: SlotCue) => { const w = window as unknown as { __slotCues?: string[] }; (w.__slotCues ||= []).push(c.t + (c.tier != null ? ':' + c.tier : '') + (c.n != null ? ':' + c.n : '') + (c.mode ? ':' + c.mode : '') + (c.ev ? ':' + c.ev.t : '')); if (w.__slotCues.length > 300) w.__slotCues.splice(0, 100); }, []);
     const onGame = useCallback((g: Game) => { setLog(l => [g, ...l].slice(0, 14)); setSt(g.state); const f = ref.current?.frames() || []; if (f.length > 30) { const a = f.slice(-240), avg = a.reduce((x, y) => x + y, 0) / a.length, worst = Math.max(...a); setFps(`平均 ${(1000 / avg).toFixed(0)}fps / いちばん遅い1コマ ${worst.toFixed(0)}ms`); } }, []);
     /** RUSH で流す札: 今日めくった札を順に。まだ無ければ見本の札 */
     const nextCard = useCallback(() => { const list = seen.current.length ? seen.current : CARDS; const c = list[flow.current++ % list.length]; return c; }, []);
@@ -69,7 +71,7 @@ function Trial({ slot }: { slot: Slot }) {
     const card = CARDS[ci % CARDS.length];
     const theme = who === 'duel' ? THEME_DUEL : THEME_TONIO;
 
-    const machine = <SlotMachine key={`${size}-${who}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} nextCard={nextCard} />;
+    const machine = <SlotMachine key={`${size}-${who}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} />;
     const all = stats ? stats.normal.hit + stats.normal.miss : 0;
     const ph = stats ? (stats.normal.hit - stats.normal.prem) / all : 0, pp = stats ? stats.normal.prem / all : 0, pm = stats ? stats.normal.miss / all : 0;
     const czAll = stats ? stats.czStage.hit + stats.czStage.miss : 0;
