@@ -113,7 +113,7 @@ export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgai
                 {dex && <div style={{ marginTop: 18, width: '100%' }}><DexEntry news={news} count={dexCount} total={total} label={WORDS.dexIn} /></div>}
                 <div style={{ display: 'flex', gap: 10, marginTop: 20, width: '100%', maxWidth: 360 }}>
                     {!nine && <button data-flipall className="gc-btn" onClick={flipAll} style={btn(true)}>{WORDS.flipAll}</button>}
-                    {all && <button data-close className="gc-btn" onClick={onDone} style={btn(false)}>{WORDS.close}</button>}
+                    {all && <button data-close className="gc-btn" onClick={() => { sfx.tap(); onDone(); }} style={btn(false)}>{WORDS.close}</button>}
                     {all && onAgain && <button data-again className="gc-btn" disabled={!canAgain} onClick={onAgain} style={btn(true)}>{WORDS.again} {WORDS.ten}</button>}
                 </div>
             </div>

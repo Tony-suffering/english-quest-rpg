@@ -86,7 +86,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {back && (back.on ? <button data-back className="gc-btn" onClick={back.on} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
+                    {back && (back.on ? <button data-back className="gc-btn" onClick={() => { sfx.tap(); back.on?.(); }} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: 4, color: GOLD }}>{WORDS.sub}</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
@@ -141,7 +141,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
                 <Sheet title={WORDS.exchangeTitle} onClose={() => { setSwapOpen(false); setPick(null); }}>
                     <Grid mons={byNo} save={save} pick={pick} onPick={id => { sfx.tap(); setPick(id); }} reveal />
                     <div style={{ position: 'sticky', bottom: 0, padding: '10px 0 4px', background: 'linear-gradient(0deg, #0B0A12 70%, transparent)', display: 'flex', gap: 10 }}>
-                        <button className="gc-btn" onClick={() => { setSwapOpen(false); setPick(null); }} style={{ ...pull(false), flex: '0 0 30%', padding: '12px 0' }}>{WORDS.cancel}</button>
+                        <button className="gc-btn" onClick={() => { sfx.tap(); setSwapOpen(false); setPick(null); }} style={{ ...pull(false), flex: '0 0 30%', padding: '12px 0' }}>{WORDS.cancel}</button>
                         <button data-swap-go className="gc-btn" disabled={!pick} onClick={swap} style={{ ...pull(true), padding: '12px 0' }}>{pick ? `${mons.find(m => m.id === pick)?.name} ・ ` : ''}{WORDS.exchangeGo}</button>
                     </div>
                 </Sheet>
@@ -173,7 +173,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
             <div onClick={e => e.stopPropagation()} style={{ maxWidth: 460, margin: '0 auto', padding: '16px 14px 10px', minHeight: '100%' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 3, color: CREAM }}>{title}</div>
-                    <button className="gc-btn" onClick={onClose} style={{ ...chip, color: CREAM }}>{WORDS.close}</button>
+                    <button className="gc-btn" onClick={() => { sfx.tap(); onClose(); }} style={{ ...chip, color: CREAM }}>{WORDS.close}</button>
                 </div>
                 {children}
             </div>

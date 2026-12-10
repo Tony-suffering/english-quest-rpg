@@ -566,8 +566,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     // 曲: 野原は町の曲、判定と試練は対戦の曲。最初に押したときに鳴り始める(端末は操作の前に音を出せない)
     const want = useRef<string | null>(null);
     // 聞く問題(鳴き声・語り)の間は曲を止める。英語の音にかぶるため
+    // 旅立ちの祝福の段。曲を段ごとに替える(スロットは台が自分の曲を鳴らすので止める)
+    const [tourStep, setTourStep] = useState('gacha');
+    const [slotLoud, setSlotLoud] = useState(false);   // 野原のスロットが自分の曲を鳴らしている間
+    // 押したら必ず鳴る(2026-12-10 本人「すべてに適切に音がないと」)。自分で鳴らす台(スロット・はじく・祭壇)の中は除く
+    useEffect(() => {
+        const on = (e: MouseEvent) => {
+            const t = e.target as Element | null;
+            const b = (t?.closest?.('button, a, [role=button]') || (t?.matches?.('[data-sheet], [data-talk]') ? t : null)) as HTMLButtonElement | null;   // 引き出しの外を押して閉じる・会話を送るも鳴らす
+            if (!b || b.disabled || (b.closest('[data-own-sfx]') && !b.closest('[data-tour-bar]'))) return;
+            sx(b.matches('[data-start], [data-tour-next], [data-tour-play], [data-tour-story], .q-cta') ? 'select' : 'click');
+        };
+        document.addEventListener('click', on, true);
+        return () => document.removeEventListener('click', on, true);
+    });
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' || view === 'tour' ? null : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot]);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : 'home') : view === 'slot' ? (slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);
@@ -1008,7 +1022,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     /** 旅立ちの祝福(Tour.tsx)へ。終わったら物語 */
-    const startTour = () => { qc('q_tour'); window.scrollTo(0, 0); setView('tour'); };
+    const startTour = () => { qc('q_tour'); window.scrollTo(0, 0); setTourStep('gacha'); setView('tour'); };
     const endTour = () => { setView('title'); setTalk({ id: 'intro', then: 'view:pick' }); };
     const goNext = (then?: string) => {
         if (!then) return;
@@ -1133,7 +1147,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         persist(n); qc('q_slot_jack');
         if ((n.party || []).length >= 6) qc('q_catch5');
     };
-    const openSlot = () => { qc('q_slot'); window.scrollTo(0, 0); if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot'); };
+    const openSlot = () => { qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot'); };
     const resetCatch = () => { setCst('aim'); setCbonus(0); };
     /** 鳴き声・手紙・覚醒のしめくくり: 経験と、封じた子 */
     const finishTrial = (x: Exam) => {
@@ -1999,7 +2013,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* ── 図鑑 ── */}
-            {view === 'tour' && <Tour mute={mute} track={qc} onDone={endTour} />}
+            {view === 'tour' && <Tour mute={mute} track={qc} onDone={endTour} onStep={setTourStep} />}
             {view === 'slot' && save && (() => {
                 const land = fieldCur;
                 // 超デラックスの台(2026-12-10 本人「スロットは新しいのにすべき」)。当たるたびに、この土地の子が1体仲間になる(まだの子から)
@@ -2007,7 +2021,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
-                            <DeluxeSlot app="quest-field" band={wb(land)} pool={lp} mute={mute}
+                            <DeluxeSlot app="quest-field" band={wb(land)} pool={lp} mute={mute} onLoud={setSlotLoud}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
                                 bar={<TourBar title="言の葉スロット" sub={`${LANDS[BANDS.indexOf(land)]?.name || ''}の子が回る。当たれば仲間に`} next="野原へ戻る" onNext={() => { setView('field'); window.scrollTo(0, 0); }} />} />
                         </div>

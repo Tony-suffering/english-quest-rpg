@@ -42,7 +42,7 @@ export function Bar({ title, sub, next, onNext, onSkip, flow }: { title: string;
     );
 }
 
-export default function Tour({ mute, track, onDone }: { mute: boolean; track: (step: string) => void; onDone: () => void }) {
+export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; track: (step: string) => void; onDone: () => void; onStep?: (s: string) => void }) {
     const [step, setStep] = useState<Step>('gacha');
     const [g, setG] = useState<GSave | null>(null);
     const [ten, setTen] = useState(false);
@@ -67,7 +67,7 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
         try { const pool = (bufs.current[n] ||= []); let a = pool.find(x => x.paused || x.ended); if (!a) { if (pool.length >= 4) return; a = new Audio(`/duel/sfx/${n}.mp3`); a.volume = n === 'click' ? .35 : .6; pool.push(a); } a.currentTime = 0; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ }
     }, [mute]);
 
-    const go = (s: Step) => { track(`q_tour_${s}`); window.scrollTo(0, 0); setStep(s); };
+    const go = (s: Step) => { track(`q_tour_${s}`); window.scrollTo(0, 0); setStep(s); onStep?.(s); if (s === 'end') sfx('win'); };
     const skip = () => { track('q_tour_skip'); onDone(); };
 
     return (
@@ -77,14 +77,14 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
                         <Bar flow title={ten ? '出会いが君の旅路になる' : '旅立ちの祝福'} sub={ten ? '出会った一族は、野原で見つかりやすくなる' : '石100個進呈。10連を引こう'}
                             next={ten ? '次はスロット' : undefined} onNext={() => go('slot')} onSkip={skip} />
-                        <div style={{ flex: 1, minHeight: 0 }}>
+                        <div data-own-sfx style={{ flex: 1, minHeight: 0 }}>
                             <GachaMachine mons={GMONS} save={g} onSave={s => { writeGacha(s); setG(s); }} height="100%" glowTen={!ten}
                                 onPull={k => track(`q_tour_${k}`)} onClosed={k => { if (k === 'ten') setTen(true); }} />
                         </div>
                     </div>
                 )}
                 {/* 台は絵と字が重く、本番では開くまで10秒ほど黒い。祭壇の間に裏で組み立てておく */}
-                {(step === 'gacha' || step === 'slot') && <DeluxeSlot app="quest-tour" band={500} mute={mute || step !== 'slot'} hidden={step !== 'slot'} bar={<Bar title="言の葉スロット" sub="めくるたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
+                {(step === 'gacha' || step === 'slot') && <DeluxeSlot app="quest-tour" band={500} mute={mute} hidden={step !== 'slot'} onLoud={l => onStep?.(l ? 'slot-loud' : 'slot')} bar={<Bar title="言の葉スロット" sub="めくるたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
                 {step === 'pool-how' && (
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.55), rgba(8,7,12,.92)), center / cover url(/quest/bg900.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 24px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
                         <div style={{ fontSize: 11, letterSpacing: 5, color: GOLD, fontWeight: 900 }}>旅立ちの祝福 3 / 3</div>
@@ -95,7 +95,7 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
                         <button data-tour-skip onClick={skip} style={{ marginTop: 12, minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(0,0,0,.4)', color: '#E8D9A8', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>とばして物語へ</button>
                     </div>
                 )}
-                {step === 'pool' && <TourFlick sfx={sfx} onDone={r => { track('q_tour_flick_done'); setRes(r); go('end'); }} />}
+                {step === 'pool' && <div data-own-sfx><TourFlick sfx={sfx} onDone={r => { track('q_tour_flick_done'); setRes(r); go('end'); }} /></div>}
                 {step === 'end' && (
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.5), rgba(8,7,12,.92)), center / cover url(/duel/official/hero-tall.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 40px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 32, letterSpacing: 6, textShadow: `0 0 22px ${GOLD}`, animation: 'q-in .6s both' }}>扉が開かれる</div>
