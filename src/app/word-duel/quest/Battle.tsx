@@ -349,8 +349,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             m.g = Math.min(GAUGE, g0 + (hits ? 1 : 0));   // 12/9 連撃で気が3つ溜まり、連撃→必殺の一択になっていた
             setRushN(null); setPhase('act'); setQ(null);
             const first = foeFirst();
-            if (first) { await foeAct(hits === 0); if (M().hp <= 0) { await meDown(); return; } }
-            if (!hits) { await tell(`${m.u.name}の ${mv.name}は 1発も当たらなかった`, 800); await endTurn(true, first); return; }
+            if (first) { await foeAct(false); if (M().hp <= 0) { await meDown(); return; } }
+            if (!hits) { await tell(`${m.u.name}の ${mv.name}は 1発も当たらなかった`, 800); await endTurn(false, first); return; }
             const f = E(), n = hits === 3 ? 4 : hits;
             await tell(hits === 3 ? `${m.u.name}の ${mv.name} ・ 全部当てた ・ 追い打ち` : `${m.u.name}の ${mv.name} ・ ${hits}発`, 480);
             for (let k = 0; k < n && f.hp > 0; k++) {
@@ -368,8 +368,19 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv.cost) m.g = Math.max(0, m.g - mv.cost);
         setPhase('act'); setQ(null);
         const first = foeFirst();
-        if (first) { await foeAct(!ok); if (M().hp <= 0) { await meDown(); return; } }
-        if (!ok) { await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800); await endTurn(true, first); return; }
+        if (first) { await foeAct(false); if (M().hp <= 0) { await meDown(); return; } }
+        // 外した: かすり傷(3割)は入る。気は減らない。受ける傷の上乗せ(1.3倍)もやめた(12/10 外すと4つ失っていた。残すのは「技の効果が出ない」と「連続が切れる」だけ)
+        if (!ok) {
+            if (mv.cost) m.g = Math.min(GAUGE, m.g + mv.cost);
+            const f0 = E();
+            if (mv.pow > 0 && f0.hp > 0) {
+                const r = hit(m, f0, { ...mv, pow: mv.pow * .3 }, false, 1);
+                await tell(`${m.u.name}の ${mv.name}は かすっただけ`, 420);
+                const t = cast('tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: 1, text: `かすり -${r.dmg}`, root: rootRef.current, img: m.u.img, eff: 0 });
+                await sleep(t); sfx('strike'); re(); await sleep(380);
+            } else await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800);
+            await endTurn(false, first); return;
+        }
         const f = E();
         if (mv.id === 'big') await cutIn(m, mv.name, false);
         ready(meRef.current, fxOf(mv.type), true);
