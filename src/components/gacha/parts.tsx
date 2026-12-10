@@ -17,22 +17,21 @@ const CRACKS = [
     'M46 48 L54 60 L48 70',
 ];
 
+/** 絵(scripts/gacha-art-generate.mjs で作った。卵は6色とも同じ形) */
+export const ART = { egg: (t: Tier) => `/gacha/egg-${t}.webp`, altar: '/gacha/altar.webp', sky: '/gacha/sky.webp', card: '/gacha/card.webp' };
+/** 先に読んでおく(昇格の瞬間に絵が遅れないように) */
+export function preloadArt() {
+    if (typeof window === 'undefined') return;
+    [1, 2, 3, 4, 5, 6].map(t => ART.egg(t as Tier)).concat([ART.altar, ART.sky, ART.card]).forEach(src => { const i = new Image(); i.src = src; });
+}
+
+/** 卵。幅 size、高さ size x 1.28(絵の比率と同じ)。ひびは絵の上に線で描く */
 export function Egg({ tier, cracks = 0, size, shake = 0, strong = false, dim = false }: { tier: Tier; cracks?: number; size: number; shake?: number; strong?: boolean; dim?: boolean }) {
-    const [l, m, d] = SHELL[tier];
-    const rb = tier === 6;
     return (
         <div key={shake} style={{ width: size, height: size * 1.28, position: 'relative', transformOrigin: '50% 92%', animation: shake ? `${strong ? 'gc-wob-big' : 'gc-wob'} .62s ease-in-out` : undefined }}>
-            <div style={{ position: 'absolute', inset: 0, borderRadius: '50% 50% 50% 50% / 58% 58% 42% 42%', overflow: 'hidden', background: `radial-gradient(circle at 34% 26%, ${l} 0%, ${m} 42%, ${d} 100%)`, boxShadow: dim ? 'inset -10px -16px 28px rgba(0,0,0,.45)' : `0 0 ${tier >= 5 ? 70 : 44}px ${GLOW[tier]}, 0 0 ${tier >= 5 ? 140 : 90}px ${GLOW[tier]}, inset -12px -18px 30px rgba(0,0,0,.35)`, transition: 'background .25s, box-shadow .25s', filter: dim ? 'saturate(.4) brightness(.7)' : undefined }}>
-                {rb && <div style={{ position: 'absolute', left: '50%', top: '50%', width: size * 2, height: size * 2, background: RAINBOW, opacity: .8, mixBlendMode: 'screen', animation: 'gc-spin 2.2s linear infinite' }} />}
-                {/* 金の帯と菱の飾り */}
-                <div style={{ position: 'absolute', left: 0, right: 0, top: '54%', height: '11%', background: `linear-gradient(180deg, #FFF3B0, ${GOLD} 45%, #8A6410)`, boxShadow: '0 2px 6px rgba(0,0,0,.35)' }}>
-                    <div style={{ position: 'absolute', inset: '22% 0', background: 'repeating-linear-gradient(90deg, transparent 0 9px, rgba(90,60,0,.55) 9px 11px, transparent 11px 20px)' }} />
-                </div>
-                <div style={{ position: 'absolute', left: '50%', top: '59.5%', width: size * .2, height: size * .2, transform: 'translate(-50%,-50%) rotate(45deg)', background: `linear-gradient(135deg, #FFFBE0, ${GOLD} 50%, #8A6410)`, border: '2px solid #5A3F05', boxShadow: `0 0 12px ${GLOW[tier]}` }} />
-                {/* つや */}
-                <div style={{ position: 'absolute', left: '18%', top: '10%', width: '26%', height: '30%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,.85), transparent 70%)', filter: 'blur(2px)' }} />
-                {!dim && <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '30%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent)', animation: 'gc-sweep 2.6s ease-in-out infinite' }} />}
-            </div>
+            {!dim && <div style={{ position: 'absolute', left: '50%', top: '50%', width: size * 1.5, height: size * 1.7, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: `radial-gradient(ellipse, ${GLOW[tier]} 0%, transparent 62%)`, opacity: tier >= 5 ? 1 : .75, transition: 'background .25s' }} />}
+            { }
+            <img key={tier} src={ART.egg(tier)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: dim ? 'saturate(.5) brightness(.55)' : `drop-shadow(0 0 ${tier >= 5 ? 22 : 12}px ${GLOW[tier]})`, animation: tier === 6 && !dim ? 'gc-hue 4s linear infinite' : 'gc-egg-in .25s ease-out both' }} />
             <svg viewBox="0 0 100 128" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible', pointerEvents: 'none' }}>
                 {CRACKS.slice(0, cracks).map((p, i) => (
                     <g key={i}>
@@ -43,6 +42,21 @@ export function Egg({ tier, cracks = 0, size, shake = 0, strong = false, dim = f
             </svg>
         </div>
     );
+}
+
+/** 祭壇。幅 w。卵はこの絵の上の皿(上から 30% のあたり)に立つ */
+export function Altar({ w, glow }: { w: number; glow: string }) {
+    return (
+        <div style={{ width: w, height: w / 2, position: 'relative' }}>
+            <div style={{ position: 'absolute', left: '8%', right: '8%', top: '4%', height: '50%', borderRadius: '50%', background: `radial-gradient(ellipse, ${glow} 0%, transparent 70%)`, filter: 'blur(6px)', transition: 'background .3s' }} />
+            { }
+            <img src={ART.altar} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'drop-shadow(0 14px 18px rgba(0,0,0,.6))' }} />
+        </div>
+    );
+}
+/** 夜の祭壇の背景(暗く沈めて、上に段の色を重ねる) */
+export function Sky({ dark = .45 }: { dark?: number }) {
+    return <div style={{ position: 'absolute', inset: 0, background: `linear-gradient(rgba(8,6,16,${dark}), rgba(8,6,16,${dark + .15})), center / cover no-repeat url(${ART.sky})` }} />;
 }
 
 /** 星(絵文字ではなく形で描く) */

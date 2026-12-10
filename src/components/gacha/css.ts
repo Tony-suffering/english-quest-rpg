@@ -54,4 +54,5 @@ export const GACHA_CSS = `
 @keyframes gc-sweep { 0% { transform: translateX(-120%) skewX(-18deg) } 100% { transform: translateX(320%) skewX(-18deg) } }
 @keyframes gc-confetti { 0% { transform: translate(0,-10vh) rotate(0); opacity: 1 } 100% { transform: translate(var(--cx), 110vh) rotate(var(--cr)); opacity: 1 } }
 @keyframes gc-hue { to { filter: hue-rotate(360deg) } }
+@keyframes gc-egg-in { 0% { opacity: .2; transform: scale(1.06) } 100% { opacity: 1; transform: none } }
 `;

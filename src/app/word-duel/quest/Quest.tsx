@@ -19,6 +19,7 @@ import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Spin from '../spin/Spin';
+import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
 
 /**
  * WORD DUEL の旅のはじまり。TOEIC の単語RPGの、開いてから最初の3分。
@@ -863,6 +864,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
+        earnStones(new Set(right).size);   // 当てた語1つで石1つ(ガチャ /word-duel/gacha の石)
         const party = save.party || [];
         const mxp: Record<string, number> = Object.fromEntries(party.map(x => [x, xpIn(save, x)]));
         // 経験の配り方(本人 2026-12-08「経験値の振り分けとかもてきとーなのはしってる」):
@@ -987,6 +989,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
+        earnStones(new Set(right).size);   // 当てた語1つで石1つ
         if (cur.nl && win) { try { localStorage.setItem(NL_KEY, JSON.stringify({ done: 1 })); } catch { /* 同上 */ } qc('q_nameless_win'); }
         setSk(null); setEnc(null);
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', cur.qs.filter(q => q.fresh && right.includes(q.id)).length)], 3200);
@@ -1730,6 +1733,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                         </div>
                                     <button className="q-ghost" onClick={() => setView('dex')}>図鑑をひらく(島じゅうの子 {party.length} / 151)</button>
+                                    <button data-to-gacha className="q-ghost" onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ marginTop: 8, borderColor: GOLD, color: GOLD }}>叡智の祭壇(石 {readGacha().stones})</button>
 
                                 </div>
                             </div>
@@ -2069,28 +2073,33 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
             {view === 'dex' && save && (() => {
                 const party = save.party || [];
+                const gg = gachaGot();   // 祭壇(ガチャ)で出会った子。仲間ではないが図鑑には載る
+                const met = (id: string) => !party.includes(id) && (gg[id] || 0) > 0;
+                const dexN = D.mons.filter(m => party.includes(m.id) || met(m.id)).length;
                 return (
                     <div style={col}>
                         <div style={bg('/study-monster/map.webp', .8)} />
                         <div style={{ textAlign: 'center', margin: '8px 0 14px' }}>
                             <div className="q-lbl">MONSTER DEX</div>
-                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0' }}>図鑑 {party.length} / 151</h2>
+                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0' }}>図鑑 {dexN} / 151</h2>
+                            {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', marginTop: 2 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
                             {D.mons.map(m => {
-                                const got = party.includes(m.id);
+                                const mt = met(m.id), got = party.includes(m.id) || mt;
                                 const big = m.rarity === 'legend' || m.rarity === 'myth';
                                 return (
                                     <div key={m.id} data-dex={m.id} role="button" onClick={() => setDexPick(m.id)} style={{ cursor: 'pointer', borderRadius: 10, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(11,9,7,.85)' : 'rgba(11,9,7,.55)', border: `1px solid ${got ? D.types[m.type].color : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.12)'}` }}>
-                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4 }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) ? GOLD : '#C9BB94' }}>{shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
+                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4 }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) || mt ? GOLD : '#C9BB94' }}>{mt ? '祭壇' : shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
                                         <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? shinyF(m.id) : 'brightness(0) opacity(.45)' }} />
                                         <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
                                     </div>
                                 );
                             })}
                         </div>
+                        <button data-to-gacha className="q-ghost" onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ marginBottom: 10, borderColor: GOLD, color: GOLD }}>叡智の祭壇へ(石 {readGacha().stones})</button>
                         <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
-                        {dexPick && (() => { const m = D.mons.find(x => x.id === dexPick); if (!m) return null; const got = party.includes(m.id), ch = charmOf(m.id), w = got ? wordOf(save.carve, m.id) : undefined, L = LANDS.find(x => x.b === m.land); return (
+                        {dexPick && (() => { const m = D.mons.find(x => x.id === dexPick); if (!m) return null; const mt = met(m.id), got = party.includes(m.id) || mt, ch = charmOf(m.id), w = got ? wordOf(save.carve, m.id) : undefined, L = LANDS.find(x => x.b === m.land); return (
                             <div data-dex-card onClick={() => setDexPick(null)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(6,5,2,.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, animation: 'q-fade .2s both' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ width: 'min(380px, 100%)', borderRadius: 18, padding: '16px 18px 18px', textAlign: 'center', background: `radial-gradient(circle at 50% 22%, ${D.types[m.type].color}44, #120E07 70%)`, border: `2px solid ${got ? D.types[m.type].color : 'rgba(255,246,200,.25)'}`, boxShadow: '0 18px 50px rgba(0,0,0,.7)', animation: 'q-in .25s both' }}>
                                     <div style={{ fontSize: 11, color: '#C9BB94', display: 'flex', justifyContent: 'space-between' }}><span>No.{String(m.no).padStart(3, '0')}</span><span style={{ color: D.types[m.type].color, fontWeight: 900 }}>{D.types[m.type].ja}</span></div>
@@ -2101,6 +2110,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     {got && ch && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.7, color: '#FFF6C8' }}>{ch.dex}</p>}
                                     {got && ch && <p style={{ margin: '6px 0 0', fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8' }}>{ch.quirk}</p>}
                                     {!got && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#C9BB94' }}>{L ? `${L.name}のどこかにいる` : 'どこかにいる'}</p>}
+                                    {mt && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: GOLD, fontWeight: 800 }}>祭壇で出会った。{L ? `${L.name}の野原で` : '野原で'}仲間にできる</p>}
                                     <button onClick={() => setDexPick(null)} style={{ marginTop: 14, minHeight: 44, minWidth: 120, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                 </div>
                             </div>); })()}

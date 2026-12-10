@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import DEX from '../../../data/monster-dex-lite.json';
 import {
     CEILING, COST, FREEZE_FLOOR, RARITIES, RARITY_JA, RATE, STAR_MAX, TEN_FLOOR, TIERS, TIER_FLOOR, TIER_JA,
-    addStones, draw, exchange, freshSave, lies, monsFromDex, rank, simulate, type Rarity, type Tier,
+    addStones, draw, earnStones, exchange, freshSave, readGacha, writeGacha, lies, monsFromDex, rank, simulate, type Rarity, type Tier,
 } from '../index';
 
 let fails = 0;
@@ -102,6 +102,22 @@ const blueGold = draw(freshSave(5), MONS, 1, { free: true, force: { rarity: 'par
 ok('青で始まり金に昇格する指定が効く', blueGold.ok && blueGold.pulls[0].plan.start === 2 && blueGold.pulls[0].plan.final === 5);
 const fake = draw(freshSave(5), MONS, 1, { free: true, force: { rarity: 'common', final: 6, freeze: true } });
 ok('ノーマルに虹と暗転を指定しても出ない', fake.ok && fake.pulls[0].plan.final === 1 && !fake.pulls[0].plan.freeze);
+const kn = draw(freshSave(8), MONS, 1, { free: true, force: { mon: 'm001' }, known: ['m001'] });
+ok('旅の仲間にいる子は NEW にしない', kn.ok && !kn.pulls[0].isNew && kn.pulls[0].copies === 1 && lies(kn.pulls, false).length === 0);
+storeCheck();
 
 console.log(fails ? `\n${fails} 件 NG` : '\n全部 OK');
 process.exit(fails ? 1 : 0);
+
+// ---- 端末の記録(旅で当てると石がたまる)。上の process.exit より前に動かすため関数にして先に呼ぶ ----
+function storeCheck() {
+    const mem: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: Pick<Storage, 'getItem' | 'setItem'> }).localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
+    ok('記録が無ければ石0から', readGacha().stones === 0);
+    earnStones(7); earnStones(5);
+    ok('当てた数だけ石がたまる', readGacha().stones === 12);
+    const g1 = draw(addStones(readGacha(), 100), MONS, 10); assert(g1.ok); writeGacha(g1.save);
+    ok('引いた結果が残る(図鑑・印・石)', readGacha().dex.length === g1.save.dex.length && readGacha().marks === 10 && readGacha().stones === 12);
+    earnStones(3);
+    ok('引いたあとも石は足せて、図鑑は消えない', readGacha().stones === 15 && readGacha().dex.length === g1.save.dex.length);
+}

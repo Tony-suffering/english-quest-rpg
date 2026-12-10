@@ -3,3 +3,4 @@ export * from './table';
 export * from './engine';
 export * from './sim';
 export { makeRng } from './rng';
+export * from './store';

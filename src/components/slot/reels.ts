@@ -30,6 +30,22 @@ type Reel = {
     iv: number;             // いまの見かけの速さ(ぶれの濃さに使う)
 };
 export type Images = Record<Sym, HTMLImageElement>;
+/**
+ * リールの絵の差しかえ。絵柄の役(7・BAR・ベル…)はそのままで、絵だけをカードやモンスターにする。
+ * 役は、枠の色と、左上の小さな元の絵柄で分かるようにする。渡さなかった絵柄は元の絵のまま(顔はいつも台の顔)
+ */
+export type SymArt = { src: string; kind: 'card' | 'monster'; label?: string };
+export type ReelSkin = Partial<Record<Exclude<Sym, 'FACE'>, SymArt>>;
+export type LoadedSkin = Partial<Record<Sym, { im: HTMLImageElement; kind: 'card' | 'monster'; label?: string }>>;
+export const loadSkin = (skin: ReelSkin): Promise<LoadedSkin> => {
+    const keys = Object.keys(skin) as Exclude<Sym, 'FACE'>[];
+    return Promise.all(keys.map(k => new Promise<HTMLImageElement | null>(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = skin[k]!.src; }))).then(a => {
+        const out: LoadedSkin = {}; keys.forEach((k, i) => { const im = a[i]; if (im) out[k] = { im, kind: skin[k]!.kind, label: skin[k]!.label }; }); return out;
+    });
+};
+/** 役ごとの枠の色(明るい側・暗い側) */
+const ROLE: Record<Sym, [string, string]> = { '7R': ['#ff6a5a', '#8f0d0d'], '7G': ['#ffe27a', '#a86a00'], BAR: ['#f1f1f6', '#3a3a48'], BELL: ['#ffd34d', '#b27600'], CHERRY: ['#ff9dba', '#b0123c'], REPLAY: ['#8fd0ff', '#0d4fb0'], FACE: ['#9be8ff', '#0d2a66'] };
+type Built = { syms: Record<Sym, HTMLCanvasElement>; sharp: HTMLCanvasElement[]; blur: HTMLCanvasElement[] };
 export const loadImages = (face: string): Promise<Images> => {
     const one = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
     const keys = Object.keys(SYM_SRC) as Exclude<Sym, 'FACE'>[];
@@ -43,7 +59,10 @@ export class ReelSet {
     private reels: Reel[] = [0, 1, 2].map(() => ({ pos: 0, vel: 0, want: 0, mode: 'idle' as const, t0: 0, from: 0, dist: 0, dur: 0, landed: false, bounce: true, target: 0, done: null, shake: 0, seg: SEG, iv: 0 }));
     private sharp: HTMLCanvasElement[] = [];
     private blur: HTMLCanvasElement[] = [];
-    private syms = {} as Record<Sym, HTMLCanvasElement>;
+    private syms: Record<Sym, HTMLCanvasElement>[] = [];   // リールごと(差しかえの途中は、リールによって絵がちがう)
+    private skin: LoadedSkin | null = null;
+    private next: Built | null = null;   // 次の絵。リールが速く回っているあいだに、1本ずつ入れかえる
+    private swapped = [false, false, false];
     private raf = 0; private last = 0;
     private rw = 0; private gap = 0; private cell = 0; private dpr = 1;
     private glow: { sym: Sym | null; t: number; rows: number[] } = { sym: null, t: 0, rows: [1, 1, 1] };
@@ -56,12 +75,23 @@ export class ReelSet {
 
     /** 大きさを決めて、帯を絵にする。w・h は CSS の px(窓 = 3コマ分の高さ) */
     layout(w: number, h: number, start: [number, number, number]) {
+        if (w < 12 || h < 12) return;   // 隠れているあいだ(大きさ 0)は絵を作らない
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         this.dpr = dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
         this.cell = this.cv.height / 3; this.gap = Math.round(this.cv.width * .018); this.rw = (this.cv.width - this.gap * 2) / 3;
+        const built = this.build(); this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null;
+        start.forEach((s, i) => { if (this.reels[i].mode === 'idle') this.reels[i].pos = s; });
+        this.draw();
+    }
+
+    /** 絵柄と帯を絵にする(いまの大きさ・いまの差しかえで) */
+    private build(): Built {
         const S = Math.round(Math.min(this.rw, this.cell * 1.18));
         // 絵柄を1つずつ、決まった大きさの絵にしておく
+        const syms = {} as Record<Sym, HTMLCanvasElement>;
         (Object.keys(this.images) as Sym[]).forEach(k => {
+            const art = this.skin?.[k];
+            if (art && k !== 'FACE') { syms[k] = this.tile(k, art); return; }
             const c = document.createElement('canvas'); c.width = S; c.height = S; const x = c.getContext('2d'); if (!x) return;
             const im = this.images[k];
             if (k === 'FACE') {
@@ -78,20 +108,20 @@ export class ReelSet {
                 const m = k === 'BAR' ? .98 : .9, k2 = Math.min((S * m) / im.width, (S * m) / im.height);
                 x.drawImage(im, (S - im.width * k2) / 2, (S - im.height * k2) / 2, im.width * k2, im.height * k2);
             }
-            this.syms[k] = c;
+            syms[k] = c;
         });
         const H = Math.round(this.cell * REEL_LEN);
-        this.sharp = []; this.blur = [];
+        const sharp: HTMLCanvasElement[] = [], blur: HTMLCanvasElement[] = [];
         for (let r = 0; r < 3; r++) {
             const c = document.createElement('canvas'); c.width = Math.round(this.rw); c.height = H; const x = c.getContext('2d'); if (!x) continue;
             // 帯の地: 少しだけ黄みのある白。左右のふちは影
             const g = x.createLinearGradient(0, 0, c.width, 0); g.addColorStop(0, '#cfc8b8'); g.addColorStop(.07, '#f6f1e6'); g.addColorStop(.5, '#fffdf7'); g.addColorStop(.93, '#f6f1e6'); g.addColorStop(1, '#cfc8b8');
             x.fillStyle = g; x.fillRect(0, 0, c.width, H);
             for (let i = 0; i < REEL_LEN; i++) {
-                const s = this.syms[STRIPS[r][i]]; if (!s) continue;
-                x.drawImage(s, (c.width - S) / 2, i * this.cell + (this.cell - S) / 2);
+                const s = syms[STRIPS[r][i]]; if (!s) continue;
+                x.drawImage(s, (c.width - s.width) / 2, i * this.cell + (this.cell - s.height) / 2);
             }
-            this.sharp.push(c);
+            sharp.push(c);
             // ぶれた帯: 縦にずらして何度も重ねる
             const b = document.createElement('canvas'); b.width = c.width; b.height = H; const y = b.getContext('2d'); if (!y) continue;
             y.fillStyle = '#fbf7ee'; y.fillRect(0, 0, b.width, H);
@@ -99,10 +129,57 @@ export class ReelSet {
             y.globalAlpha = 1 / taps * 1.9;
             for (let t = 0; t < taps; t++) { const off = (t / (taps - 1) - .5) * span; for (const w2 of [-H, 0, H]) y.drawImage(c, 0, off + w2); }
             y.globalAlpha = 1;
-            this.blur.push(b);
+            blur.push(b);
         }
-        start.forEach((s, i) => { if (this.reels[i].mode === 'idle') this.reels[i].pos = s; });
-        this.draw();
+        return { syms, sharp, blur };
+    }
+    /** カード・モンスターの1コマ。横長の札。役は枠の色と、左上の元の絵柄で見せる */
+    private tile(k: Sym, art: NonNullable<LoadedSkin[Sym]>): HTMLCanvasElement {
+        const w = Math.max(4, Math.round(this.rw * .9)), h = Math.max(4, Math.round(this.cell * .9)), r = h * .13, lw = Math.max(2, h * .075);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (!x) return c;
+        const [hi, lo] = ROLE[k], im = art.im;
+        const path = (inset: number) => { const a = inset, rr = Math.max(1, r - inset); x.beginPath(); x.moveTo(a + rr, a); x.arcTo(w - a, a, w - a, h - a, rr); x.arcTo(w - a, h - a, a, h - a, rr); x.arcTo(a, h - a, a, a, rr); x.arcTo(a, a, w - a, a, rr); x.closePath(); };
+        x.save(); path(lw * .5); x.clip();
+        if (art.kind === 'card') {
+            // 絵は幅いっぱい。縦は上寄りを見せる(顔や主役は上にいることが多い)
+            const k2 = Math.max(w / im.width, h / im.height), dw = im.width * k2, dh = im.height * k2;
+            x.drawImage(im, (w - dw) / 2, -(dh - h) * .26, dw, dh);
+        } else {
+            const g = x.createRadialGradient(w / 2, h * .45, h * .1, w / 2, h / 2, w * .62); g.addColorStop(0, '#fffdf7'); g.addColorStop(.55, hi); g.addColorStop(1, lo);
+            x.fillStyle = g; x.fillRect(0, 0, w, h);
+            const k2 = Math.min((w * .8) / im.width, (h * .96) / im.height), dw = im.width * k2, dh = im.height * k2;
+            x.drawImage(im, (w - dw) / 2 + w * .06, (h - dh) / 2, dw, dh);
+        }
+        if (art.label) {
+            const bh = h * .34, g = x.createLinearGradient(0, h - bh, 0, h); g.addColorStop(0, 'rgba(8,5,14,0)'); g.addColorStop(.45, 'rgba(8,5,14,.82)'); g.addColorStop(1, 'rgba(8,5,14,.94)');
+            x.fillStyle = g; x.fillRect(0, h - bh, w, bh);
+            let fs = h * .2; const font = (n: number) => `800 ${n}px "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif`;
+            x.font = font(fs); const tw = x.measureText(art.label).width, max = w * .86;
+            if (tw > max) { fs = Math.max(h * .11, fs * max / tw); x.font = font(fs); }
+            x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+            x.strokeStyle = 'rgba(0,0,0,.85)'; x.lineWidth = Math.max(1.5, fs * .16); x.strokeText(art.label, w / 2, h - lw - h * .05, max);
+            x.fillStyle = '#fff'; x.fillText(art.label, w / 2, h - lw - h * .05, max);
+        }
+        x.restore();
+        const ring = x.createLinearGradient(0, 0, 0, h); ring.addColorStop(0, '#fff'); ring.addColorStop(.18, hi); ring.addColorStop(.6, hi); ring.addColorStop(1, lo);
+        path(lw * .5); x.strokeStyle = ring; x.lineWidth = lw; x.stroke();
+        path(lw * 1.05); x.strokeStyle = 'rgba(20,10,0,.55)'; x.lineWidth = Math.max(1, h * .012); x.stroke();
+        // 左上に、元の絵柄を小さく(何の役かが、回っていても止まっても分かる)
+        const b = this.images[k], bs = h * .44, bx = lw * .6, by = lw * .6;
+        x.fillStyle = 'rgba(255,253,247,.94)'; x.beginPath(); x.arc(bx + bs / 2, by + bs / 2, bs * .56, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = lo; x.lineWidth = Math.max(1, h * .02); x.stroke();
+        const k3 = Math.min((bs * .9) / b.width, (bs * .9) / b.height); x.drawImage(b, bx + (bs - b.width * k3) / 2, by + (bs - b.height * k3) / 2, b.width * k3, b.height * k3);
+        return c;
+    }
+    /**
+     * 絵を差しかえる。'now' = いますぐ(台を出した直後)。'spin' = 次に回したとき、ぶれて見えないあいだに1本ずつ入れかえる。
+     * 帯を絵にするのは少し重いので、止まっているときに呼ぶ
+     */
+    setSkin(skin: LoadedSkin | null, when: 'now' | 'spin' = 'spin') {
+        this.skin = skin; if (!this.rw) return;
+        const built = this.build();
+        if (when === 'now') { this.syms = [built.syms, built.syms, built.syms]; this.sharp = built.sharp; this.blur = built.blur; this.next = null; this.draw(); }
+        else { this.next = built; this.swapped = [false, false, false]; }
     }
 
     /** 回っているリールの数 */
@@ -193,6 +270,12 @@ export class ReelSet {
                 if (u >= 1) { r.pos = r.target; r.mode = 'idle'; const d = r.done; r.done = null; d?.(); }
             }
             if (dt > 0) r.iv = Math.abs(was - r.pos) > REEL_LEN / 2 ? r.iv : Math.abs(was - r.pos) / dt;
+            // 次の絵が用意できていたら、ぶれきっているあいだに入れかえる(入れかわる瞬間は見えない)
+            const n = this.next;
+            if (n && !this.swapped[i] && r.iv >= 20.5) {
+                this.sharp[i] = n.sharp[i]; this.blur[i] = n.blur[i]; this.syms[i] = n.syms; this.swapped[i] = true;
+                if (this.swapped.every(Boolean)) this.next = null;
+            }
         });
         if (this.glow.sym) alive = true;
         this.draw(now);
@@ -227,11 +310,11 @@ export class ReelSet {
                 // ほかの段を少し暗くして、そろった段を浮かせる
                 c.fillStyle = 'rgba(10,6,2,.42)';
                 for (let k = 0; k < 3; k++) if (k !== row) c.fillRect(x, k * cell, this.rw, cell);
-                const s = this.syms[STRIPS[i][mod(Math.round(r.pos) + row - 1)]];
+                const s = this.syms[i]?.[STRIPS[i][mod(Math.round(r.pos) + row - 1)]];
                 if (s) {
-                    const k2 = 1 + .09 * pulse, w = s.width * k2;
+                    const k2 = 1 + .09 * pulse, w = s.width * k2, h2 = s.height * k2;
                     c.fillStyle = `rgba(255,${200 + 40 * pulse},${90 + 80 * pulse},${.35 + .3 * pulse})`; c.fillRect(x, y, this.rw, cell);
-                    c.drawImage(s, x + (this.rw - w) / 2, y + (cell - w) / 2, w, w);
+                    c.drawImage(s, x + (this.rw - w) / 2, y + (cell - h2) / 2, w, h2);
                 }
             });
         }

@@ -11,6 +11,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSlot, type Slot, fxDefs, fxIds, preDefs, preTrust, simulate, trust, TABLES, type BetOpt, type Force, type Game, type Notice, type Plan, type SimStats, type State, type Table } from '@/lib/slot';
 import SlotMachine, { type SlotCue, type SlotMachineHandle } from '@/components/slot/SlotMachine';
 import { THEME_DUEL, THEME_TONIO } from '@/components/slot/theme';
+import { makeDealer, type SkinPools, type SkinRole } from '@/components/slot/skin';
+import type { ReelSkin } from '@/components/slot/SlotMachine';
 import { INK, SUB, LINE, GOLD } from '../Shell';
 
 const CARDS: { en: string; ja: string }[] = [
@@ -38,6 +40,38 @@ function Trial({ slot }: { slot: Slot }) {
     const ref = useRef<SlotMachineHandle>(null);
     const [size, setSize] = useState<'full' | 'mini'>('full'), [who, setWho] = useState<'duel' | 'tonio'>('duel'), [solo, setSolo] = useState(false);
     const [hitOn, setHitOn] = useState(true);
+    // リールに回す絵: もとの絵柄 / 単語カード990枚 / モンスター。カードとモンスターは、選んだときに名簿を読みこむ
+    const [reel, setReel] = useState<'classic' | 'card' | 'monster'>('classic');
+    const [deal, setDeal] = useState<null | { kind: string; fn: () => ReelSkin }>(null);
+    const [deck, setDeck] = useState(CARDS);
+    const [poolNote, setPoolNote] = useState('');
+    useEffect(() => {
+        let dead = false;
+        if (reel === 'classic') { setDeal(null); setDeck(CARDS); setPoolNote(''); return; }
+        if (reel === 'card') void import('@/data/english/duel-words-toeic.json').then(m => {
+            if (dead) return;
+            const cards = (m.default as unknown as { cards: { id: string; word: string; ja: string; level: number; cost?: number; extra?: boolean }[] }).cards.filter(c => !c.extra);
+            // コストの高い札ほど上の役。6 = 金の7(BIG)、5 = 赤の7、4 = BAR、3 = ベル、2 = チェリー、1 = リプレイ
+            const ROLE: SkinRole[] = ['REPLAY', 'REPLAY', 'CHERRY', 'BELL', 'BAR', '7R', '7G'];
+            const pools: SkinPools = {};
+            for (const c of cards) { const k = ROLE[Math.max(1, Math.min(6, c.cost ?? c.level))]; (pools[k] ||= []).push({ src: `/duel/art-s/card-${c.id}.webp`, kind: 'card', label: c.word }); }
+            setDeal({ kind: 'card', fn: makeDealer(pools) }); setDeck(cards.map(c => ({ en: c.word, ja: c.ja })));
+            setPoolNote(`単語カード ${cards.length}枚。コスト 6 = 金の7、5 = 赤の7、4 = BAR、3 = ベル、2 = チェリー、1 = リプレイ。1ゲームごとに2つの役の札が入れかわる`);
+        });
+        if (reel === 'monster') void import('@/data/monster-dex-lite.json').then(m => {
+            if (dead) return;
+            const mons = (m.default as unknown as { mons: { id: string; name: string; rarity: string; art: string | null }[] }).mons.filter(x => x.rarity !== 'myth');
+            // 珍しいほど上の役。伝説 = 金の7、レア = 赤の7、相棒 = BAR、あとはベル・チェリー・リプレイ
+            const pools: SkinPools = {}; let n = 0;
+            for (const x of mons) {
+                const k: SkinRole = x.rarity === 'legend' ? '7G' : x.rarity === 'rare' ? '7R' : x.rarity === 'partner' ? 'BAR' : x.rarity === 'uncommon' ? (n++ % 2 ? 'BELL' : 'CHERRY') : 'REPLAY';
+                (pools[k] ||= []).push({ src: x.art || `/monster/${x.id}.webp`, kind: 'monster', label: x.name });
+            }
+            setDeal({ kind: 'monster', fn: makeDealer(pools) }); setDeck(CARDS);
+            setPoolNote(`モンスター ${mons.length}体。伝説 = 金の7、レア = 赤の7、相棒 = BAR、ほかはベル・チェリー・リプレイ。1ゲームごとに2つの役が入れかわる`);
+        });
+        return () => { dead = true; };
+    }, [reel]);
     const [log, setLog] = useState<Game[]>([]), [st, setSt] = useState<State>(() => slot.state());
     const [stats, setStats] = useState<SimStats | null>(null), [simming, setSimming] = useState(false);
     const [vol, setVol] = useState(.7), [vib, setVib] = useState(true), [fps, setFps] = useState('');
@@ -52,7 +86,7 @@ function Trial({ slot }: { slot: Slot }) {
     const onCue = useCallback((c: SlotCue) => { const w = window as unknown as { __slotCues?: string[] }; (w.__slotCues ||= []).push(c.t + (c.tier != null ? ':' + c.tier : '') + (c.n != null ? ':' + c.n : '') + (c.mode ? ':' + c.mode : '') + (c.ev ? ':' + c.ev.t : '')); if (w.__slotCues.length > 300) w.__slotCues.splice(0, 100); }, []);
     const onGame = useCallback((g: Game) => { setLog(l => [g, ...l].slice(0, 14)); setSt(g.state); const f = ref.current?.frames() || []; if (f.length > 30) { const a = f.slice(-240), avg = a.reduce((x, y) => x + y, 0) / a.length, worst = Math.max(...a); setFps(`平均 ${(1000 / avg).toFixed(0)}fps / いちばん遅い1コマ ${worst.toFixed(0)}ms`); } }, []);
     /** RUSH で流す札: 今日めくった札を順に。まだ無ければ見本の札 */
-    const nextCard = useCallback(() => { const list = seen.current.length ? seen.current : CARDS; const c = list[flow.current++ % list.length]; return c; }, []);
+    const nextCard = useCallback(() => { const list = seen.current.length ? seen.current : deck; const c = list[flow.current++ % list.length]; return c; }, [deck]);
 
     const spin = (o?: BetOpt) => { void ref.current?.spin(o); };
     /** 状態を書きかえてから回す(演出を1つずつ見るため) */
@@ -66,12 +100,12 @@ function Trial({ slot }: { slot: Slot }) {
     const fx = (plan: Partial<Plan>, o: { prem?: boolean; sure?: boolean } = {}) => go(st.mode === 'NORMAL' ? { zencho: null } : NORMAL, { flag: o.prem ? 'big' : o.sure || hitOn ? 'bonus' : 'miss', plan: { lever: 'normal', cutin: 0, giji: 0, button: '', sup: false, yaku: false, revive: false, freeze: false, pre: false, stopHigh: false, reach: false, ...plan } });
 
     const runSim = () => { setSimming(true); window.setTimeout(() => { setStats(simulate(table, 300_000, { correct: .7, seed: 3 })); setSimming(false); }, 30); };
-    const flip = (correct: boolean) => { if (ref.current?.busy()) return; seen.current.push(CARDS[ci % CARDS.length]); setOpen(false); setCi(i => i + 1); spin({ correct }); };
+    const flip = (correct: boolean) => { if (ref.current?.busy()) return; seen.current.push(deck[ci % deck.length]); setOpen(false); setCi(i => i + 1); spin({ correct }); };
     const setNum = (k: keyof Table, v: number) => setTable(t => ({ ...t, name: 'つまみで変えた', [k]: v }));
-    const card = CARDS[ci % CARDS.length];
+    const card = deck[ci % deck.length];
     const theme = who === 'duel' ? THEME_DUEL : THEME_TONIO;
 
-    const machine = <SlotMachine key={`${size}-${who}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} />;
+    const machine = <SlotMachine key={`${size}-${who}-${deal?.kind || 'classic'}`} ref={ref} slot={slot} size={size} theme={theme} onGame={onGame} onCue={onCue} nextCard={nextCard} deal={deal?.fn} />;
     const all = stats ? stats.normal.hit + stats.normal.miss : 0;
     const ph = stats ? (stats.normal.hit - stats.normal.prem) / all : 0, pp = stats ? stats.normal.prem / all : 0, pm = stats ? stats.normal.miss / all : 0;
     const czAll = stats ? stats.czStage.hit + stats.czStage.miss : 0;
@@ -92,8 +126,13 @@ function Trial({ slot }: { slot: Slot }) {
             )}
 
             <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <div style={{ width: 'min(100%, 390px)', flex: 'none' }}>
+                {/* 左: 台(画面に残る)。右: 実験のボタンを全部。スマホでは下に回りこむ */}
+                <style>{'@media (min-width: 900px) { .slot-left { position: sticky; top: 8px; align-self: flex-start; } }'}</style>
+                <div className="slot-left" style={{ width: 'min(100%, 390px)', flex: 'none' }}>
                     {!solo && machine}
+                </div>
+
+                <div style={{ flex: 1, minWidth: 280 }}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                         <button type="button" style={btn()} onClick={() => setSolo(true)}>台だけ表示(スマホ用)</button>
                         <button type="button" style={btn(size === 'full')} onClick={() => setSize('full')}>大きい台</button>
@@ -101,6 +140,13 @@ function Trial({ slot }: { slot: Slot }) {
                         <button type="button" style={btn(who === 'duel')} onClick={() => setWho('duel')}>WORD DUEL</button>
                         <button type="button" style={btn(who === 'tonio')} onClick={() => setWho('tonio')}>英語魂</button>
                     </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: SUB }}>リールの絵</span>
+                        <button type="button" style={btn(reel === 'classic')} onClick={() => setReel('classic')}>もとの絵柄</button>
+                        <button type="button" style={btn(reel === 'card')} onClick={() => setReel('card')}>カード990枚</button>
+                        <button type="button" style={btn(reel === 'monster')} onClick={() => setReel('monster')}>モンスター</button>
+                    </div>
+                    {poolNote && <p style={{ margin: '6px 0 0', fontSize: 11.5, lineHeight: 1.7, color: SUB }}>{poolNote}</p>}
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, fontSize: 12.5, fontWeight: 700 }}>
                         音量
                         <input type="range" min={0} max={1} step={.05} value={vol} onChange={e => { const v = Number(e.target.value); setVol(v); ref.current?.sound()?.save({ vol: v }); }} style={{ flex: 1 }} />
@@ -108,9 +154,6 @@ function Trial({ slot }: { slot: Slot }) {
                     </div>
                     <Note>消音は台の右下の「音」。消音でも演出は全部見える。振動は Android だけ。</Note>
                     {size === 'mini' && <button type="button" style={{ ...btn(), width: '100%', padding: 14, fontSize: 15 }} onClick={() => spin({ correct: true })}>まわす(小さい台は、カードをめくると回る)</button>}
-                </div>
-
-                <div style={{ flex: 1, minWidth: 280 }}>
                     <H>英語のカードをめくると1ゲーム回る</H>
                     <Note>覚えていたら、外したときより少し当たりやすい(BONUS と CZ の確率が {table.correctBoost} 倍)。RUSH に入ったら、台の真ん中のボタンを押すだけで、めくった札が流れる。</Note>
                     <div style={{ border: `1px solid ${LINE}`, borderRadius: 14, background: '#fff', padding: 16, textAlign: 'center' }}>
@@ -135,14 +178,12 @@ function Trial({ slot }: { slot: Slot }) {
                         <button type="button" style={btn()} onClick={() => { if (ref.current?.busy()) return; slot.reset(); ref.current?.sync(); setSt(slot.state()); setLog([]); }}>最初からにする</button>
                         <button type="button" style={btn()} onClick={() => { if (ref.current?.busy()) return; slot.reset(20261210); ref.current?.sync(); setSt(slot.state()); setLog([]); }}>同じ流れを再現(種 20261210)</button>
                     </div>
-                </div>
-            </div>
 
             <H>演出を1つずつ出す(通常時)</H>
             <div style={{ display: 'flex', gap: 6, marginBottom: 8, alignItems: 'center', fontSize: 12.5, fontWeight: 700 }}>
-                結果:
-                <button type="button" style={btn(hitOn)} onClick={() => setHitOn(true)}>当たり</button>
-                <button type="button" style={btn(!hitOn)} onClick={() => setHitOn(false)}>外れ</button>
+                <span style={{ flex: 'none' }}>結果:</span>
+                <button type="button" style={{ ...btn(hitOn), flex: 'none', whiteSpace: 'nowrap' }} onClick={() => setHitOn(true)}>当たり</button>
+                <button type="button" style={{ ...btn(!hitOn), flex: 'none', whiteSpace: 'nowrap' }} onClick={() => setHitOn(false)}>外れ</button>
                 <span style={{ color: SUB, fontWeight: 600 }}>確定の演出は、外れを選んでいても当たりで出る(台がうそをつかないため)</span>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -197,6 +238,8 @@ function Trial({ slot }: { slot: Slot }) {
                 <button type="button" style={btn()} onClick={() => go({ ...RUSH, rushLeft: 1 }, { flag: 'bell', cont: false })}>RUSH 終わり</button>
                 <button type="button" style={btn()} onClick={() => go({ ...NORMAL, mode: 'AFTER', afterLeft: 4 }, { flag: 'rush' })}>引き戻し</button>
                 <button type="button" style={btn()} onClick={() => { if (ref.current?.busy()) return; slot.patch({ ...NORMAL, since: table.ceiling - 3 }); ref.current?.sync(); setSt(slot.state()); }}>天井の3ゲーム前へ</button>
+            </div>
+                </div>
             </div>
 
             <H>設定(確率のつまみ)</H>

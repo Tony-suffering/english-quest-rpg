@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CEILING, COST, RARITY_COLOR, RARITY_JA, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
 import { CREAM, GACHA_CSS, GLOW, GOLD, NIGHT, serif } from './css';
-import { Egg, Stars } from './parts';
+import { Altar, Egg, Sky, Stars, preloadArt } from './parts';
 import Reveal, { type Fx } from './Reveal';
 import TenReveal from './TenReveal';
 import { sfx, wake } from './sound';
@@ -18,13 +18,19 @@ import { WORDS } from './words';
 
 type Show = { kind: 'one' | 'ten' | 'swap'; pulls: Pull[]; dex: number } | null;
 
-export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720 }: {
+export default function GachaMachine({ mons, save, onSave, force, onForceUsed, crowd, height = 720, back, onPull, also = [] }: {
     mons: Mon[]; save: Save; onSave: (s: Save) => void;
     /** 試し引きの台から、次の1回の演出を指定する */
     force?: Force | null; onForceUsed?: () => void;
     /** 背後の群れ。fx = いまの演出の空気、seen = 群れに出してよい図鑑の数 */
     crowd?: (fx: Fx, seen: number) => React.ReactNode;
     height?: number | string;
+    /** 左上の戻る(本番のページだけ) */
+    back?: { label: string; href: string };
+    /** 引いたことを呼ぶ側へ(足あと) */
+    onPull?: (kind: 'one' | 'ten' | 'swap') => void;
+    /** ほかで仲間にした子(旅の仲間)。図鑑の数と図鑑の画面に入れる */
+    also?: string[];
 }) {
     const [show, setShow] = useState<Show>(null);
     const [fx, setFx] = useState<Fx>({ mood: 'idle', heat: 0 });
@@ -33,24 +39,25 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
     const [swapOpen, setSwapOpen] = useState(false);
     const [dexOpen, setDexOpen] = useState(false);
     const [msg, setMsg] = useState('');
+    useEffect(() => { preloadArt(); }, []);
     // 保存を外から差しかえたとき(初期化・読み込み)は群れも合わせる
     useEffect(() => { if (!show) setSeen(save.dex.length); }, [save.dex.length, show]);
 
     const go = (count: 1 | 10) => {
         wake(); sfx.tap();
-        const r = draw(save, mons, count, { force: force ?? undefined });
+        const r = draw(save, mons, count, { force: force ?? undefined, known: also });
         if (!r.ok) { setMsg(WORDS.noStone); window.setTimeout(() => setMsg(''), 1600); return; }
         if (force) onForceUsed?.();
-        onSave(r.save);
-        setShow({ kind: count === 1 ? 'one' : 'ten', pulls: r.pulls, dex: r.save.dex.length });
+        onSave(r.save); onPull?.(count === 1 ? 'one' : 'ten');
+        setShow({ kind: count === 1 ? 'one' : 'ten', pulls: r.pulls, dex: new Set([...r.save.dex, ...also]).size });
     };
     const swap = () => {
         if (!pick) return;
         wake(); sfx.tap();
-        const r = exchange(save, mons, pick);
+        const r = exchange(save, mons, pick, also);
         if (!r.ok) return;
-        onSave(r.save); setSwapOpen(false); setPick(null);
-        setShow({ kind: 'swap', pulls: [r.pull], dex: r.save.dex.length });
+        onSave(r.save); onPull?.('swap'); setSwapOpen(false); setPick(null);
+        setShow({ kind: 'swap', pulls: [r.pull], dex: new Set([...r.save.dex, ...also]).size });
     };
     const done = () => { setShow(null); setFx({ mood: 'idle', heat: 0 }); setSeen(save.dex.length); };
     const onFx = (f: Fx) => { setFx(f); if (f.joined) setSeen(save.dex.length); };
@@ -58,23 +65,23 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
 
     const marks = Math.min(save.marks, CEILING);
     const full = save.marks >= CEILING;
-    const owned = save.dex.length;
+    const owned = new Set([...save.dex, ...also]).size;
     const byNo = useMemo(() => [...mons].sort((a, b) => a.no - b.no), [mons]);
 
     return (
         <div data-gacha className="gc-root" style={{ height, background: NIGHT, color: CREAM, borderRadius: 'inherit' }}>
             <style>{GACHA_CSS}</style>
-            {/* 空 */}
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 50% 34%, rgba(110,70,200,.38), transparent 58%), radial-gradient(ellipse at 50% 108%, rgba(246,200,95,.28), transparent 50%), linear-gradient(180deg, #120E22, #0B0A12 60%, #120C04)' }} />
-            <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 78% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 8%, #FFF6C8, transparent), radial-gradient(1px 1px at 90% 30%, #fff, transparent), radial-gradient(1px 1px at 24% 36%, #fff, transparent), radial-gradient(1.5px 1.5px at 62% 26%, #fff, transparent)', opacity: .7 }} />
+            {/* 空(夜の祭壇) */}
+            <Sky dark={.35} />
             {backdrop && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 150, height: '42%', zIndex: 0 }}>{backdrop}</div>}
 
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
+                    {back && <a data-back href={back.href} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>}
+                    <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: 4, color: GOLD }}>{WORDS.sub}</div>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 21, letterSpacing: 3, lineHeight: 1.15, background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
                         <button data-dexbtn className="gc-btn" onClick={() => { sfx.tap(); setDexOpen(true); }} style={chip}>{WORDS.dex} <b style={{ color: CREAM }}>{owned}</b><span style={{ opacity: .5 }}>/{mons.length}</span></button>
@@ -84,7 +91,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
 
                 {/* 台と卵 */}
                 <div style={{ flex: 1, position: 'relative', minHeight: 240 }}>
-                    <div style={{ position: 'absolute', left: '50%', top: '58%', width: 230, height: 58, transform: 'translate(-50%,-50%)', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(246,200,95,.55), rgba(80,55,10,.9) 55%, rgba(20,14,4,.95) 72%, transparent 74%)', boxShadow: '0 0 40px rgba(246,200,95,.35)' }} />
+                    <div style={{ position: 'absolute', left: '50%', top: '58%', transform: 'translate(-50%, -44px)' }}><Altar w={290} glow="rgba(246,200,95,.45)" /></div>
                     <div style={{ position: 'absolute', left: '50%', top: '58%', width: 140, height: 260, transform: 'translate(-50%,-100%)', background: 'linear-gradient(0deg, rgba(246,200,95,.35), transparent)', filter: 'blur(10px)' }} />
                     <div style={{ position: 'absolute', left: '50%', top: '58%', transform: 'translate(-50%,-96%)' }}>
                         <div style={{ animation: 'gc-float 2.6s ease-in-out infinite' }}><Egg tier={1} size={128} /></div>
@@ -133,7 +140,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             {/* 図鑑 */}
             {dexOpen && (
                 <Sheet title={`${WORDS.dex} ${owned} / ${mons.length}`} onClose={() => setDexOpen(false)}>
-                    <Grid mons={byNo} save={save} />
+                    <Grid mons={byNo} save={save} also={also} />
                 </Sheet>
             )}
 
@@ -164,11 +171,11 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         </div>
     );
 }
-function Grid({ mons, save, pick, onPick, reveal }: { mons: Mon[]; save: Save; pick?: string | null; onPick?: (id: string) => void; reveal?: boolean }) {
+function Grid({ mons, save, pick, onPick, reveal, also = [] }: { mons: Mon[]; save: Save; pick?: string | null; onPick?: (id: string) => void; reveal?: boolean; also?: string[] }) {
     return (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
             {mons.map(m => {
-                const n = save.got[m.id] ?? 0, on = pick === m.id;
+                const n = save.got[m.id] ?? (also.includes(m.id) ? 1 : 0), on = pick === m.id;
                 return (
                     <div key={m.id} data-mon={m.id} onClick={onPick ? () => onPick(m.id) : undefined} style={{ aspectRatio: '1 / 1.18', borderRadius: 9, position: 'relative', overflow: 'hidden', cursor: onPick ? 'pointer' : 'default', background: n ? 'rgba(255,246,200,.08)' : 'rgba(255,255,255,.03)', border: `${on ? 2 : 1}px solid ${on ? '#fff' : n || reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.08)'}`, boxShadow: on ? `0 0 16px ${GLOW[5]}` : undefined }}>
                         <img src={m.img} alt="" loading="lazy" style={{ position: 'absolute', left: '8%', top: '4%', width: '84%', height: '70%', objectFit: 'contain', filter: n || reveal ? undefined : 'brightness(0) opacity(.35)' }} />

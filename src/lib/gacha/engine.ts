@@ -87,12 +87,12 @@ function rollOne(mons: Mon[], g: Rng, w: readonly (readonly [Rarity, number])[],
 /** よい順(珍しさ → 光の色) */
 const score = (x: { mon: Mon; plan: Plan }) => rank(x.mon.rarity) * 10 + x.plan.final;
 
-/** 持ち物に足して、はじめてか・星が上がったかを決める */
-function give(save: Save, x: { mon: Mon; plan: Plan }, sure: boolean): Pull {
+/** 持ち物に足して、はじめてか・星が上がったかを決める。known = ほかで仲間にした子(旅の仲間)。図鑑にはもういるので NEW にしない */
+function give(save: Save, x: { mon: Mon; plan: Plan }, sure: boolean, known: readonly string[] = []): Pull {
     const before = save.got[x.mon.id] ?? 0, copies = before + 1;
     save.got[x.mon.id] = copies;
     if (before === 0) save.dex.push(x.mon.id);
-    return { mon: x.mon, plan: x.plan, isNew: before === 0, copies, stars: starsOf(copies), starUp: before > 0 && copies <= STAR_MAX, sure };
+    return { mon: x.mon, plan: x.plan, isNew: before === 0 && !known.includes(x.mon.id), copies, stars: starsOf(copies), starUp: before > 0 && copies <= STAR_MAX, sure };
 }
 
 export type DrawResult = { ok: true; save: Save; pulls: Pull[] } | { ok: false; save: Save; reason: 'stones' };
@@ -100,7 +100,7 @@ export type DrawResult = { ok: true; save: Save; pulls: Pull[] } | { ok: false; 
  * 引く。count = 1 か 10。free = 石を払わない(検査用)
  * force は 1回なら その1回に、10連なら いちばんいい枠(最後に出る子)に効く
  */
-export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Force; free?: boolean } = {}): DrawResult {
+export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Force; free?: boolean; known?: readonly string[] } = {}): DrawResult {
     const cost = count === 10 ? COST.ten : COST.one;
     if (!opt.free && prev.stones < cost) return { ok: false, save: prev, reason: 'stones' };
     const save: Save = { ...prev, got: { ...prev.got }, dex: [...prev.dex] };
@@ -121,7 +121,7 @@ export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Forc
         let best = 0; for (let i = 1; i < 10; i++) if (score(raw[i]) >= score(raw[best])) best = i;
         const [b] = raw.splice(best, 1); raw.push(b);
     }
-    const pulls = raw.map(x => give(save, x, x.sure));
+    const pulls = raw.map(x => give(save, x, x.sure, opt.known));
     save.seed = g.seed();
     if (!opt.free) save.stones -= cost;
     save.pulls += count;
@@ -131,7 +131,7 @@ export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Forc
 
 export type ExchangeResult = { ok: true; save: Save; pull: Pull } | { ok: false; save: Save; reason: 'marks' | 'mon' };
 /** 天井: 印を CEILING 使って、好きな子1体。演出はその子の珍しさで出せるいちばん上の色 */
-export function exchange(prev: Save, mons: Mon[], id: string): ExchangeResult {
+export function exchange(prev: Save, mons: Mon[], id: string, known: readonly string[] = []): ExchangeResult {
     if (prev.marks < CEILING) return { ok: false, save: prev, reason: 'marks' };
     const mon = mons.find(m => m.id === id);
     if (!mon) return { ok: false, save: prev, reason: 'mon' };
@@ -140,7 +140,7 @@ export function exchange(prev: Save, mons: Mon[], id: string): ExchangeResult {
     const top = Math.max(...FINAL_TIER[mon.rarity].map(([t]) => t)) as Tier;
     const plan = planFor(mon.rarity, g, { final: top });
     save.seed = g.seed();
-    return { ok: true, save, pull: give(save, { mon, plan }, false) };
+    return { ok: true, save, pull: give(save, { mon, plan }, false, known) };
 }
 
 export const addStones = (s: Save, n: number): Save => ({ ...s, stones: Math.max(0, s.stones + Math.round(n)) });
@@ -165,7 +165,7 @@ export function lies(pulls: Pull[], ten: boolean): string[] {
         if (pl.steps[pl.steps.length - 1] !== pl.final) out.push(`${who} 筋書きの最後が最後の色と違う`);
         if (pl.freeze && rank(mon.rarity) < rank(FREEZE_FLOOR)) out.push(`${who} 暗転したのに伝説より下`);
         if (p.stars !== starsOf(p.copies)) out.push(`${who} 星が数と合わない`);
-        if (p.isNew !== (p.copies === 1)) out.push(`${who} はじめての印が数と合わない`);
+        if (p.isNew && p.copies !== 1) out.push(`${who} はじめての印が数と合わない`);
     }
     if (ten) {
         if (pulls.length !== 10) out.push('10連なのに10体でない');

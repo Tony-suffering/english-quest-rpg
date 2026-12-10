@@ -54,13 +54,13 @@ export const CEILING = 100;
 export const STAR_MAX = 5;
 
 /**
- * 石の落ち方(つなぎ込むときの約束。まだどこにもつないでいない)
- * スロットの当たりと RUSH の上乗せが石を落とす。ここでスロットとガチャがつながる
+ * 石の落ち方
+ *   card: 旅(Quest.tsx)で単語を1つ当てるたびに。つないである
+ *   ほか: スロットの BONUS・BIG・RUSH の上乗せ。スロットを本番につなぐときに使う(まだつないでいない)
  */
 export const EARN = {
-    card: 1,        // カード1枚めくって当てた
-    bonus: 30,      // スロットの BONUS
-    big: 60,        // スロットの BIG BONUS
-    rushAdd: 10,    // RUSH の上乗せ1回
-    firstOfDay: 20, // その日の最初の1回
+    card: 1,
+    bonus: 30,
+    big: 60,
+    rushAdd: 10,
 } as const;

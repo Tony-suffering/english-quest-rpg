@@ -6,7 +6,7 @@ export const WORDS = {
     title: '叡智の祭壇',
     sub: 'WORD DUEL',
     stone: '石',
-    stoneNote: '石は英語を解くとたまる。お金では買えない',
+    stoneNote: '石は旅で英語を当てるとたまる。お金では買えない',
     one: '1回',
     ten: '10連',
     tenNote: 'レア以上1体確定',
@@ -28,4 +28,5 @@ export const WORDS = {
     dex: '図鑑',
     skip: 'とばす',
     cancel: 'やめる',
+    back: '旅へ',
 };
