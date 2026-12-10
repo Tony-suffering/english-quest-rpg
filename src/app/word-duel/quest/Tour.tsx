@@ -80,13 +80,13 @@ export default function Tour({ mute, track, onDone }: { mute: boolean; track: (s
                         </div>
                     </div>
                 )}
-                {step === 'slot' && <DeluxeSlot app="quest-tour" band={500} mute={mute} bar={<Bar title="言の葉スロット" sub="正解のたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
+                {step === 'slot' && <DeluxeSlot app="quest-tour" band={500} mute={mute} bar={<Bar title="言の葉スロット" sub="めくるたびに回る、祝祭スロット" next="次ははじく" onNext={() => go('pool-how')} onSkip={skip} />} />}
                 {step === 'pool-how' && (
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.55), rgba(8,7,12,.92)), center / cover url(/quest/bg900.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 24px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
                         <div style={{ fontSize: 11, letterSpacing: 5, color: GOLD, fontWeight: 900 }}>旅立ちの祝福 3 / 3</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 40, letterSpacing: 6, marginTop: 8, textShadow: `0 0 22px ${GOLD}` }}>はじく</div>
-                        <div style={{ fontSize: 15, fontWeight: 900, color: GOLD, marginTop: 6 }}>相棒をはじいて 伝説を落とせ</div>
-                        <div style={{ fontSize: 13, lineHeight: 1.7, color: '#E8D9A8', marginTop: 10 }}>引っぱって離すと飛ぶ。当てるほど大当たりに近づく</div>
+                        <div style={{ fontSize: 15, fontWeight: 900, color: GOLD, marginTop: 6 }}>相棒をはじいて 伝説を撃ち抜け</div>
+                        <div style={{ fontSize: 13, lineHeight: 1.7, color: '#E8D9A8', marginTop: 10 }}>引っぱって離して撃て。当てるほど大当たり</div>
                         <button data-tour-play onClick={() => go('pool')} style={{ marginTop: 22, width: '100%', maxWidth: 320, minHeight: 58, borderRadius: 16, border: '2px solid #FFF6C8', background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, color: '#2A1A02', fontWeight: 900, fontSize: 20, letterSpacing: 4, cursor: 'pointer', boxShadow: '0 0 30px rgba(246,200,95,.6)' }}>はじめる</button>
                         <button data-tour-skip onClick={skip} style={{ marginTop: 12, minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(0,0,0,.4)', color: '#E8D9A8', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>とばして物語へ</button>
                     </div>
