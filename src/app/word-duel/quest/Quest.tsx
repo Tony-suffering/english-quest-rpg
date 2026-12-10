@@ -1787,6 +1787,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </div>
                             );
                         })()}
+                        {/* はじまりの森の1ラン(12/10 根本の設計の最初の形)。旅のメニューから入れる */}
+                        <a href="/word-duel/forest" data-menu-forest style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 0', padding: 10, borderRadius: 16, textDecoration: 'none', color: '#FFF6C8', border: `2px solid ${GOLD}`, background: 'linear-gradient(90deg, rgba(22,48,26,.95), rgba(20,14,8,.95))', boxShadow: '0 0 18px rgba(123,196,127,.25)' }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src="/quest/haru.webp" alt="" style={{ width: 56, height: 84, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 10, flex: 'none', background: 'rgba(255,255,255,.06)' }} />
+                            <span style={{ flex: 1 }}><b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>はじまりの森</b><span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>毎回変わる道を登り、セノエのジムへ。倒れてもホサクの家から何度でも</span></span>
+                            <b style={{ color: GOLD, fontSize: 13 }}>入る</b>
+                        </a>
                         <a href="/word-duel/run" data-menu-tower style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 6px', padding: 10, borderRadius: 16, textDecoration: 'none', color: '#FFF6C8', border: `2px solid ${GOLD}`, background: 'linear-gradient(90deg, rgba(43,31,63,.95), rgba(20,14,8,.95))', boxShadow: '0 0 18px rgba(246,200,95,.25)' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src="/duel/tower/title.webp" alt="" style={{ width: 56, height: 84, objectFit: 'cover', borderRadius: 10, flex: 'none' }} />
