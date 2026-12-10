@@ -160,7 +160,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
 
                 <div className="sx-lcdw">
                     <div className="sx-lcd" data-k="lcd" data-bg="day" data-crack="0">
-                        {(Object.keys(LCD) as (keyof typeof LCD)[]).map(k => <img key={k} className="sx-bg" data-s={k} src={LCD[k]} alt="" />)}
+                        {(Object.keys(LCD) as (keyof typeof LCD)[]).map(k => <img key={k} className="sx-bg" data-s={k} src={ready || k === 'day' ? LCD[k] : undefined} alt="" />)}
                         <svg className="sx-crack" viewBox="0 0 364 222" preserveAspectRatio="none" fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round">
                             <g className="c1" strokeWidth="1.6" opacity=".9"><path d="M364 30 L318 52 L300 44 L270 70 L276 96" /><path d="M318 52 L326 84" /></g>
                             <g className="c2" strokeWidth="2"><path d="M276 96 L232 112 L214 98 L176 128 L150 120 L120 150" /><path d="M232 112 L240 150 L222 176" /><path d="M176 128 L170 164" /><path d="M300 44 L286 14" /></g>
@@ -168,7 +168,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                         </svg>
                         <div className="sx-dim" />
                         <div className="sx-pal" data-k="pal"><img src={theme.partner} alt="" /></div>
-                        <div className="sx-riv" data-k="riv"><img src={theme.rival} alt="" /></div>
+                        <div className="sx-riv" data-k="riv"><img src={ready ? theme.rival : undefined} alt="" /></div>
                         {/* 止まった中段のカード・モンスターを、上の画面に大きく並べる(リールの絵を差しかえているときだけ) */}
                         <div className="sx-shelf" data-k="shelf">{[0, 1, 2].map(i => <div key={i} className="sx-sh"><b /><span /></div>)}</div>
                         <div className="sx-hit" data-k="hit" />
@@ -200,7 +200,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                         <div className="sx-card" data-k="card"><b /><span /></div>
                         <div className="sx-orbs"><span className="sx-orb ghost" /><span className="sx-orb" data-k="orb" data-t="1" /><span className="sx-orb ghost" /></div>
                         <div className="sx-after">{WORDS.after}</div>
-                        <div className="sx-cut" data-k="cut"><img src={theme.cutin[0]} alt="" /></div>
+                        <div className="sx-cut" data-k="cut"><img src={ready ? theme.cutin[0] : undefined} alt="" /></div>
                         <div className="sx-adds" data-k="adds" />
                         <div className="sx-word" data-k="word" />
                         <div className="sx-btnp" data-k="btnp"><b>{WORDS.push}</b><i /></div>
