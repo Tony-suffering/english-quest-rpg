@@ -1678,6 +1678,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <span style={{ flex: 'none', fontSize: 12, fontWeight: 900, textAlign: 'right', lineHeight: 1.3 }}>{due ? <>今日の復習<br /><span style={{ fontSize: 15, fontWeight: 900 }}>{due}語</span></> : <>めくって回す<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>相棒が育つ</span></>}</span>
                                 </button>;
                             })()}
+                            {/* 森と塔の入口(2026-12-10 本人と決めた輪の4つめ): バッジ1つ目を取ったら、野原に2枚並べる。それまではメニューの奥だけ */}
+                            {badges.length >= 1 && <div data-gates style={{ flexBasis: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                                {([
+                                    { k: 'forest', href: '/word-duel/forest', img: '/quest/haru.webp', pos: '50% 12%', t: 'はじまりの森', d: '毎回ちがう道', go: '入る', bgc: 'rgba(22,48,26,.95)' },
+                                    { k: 'tower', href: '/word-duel/run', img: '/duel/tower/title.webp', pos: '50% 30%', t: '言葉の塔', d: '札で役を作る', go: '登る', bgc: 'rgba(43,31,63,.95)' },
+                                ]).map(g => (
+                                    <a key={g.k} href={g.href} data-gate={g.k} onClick={() => qc(`q_gate_${g.k}`)} style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, minHeight: 56, padding: '6px 8px', borderRadius: 12, textDecoration: 'none', color: '#FFF6C8', border: `1.5px solid ${GOLD}`, background: `linear-gradient(90deg, ${g.bgc}, rgba(20,14,8,.95))`, boxShadow: '0 0 12px rgba(246,200,95,.2)' }}>
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={g.img} alt="" style={{ width: 34, height: 46, objectFit: 'cover', objectPosition: g.pos, borderRadius: 7, flex: 'none' }} />
+                                        <span style={{ flex: 1, minWidth: 0 }}>
+                                            <b style={{ display: 'block', fontFamily: serif, fontSize: 13.5, letterSpacing: .5, lineHeight: 1.25, whiteSpace: 'nowrap' }}>{g.t}</b>
+                                            <span style={{ display: 'block', fontSize: 10.5, color: '#E8D9A8', lineHeight: 1.35 }}>{g.d} <b style={{ color: GOLD }}>{g.go}</b></span>
+                                        </span>
+                                    </a>
+                                ))}
+                            </div>}
                         </div>
                         {(() => {
                             // 草むらを歩くと飛び出す(本人 2026-12-07「最初からいるんじゃなくて、マップを歩いていると飛び出してくる」)
