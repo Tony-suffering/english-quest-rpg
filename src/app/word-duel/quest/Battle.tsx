@@ -37,7 +37,6 @@ export function baseOf(m: { id: string; type: string; stage: number; stages: num
 /** 例文を「語の前 / 語(活用形も) / 後ろ」に割る。奇数番目が語 */
 const splitWord = (line: string, word: string): string[] => { const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return line.split(new RegExp('(' + esc + '\\w*)', 'i')); };
 /** コンボの倍率: 2連続 1.15 → 5連続以上 1.6(上限) */
-const comboMul = (n: number) => n <= 1 ? 1 : Math.min(1.6, 1 + (n - 1) * .15);
 const COMBO_WORD = ['', '', 'NICE', 'GREAT', 'AWESOME', 'UNSTOPPABLE'];
 export type BQ = { id: string; prompt: string; tag: string; choices: string[]; answer: string; word: string; ja: string; line?: string; lineJa?: string; rev?: boolean; fresh?: boolean };   // fresh: まだ当てたことのない語
 type Eff = 'burn' | 'heal' | 'drain' | 'para' | 'freeze' | 'guard' | 'haste' | 'poison' | 'weaken' | 'power';
@@ -64,6 +63,8 @@ const T: Record<string, { a: string; a2: string; a3: string; rush: string; e: st
  *   必殺技 = 正解で溜まる「気」を3つ使う。日本語から英語を当てる。カットイン
  */
 export const GAUGE = 3;
+/** 森の1ラン(forest/)から渡す加護と持ち越し。旅の戦いは渡さない */
+export type Mods = { dmg?: number; taken?: number; gauge?: number; graze?: number; combo?: number; hp?: number };
 /** Lv 12 で覚える別の属性の技。自分の苦手な属性に強い属性を選ぶ(1つの属性だけだと、苦手な相手には交代しか手がなかった) */
 export function coverOf(type: string): string {
     const foes = Object.keys(BEATS).filter(k => BEATS[k].includes(type));
@@ -111,7 +112,10 @@ const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl)
 const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'rush' ? 'tackle' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
 const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
 
-export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft }: {
+export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft, hp0, mods }: {
+    /** こちらの体力の持ち越し(0〜1、me と同じ並び)。森の1ラン用 */
+    hp0?: number[];
+    mods?: Mods;
     soft?: boolean;   // 森のジム: 相手の体力の倍率を 1.2/1.5 → 1.1/1.4 に(検証の案G、コンボあり。最短で正解7割 82% / 5割 41%)
     me: BUnit[]; foe: BUnit[];
     kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss';
@@ -124,7 +128,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     types: Record<string, { ja: string; color: string }>;
     ask: (hard: 0 | 1 | 2, wordId?: string) => BQ | null;
     strip?: Sym[];
-    onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[], left?: number) => void;
+    onDone: (win: boolean, right: string[], wrong: string[], used: string[], downed: number[], left?: number, mine?: number[]) => void;
     say: (id: string) => void;
     sfx: (n: string) => void;
 }) {
@@ -138,7 +142,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         return { u, hp: max, max, st: {}, mv, b, g: 0 };
     };
     const B = useRef<{ me: F[]; foe: F[]; mi: number; fi: number; used: string[]; right: string[]; wrong: string[] } | null>(null);
-    if (!B.current) B.current = { me: me.map(u => mk(u, 1)), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.4 : 1.5) : (soft ? 1.1 : 1.2), true)), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
+    if (!B.current) B.current = { me: me.map((u, i) => { const x = mk(u, mods?.hp || 1); x.hp = Math.max(1, Math.round(x.max * Math.min(1, hp0?.[i] ?? 1))); x.g = Math.min(GAUGE, mods?.gauge || 0); return x; }), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.4 : 1.5) : (soft ? 1.1 : 1.2), true)), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
     const S = B.current;
     const [phase, setPhase] = useState<'intro' | 'menu' | 'ask' | 'act' | 'team' | 'forced' | 'end'>('intro');
     const [msg, setMsg] = useState('');
@@ -167,6 +171,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const boldRef = useRef(false); boldRef.current = bold;
     // 連続正解(コンボ): 当て続けるほど威力が上がる。外すと0に戻る。知っている語が多いほど強い、をそのまま手応えにする(2026-12-09 面白さの係)
     const combo = useRef(0);
+    const comboM = (n: number) => n <= 1 ? 1 : Math.min(mods?.combo ? 1.6 + (mods.combo - 1) * .8 : 1.6, 1 + (n - 1) * .15 * (mods?.combo || 1));
     const qn = useRef(0);   // 出題の番号(保留の鍵)
     const [comboNow, setComboNow] = useState(0);
     // 保留(Pachi.tsx): 問題ごとに点き、考えている間に色が上がる。当てたら、その色の確率で台がまわる
@@ -202,11 +207,12 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         // 惜しい負け(2026-12-09 アディクティブに): 相手が最後の1体で、体力が3割5分以下なら「あと一撃」
         const alive = S.foe.filter(x => x.hp > 0), left = alive.length === 1 ? alive[0].hp / alive[0].max : 1;
         if (k === 'lose' && left <= .35) setNear(Math.max(1, Math.round(left * 100)));
-        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv), left), k === 'win' ? 1500 : k === 'lose' && left <= .35 ? 2300 : 1300);
+        window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv), left, S.me.map(x => x.hp / x.max)), k === 'win' ? 1500 : k === 'lose' && left <= .35 ? 2300 : 1300);
     };
     const mult = (mt: string, target: string) => (mt === 'none' ? 1 : BEATS[mt]?.includes(target) ? 1.6 : BEATS[target]?.includes(mt) ? .65 : 1);
     const hit = (a: F, d: F, mv: Move, crit: boolean, scale: number) => {
         const m = mult(mv.type, d.u.type);
+        if (mods) scale *= (S.me.includes(a) ? mods.dmg || 1 : 1) * (S.me.includes(d) ? mods.taken || 1 : 1);
         const raw = (mv.pow / 10) * (2 + a.u.lv * .6) * m * Math.pow(a.b.atk / d.b.def, .6) * (a.st.up?.m || 1) * (a.st.down ? .7 : 1) * (crit ? 1.8 : 1) * (.9 + Math.random() * .2) * scale * (d.st.guard ? .5 : 1);
         const dmg = Math.max(1, Math.round(raw));
         d.hp = Math.max(0, d.hp - dmg);
@@ -355,7 +361,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             await tell(hits === 3 ? `${m.u.name}の ${mv.name} ・ 全部当てた ・ 追い打ち` : `${m.u.name}の ${mv.name} ・ ${hits}発`, 480);
             for (let k = 0; k < n && f.hp > 0; k++) {
                 const last = k === n - 1;
-                const r = hit(m, f, { ...mv, pow: mv.pow * (1 + k * .2) * (hits === 3 && last ? 1.6 : 1) }, false, comboMul(combo.current));
+                const r = hit(m, f, { ...mv, pow: mv.pow * (1 + k * .2) * (hits === 3 && last ? 1.6 : 1) }, false, comboM(combo.current));
                 const t = cast(last && hits === 3 ? 'type' : 'tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: Math.min(3, k + 1), text: `${k + 1} HIT -${r.dmg}`, root: rootRef.current, name: k === 0 ? mv.name : undefined, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, kill: f.hp <= 0 });
                 await sleep(Math.round(t * (last ? 1 : .55))); sfx('strike'); re();
             }
@@ -374,7 +380,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             if (mv.cost) m.g = Math.min(GAUGE, m.g + mv.cost);
             const f0 = E();
             if (mv.pow > 0 && f0.hp > 0) {
-                const r = hit(m, f0, { ...mv, pow: mv.pow * .3 }, false, 1);
+                const r = hit(m, f0, { ...mv, pow: mv.pow * (mods?.graze ?? .3) }, false, 1);
                 await tell(`${m.u.name}の ${mv.name}は かすっただけ`, 420);
                 const t = cast('tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: 1, text: `かすり -${r.dmg}`, root: rootRef.current, img: m.u.img, eff: 0 });
                 await sleep(t); sfx('strike'); re(); await sleep(380);
@@ -391,7 +397,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             let reach = false;
             if (!crit && strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); if (crit) { setJackN(Date.now()); sfx('win'); await sleep(900); } }
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
-            const r = hit(m, f, mv, crit, comboMul(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
+            const r = hit(m, f, mv, crit, comboM(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re(); await hitStop(dealt, f.max, crit || !!mv.cost || f.hp <= 0);
             await sleep(560); await effect(r.m, crit);
@@ -493,7 +499,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ ことば +1</div>}
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontStyle: 'italic', fontSize: `min(64px, 15vw, ${Math.round(150 / Math.max(6, stamp.w.length + 1))}vw)`, lineHeight: 1, whiteSpace: 'nowrap', color: '#FFF8E2', letterSpacing: 1, textShadow: `0 0 22px ${stamp.fresh ? GOLD : '#FFFFFF'}, 0 4px 0 #000`, animation: 'bt-stamp .5s cubic-bezier(.2,1.4,.4,1) both' }}>{stamp.w}!</div>
                     <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
-                    {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>威力 x{comboMul(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
+                    {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>威力 x{comboM(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
                 </div>
             )}
             <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
@@ -510,7 +516,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 </div>
             )}
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
-                {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboMul(comboNow).toFixed(2).replace(/0$/, '')}</div>}
+                {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboM(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || '野生'}</span>{dots(S.foe)}
