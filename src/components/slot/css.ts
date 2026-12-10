@@ -78,6 +78,10 @@ export const SLOT_CSS = `
 @keyframes sx-spin { to { transform: rotate(360deg); } }
 
 /* カットイン */
+.sx-mov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .18s linear; pointer-events: none; }
+.sx-mov.on { opacity: 1; }
+.sx.mini .sx-mov { display: none; }
+.sx-lcd.film .sx-card { opacity: 0 !important; transition: opacity .15s linear; }
 .sx-shelf { position: absolute; left: 0; right: 0; top: 17%; height: 70%; display: flex; justify-content: center; gap: ${u(9)}; pointer-events: none; }
 .sx-sh { position: relative; height: 100%; aspect-ratio: 2 / 3; border-radius: ${u(7)}; opacity: 0; transform: translate3d(0,26%,0) scale(.72); transition: opacity .14s linear, transform .24s cubic-bezier(.2,1.5,.4,1); background: #14101f center / cover no-repeat; overflow: hidden; box-shadow: 0 0 0 ${u(2.5)} var(--rc,#fff), 0 0 0 ${u(4)} rgba(20,10,0,.75), 0 ${u(5)} ${u(12)} rgba(0,0,0,.65); will-change: transform, opacity; }
 .sx-sh.on { opacity: 1; transform: none; }

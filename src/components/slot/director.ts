@@ -10,7 +10,7 @@ import type { Ev, Game, Mode, Sym, Tier } from '../../lib/slot/types';
 import { Particles } from './particles';
 import type { ReelSet } from './reels';
 import type { SlotSound } from './sound';
-import { TIER_COLOR, WORDS, type SlotTheme } from './theme';
+import { TIER_COLOR, WORDS, type SlotMovie, type SlotTheme } from './theme';
 
 export type Hud = {
     mode: Mode; big: boolean; since: number; credit: number; win: number;
@@ -51,8 +51,9 @@ export class Director {
         const cv = this.q('fx') as HTMLCanvasElement | null;
         if (cv) this.fx = new Particles(cv);
         o.reels.onLand = i => this.land(i);
+        this.loadFilms();
     }
-    destroy() { this.dead = true; this.fx?.stop(); this.tapWait?.(); if (this.prompt) { window.clearInterval(this.prompt.timer); this.prompt.done(); } this.o.snd.spin(false); this.o.snd.bgm(null); }
+    destroy() { this.dead = true; this.movieOff(); Object.values(this.films).forEach(u => URL.revokeObjectURL(u)); this.fx?.stop(); this.tapWait?.(); if (this.prompt) { window.clearInterval(this.prompt.timer); this.prompt.done(); } this.o.snd.spin(false); this.o.snd.bgm(null); }
     resize(w: number, h: number) { this.fx?.resize(w, h); }
 
     // ── 小道具 ──
@@ -103,6 +104,22 @@ export class Director {
         if (this.o.reels.spinning() <= 1) this.o.snd.spin(false);
     }
 
+    /** 上の画面で動画を流す。先に読みこんであるものだけ(無ければ何もしない = 絵だけの演出)。流れは止めない */
+    private films: Partial<Record<SlotMovie, string>> = {};
+    private filmT = 0;
+    private loadFilms() {
+        const v = this.o.theme.video; if (!v || this.o.mini) return;
+        (Object.keys(v) as SlotMovie[]).forEach(k => { void fetch(v[k]!).then(r => r.ok ? r.blob() : null).then(b => { if (b && !this.dead) this.films[k] = URL.createObjectURL(b); }).catch(() => { /* 読めなければ絵だけ */ }); });
+    }
+    private movie(name: SlotMovie, rate = 1) {
+        const el = this.q('mov') as HTMLVideoElement | null, src = this.films[name]; if (!el || !src) return;
+        window.clearTimeout(this.filmT);
+        el.muted = true; el.src = src; el.playbackRate = rate; el.currentTime = 0;
+        el.onended = () => this.movieOff();
+        void el.play().then(() => { el.playbackRate = rate; el.classList.add('on'); this.cls('lcd', 'film', true); }).catch(() => { /* 再生できなければ絵だけ */ });
+        this.filmT = window.setTimeout(() => this.movieOff(), 5200);
+    }
+    private movieOff() { window.clearTimeout(this.filmT); const el = this.q('mov') as HTMLVideoElement | null; if (!el) return; el.classList.remove('on'); this.cls('lcd', 'film', false); el.pause(); }
     /** 上の画面の棚。止まったリールの中段のカード・モンスターを、大きく出す。i を渡さなければ全部しまう */
     private shelf(i?: number) {
         const box = this.q('shelf'); if (!box) return;
@@ -188,7 +205,7 @@ export class Director {
         if (!p.pre) this.lamp(false);
         this.tier(0); this.cls('glow', 'on', false);
         snd.lever(p.lever); this.cue({ t: 'lever', mode: g.modeBefore, flag: p.lever });
-        this.shelf();
+        this.shelf(); this.movieOff();
         void this.anim('big', [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(calc(var(--u) * 5)) scale(.96)' }, { transform: 'translateY(0) scale(1)' }], 140, { fill: 'none' });
         if (p.lever === 'heavy') this.shake(.8, 260);
         this.pre(g);
@@ -318,6 +335,7 @@ export class Director {
         this.cls('lcd', 'scene', true);
         await this.wait(200);
         this.setBg('battle'); this.tier(4);
+        this.movie('battle', 1.15);
         const u = (n: number) => `calc(var(--u) * ${n})`;
         void this.anim('riv', [{ opacity: 0, transform: 'translate3d(60%,0,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }], 520);
         void this.anim('pal', [{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${u(26)},0,0) scale(1.18)` }], 520);
@@ -345,6 +363,7 @@ export class Director {
         void this.anim('yaku', [{ transform: `translate3d(0,-130%,0)${m}` }, { transform: `translate3d(0,6%,0)${m}`, offset: .55 }, { transform: `translate3d(0,-5%,0)${m}`, offset: .78 }, { transform: `translate3d(0,0,0)${m}` }], 300, { easing: 'ease-in' });
     }
     private async superEnd(g: Game) {
+        this.movieOff();
         const u = (n: number) => `calc(var(--u) * ${n})`;
         if (g.hit) {
             // 相棒の一撃で、相手が吹き飛ぶ
@@ -377,7 +396,7 @@ export class Director {
             reels.flash(g.lineSym);
             await this.wait(110);
             this.tier(g.prem ? 6 : 5);
-            this.flash(.95, 420); this.shake(g.prem ? 2 : 1.4, 520); snd.win(g.prem); this.cue({ t: 'win', prem: g.prem });
+            this.flash(.95, 420); this.shake(g.prem ? 2 : 1.4, 520); snd.win(g.prem); this.cue({ t: 'win', prem: g.prem }); this.movie('bonus');
             this.lamp(true, g.prem); this.cls('edge', 'on', true); this.cls('edge', 'pulse', true);
             this.fx?.burst(.5, .58, g.prem ? 150 : 90, { coin: true, power: 1.3 });
             this.fx?.burst(.5, .58, 60, { rainbow: g.prem, hue: 46, power: 1.5 });
@@ -445,7 +464,7 @@ export class Director {
         switch (e.t) {
             case 'cz_in':
                 this.attr('data-mode', 'CZ'); setHud({ mode: 'CZ', czLeft: g.state.czLeft });
-                snd.czIn(); this.setBg('zone'); this.tier(2); this.flash(.5, 260); this.fx?.burst(.5, .25, 30, { hue: 205, power: .9 });
+                snd.czIn(); this.setBg('zone'); this.movie('zone'); this.tier(2); this.flash(.5, 260); this.fx?.burst(.5, .25, 30, { hue: 205, power: .9 });
                 await this.word(T.czIn, { cls: 'blue s', ms: 800 });
                 break;
             case 'cz_end': snd.czEnd(); this.setBg('day'); await this.wait(350); break;
@@ -460,7 +479,7 @@ export class Director {
                 await this.wait(800);
                 this.cls('lcd', 'dim', false);
                 this.rushLeft = g.state.rushLeft; this.attr('data-mode', 'RUSH'); setHud({ mode: 'RUSH', rushLeft: g.state.rushLeft, chain: g.state.chain });
-                this.tier(6); this.flash(1, 500); this.shake(2, 600); snd.bgm('rush'); this.setBg('night'); this.lamp(true, true);
+                this.tier(6); this.flash(1, 500); this.shake(2, 600); snd.bgm('rush'); this.setBg('night'); this.lamp(true, true); this.movie('rush');
                 this.fx?.burst(.5, .4, 160, { rainbow: true, power: 1.5 }); this.fx?.burst(.5, .6, 80, { coin: true, power: 1.2 });
                 await this.word(T.rushIn, { cls: 'rb', ms: 1300 });
                 break;

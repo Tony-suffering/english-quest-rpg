@@ -14,13 +14,17 @@ export type SlotTheme = {
     cutin: [string, string, string];
     rival: string;
     panelTop: string; panelBottom: string;
+    /** 上の画面で流す動画(無ければ絵だけで見せる)。Gemini で作った4秒、音なし */
+    video?: Partial<Record<SlotMovie, string>>;
 };
+export type SlotMovie = 'rush' | 'bonus' | 'battle' | 'zone';
 export const LCD = { day: '/slot/lcd/day.webp', dusk: '/slot/lcd/dusk.webp', night: '/slot/lcd/night.webp', battle: '/slot/lcd/battle.webp', zone: '/slot/lcd/zone.webp' };
 export const THEME_DUEL: SlotTheme = {
     id: 'duel', title: 'WORD RUSH', sub: 'TOEIC MONSTER QUEST', crest: '言',
     face: '/slot/duel/face.webp', partner: '/slot/duel/partner.webp',
     cutin: ['/slot/duel/c1.webp', '/slot/duel/c3.webp', '/slot/duel/c2.webp'], rival: '/slot/duel/rival.webp',
     panelTop: '/slot/panel/duel-top.webp', panelBottom: '/slot/panel/duel-bottom.webp',
+    video: { rush: '/slot/video/duel-rush.mp4', bonus: '/slot/video/duel-bonus.mp4', battle: '/slot/video/duel-battle.mp4', zone: '/slot/video/duel-zone.mp4' },
 };
 export const THEME_TONIO: SlotTheme = {
     id: 'tonio', title: '英語魂', sub: 'DAILY RUSH SLOT', crest: '魂',
