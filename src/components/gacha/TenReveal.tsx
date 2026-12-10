@@ -48,8 +48,8 @@ function Card({ p, face, w, big, onTap, i }: { p: Pull; face: Face; w: number; b
     );
 }
 
-export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgain, canAgain, backdrop }: {
-    pulls: Pull[]; dexCount: number; total: number; onDone: () => void; onFx?: (f: Fx) => void; backdrop?: React.ReactNode;
+export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgain, canAgain, backdrop, note }: {
+    pulls: Pull[]; dexCount: number; total: number; onDone: () => void; onFx?: (f: Fx) => void; note?: (p: Pull) => string | null; backdrop?: React.ReactNode;
     onAgain?: () => void; canAgain?: boolean;
 }) {
     const [faces, setFaces] = useState<Face[]>(() => pulls.map(() => 'back'));
@@ -118,7 +118,7 @@ export default function TenReveal({ pulls, dexCount, total, onDone, onFx, onAgai
                 </div>
             </div>
             {bigShow && (
-                <Reveal pull={best} dexCount={dexCount} total={total} onFx={onFx} banner={WORDS.last} noDex backdrop={backdrop}
+                <Reveal pull={best} dexCount={dexCount} total={total} onFx={onFx} banner={WORDS.last} noDex backdrop={backdrop} note={note}
                     onDone={() => { setBigShow(false); setFace(9, 'front'); }} />
             )}
         </div>

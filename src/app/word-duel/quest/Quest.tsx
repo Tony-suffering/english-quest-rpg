@@ -20,6 +20,7 @@ import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Spin from '../spin/Spin';
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
+import { starsOf } from '@/lib/gacha/engine';
 
 /**
  * WORD DUEL の旅のはじまり。TOEIC の単語RPGの、開いてから最初の3分。
@@ -145,6 +146,10 @@ const xpAt = (lv: number) => (lv - 1) * (lv - 1) * 12;
 const startXp = (k: string) => xpAt(1 + 2 * Math.max(0, BANDS.indexOf(MON[k]?.m.land ?? 500)));
 /** 1体ずつの経験。古い記録(相棒だけの xp)は先頭の子の経験とみなす */
 const xpIn = (s: Save, k: string) => s.mxp?.[k] ?? (k === s.party?.[0] ? s.xp || 0 : startXp(k));
+/** 祭壇(ガチャ)で出会った一族の星(0 = 出会っていない)。同じ一族の中でいちばん多い星 */
+const altarStars = (k: string) => { try { const line = MON[k]?.m.line; let s = 0; for (const [id, n] of Object.entries(gachaGot())) if (MON[id]?.m.line === line) s = Math.max(s, starsOf(n)); return s; } catch { return 0; } };
+/** 祭壇で出会った一族は、野原で出やすい(4割でその子が出る)。まだ仲間にいない一族だけ */
+const ALTAR_LURE = .4;
 /** 相棒のLvが本編の対戦の体力になる(本編の既定は10。Lv 2つで +1、上限20) */
 const hpOfLv = (lv: number) => Math.min(20, 10 + Math.floor((lv - 1) / 2));
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
@@ -152,7 +157,8 @@ const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 const grow = (s: Save, add: number, join?: string) => {
     let party = [...(s.party || [])];
     const mxp: Record<string, number> = Object.fromEntries(party.map(k => [k, xpIn(s, k)]));
-    if (join && !party.includes(join)) { party.push(join); mxp[join] = startXp(join); }
+    // 祭壇で出会った一族は、星の数だけ Lv が上がった状態で仲間になる
+    if (join && !party.includes(join)) { party.push(join); mxp[join] = xpAt(lvOf(startXp(join)) + altarStars(join)); }
     const lead = party[0];
     const xp0 = mxp[lead] || 0, xp = xp0 + add, lv0 = lvOf(xp0), lv = lvOf(xp);
     mxp[lead] = xp;
@@ -1401,7 +1407,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', textAlign: 'center' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={monImg(enc.k)} alt="" width={220} height={220} style={{ width: 'min(220px, 52vw)', height: 'min(220px, 52vw)', objectFit: 'contain', animation: 'q-encmon .75s .2s cubic-bezier(.2,1.3,.4,1) both' }} />
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : !(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た ' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>
                         {(() => {   // 図鑑にまだいない子は大きく知らせる。集める楽しみは「見たことない」から始まる(2026-12-09 面白さの係)
                             const m = MON[enc.k].m, unseen = !(save?.party || []).some(p => MON[p]?.m.line === m.line), rare = m.rarity === 'rare' ? 'RARE' : m.rarity === 'legend' ? 'LEGEND' : m.rarity === 'myth' ? 'MYTH' : m.rarity === 'uncommon' ? 'UNCOMMON' : '';
                             return <div data-enc-dex={unseen ? 'new' : 'got'} style={{ marginTop: 8, display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap', animation: 'q-in .35s .85s both' }}>
@@ -1614,7 +1620,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             return <div className="q-map" style={{ position: 'relative' }}><MapC title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); if (w.k) meet(w.k, w.shy, cur); }} />
+                                onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; if (w.k) meet(w.k, w.shy, cur); }} />
                                 <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 6 }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div></div>;
                         })()}
                         {/* この土地の出来事: ジム・ライバルの再戦・白紙団・団長・大試験 */}
@@ -2110,7 +2116,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     {got && ch && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.7, color: '#FFF6C8' }}>{ch.dex}</p>}
                                     {got && ch && <p style={{ margin: '6px 0 0', fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8' }}>{ch.quirk}</p>}
                                     {!got && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#C9BB94' }}>{L ? `${L.name}のどこかにいる` : 'どこかにいる'}</p>}
-                                    {mt && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: GOLD, fontWeight: 800 }}>祭壇で出会った。{L ? `${L.name}の野原で` : '野原で'}仲間にできる</p>}
+                                    {mt && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: GOLD, fontWeight: 800 }}>祭壇で出会った。{['legend', 'myth', 'partner'].includes(m.rarity) ? `${L ? `${L.name}の野原で` : '野原で'}仲間にできる` : `${L ? `${L.name}の野原で` : '野原で'}この一族が出やすい。仲間にすると Lv +${altarStars(m.id)}`}</p>}
                                     <button onClick={() => setDexPick(null)} style={{ marginTop: 14, minHeight: 44, minWidth: 120, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                 </div>
                             </div>); })()}
@@ -2163,6 +2169,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             </div>
                             <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ ' : ''}NEW PARTNER</div>
                             <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{M.n}が 仲間になった</p>
+                            {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祭壇の縁で Lv +{altarStars(caught.key)}</p>}
                             {charmOf(caught.key) && <p data-catch-dex style={{ maxWidth: 340, margin: '0 auto 8px', fontSize: 13.5, lineHeight: 1.65, color: '#FFF6C8' }}><b style={{ color: M.c, marginRight: 6 }}>{charmOf(caught.key)!.trait}</b>{charmOf(caught.key)!.dex}</p>}
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cbonus > 0 ? `当たり 経験 +${cbonus}${gain ? ' ・ ' : ''}` : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
                             <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>

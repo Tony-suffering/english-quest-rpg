@@ -18,11 +18,11 @@ const CRACKS = [
 ];
 
 /** 絵(scripts/gacha-art-generate.mjs で作った。卵は6色とも同じ形) */
-export const ART = { egg: (t: Tier) => `/gacha/egg-${t}.webp`, altar: '/gacha/altar.webp', sky: '/gacha/sky.webp', card: '/gacha/card.webp' };
+export const ART = { egg: (t: Tier) => `/gacha/egg-${t}.webp`, altar: '/gacha/altar.webp', sky: '/gacha/sky.webp', card: '/gacha/card.webp', stone: '/gacha/stone.webp', plate: '/gacha/plate.webp' };
 /** 先に読んでおく(昇格の瞬間に絵が遅れないように) */
 export function preloadArt() {
     if (typeof window === 'undefined') return;
-    [1, 2, 3, 4, 5, 6].map(t => ART.egg(t as Tier)).concat([ART.altar, ART.sky, ART.card]).forEach(src => { const i = new Image(); i.src = src; });
+    [1, 2, 3, 4, 5, 6].map(t => ART.egg(t as Tier)).concat([ART.altar, ART.sky, ART.card, ART.stone, ART.plate]).forEach(src => { const i = new Image(); i.src = src; });
 }
 
 /** 卵。幅 size、高さ size x 1.28(絵の比率と同じ)。ひびは絵の上に線で描く */

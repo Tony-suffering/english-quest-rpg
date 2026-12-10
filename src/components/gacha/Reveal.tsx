@@ -17,7 +17,7 @@ import { WORDS } from './words';
 export type Fx = { mood: 'idle' | 'stir' | 'reach' | 'win' | 'miss'; heat: Tier | 0; joined?: boolean };
 type Phase = 'freeze' | 'drop' | 'glow' | 'shake' | 'burst' | 'show' | 'dex';
 
-export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, noDex, backdrop }: {
+export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, noDex, backdrop, note }: {
     pull: Pull; dexCount: number; total: number; onDone: () => void;
     /** 背後の群れへ知らせる */
     onFx?: (f: Fx) => void;
@@ -26,7 +26,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
     /** 図鑑に入る場面を出さない(10連の最後の1体。10連の終わりにまとめて出す) */
     noDex?: boolean;
     /** 背後の群れ */
-    backdrop?: React.ReactNode;
+    note?: (p: Pull) => string | null; backdrop?: React.ReactNode;
 }) {
     const { plan, mon } = pull;
     const [phase, setPhase] = useState<Phase>(plan.freeze ? 'freeze' : 'drop');
@@ -135,7 +135,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
                     </div>
                     {/* 石が入る */}
                     {phase === 'drop' && Array.from({ length: 6 }, (_, i) => (
-                        <span key={i} style={{ position: 'absolute', left: '50%', bottom: '6%', width: 12, height: 12, borderRadius: 3, transform: 'rotate(45deg)', background: 'linear-gradient(135deg, #E0F2FE, #38BDF8 50%, #1E3A8A)', boxShadow: '0 0 10px #7DD3FC', ['--sx' as string]: `${(i - 2.5) * 34}px`, ['--sy' as string]: `-${34 + (i % 3) * 4}vh`, animation: `gc-stone .55s ease-in ${i * .06}s both` } as React.CSSProperties} />
+                        <span key={i} style={{ position: 'absolute', left: '50%', bottom: '6%', width: 22, height: 22, background: `center / contain no-repeat url(${ART.stone})`, filter: 'drop-shadow(0 0 8px #7DD3FC)', ['--sx' as string]: `${(i - 2.5) * 34}px`, ['--sy' as string]: `-${34 + (i % 3) * 4}vh`, animation: `gc-stone .55s ease-in ${i * .06}s both` } as React.CSSProperties} />
                     ))}
                     {/* 昇格の輪 */}
                     {promo > 0 && (
@@ -167,11 +167,12 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
                     <img src={mon.img} alt="" style={{ position: 'relative', zIndex: 1, width: 'min(66vw, 280px)', height: 'min(66vw, 280px)', objectFit: 'contain', filter: `drop-shadow(0 0 26px ${GLOW[fin]}) drop-shadow(0 10px 18px rgba(0,0,0,.6))`, animation: 'gc-pop .7s cubic-bezier(.2,1.3,.4,1) both' }} />
                     <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', animation: 'gc-rise .45s ease-out .25s both' }}>
                         <span style={{ display: 'inline-block', padding: '2px 14px', borderRadius: 99, background: fin === 6 ? RAINBOW : RARITY_COLOR[mon.rarity], color: '#1A1206', fontWeight: 900, fontSize: 12.5, letterSpacing: 2 }}>{RARITY_JA[mon.rarity]}</span>
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 3, margin: '4px 0 2px', textShadow: `0 0 20px ${GLOW[fin]}` }}>{mon.name}</div>
+                        <div data-plate style={{ width: 'min(84vw, 330px)', height: 'min(28vw, 110px)', margin: '2px auto 0', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `center / contain no-repeat url(${ART.plate})`, filter: `drop-shadow(0 0 14px ${GLOW[fin]})` }}><span style={{ fontFamily: serif, fontWeight: 900, fontSize: mon.name.length > 6 ? 24 : 28, letterSpacing: 3, color: '#FFF8E2', textShadow: `0 0 14px ${GLOW[fin]}, 0 2px 0 #000`, marginTop: '3%' }}>{mon.name}</span></div>
                         <div style={{ fontSize: 11, color: 'rgba(255,246,200,.6)', fontWeight: 700, marginBottom: 6, fontVariantNumeric: 'tabular-nums' }}>No.{String(mon.no).padStart(3, '0')}</div>
                         <Stars n={pull.stars} size={22} freshAt={pull.starUp ? pull.stars : 0} />
                         {pull.starUp && <div style={{ fontSize: 12, fontWeight: 800, color: GOLD, marginTop: 5, animation: 'gc-rise .4s ease-out .6s both' }}>{WORDS.starUp}</div>}
                         {!pull.isNew && !pull.starUp && pull.copies > STAR_MAX && <div style={{ fontSize: 12, fontWeight: 800, color: 'rgba(255,246,200,.6)', marginTop: 5 }}>{WORDS.starMax}</div>}
+                        {note?.(pull) && <div data-note style={{ margin: '10px auto 0', maxWidth: 300, padding: '7px 12px', borderRadius: 10, border: '1px solid rgba(246,200,95,.45)', background: 'rgba(20,14,4,.6)', fontSize: 12, fontWeight: 800, lineHeight: 1.55, color: CREAM, animation: 'gc-rise .4s ease-out .8s both' }}>{note(pull)}</div>}
                     </div>
                     {phase === 'dex' && <div style={{ position: 'relative', zIndex: 2, marginTop: 10 }}><DexEntry news={[pull]} count={dexCount} total={total} label={WORDS.dexIn} /></div>}
                     <div style={{ position: 'absolute', bottom: 'calc(env(safe-area-inset-bottom) + 20px)', left: 0, right: 0, textAlign: 'center', fontSize: 12, fontWeight: 700, color: 'rgba(255,246,200,.55)', animation: 'gc-blink 1.6s ease-in-out infinite' }}>{WORDS.tapNext}</div>
