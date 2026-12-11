@@ -224,6 +224,9 @@ export const SLOT_CSS = `
 .sx-sub.l { left: ${u(30)}; } .sx-sub.r { right: ${u(30)}; }
 .sx-sub.a { top: ${u(34)}; } .sx-sub.b { top: ${u(82)}; }
 .sx-sub.red { border-color: #f87171; color: #fecaca; }
+.sx-sub.xl { top: ${u(38)}; width: ${u(70)}; height: ${u(80)}; font-size: ${u(12.5)}; border-width: ${u(2)}; }
+.sx-sub.xl.l { left: ${u(22)}; } .sx-sub.xl.r { right: ${u(22)}; }
+.sx-sub.xl.red { background: linear-gradient(180deg,#b91c1c,#5f0f0f); color: #fff; box-shadow: 0 ${u(3)} ${u(5)} rgba(0,0,0,.6), 0 0 ${u(10)} rgba(248,113,113,.55); }
 .sx-sub:active { transform: translateY(${u(2)}); }
 .sx-sub.on { border-color: #ffcc33; color: #ffe9a0; box-shadow: 0 0 ${u(8)} rgba(255,200,60,.7); }
 .sx-sub i { display: block; font-style: normal; font-size: ${u(8)}; color: #a8a29e; margin-top: ${u(1)}; }

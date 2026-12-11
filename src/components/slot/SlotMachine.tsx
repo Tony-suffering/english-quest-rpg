@@ -23,7 +23,7 @@ import { SlotSound } from './sound';
 import { LCD, THEME_DUEL, WORDS, type SlotTheme } from './theme';
 
 /** 大きいボタンの横の小さいボタン。tone = 'red' は消す系 */
-export type SubBtn = { label: string; sub?: string; on?: boolean; tone?: 'red'; onPress: () => void };
+export type SubBtn = { label: string; sub?: string; on?: boolean; tone?: 'red'; /** 大きく出す(その側に1つだけのとき) */ big?: boolean; onPress: () => void };
 
 export type SlotMachineHandle = {
     /** 1ゲーム回す。演出が終わったら結果を返す。回っている最中なら null */
@@ -248,7 +248,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 </div>
 
                 <div className="sx-deck" style={{ backgroundImage: `url(${theme.panelBottom})` }}>
-                    {subs ? (['l', 'r'] as const).flatMap(sd => (subs[sd] ?? []).slice(0, 2).map((b, i, arr) => <button key={sd + i} type="button" data-sx-sub={b.label} className={`sx-sub ${sd} ${arr.length > 1 ? (i ? 'b' : 'a') : ''} ${b.on ? 'on' : ''} ${b.tone === 'red' ? 'red' : ''}`} onClick={b.onPress}>{b.label}{b.sub ? <i>{b.sub}</i> : null}</button>))
+                    {subs ? (['l', 'r'] as const).flatMap(sd => (subs[sd] ?? []).slice(0, 2).map((b, i, arr) => <button key={sd + i} type="button" data-sx-sub={b.label} className={`sx-sub ${sd} ${arr.length > 1 ? (i ? 'b' : 'a') : ''} ${b.on ? 'on' : ''} ${b.tone === 'red' ? 'red' : ''} ${b.big && arr.length === 1 ? 'xl' : ''}`} onClick={b.onPress}>{b.label}{b.sub ? <i>{b.sub}</i> : null}</button>))
                         : <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>{WORDS.eye}<i>{eye ? 'ON' : 'OFF'}</i></button>}
                     <button type="button" className="sx-big" data-k="big" onPointerDown={e => { e.preventDefault(); down(); }} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}><b style={label.length > 4 ? { fontSize: 'calc(var(--u) * 17)' } : undefined}>{label}</b></button>
                     {!subs && <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>{WORDS.sound}<i>{mute ? 'OFF' : 'ON'}</i></button>}
