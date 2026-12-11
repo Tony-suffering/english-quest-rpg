@@ -32,14 +32,15 @@ export type Look = {
 export const LOOKS: Look[] = [
     {
         id: 'mine-slot-bigcard-1211', date: '12/11', site: 'mine',
-        title: 'スロット: SPIN を押すまで札を大きく出す。音と解説は SETTINGS で選ぶ',
+        title: 'スロット: 札は台の上の画面の中に大きく。回すのは下の SPIN だけ。SPIN の左右に 声・解説・検索・削除',
         path: '/english/training/duel?open=slot',
         see: [
-            '札が台の上に大きく出る(短い文は31px、長い文でも16.5px)。SPIN を押すと引っこんで回り、止まるとまた出る',
-            'NOTE を押すと、トレーニングのカードの解説が文の下に出る',
-            '右上の SETTINGS: ALL SOUND / MUSIC / SOUND FX / CARD VOICE / CARD NOTE / BIG CARD',
+            '札は台の上の画面にぴったり収まり、字は枠に入るいちばん大きい大きさ(ポップアップはやめた)。リールはずっと見えている',
+            '下の SPIN を押すと、札がリールへ吸い込まれて回り、止まると次の札が上から降りてくる',
+            'SPIN の左右: VOICE / NOTE(解説) / SEARCH(Google) / DELETE。札の下に EDIT / RETIRE。右上の SETTINGS で音と解説',
+            'トレーニングの簡略版(/english/training)にも 検索 のボタン',
         ],
-        not: '音は実際には聞いていない(設定が保存される所まで)。RUSH と BONUS の間の動き、実機のスマホは見ていない。曲を別の曲に替える選択肢は作っていない(入/切だけ)',
+        not: '切りかえの動きと音は、目と耳では見ていない(確認用の画面は動きが止まるので、出る・消える・戻るまで)。実機のスマホ、RUSH と BONUS の間は見ていない。DELETE は確認を1回はさむ(トレーニングは即消し)。曲を別の曲に替える選択肢は無い(入/切だけ)。トレーニングの 検索 は画面で開いていない',
     },
     {
         id: 'mine-slot-1211', date: '12/11', site: 'mine',
