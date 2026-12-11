@@ -38,7 +38,7 @@ function ctx(): AudioContext | null {
 function load(name: string): Promise<AudioBuffer | null> {
     const had = pending.get(name); if (had) return had;
     const p = (async () => {
-        try { const a = ac; if (!a) return null; const r = await fetch(`${base}${name}.mp3?v=2`); if (!r.ok) throw new Error(String(r.status)); const b = await a.decodeAudioData(await r.arrayBuffer()); bufs.set(name, b); return b; }
+        try { const a = ac; if (!a) return null; const r = await fetch(`${base}${name}.mp3?v=3`); if (!r.ok) throw new Error(String(r.status)); const b = await a.decodeAudioData(await r.arrayBuffer()); bufs.set(name, b); return b; }
         catch { bufs.set(name, null); return null; }
     })();
     pending.set(name, p); return p;
