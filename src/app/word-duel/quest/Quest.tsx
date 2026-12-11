@@ -1179,11 +1179,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         wasLoud.current = loud;
     };
     const jackDone = (r: CapRes) => {
-        const n = JACK_STONES[r.slot]; earnStones(n); slotRun.current.stones += n; setSlotTick(x => x + 1);
+        qc('q_book_flick'); const n = JACK_STONES[r.slot]; earnStones(n); slotRun.current.stones += n; setSlotTick(x => x + 1);
         setJack(null); show(`はじく ${r.slot === 'jack' ? '大当たり' : r.slot === 'reach' ? 'おしい' : 'おつかれ'} ・ 石 +${n}`);
     };
     const slotCard = (id: string, known: boolean) => {
         if (!wl) return;
+        qc('q_slot_card');
         const r = slotRun.current, { lap } = markBook(wl, id, known ? 1 : 0, r.band);
         r.xp += BOOK_XP + (lap ? LAP_XP : 0); if (lap) r.lap = lap;
         (known ? r.known : r.unknown).add(id); (known ? r.unknown : r.known).delete(id);
