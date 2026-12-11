@@ -294,7 +294,12 @@ function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
 const POS_KEY = 'duel:quest:ppos:v1';
 const STEP = 150;
 
-export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title }: {
+export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+    /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
+    fill?: { top: number; bottom: number };
+    /** 相棒の頭に光る印を出し、押すとこれを呼ぶ(札を目覚めさせる等) */
+    onBuddy?: () => void;
+    buddyLabel?: string;
     /** 道に落ちている ことばの粒 を拾った(経験の数) */
     onPick?: (xp: number) => void;
     npcs?: Npc[];
@@ -340,7 +345,9 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     // (12/9 単語帳の札や「札が光っている」の帯が増えると、スマホでも PC でも下のボタンがスクロールしないと見えなくなっていた。上下の札の高さは場面で変わるので、決め打ちでなく測る)
     const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(960, Math.max(420, ih - 130)) : Math.min(860, Math.max(380, ih * .8))); });
     const [VH, setVH] = useState(VH0);
+    const pt = fill?.top || 0, pb = fill?.bottom || 0;
     useEffect(() => {
+        if (fill) { const f = () => setVH(window.innerHeight); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }
         const fit = () => {
             const ds = [...document.querySelectorAll('[data-dock-btn]')]; if (!ds.length) return;
             // スクロールした分は足し戻す(スクロール位置で地図の高さが変わらないように)
@@ -351,7 +358,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         };
         fit(); const t = window.setInterval(fit, 700); window.addEventListener('resize', fit);
         return () => { window.clearInterval(t); window.removeEventListener('resize', fit); };
-    }, [VH0]);
+    }, [VH0, !!fill]);   // eslint-disable-line react-hooks/exhaustive-deps
     const TS = Math.max(32, vw / W);                  // 1マス。広い画面では絵を横いっぱいに
 
     useEffect(() => {
@@ -511,9 +518,11 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     })();
     const worldW = W * TS, worldH = H * TS;
     const camX = Math.max(0, Math.min(worldW - vw, pos.x * TS + TS / 2 - vw / 2));
-    const camY = Math.max(0, Math.min(worldH - VH, pos.y * TS + TS / 2 - VH / 2));
+    // 画面いっぱいのときは、上下の札の間の真ん中に主人公を置く。端では札の下まで地面の色を見せてよい
+    const pbc = pb + (fill && tp && !(target === 'grass' && G[pos.y]?.[pos.x] === 'g') ? 66 : 0);   // 目的地へ行く の帯の分も空ける
+    const camY = Math.max(-pt, Math.min(worldH - VH + pbc, pos.y * TS + TS / 2 - (pt + (VH - pt - pbc) / 2)));
     const tsx = tp ? tp.x * TS + TS / 2 - camX : 0, tsy = tp ? tp.y * TS + TS / 2 - camY : 0;
-    const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < 16 || tsy > VH - 16);
+    const off = !!tp && (tsx < 16 || tsx > vw - 16 || tsy < pt + 16 || tsy > VH - pb - 16);
     const onGrass = G[pos.y]?.[pos.x] === 'g';
     // 初めのうちの案内。草むらに入ったら、草むらでの遊び方に変える
     const zoneHere = Z[pos.y]?.[pos.x] || null;
@@ -528,14 +537,14 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     /** 札の横位置。見えている範囲に収め、右下の小さな地図の上には出さない(12/9 家の札が左で切れ、名札が小さな地図に隠れていた) */
     const fitX = (x: number, y: number, text: string, fs: number) => {
         const hw = (Array.from(text).reduce((a, c) => a + (c.charCodeAt(0) > 255 ? fs : fs * .6), 0) + 22) / 2;
-        const right = y - camY > VH - H * mm - 20 ? vw - W * mm - 14 : y - camY < 64 + TS * 3.2 ? vw - 132 : vw - 6;   // 上の端は今日の依頼の札をよける(札は点の3マス上に出る)
+        const right = fill ? vw - 6 : y - camY > VH - H * mm - 20 ? vw - W * mm - 14 : y - camY < 64 + TS * 3.2 ? vw - 132 : vw - 6;   // 上の端は今日の依頼の札をよける(札は点の3マス上に出る)
         return Math.max(camX + hw + 6, Math.min(camX + right - hw, x));
     };
 
     return (
         <div>
             <style>{CSS}</style>
-            <div ref={box} data-walkmap data-paint style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', borderRadius: 18, border: '2px solid rgba(246,200,95,.75)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)', background: '#1D3A1E', touchAction: 'manipulation' }}>
+            <div ref={box} data-walkmap data-paint style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', ...(fill ? {} : { borderRadius: 18, border: '2px solid rgba(246,200,95,.75)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)' }), background: '#1D3A1E', touchAction: 'manipulation' }}>
                 <div style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, transform: `translate(${-camX}px, ${-camY}px)${bang ? ' scale(1.08)' : ''}`, transformOrigin: `${pos.x * TS + TS / 2}px ${pos.y * TS}px`, transition: bang ? 'transform .28s cubic-bezier(.2,1.4,.4,1)' : `transform ${STEP}ms linear` }}
                     onClick={e => {
                         const rc = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
@@ -548,6 +557,8 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
+                    {/* 画面いっぱいのとき、絵の上下の外は同じ絵を裏返して続ける(端で地面の色だけの帯が出ないように) */}
+                    {fill && [-1, 1].map(d => <img key={`mir${d}`} src={ART} alt="" aria-hidden draggable={false} style={{ position: 'absolute', left: 0, top: d * worldH, width: worldW, height: worldH, display: 'block', transform: 'scaleY(-1)', filter: 'brightness(.8)', pointerEvents: 'none', userSelect: 'none' }} />)}
                     {/* 池のきらめき・滝のしぶき */}
                     {glints.map(([x, y], i) => <span key={`gl${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS * .34, height: 2, borderRadius: 2, background: '#fff', opacity: 0, animation: `pm-glint ${2.2 + (i % 3) * .7}s ease-in-out ${i * .45}s infinite`, pointerEvents: 'none' }} />)}
                     {mist && <div style={{ position: 'absolute', left: mist.x * TS, top: mist.y * TS, width: TS * 1.3, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.75), transparent 68%)', animation: 'pm-mist 1.6s ease-in-out infinite', pointerEvents: 'none' }} />}
@@ -635,8 +646,9 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     <div data-buddy style={{ ...stand(tail, TS * 1.35, TS * 1.35), ...inGrass(tail), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {G[tail.y]?.[tail.x] !== 'g' && shadow}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.5))' }} />
+                        <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `drop-shadow(0 2px 2px rgba(0,0,0,.5))${onBuddy ? ' drop-shadow(0 0 6px #F6C85F)' : ''}` }} />
                     </div>
+                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || '相棒'} style={{ position: 'absolute', left: tail.x * TS + TS / 2, top: Math.min(tail.y * TS + TS - TS * 1.35, pos.y * TS + TS - TS * 2.3) - 6, translate: '-50% -100%', zIndex: 410, display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px 3px 4px', borderRadius: 99, border: '1.5px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 11, fontWeight: 900, whiteSpace: 'nowrap', cursor: 'pointer', boxShadow: '0 0 14px rgba(246,200,95,.9)', transition: `left ${STEP}ms linear, top ${STEP}ms linear`, animation: 'pm-bob .9s ease-in-out infinite' }}><span style={{ width: 16, height: 16, borderRadius: '50%', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontSize: 12, lineHeight: '16px', textAlign: 'center' }}>!</span>{buddyLabel || '札が光っている'}</button>}
                     {/* 主人公 */}
                     <div data-walker style={{ ...stand(pos, TS * 2.3, TS * 1.3), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {!onGrass && shadow}
@@ -666,15 +678,15 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                 {/* 土地の名前 */}
                 {title && <div data-area style={{ position: 'absolute', left: 10, top: 10, zIndex: 520, pointerEvents: 'none', padding: '5px 14px 5px 12px', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.94), rgba(11,9,7,.9))', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.5)', color: '#FFF8E2', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 14, letterSpacing: 2 }}>{title}</div>}
                 {/* 小さな地図(同じ絵を縮めて出す) */}
-                <div aria-hidden style={{ position: 'absolute', right: 8, bottom: 8, width: W * mm, height: H * mm, borderRadius: 7, overflow: 'hidden', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.55)', zIndex: 520, pointerEvents: 'none', backgroundImage: `url(${ART})`, backgroundSize: '100% 100%' }}>
+                <div aria-hidden style={{ position: 'absolute', right: fill && vw >= 900 ? 16 : 8, bottom: fill && vw >= 900 ? 16 : pb + 8, width: W * mm, height: H * mm, borderRadius: 7, overflow: 'hidden', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.55)', zIndex: 520, pointerEvents: 'none', backgroundImage: `url(${ART})`, backgroundSize: '100% 100%' }}>
                     {tp && <span style={{ position: 'absolute', left: tp.x * mm - 3, top: tp.y * mm - 3, width: 9, height: 9, borderRadius: '50%', border: '2px solid #FFF6C8', boxShadow: '0 0 6px #F6C85F', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />}
                     {roam.map(r => <span key={r.id} style={{ position: 'absolute', left: r.x * mm, top: r.y * mm, width: 3, height: 3, borderRadius: '50%', background: '#FDE68A' }} />)}
                     {(npcs || []).map(n => <span key={n.id} style={{ position: 'absolute', left: SPOTS[n.at].x * mm - 1, top: SPOTS[n.at].y * mm - 1, width: 5, height: 5, background: n.red ? '#F87171' : '#93C5FD', border: '1px solid #0B0907' }} />)}
                     <span style={{ position: 'absolute', left: pos.x * mm - 2, top: pos.y * mm - 2, width: 7, height: 7, borderRadius: '50%', background: '#EF4444', border: '1.5px solid #fff', transition: `left ${STEP}ms linear, top ${STEP}ms linear` }} />
                 </div>
                 {tp && off && !(target === 'grass' && onGrass) && (() => {
-                    const cx2 = Math.max(30, Math.min(vw - 30, tsx)), cy2 = Math.max(34, Math.min(VH - 34, tsy));
-                    const ang = Math.atan2(tsy - VH / 2, tsx - vw / 2) * 180 / Math.PI + 90;
+                    const cx2 = Math.max(30, Math.min(vw - 30, tsx)), cy2 = Math.max(pt + 34, Math.min(VH - pb - 34, tsy));
+                    const ang = Math.atan2(tsy - (pt + (VH - pt - pb) / 2), tsx - vw / 2) * 180 / Math.PI + 90;
                     return (
                         <div data-arrow style={{ position: 'absolute', left: cx2, top: cy2, transform: 'translate(-50%, -50%)', zIndex: 530, pointerEvents: 'none', textAlign: 'center' }}>
                             <div style={{ width: 40, height: 40, margin: '0 auto', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #F6C85F 55%, #8A6A1C)', border: '2px solid #3A2A10', boxShadow: '0 0 16px rgba(246,200,95,.9), 0 4px 10px rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'pm-pulse 1s ease-in-out infinite' }}>
@@ -685,8 +697,8 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     );
                 })()}
                 {/* 目的地へ歩く: 地図の下端に重ねる(2026-12-09 地図の下に積むと地図が画面の4割しかなかった) */}
-                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
-                {hintNow && <div data-hint style={{ position: 'absolute', left: 10, right: W * mm + 20, bottom: tp && !(target === 'grass' && onGrass) ? 68 : 10, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                {hintNow && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + (tp && !(target === 'grass' && onGrass) ? 68 : 10), padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
             </div>
         </div>
     );
