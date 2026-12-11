@@ -270,7 +270,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
             // 当たる瞬間まで待ってから、体力の棒を減らす
             const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img, eff: mlt > 1 ? 1 : mlt < 1 ? -1 : 0, kill: m.hp <= 0, mon: mv.id === 'cover' ? undefined : f.u.id, tier: mv.pow >= 80 ? 3 : 2 });
-            await sleep(t); sfx('die'); re(); await hitStop(dealt, m.max, !!bigMv || m.hp <= 0);
+            await sleep(t); re(); await hitStop(dealt, m.max, !!bigMv || m.hp <= 0);
             await sleep(560); await effect(mlt, false);
         }
         const em = applyEff(f, m, mv, dealt, false);
@@ -368,7 +368,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 const last = k === n - 1;
                 const r = hit(m, f, { ...mv, pow: mv.pow * (1 + k * .2) * (hits === 3 && last ? 1.6 : 1) }, false, comboM(combo.current));
                 const t = cast(last && hits === 3 ? 'type' : 'rush', meRef.current, foeRef.current, fxOf(mv.type), { mon: m.u.id, tier: 2, power: Math.min(3, k + 1), text: `${k + 1} HIT -${r.dmg}`, root: rootRef.current, name: k === 0 ? mv.name : undefined, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, kill: f.hp <= 0 });
-                await sleep(Math.round(t * (last ? 1 : .55))); sfx('strike'); re();
+                await sleep(Math.round(t * (last ? 1 : .55))); re();
             }
             await sleep(420);
             await endTurn(false, first);
@@ -388,7 +388,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 const r = hit(m, f0, { ...mv, pow: mv.pow * (mods?.graze ?? .3) }, false, 1);
                 await tell(`${m.u.name}の ${mv.name}は かすっただけ`, 420);
                 const t = cast('tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: 1, text: en(`かすり -${r.dmg}`), root: rootRef.current, img: m.u.img, eff: 0 });
-                await sleep(t); sfx('strike'); re(); await sleep(380);
+                await sleep(t); re(); await sleep(380);
             } else await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800);
             await endTurn(false, first); return;
         }
@@ -404,7 +404,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
             const r = hit(m, f, mv, crit, comboM(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
             const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? en(`会心 -${dealt}`) : `-${dealt}`, mon: mv.id === 'cover' ? undefined : m.u.id, tier: mv.id === 'type' ? (mv.pow >= 110 ? 3 : mv.pow >= 88 ? 2 : 1) : undefined, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
-            await sleep(t); sfx('strike'); re(); await hitStop(dealt, f.max, crit || !!mv.cost || f.hp <= 0);
+            await sleep(t); re(); await hitStop(dealt, f.max, crit || !!mv.cost || f.hp <= 0);
             await sleep(560); await effect(r.m, crit);
         }
         const em = applyEff(m, f, mv, dealt, true);

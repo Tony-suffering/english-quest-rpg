@@ -1,5 +1,6 @@
 /**
  * 戦いの音。2026-12-11 本人「音もちょーすごくして」。
+ * 12/11 2回め: 最初の素材は全部を計算で合成していて 本人「音が圧倒的にへん おかしい」→ 収録ずみの素材だけで作り直し、当たる瞬間は1本、同時に鳴るのは2本までにした。
  * 前はその場で ノイズと発振を鳴らすだけの合成で、本人(12/9)「花火の音みたいなのはよけい。しょぼい」→ 止めて、無音の所が残っていた。
  * いまは 作りこんだ音の素材(public/duel/fx/*.mp3、scripts/duel-fx-sound.mjs が作る)を鳴らす:
  *   当たり3段・会心・よく効いた・とどめ・属性ごとの「放つ / 当たる」20本・溜め・風切り・斬る・踏む・電撃・鐘・割れる・水・風 ほか。
@@ -26,8 +27,8 @@ function ctx(): AudioContext | null {
     try {
         if (!ac) {
             const A = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; ac = new A();
-            out = ac.createGain(); out.gain.value = .85;
-            const comp = ac.createDynamicsCompressor(); comp.threshold.value = -9; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .16;
+            out = ac.createGain(); out.gain.value = .8;
+            const comp = ac.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 3; comp.attack.value = .002; comp.release.value = .16;
             out.connect(comp); comp.connect(ac.destination);
         }
         if (ac.state === 'suspended') void ac.resume();
@@ -47,16 +48,21 @@ export function sndWarm(names: readonly string[] = SND_ALL) { if (!ctx()) return
 
 function fire(a: AudioContext, b: AudioBuffer, when: number, o: { vol?: number; rate?: number; x?: number }) {
     if (!out) return;
-    const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - .5) * .07);
-    const g = a.createGain(); g.gain.value = Math.min(1.6, (o.vol ?? 1) * (1 + (Math.random() - .5) * .12));
+    const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() - .5) * .03);
+    const g = a.createGain(); g.gain.value = Math.min(1, (o.vol ?? 1) * (1 + (Math.random() - .5) * .08));
     s.connect(g);
     if (typeof a.createStereoPanner === 'function') { const p = a.createStereoPanner(); p.pan.value = Math.max(-.7, Math.min(.7, ((o.x ?? .5) - .5) * 1.4)); g.connect(p); p.connect(out); } else g.connect(out);
     s.start(Math.max(a.currentTime, when));
 }
+/** 鳴らす予定の時刻。重なりすぎを止めるのに使う(同じ音は 0.09秒 あける、同じ瞬間に鳴るのは2本まで) */
+let booked: { t: number; n: string }[] = [];
 /** 音を1つ鳴らす。at = 今から何ミリ秒後、x = 画面の左右(0〜1) */
 export function snd(name: string, at = 0, o: { vol?: number; rate?: number; x?: number } = {}) {
     const a = ctx(); if (!a) return;
     const when = a.currentTime + Math.max(0, at) / 1000, b = bufs.get(name);
+    booked = booked.filter(x => x.t > a.currentTime - .5);
+    if (booked.some(x => x.n === name && Math.abs(x.t - when) < .09) || booked.filter(x => Math.abs(x.t - when) < .06).length >= 2) return;
+    booked.push({ t: when, n: name });
     if (b) { fire(a, b, when, o); return; }
     if (b === null) return;
     // まだ読めていない: 読めたら鳴らす。遅れすぎたら(0.25秒)鳴らさない

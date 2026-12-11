@@ -286,7 +286,7 @@ function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
 function superHit(el: FxEl, b: { x: number; y: number; w: number; h: number }) {
     const [c0, c1] = C3(el), k = Math.max(1, b.w / 110);
     later(110, () => {
-        snd('super', 0); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
+        snd('super', 60, { vol: .6 }); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
         glRing(b.x, b.y, WHITE, 230 * k, 420, 9); glRing(b.x, b.y, c0, 330 * k, 620, 5);
         radial(b, c0, 36);
         emit({ x: b.x, y: b.y, n: 70, c: [c0, c1, WHITE], speed: [260, 980], life: [.35, .9], size: [2.5, 6], g: 900, drag: .96, kind: 1 });
@@ -333,9 +333,12 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
     const root = o.root ?? document.querySelector('[data-fx-root]');
     const land = (at: number, p: number, text?: string) => {
         const weak = !!text && (o.eff || 0) < 0, sup = !!text && (o.eff || 0) > 0;
-        if (weak) snd('weak', at); else sndBoom(at, p);
-        if (text && !weak) sndElement(kind === 'tackle' ? '' : el, at);
-        if (text && o.crit) snd('crit', at, { vol: .8 });
+        // 当たる瞬間の音は1本だけ(12/11 本人「音が圧倒的にへん」: 当たり+属性+会心+前の効果音 が同時に鳴っていた)。とどめは killBlow が鳴らす
+        if (o.kill && text) { /* とどめの音にまかせる */ }
+        else if (weak) snd('weak', at);
+        else if (text && o.crit) snd('crit', at);
+        else if (text && kind !== 'tackle' && el !== 'light') sndElement(el, at);
+        else sndBoom(at, p);
         return window.setTimeout(() => {
             const bb = mid(to);
             burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);

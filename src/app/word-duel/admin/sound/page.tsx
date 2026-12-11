@@ -38,7 +38,7 @@ const SFX: Snd[] = [
     { n: 'lose', vol: .95, where: '旅では使っていない(本編のみ)' },
 ];
 
-// 戦いの音(2026-12-11)。scripts/duel-fx-sound.mjs で作る。FxSound.ts が技の動きに合わせて鳴らす
+// 戦いの音(2026-12-11)。収録ずみの素材(duel/sfx・gacha/sfx)だけから scripts/duel-fx-sound.mjs で作る。FxSound.ts が技の動きに合わせて鳴らす
 const FX: Snd[] = [
     { n: 'hit-1', where: '当たり(軽い)' }, { n: 'hit-2', where: '当たり(中)' }, { n: 'hit-3', where: '当たり(重い)' },
     { n: 'crit', where: '会心' }, { n: 'super', where: '効果ばつぐん' }, { n: 'weak', where: '効きがうすい' }, { n: 'kill', where: 'とどめ' },
