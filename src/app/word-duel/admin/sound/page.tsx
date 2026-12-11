@@ -38,6 +38,18 @@ const SFX: Snd[] = [
     { n: 'lose', vol: .95, where: '旅では使っていない(本編のみ)' },
 ];
 
+// 戦いの音(2026-12-11)。scripts/duel-fx-sound.mjs で作る。FxSound.ts が技の動きに合わせて鳴らす
+const FX: Snd[] = [
+    { n: 'hit-1', where: '当たり(軽い)' }, { n: 'hit-2', where: '当たり(中)' }, { n: 'hit-3', where: '当たり(重い)' },
+    { n: 'crit', where: '会心' }, { n: 'super', where: '効果ばつぐん' }, { n: 'weak', where: '効きがうすい' }, { n: 'kill', where: 'とどめ' },
+    { n: 'cutin', where: '必殺技の帯' }, { n: 'charge', where: '技の溜め' }, { n: 'whoosh', where: '踏みこみ・飛ぶ' }, { n: 'whoosh-l', where: '大きな振り' },
+    { n: 'slash', where: '爪・斬る' }, { n: 'stomp', where: '踏みつけ・着地' }, { n: 'zap', where: '電気の走り' }, { n: 'pop', where: 'はじける' }, { n: 'chime', where: '光・鈴' },
+    { n: 'rumble', where: '地鳴り' }, { n: 'splash', where: '水しぶき' }, { n: 'shatter', where: '氷・岩が割れる' }, { n: 'wind', where: '風' }, { n: 'tick', where: '時計・歯車' },
+    ...['fire', 'water', 'grass', 'thunder', 'ice', 'earth', 'sky', 'poison', 'dark', 'spirit'].flatMap(e => [{ n: e + '-cast', where: e + ' の技を放つ' }, { n: e + '-hit', where: e + ' の技が当たる' }]),
+    { n: 'summon', where: '場に出る' }, { n: 'vanish', where: '倒れる' }, { n: 'buff', where: '力が上がる・守り' }, { n: 'debuff', where: '弱る・毒・やけど' }, { n: 'heal', where: '回復' },
+    { n: 'level', where: 'レベルアップ' }, { n: 'evolve', where: '進化' }, { n: 'intro', where: '戦いの入り' }, { n: 'ok', where: '決定' }, { n: 'click', where: 'ボタン' },
+];
+
 export default function SoundPage() {
     const { data, put, ready } = useStore();
     const cur = useRef<HTMLAudioElement | null>(null);
@@ -96,7 +108,10 @@ export default function SoundPage() {
             <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden' }}>
                 {SFX.map(x => row(`sfx:${x.n}`, x.n, x.where, `/duel/sfx/${x.n}.mp3`, (x.vol || 1) * .8, false))}
             </div>
-            <p style={{ fontSize: 12, color: SUB, marginTop: 18, lineHeight: 1.8 }}>無音になっている所(素材が無い): 戦いの入り、技の溜め・属性ごとの当たり、回復・守り・毒、レベルアップ、ボタンを押した音。ここに無い音は、まだ鳴らない。</p>
+            {head('戦いの音', FX.map(x => `fx:${x.n}`), '技の動きに合わせて重ねて鳴る。戦いの中では高さと大きさを毎回少し揺らし、左右にも振る。ここでは素のまま鳴らす。')}
+            <div style={{ background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14, overflow: 'hidden' }}>
+                {FX.map(x => row(`fx:${x.n}`, x.n, x.where, `/duel/fx/${x.n}.mp3`, 1, false))}
+            </div>
         </div>
     );
 }

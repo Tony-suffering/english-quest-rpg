@@ -6,7 +6,30 @@
  * 外部ライブラリなし。粒が無くなったら描くのを止める。
  */
 type RGB = [number, number, number];
-type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; grow: number; c: RGB; g: number; drag: number; kind: 0 | 1 | 2 | 3; a: number; w?: number };
+type P = { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; grow: number; c: RGB; g: number; drag: number; kind: 0 | 1 | 2 | 3 | 4; a: number; w?: number; sh?: Shape; rot?: number; vr?: number; pf?: (t: number) => { x: number; y: number }; fc?: boolean };
+/** 形のある粒(葉・花びら・氷の欠片・岩・しずく・羽・歯車・音符・星・雪・泡・針)。回りながら飛ぶ */
+export type Shape = 'leaf' | 'petal' | 'shard' | 'rock' | 'drop' | 'feather' | 'gear' | 'note' | 'star' | 'snow' | 'bubble' | 'needle' | 'card' | 'ember';
+const paths = new Map<Shape, Path2D>();
+function path(s: Shape): Path2D {
+    let p = paths.get(s); if (p) return p; p = new Path2D();
+    switch (s) {
+        case 'leaf': p.moveTo(-1, 0); p.quadraticCurveTo(0, -.75, 1, 0); p.quadraticCurveTo(0, .75, -1, 0); break;
+        case 'petal': p.moveTo(-1, 0); p.bezierCurveTo(-.4, -.8, .7, -.7, 1, 0); p.bezierCurveTo(.7, .7, -.4, .8, -1, 0); break;
+        case 'shard': p.moveTo(-1, .1); p.lineTo(-.1, -.5); p.lineTo(1, -.05); p.lineTo(.2, .5); p.closePath(); break;
+        case 'rock': p.moveTo(-.9, -.2); p.lineTo(-.3, -.85); p.lineTo(.6, -.7); p.lineTo(1, .1); p.lineTo(.4, .85); p.lineTo(-.6, .7); p.closePath(); break;
+        case 'drop': p.moveTo(1, 0); p.bezierCurveTo(.2, -.3, -.6, -.75, -1, 0); p.bezierCurveTo(-.6, .75, .2, .3, 1, 0); break;
+        case 'feather': p.moveTo(-1, 0); p.quadraticCurveTo(-.2, -.5, 1, -.12); p.lineTo(.55, 0); p.lineTo(1, .12); p.quadraticCurveTo(-.2, .5, -1, 0); break;
+        case 'gear': for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 1 : .68; if (i) p.lineTo(Math.cos(a) * r, Math.sin(a) * r); else p.moveTo(Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); p.moveTo(.3, 0); p.arc(0, 0, .3, 0, Math.PI * 2, true); break;
+        case 'note': p.ellipse(-.35, .55, .5, .36, -.4, 0, Math.PI * 2); p.rect(.02, -1, .16, 1.55); p.moveTo(.18, -1); p.quadraticCurveTo(.9, -.8, .8, -.1); p.quadraticCurveTo(.7, -.55, .18, -.6); break;
+        case 'star': for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? .32 : 1; if (i) p.lineTo(Math.cos(a) * r, Math.sin(a) * r); else p.moveTo(Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); break;
+        case 'snow': for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); p.moveTo(-sn * .09, c * .09); p.lineTo(c, sn); p.lineTo(sn * .09, -c * .09); p.closePath(); } break;
+        case 'bubble': p.arc(0, 0, 1, 0, Math.PI * 2); p.moveTo(.78, 0); p.arc(0, 0, .78, 0, Math.PI * 2, true); p.moveTo(-.25, -.45); p.arc(-.4, -.45, .16, 0, Math.PI * 2); break;
+        case 'needle': p.moveTo(-1, 0); p.lineTo(.2, -.14); p.lineTo(1, 0); p.lineTo(.2, .14); p.closePath(); break;
+        case 'card': p.rect(-.7, -1, 1.4, 2); break;
+        case 'ember': p.moveTo(-.8, .3); p.quadraticCurveTo(-.3, -.9, .9, -.4); p.quadraticCurveTo(.3, .7, -.8, .3); break;
+    }
+    paths.set(s, p); return p;
+}
 type Bolt = { pts: { x: number; y: number }[][]; life: number; max: number; c: RGB; w: number; x0: number; y0: number; x1: number; y1: number; seed: number };
 type Beam = { x0: number; y0: number; x1: number; y1: number; life: number; max: number; c: RGB; w: number };
 
@@ -31,7 +54,7 @@ function ensure(): boolean {
     if (typeof document === 'undefined') return false;
     if (!cv || !cv.isConnected) {
         cv = document.createElement('canvas'); cv.id = 'q-fx-gl';
-        cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:901;pointer-events:none';
+        cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:902;pointer-events:none';
         document.body.appendChild(cv); cx = cv.getContext('2d');
     }
     readQ();
@@ -71,15 +94,16 @@ function frame(now: number) {
     }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
     // 煙(ふつうの重ね方)を先に、光(加算)をあとに
-    for (let pass = 0; pass < 2; pass++) {
-        cx.globalCompositeOperation = pass ? 'lighter' : 'source-over';
+    for (let pass = 0; pass < 3; pass++) {
+        cx.globalCompositeOperation = pass === 2 ? 'lighter' : 'source-over';
         for (const p of ps) {
-            if ((p.kind === 3) !== (pass === 0)) continue;
+            if ((p.kind === 3 ? 0 : p.kind === 4 ? 1 : 2) !== pass) continue;
             const t = p.life / p.max, al = p.a * (t < .12 ? t / .12 : 1 - Math.pow(Math.max(0, (t - .12) / .88), 1.6));
             if (al <= 0) continue;
             const sz = Math.max(.5, p.size + p.grow * p.life);
             cx.globalAlpha = Math.min(1, al);
-            if (p.kind === 0 || p.kind === 3) { cx.drawImage(sprite(p.c), p.x - sz, p.y - sz, sz * 2, sz * 2); }
+            if (p.kind === 4) { const c = p.c; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot || 0); cx.scale(sz, sz); cx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},.9)`; cx.shadowBlur = q >= 1 ? 8 : 0; cx.fill(path(p.sh || 'leaf'), 'evenodd'); cx.shadowBlur = 0; cx.globalAlpha = Math.min(1, al * .45); cx.fillStyle = '#fff'; cx.scale(.55, .55); cx.fill(path(p.sh || 'leaf'), 'evenodd'); cx.restore(); }
+            else if (p.kind === 0 || p.kind === 3) { cx.drawImage(sprite(p.c), p.x - sz, p.y - sz, sz * 2, sz * 2); }
             else if (p.kind === 1) { const k = .045; cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = sz; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * k, p.y - p.vy * k); cx.stroke(); cx.globalAlpha = Math.min(1, al * .9); cx.strokeStyle = '#fff'; cx.lineWidth = sz * .4; cx.stroke(); }
             else { cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = (p.w || 6) * (1 - t * .8); cx.beginPath(); cx.ellipse(p.x, p.y, sz, sz * (p.vy || 1), 0, 0, Math.PI * 2); cx.stroke(); }
         }
@@ -101,21 +125,21 @@ function frame(now: number) {
         });
     }
     cx.globalAlpha = 1;
-    for (const p of ps) { p.life += dt; p.vx *= Math.pow(p.drag, dt * 60); p.vy = p.vy * Math.pow(p.drag, dt * 60) + (p.kind === 2 ? 0 : p.g * dt); if (p.kind !== 2) { p.x += p.vx * dt; p.y += p.vy * dt; } }
+    for (const p of ps) { p.life += dt; p.vx *= Math.pow(p.drag, dt * 60); p.vy = p.vy * Math.pow(p.drag, dt * 60) + (p.kind === 2 ? 0 : p.g * dt); if (p.kind !== 2) { p.x += p.vx * dt; p.y += p.vy * dt; } if (p.kind === 4) p.rot = (p.rot || 0) + (p.vr || 0) * dt; if (p.pf) { const n = p.pf(Math.min(1, p.life / p.max)); if (p.fc && (n.x !== p.x || n.y !== p.y)) p.rot = Math.atan2(n.y - p.y, n.x - p.x); p.x = n.x; p.y = n.y; } }
     for (const b of bolts) b.life += dt; for (const b of beams) b.life += dt;
     ps = ps.filter(p => p.life < p.max); bolts = bolts.filter(b => b.life < b.max); beams = beams.filter(b => b.life < b.max);
     if (ps.length || bolts.length || beams.length) raf = requestAnimationFrame(frame); else { raf = 0; cx.clearRect(0, 0, cv.width, cv.height); }
 }
 function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
-export type Emit = { x: number; y: number; n: number; c: RGB[]; speed?: [number, number]; ang?: [number, number]; life?: [number, number]; size?: [number, number]; grow?: number; g?: number; drag?: number; kind?: 0 | 1 | 3; spread?: number; a?: number };
+export type Emit = { x: number; y: number; n: number; c: RGB[]; speed?: [number, number]; ang?: [number, number]; life?: [number, number]; size?: [number, number]; grow?: number; g?: number; drag?: number; kind?: 0 | 1 | 3; spread?: number; a?: number; /** 形のある粒。spin = 回る速さ(rad/秒)、face = 進む向きに頭を向ける */ shape?: Shape; spin?: number; face?: boolean; /** 決まった道すじを進む(0〜1 を渡すと位置が返る) */ path?: (t: number) => { x: number; y: number } };
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 /** 粒をまく。ang は度(0 = 右、90 = 下) */
 export function emit(o: Emit) {
     if (!ensure()) return; const n = still() ? Math.ceil(o.n / 4) : Math.max(1, Math.round(o.n * q));
     for (let i = 0; i < n && ps.length < MAXP * q; i++) {
         const an = R(o.ang?.[0] ?? 0, o.ang?.[1] ?? 360) * Math.PI / 180, sp = R(o.speed?.[0] ?? 40, o.speed?.[1] ?? 200), sr = o.spread || 0;
-        ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: o.c[i % o.c.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.kind ?? 0, a: o.a ?? 1 });
+        ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: o.c[i % o.c.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.shape ? 4 : o.kind ?? 0, a: o.a ?? 1, sh: o.shape, rot: o.face ? an : Math.random() * 6.28, vr: o.face ? 0 : (Math.random() - .5) * 2 * (o.spin ?? 6), pf: o.path, fc: o.face });
     }
     kick();
 }

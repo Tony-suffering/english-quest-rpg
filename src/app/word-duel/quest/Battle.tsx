@@ -4,6 +4,8 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } from './Pachi';
+import { sigName, mvName, monName, tx, en } from './MonKit';
+import { sndWarm } from './FxSound';
 
 /**
  * 旅の戦い(2026-12-08 本人「とにかくポケモンバトルに近づけてみて」)。
@@ -72,35 +74,36 @@ export function coverOf(type: string): string {
     return Object.keys(BEATS).find(k => k !== type && !BEATS[type]?.includes(k)) || 'spirit';
 }
 export const COVER_LV = 12;
-export function movesOf(type: string, lv: number, word?: { id: string; w: string; j: string }): Move[] {
+/** id = その子(m001 など)。渡すと、属性の技がその子だけの技の名前になる(2026-12-11) */
+export function movesOf(type: string, lv: number, word?: { id: string; w: string; j: string }, id?: string): Move[] {
     const t = T[type] || T.fire;
     const wm: Move[] = word ? [{ id: 'word', name: word.w, type, pow: 110, hard: 0, note: `刻んだ言葉 ・ ${word.j} ・ 気1`, cost: 1 }] : [];   // 12/9 気を1つ使う(同じ語を毎回当てるだけのただの110だった)
-    const typ: Move = { id: 'type', name: t.a, type, pow: 70, hard: 0, note: '3択 ・ 当て続けると技が育つ' };
-    const rush: Move = { id: 'rush', name: t.rush, type, pow: 26, hard: 0, note: '3秒で3問 ・ 当てた数だけ殴る' };
-    const eff: Move = { id: 'eff', name: t.e, type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
-    const big: Move = { id: 'big', name: t.big, type, pow: 150, hard: 2, note: '気を3つ使う ・ 日本語から英語', cost: GAUGE };
-    if (lv >= COVER_LV) { const c = coverOf(type), tc = T[c] || T.fire; return [...wm, typ, { id: 'cover', name: tc.a2, type: c, pow: 80, hard: 1, note: '別の属性 ・ 苦手な相手を返す' }, rush, eff, big]; }
+    const typ: Move = { id: 'type', name: sigName(id, 0) || mvName(t.a), type, pow: 70, hard: 0, note: '3択 ・ 当て続けると技が育つ' };
+    const rush: Move = { id: 'rush', name: mvName(t.rush), type, pow: 26, hard: 0, note: '3秒で3問 ・ 当てた数だけ殴る' };
+    const eff: Move = { id: 'eff', name: mvName(t.e), type, pow: t.ep, hard: 1, eff: t.eff, note: t.en };
+    const big: Move = { id: 'big', name: mvName(t.big), type, pow: 150, hard: 2, note: '気を3つ使う ・ 日本語から英語', cost: GAUGE };
+    if (lv >= COVER_LV) { const c = coverOf(type), tc = T[c] || T.fire; return [...wm, typ, { id: 'cover', name: mvName(tc.a2), type: c, pow: 80, hard: 1, note: '別の属性 ・ 苦手な相手を返す' }, rush, eff, big]; }
     if (lv >= 7) return [...wm, typ, rush, eff, big];
     if (lv >= 3) return [...wm, typ, rush, eff];
     return [...wm, typ, rush];
 }
 /** 当て続けた数で、属性技が育つ */
-export const grownOf = (type: string, combo: number) => { const t = T[type] || T.fire; return combo >= 5 ? { name: t.a3, pow: 110, lv: 2 } : combo >= 3 ? { name: t.a2, pow: 88, lv: 1 } : { name: t.a, pow: 70, lv: 0 }; };
+export const grownOf = (type: string, combo: number, id?: string) => { const t = T[type] || T.fire, lv = combo >= 5 ? 2 : combo >= 3 ? 1 : 0; return { name: sigName(id, lv) || mvName([t.a, t.a2, t.a3][lv]), pow: [70, 88, 110][lv], lv }; };
 /** Lv が lv0 → lv に上がったときに覚えた技の名前 */
 export function learned(type: string, lv0: number, lv: number): string[] {
     const t = T[type] || T.fire, out: string[] = [];
-    if (lv0 < 3 && lv >= 3) out.push(t.e);
-    if (lv0 < 7 && lv >= 7) out.push(t.big);
-    if (lv0 < COVER_LV && lv >= COVER_LV) out.push((T[coverOf(type)] || T.fire).a2);
+    if (lv0 < 3 && lv >= 3) out.push(mvName(t.e));
+    if (lv0 < 7 && lv >= 7) out.push(mvName(t.big));
+    if (lv0 < COVER_LV && lv >= COVER_LV) out.push(mvName((T[coverOf(type)] || T.fire).a2));
     return out;
 }
 
 /** 次に覚える技。育ちの見通しを見せるのに使う(Lv 3 = 変化の技 / Lv 7 = 大技 / Lv 12 = 上の技) */
 export function nextMove(type: string, lv: number): { lv: number; name: string; kind: string } | null {
     const t = T[type] || T.fire;
-    if (lv < 3) return { lv: 3, name: t.e, kind: '変化の技' };
-    if (lv < 7) return { lv: 7, name: t.big, kind: '必殺技' };
-    if (lv < COVER_LV) return { lv: COVER_LV, name: (T[coverOf(type)] || T.fire).a2, kind: '別の属性の技' };
+    if (lv < 3) return { lv: 3, name: mvName(t.e), kind: tx('変化の技', 'status move') };
+    if (lv < 7) return { lv: 7, name: mvName(t.big), kind: tx('必殺技', 'ultimate') };
+    if (lv < COVER_LV) return { lv: COVER_LV, name: mvName((T[coverOf(type)] || T.fire).a2), kind: tx('別の属性の技', 'off-type move') };
     return null;
 }
 
@@ -109,8 +112,8 @@ type F = { u: BUnit; hp: number; max: number; st: St; mv: Move[]; b: Base; g: nu
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl));
-const castKind = (mv: Move): 'tackle' | 'type' | 'big' => (mv.id === 'rush' ? 'tackle' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
-const tags = (s: St) => [s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[];
+const castKind = (mv: Move): 'rush' | 'type' | 'big' => (mv.id === 'rush' ? 'rush' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
+const tags = (s: St) => ([s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[]).map(en);
 
 export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft, hp0, mods }: {
     /** こちらの体力の持ち越し(0〜1、me と同じ並び)。森の1ラン用 */
@@ -133,19 +136,21 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     sfx: (n: string) => void;
 }) {
     const [, re] = useReducer((x: number) => x + 1, 0);
-    const mk = (u: BUnit, k: number, foeSide = false): F => {
+    const mk = (u0: BUnit, k: number, foeSide = false): F => {
+        const u = { ...u0, name: monName(u0.id, u0.name) };
         const b = u.base || baseOf(undefined);
         const max = Math.round((20 + u.lv * 5) * k * (b.hp / 80));
-        let mv = movesOf(u.type, u.lv, u.word);
+        let mv = movesOf(u.type, u.lv, u.word, u.id);
         // 相手のジム・ライバル・団・団長は、Lvが低くても必殺技を持つ(気が満ちたら撃ってくる)
-        if (foeSide && kind !== 'wild' && !mv.some(x => x.id === 'big')) mv = [...mv, { id: 'big', name: (T[u.type] || T.fire).big, type: u.type, pow: 120, hard: 2, note: '', cost: GAUGE }];
+        if (foeSide && kind !== 'wild' && !mv.some(x => x.id === 'big')) mv = [...mv, { id: 'big', name: mvName((T[u.type] || T.fire).big), type: u.type, pow: 120, hard: 2, note: '', cost: GAUGE }];
         return { u, hp: max, max, st: {}, mv, b, g: 0 };
     };
     const B = useRef<{ me: F[]; foe: F[]; mi: number; fi: number; used: string[]; right: string[]; wrong: string[] } | null>(null);
     if (!B.current) B.current = { me: me.map((u, i) => { const x = mk(u, mods?.hp || 1); x.hp = Math.max(1, Math.round(x.max * Math.min(1, hp0?.[i] ?? 1))); x.g = Math.min(GAUGE, mods?.gauge || 0); return x; }), foe: foe.map((u, i) => mk(u, kind === 'wild' ? .8 : i === foe.length - 1 && foe.length > 1 ? (soft ? 1.4 : 1.5) : (soft ? 1.1 : 1.2), true)), mi: 0, fi: 0, used: [me[0].id], right: [], wrong: [] };
     const S = B.current;
     const [phase, setPhase] = useState<'intro' | 'menu' | 'ask' | 'act' | 'team' | 'forced' | 'end'>('intro');
-    const [msg, setMsg] = useState('');
+    const [msg, setMsg0] = useState('');
+    const setMsg = (t: string) => setMsg0(en(t));
     const [quitArm, setQuitArm] = useState(false);
     useEffect(() => { if (!quitArm) return; const t = window.setTimeout(() => setQuitArm(false), 4000); return () => window.clearTimeout(t); }, [quitArm]);
     const [q, setQ] = useState<BQ | null>(null);
@@ -264,7 +269,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (mv.pow > 0) {
             const r = hit(f, m, mv, false, (kind === 'wild' ? .6 : .85) * (pen ? 1.3 : 1)); dealt = r.dmg; mlt = r.m;
             // 当たる瞬間まで待ってから、体力の棒を減らす
-            const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img, eff: mlt > 1 ? 1 : mlt < 1 ? -1 : 0, kill: m.hp <= 0 });
+            const t = cast(castKind(mv), foeRef.current, meRef.current, fxOf(mv.type), { power: mv.pow >= 80 ? 3 : 2, text: `-${dealt}`, hurt: true, root: rootRef.current, name: mv.name, img: f.u.img, eff: mlt > 1 ? 1 : mlt < 1 ? -1 : 0, kill: m.hp <= 0, mon: mv.id === 'cover' ? undefined : f.u.id, tier: mv.pow >= 80 ? 3 : 2 });
             await sleep(t); sfx('die'); re(); await hitStop(dealt, m.max, !!bigMv || m.hp <= 0);
             await sleep(560); await effect(mlt, false);
         }
@@ -273,7 +278,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     };
     const foeDown = async (): Promise<boolean> => {
         const f = E();
-        if (foeRef.current) burst(foeRef.current, fxOf(M().u.type), 3, 'とどめ'); vanish(foeRef.current, fxOf(f.u.type)); sfx('win');
+        if (foeRef.current) burst(foeRef.current, fxOf(M().u.type), 3, en('とどめ')); vanish(foeRef.current, fxOf(f.u.type)); sfx('win');
         await tell(`${f.u.name}は 倒れた`, 950);
         if (S.fi + 1 < S.foe.length) { S.fi += 1; re(); window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), 60); await tell(`${ownerOf} ${E().u.name}を くり出した`, 950); return true; }
         finish('win'); return false;
@@ -338,9 +343,9 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         const m = M();
         if (mv0.cost && m.g < mv0.cost) { sfx('ward'); setMsg(`気が足りない(${m.g} / ${mv0.cost}) ・ 当てるたびに 1つ溜まる`); return; }
         let mv = mv0;
-        if (mv0.id === 'type') { const g = grownOf(m.u.type, combo.current); mv = { ...mv0, name: g.name, pow: g.pow }; }
+        if (mv0.id === 'type') { const g = grownOf(m.u.type, combo.current, m.u.id); mv = { ...mv0, name: g.name, pow: g.pow }; }
         // 本気: 日本語から英語で答える。当てれば威力 x1.5(初めての人は3択のまま、慣れた人は上を狙える)
-        if (boldRef.current && mv.id !== 'rush' && mv.hard < 2) mv = { ...mv, hard: 2, pow: Math.round(mv.pow * 1.5), name: `本気の${mv.name}` };
+        if (boldRef.current && mv.id !== 'rush' && mv.hard < 2) mv = { ...mv, hard: 2, pow: Math.round(mv.pow * 1.5), name: tx(`本気の${mv.name}`, `All-Out ${mv.name}`) };
         ready(meRef.current, fxOf(mv.type));
         // 連撃: 3秒で3問。当てた数だけ殴る
         if (mv.id === 'rush') {
@@ -362,7 +367,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             for (let k = 0; k < n && f.hp > 0; k++) {
                 const last = k === n - 1;
                 const r = hit(m, f, { ...mv, pow: mv.pow * (1 + k * .2) * (hits === 3 && last ? 1.6 : 1) }, false, comboM(combo.current));
-                const t = cast(last && hits === 3 ? 'type' : 'tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: Math.min(3, k + 1), text: `${k + 1} HIT -${r.dmg}`, root: rootRef.current, name: k === 0 ? mv.name : undefined, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, kill: f.hp <= 0 });
+                const t = cast(last && hits === 3 ? 'type' : 'rush', meRef.current, foeRef.current, fxOf(mv.type), { mon: m.u.id, tier: 2, power: Math.min(3, k + 1), text: `${k + 1} HIT -${r.dmg}`, root: rootRef.current, name: k === 0 ? mv.name : undefined, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, kill: f.hp <= 0 });
                 await sleep(Math.round(t * (last ? 1 : .55))); sfx('strike'); re();
             }
             await sleep(420);
@@ -382,7 +387,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             if (mv.pow > 0 && f0.hp > 0) {
                 const r = hit(m, f0, { ...mv, pow: mv.pow * (mods?.graze ?? .3) }, false, 1);
                 await tell(`${m.u.name}の ${mv.name}は かすっただけ`, 420);
-                const t = cast('tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: 1, text: `かすり -${r.dmg}`, root: rootRef.current, img: m.u.img, eff: 0 });
+                const t = cast('tackle', meRef.current, foeRef.current, fxOf(mv.type), { power: 1, text: en(`かすり -${r.dmg}`), root: rootRef.current, img: m.u.img, eff: 0 });
                 await sleep(t); sfx('strike'); re(); await sleep(380);
             } else await tell(`${m.u.name}の ${mv.name}は 失敗した`, 800);
             await endTurn(false, first); return;
@@ -398,7 +403,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             if (!crit && strip && strip.length >= 2 && reels.current) { const H = HEAT[heatNow.current]; const res = rollSlot(strip, H.pj, H.pr, strip[0]); await reels.current.run(res, true); crit = res.kind === 'jack'; reach = res.kind === 'reach'; afterSpin(crit); if (crit) { setJackN(Date.now()); sfx('win'); await sleep(900); } }
             // リーチ止まりでも 1.2倍(外れても手応えが残る)
             const r = hit(m, f, mv, crit, comboM(combo.current) * (reach ? 1.2 : 1) * (gradeRef.current === 2 ? 1.2 : gradeRef.current === 1 ? 1.1 : 1)); dealt = r.dmg;
-            const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? `会心 -${dealt}` : `-${dealt}`, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
+            const t = cast(castKind(mv), meRef.current, foeRef.current, fxOf(mv.type), { power: crit || mv.pow >= 80 ? 3 : mv.pow >= 60 ? 2 : 1, text: crit ? en(`会心 -${dealt}`) : `-${dealt}`, mon: mv.id === 'cover' ? undefined : m.u.id, tier: mv.id === 'type' ? (mv.pow >= 110 ? 3 : mv.pow >= 88 ? 2 : 1) : undefined, root: rootRef.current, name: mv.name, img: m.u.img, eff: r.m > 1 ? 1 : r.m < 1 ? -1 : 0, crit, kill: f.hp <= 0 });
             await sleep(t); sfx('strike'); re(); await hitStop(dealt, f.max, crit || !!mv.cost || f.hp <= 0);
             await sleep(560); await effect(r.m, crit);
         }
@@ -436,6 +441,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         alive.current = true;
         if (started.current) return; started.current = true;
         void (async () => {
+            sndWarm();
             const t0 = encounter(fxOf(E().u.type), kind !== 'wild' || !!grand);
             if (grand) { await sleep(Math.max(0, t0 - 300)); await sleep(grandEntry(foeRef.current, fxOf(E().u.type), rootRef.current) - 300); }
             else { window.setTimeout(() => summon(foeRef.current, fxOf(E().u.type)), Math.max(120, t0 - 240)); await sleep(Math.max(0, t0 - 380)); }
@@ -465,11 +471,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     <div data-bt-hp={Math.round(p * 100)} style={{ position: 'absolute', inset: 0, width: `${p * 100}%`, background: `linear-gradient(180deg, rgba(255,255,255,.45), transparent 45%), ${c}`, transition: 'width .25s ease-out, background .3s' }} />
                 </div>
                 <div style={{ display: 'flex', gap: 4, marginTop: 4, minHeight: 15, alignItems: 'center' }}>
-                    <span data-bt-gauge={x.g} title="気: 当てるたびに1つ。3つで必殺技" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginRight: 2 }}>
-                        <span style={{ fontSize: 10, fontWeight: 900, color: x.g >= GAUGE ? '#FDE68A' : '#C9BB94' }}>気</span>
+                    <span data-bt-gauge={x.g} title={en('気: 当てるたびに1つ。3つで必殺技')} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginRight: 2 }}>
+                        <span style={{ fontSize: 10, fontWeight: 900, color: x.g >= GAUGE ? '#FDE68A' : '#C9BB94' }}>{en('気')}</span>
                         {Array.from({ length: GAUGE }, (_, i) => <span key={i} style={{ width: 9, height: 9, transform: 'rotate(45deg)', borderRadius: 2, border: `1px solid ${x.u.color}`, background: i < x.g ? (x.g >= GAUGE ? '#FDE68A' : x.u.color) : 'transparent', boxShadow: x.g >= GAUGE ? '0 0 8px #FDE68A' : 'none', animation: x.g >= GAUGE ? 'bt-low 1s ease-in-out infinite' : undefined }} />)}
                     </span>
-                    <span style={{ fontSize: 10, fontWeight: 900, color: '#C9BB94' }}>速 {x.b.spd}</span>
+                    <span style={{ fontSize: 10, fontWeight: 900, color: '#C9BB94' }}>{en('速')} {x.b.spd}</span>
                     {tags(x.st).map(t => <span key={t} style={{ fontSize: 10, fontWeight: 900, padding: '0 6px', borderRadius: 99, background: 'rgba(185,28,28,.85)', color: '#fff' }}>{t}</span>)}
                     {num && <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: '#E8D9A8' }}>{x.hp} / {x.max}</span>}
                 </div>
@@ -494,15 +500,15 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 60, background: '#07060c', pointerEvents: 'none', animation: 'bt-cover 200ms linear both' }} />
             {stamp && (
                 <div key={stamp.n} data-bt-stamp aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '26%', zIndex: 55, pointerEvents: 'none', textAlign: 'center', padding: '14px 0 16px', background: 'linear-gradient(90deg, rgba(8,6,2,0), rgba(8,6,2,.78) 18%, rgba(8,6,2,.78) 82%, rgba(8,6,2,0))', animation: 'bt-up .2s both' }}>
-                    <div data-bt-grade={stamp.grade} style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.grade === 2 ? 30 : stamp.grade === 1 ? 24 : 19, letterSpacing: 2, marginBottom: 4, color: stamp.grade === 2 ? '#FDE68A' : stamp.grade === 1 ? '#7DD3FC' : '#E2E8F0', WebkitTextStroke: '1.5px #000', paintOrder: 'stroke fill', textShadow: stamp.grade === 2 ? '0 0 22px #F59E0B, 0 3px 0 #000' : '0 3px 0 #000', animation: 'bt-grade .18s cubic-bezier(.2,1.6,.4,1) both' }}>{['NICE', 'GREAT', 'EXCELLENT'][stamp.grade]}{stamp.grade > 0 && <span style={{ fontSize: 12, fontStyle: 'normal', marginLeft: 6 }}>威力 x{stamp.grade === 2 ? '1.2' : '1.1'}</span>}</div>
+                    <div data-bt-grade={stamp.grade} style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.grade === 2 ? 30 : stamp.grade === 1 ? 24 : 19, letterSpacing: 2, marginBottom: 4, color: stamp.grade === 2 ? '#FDE68A' : stamp.grade === 1 ? '#7DD3FC' : '#E2E8F0', WebkitTextStroke: '1.5px #000', paintOrder: 'stroke fill', textShadow: stamp.grade === 2 ? '0 0 22px #F59E0B, 0 3px 0 #000' : '0 3px 0 #000', animation: 'bt-grade .18s cubic-bezier(.2,1.6,.4,1) both' }}>{['NICE', 'GREAT', 'EXCELLENT'][stamp.grade]}{stamp.grade > 0 && <span style={{ fontSize: 12, fontStyle: 'normal', marginLeft: 6 }}>{en('威力 x')}{stamp.grade === 2 ? '1.2' : '1.1'}</span>}</div>
                     {stamp.grade === 2 && <div aria-hidden style={{ position: 'absolute', left: '50%', top: '30%', width: 40, height: 40, margin: '-20px 0 0 -20px', borderRadius: '50%', border: '3px solid #FDE68A', animation: 'bt-ringx .5s ease-out both', pointerEvents: 'none' }} />}
-                    {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ ことば +1</div>}
+                    {stamp.fresh && <div style={{ display: 'inline-block', marginBottom: 6, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontSize: 12, fontWeight: 900, letterSpacing: 3, boxShadow: `0 0 18px ${GOLD}`, animation: 'bt-new .5s cubic-bezier(.2,1.5,.4,1) both' }}>NEW WORD ・ {en('ことば +1')}</div>}
                     <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 900, fontStyle: 'italic', fontSize: `min(64px, 15vw, ${Math.round(150 / Math.max(6, stamp.w.length + 1))}vw)`, lineHeight: 1, whiteSpace: 'nowrap', color: '#FFF8E2', letterSpacing: 1, textShadow: `0 0 22px ${stamp.fresh ? GOLD : '#FFFFFF'}, 0 4px 0 #000`, animation: 'bt-stamp .5s cubic-bezier(.2,1.4,.4,1) both' }}>{stamp.w}!</div>
                     <div style={{ marginTop: 4, fontSize: 14, fontWeight: 800, color: '#FFF6C8', textShadow: '0 2px 4px #000', animation: 'bt-up .3s .15s both' }}>{stamp.j}</div>
-                    {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>威力 x{comboM(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
+                    {stamp.combo >= 2 && <div data-bt-combo style={{ marginTop: 6, fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: stamp.combo >= 5 ? 22 : 18, letterSpacing: 1, color: stamp.combo >= 5 ? '#FDE68A' : '#86EFAC', textShadow: '0 0 12px rgba(0,0,0,.9), 0 2px 0 #000', animation: 'bt-new .35s .2s both' }}>{COMBO_WORD[Math.min(5, stamp.combo)]} {stamp.combo} COMBO <span style={{ fontSize: 12, fontStyle: 'normal', fontFamily: 'inherit' }}>{en('威力 x')}{comboM(stamp.combo).toFixed(2).replace(/0$/, '')}</span></div>}
                 </div>
             )}
-            <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
+            <JackFlash n={jackN} sub={en('会心 ・ 確変 3回')} /><FeverFrame />
             {cut && (
                 <div key={cut.n} data-bt-cut aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 70, pointerEvents: 'none', overflow: 'hidden' }}>
                     <div style={{ position: 'absolute', inset: 0, background: cut.foe ? 'rgba(60,0,0,.55)' : 'rgba(0,0,0,.55)', animation: 'bt-cutbg 1.15s ease-out both' }} />
@@ -518,8 +524,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
                 {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboM(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? '逃げる' : quitArm ? '負けになる。やめるなら、もう一度' : 'やめる'}</button>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || '野生'}</span>{dots(S.foe)}
+                    <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? en('逃げる') : quitArm ? en('負けになる。やめるなら、もう一度') : en('やめる')}</button>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginLeft: 'auto' }}>{owner || en('野生')}</span>{dots(S.foe)}
                 </div>
 
                 {/* 相手 */}
@@ -530,11 +536,11 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             const big = intent.id === 'big', ty = types[intent.type], hurt = intent.pow > 0 ? mult(intent.type, m.u.type) : 1;
                             return (
                                 <div data-bt-intent={intent.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, padding: '3px 9px', borderRadius: 8, fontSize: 11.5, fontWeight: 800, background: big ? 'rgba(127,29,29,.88)' : 'rgba(11,9,7,.8)', border: `1px solid ${big ? '#F87171' : 'rgba(255,246,200,.25)'}`, color: '#FFF8E2', animation: big ? 'bt-pulse 1s ease-in-out infinite' : 'bt-up .25s ease-out both' }}>
-                                    <span style={{ color: big ? '#FECACA' : '#C9BB94', letterSpacing: 1, flex: 'none' }}>{big ? '必殺が来る' : '次の手'}</span>
+                                    <span style={{ color: big ? '#FECACA' : '#C9BB94', letterSpacing: 1, flex: 'none' }}>{big ? en('必殺が来る') : en('次の手')}</span>
                                     <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{intent.name}</b>
                                     {ty && <span style={{ color: ty.color, flex: 'none' }}>{ty.ja}</span>}
-                                    {hurt > 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#FCA5A5' }}>こちらに効く</span>}
-                                    {hurt < 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#86EFAC' }}>こちらは平気</span>}
+                                    {hurt > 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#FCA5A5' }}>{en('こちらに効く')}</span>}
+                                    {hurt < 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#86EFAC' }}>{en('こちらは平気')}</span>}
                                 </div>
                             );
                         })()}
@@ -565,14 +571,14 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 <div className="bt-slotmsg">
                 {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? '勝った ・ 白い札で、言葉を刻む' : `${owner || '相手'}に 勝った`) : end === 'flee' ? 'その場を はなれた' : '隊が 全員たおれた') : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? '本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5' : `${M().u.name}は どうする？`); }} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? '本気 ON x1.5' : '本気 x1.5'}</button>}</div>
+                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? en('勝った ・ 白い札で、言葉を刻む') : en(`${owner || en('相手')}に 勝った`)) : end === 'flee' ? en('その場を はなれた') : en('隊が 全員たおれた')) : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? en('本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5') : en(`${M().u.name}は どうする？`)); }} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? en('本気 ON x1.5') : en('本気 x1.5')}</button>}</div>
                 </div>
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
                     {phase === 'menu' && (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, animation: 'bt-up .2s ease-out both' }}>
                             {m.mv.map(mv0 => {
-                                const gr = mv0.id === 'type' ? grownOf(m.u.type, comboNow) : null;
+                                const gr = mv0.id === 'type' ? grownOf(m.u.type, comboNow, m.u.id) : null;
                                 const mv1 = gr ? { ...mv0, name: gr.name, pow: gr.pow } : mv0;
                                 const mv = bold && mv1.id !== 'rush' && mv1.hard < 2 ? { ...mv1, pow: Math.round(mv1.pow * 1.5) } : mv1;
                                 const short = !!mv.cost && m.g < mv.cost;
@@ -581,14 +587,14 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv0)} style={{ ...btn, padding: 'min(16px, 1.5vh) 10px', minWidth: 0, borderColor: ty?.color || 'rgba(246,200,95,.75)', ...(short ? { opacity: .45 } : {}), ...(mv.id === 'big' && !short ? { background: `linear-gradient(180deg, ${ty?.color || GOLD}66, rgba(20,14,4,.98))`, boxShadow: `0 0 20px ${ty?.color || GOLD}`, animation: 'bt-wordglow 1.2s ease-in-out infinite' } : {}), ...(gr && gr.lv > 0 ? { boxShadow: `0 0 ${10 + gr.lv * 8}px ${ty?.color || GOLD}` } : {}), ...(mv.id === 'word' ? { gridColumn: '1 / -1', border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(90,66,14,.95), rgba(30,22,6,.95))', boxShadow: `0 0 18px ${GOLD}66`, animation: 'bt-wordglow 2s ease-in-out infinite' } : {}) }}>
                                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
                                             <span style={{ fontFamily: serif, fontWeight: 900, fontSize: mv.name.length > 4 ? 14.5 : 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{mv.name}</span>
-                                            <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{ty?.ja || '無'}</span>
-                                            <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: GOLD, whiteSpace: 'nowrap' }}>{mv.cost ? `気 ${m.g}/${mv.cost}` : mv.id === 'rush' ? `${mv.pow}x3` : mv.pow > 0 ? mv.pow : '変化'}</span>
+                                            <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{en(ty?.ja || en('無'))}</span>
+                                            <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: GOLD, whiteSpace: 'nowrap' }}>{mv.cost ? en(`気 ${m.g}/${mv.cost}`) : mv.id === 'rush' ? `${mv.pow}x3` : mv.pow > 0 ? mv.pow : en('変化')}</span>
                                         </div>
-                                        <div style={{ fontSize: 10.5, color: gr && gr.lv > 0 ? '#FDE68A' : '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.pow > 0 && mlt !== 1 && <b style={{ color: mlt > 1 ? '#86EFAC' : '#FCA5A5' }}>{mlt > 1 ? 'よく効く' : '効きにくい'} ・ </b>}{gr ? (gr.lv === 2 ? '覚醒 ・ 5連続正解' : gr.lv === 1 ? `育った ・ あと${5 - comboNow}連続で覚醒` : `あと${3 - comboNow}連続で 上の技に育つ`) : mv.note}</div>
+                                        <div style={{ fontSize: 10.5, color: gr && gr.lv > 0 ? '#FDE68A' : '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.pow > 0 && mlt !== 1 && <b style={{ color: mlt > 1 ? '#86EFAC' : '#FCA5A5' }}>{mlt > 1 ? en('よく効く') : en('効きにくい')} ・ </b>}{gr ? (gr.lv === 2 ? en('覚醒 ・ 5連続正解') : gr.lv === 1 ? en(`育った ・ あと${5 - comboNow}連続で覚醒`) : en(`あと${3 - comboNow}連続で 上の技に育つ`)) : en(mv.note)}</div>
                                     </button>
                                 );
                             })}
-                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg('だれと交代する？(1手使う)'); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>交代する</button>
+                            <button data-bt-team disabled={S.me.filter(x => x.hp > 0).length < 2} onClick={() => { setPhase('team'); setMsg(en('だれと交代する？(1手使う)')); }} style={{ ...btn, textAlign: 'center', padding: 'min(16px, 1.5vh) 10px', fontSize: 14, fontWeight: 800, gridColumn: m.mv.length % 2 === 0 ? '1 / -1' : undefined, opacity: S.me.filter(x => x.hp > 0).length < 2 ? .4 : 1 }}>{en('交代する')}</button>
                         </div>
                     )}
                     {(phase === 'team' || phase === 'forced') && (
@@ -600,14 +606,14 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={x.u.img} alt="" style={{ width: 34, height: 34, objectFit: 'contain', flex: 'none' }} />
                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontWeight: 900, fontSize: 15 }}>{x.u.name} <span style={{ fontSize: 11, color: x.u.color }}>{x.u.el}</span> <span style={{ fontSize: 11.5, color: '#E8D9A8' }}>Lv {x.u.lv}</span> <span style={{ fontSize: 10.5, color: '#C9BB94', fontWeight: 700 }}>攻{x.b.atk} 防{x.b.def} 速{x.b.spd}{x.b.spd > f.b.spd ? ' ・ 先手' : ''}</span></div>
+                                            <div style={{ fontWeight: 900, fontSize: 15 }}>{x.u.name} <span style={{ fontSize: 11, color: x.u.color }}>{en(x.u.el)}</span> <span style={{ fontSize: 11.5, color: '#E8D9A8' }}>Lv {x.u.lv}</span> <span style={{ fontSize: 10.5, color: '#C9BB94', fontWeight: 700 }}>{en('攻')}{x.b.atk} {en('防')}{x.b.def} {en('速')}{x.b.spd}{x.b.spd > f.b.spd ? en(' ・ 先手') : ''}</span></div>
                                             <div style={{ height: 6, borderRadius: 4, background: 'rgba(255,246,200,.16)', overflow: 'hidden', marginTop: 4 }}><div style={{ height: '100%', width: `${(x.hp / x.max) * 100}%`, background: x.hp / x.max > .5 ? '#22C55E' : x.hp / x.max > .2 ? '#EAB308' : '#EF4444' }} /></div>
                                         </div>
-                                        <span style={{ fontSize: 11.5, color: '#C9BB94', flex: 'none' }}>{x.hp <= 0 ? 'たおれた' : i === S.mi ? '出ている' : `${x.hp} / ${x.max}`}</span>
+                                        <span style={{ fontSize: 11.5, color: '#C9BB94', flex: 'none' }}>{x.hp <= 0 ? en('たおれた') : i === S.mi ? en('出ている') : `${x.hp} / ${x.max}`}</span>
                                     </button>
                                 );
                             })}
-                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', minHeight: 44, padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>もどる</button>}
+                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', minHeight: 44, padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>{en('もどる')}</button>}
                         </div>
                     )}
                     {phase === 'ask' && q && (
@@ -617,16 +623,16 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     <div data-bt-rush style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, margin: '2px 0 2px' }}>
                                         <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 13, letterSpacing: 2, color: '#FDE68A' }}>RUSH</span>
                                         {[0, 1, 2].map(i => <span key={i} style={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 12, color: '#fff', background: i < rushN.i ? (i < rushN.hits ? '#16A34A' : '#7F1D1D') : i === rushN.i ? GOLD : 'rgba(255,255,255,.12)', border: '2px solid #fff', boxShadow: i === rushN.i ? `0 0 12px ${GOLD}` : 'none' }}>{i + 1}</span>)}
-                                        <span style={{ fontSize: 11, fontWeight: 900, color: '#FDE68A' }}>3秒</span>
+                                        <span style={{ fontSize: 11, fontWeight: 900, color: '#FDE68A' }}>{en('3秒')}</span>
                                     </div>
                                 ) : <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{q.tag}</div>}
                                 <button data-bt-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.rev ? (q.prompt.length > 14 ? 17 : 21) : q.prompt.length > 14 ? 22 : 28, letterSpacing: 1, margin: '0', cursor: 'pointer', textShadow: '0 2px 10px #000' }}>{q.prompt}</button>
-                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? '正解' : pick === null ? '時間切れ' : 'ちがう'} ・ {q.word} = {q.ja}</div>}
+                                {answered && <div style={{ marginTop: 3, fontSize: 14.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? en('正解') : pick === null ? en('時間切れ') : en('ちがう')} ・ {q.word} = {q.ja}</div>}
                                 {answered && !ok && q.line && !rushN && (
                                     <div data-bt-miss-line style={{ marginTop: 6, padding: '7px 9px', borderRadius: 10, background: 'rgba(255,246,200,.07)', textAlign: 'left' }}>
                                         <div style={{ fontFamily: serif, fontSize: 14, lineHeight: 1.45, color: '#FFF8E2' }}>{splitWord(q.line, q.word).map((p, i) => i % 2 ? <b key={i} style={{ color: GOLD, textDecoration: 'underline', textUnderlineOffset: 3 }}>{p}</b> : <span key={i}>{p}</span>)}</div>
                                         {q.lineJa && <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45, color: '#C9BB94' }}>{q.lineJa}</div>}
-                                        <button data-bt-goon onClick={() => goOn.current?.()} style={{ display: 'block', margin: '7px auto 2px', minHeight: 44, padding: '6px 26px', borderRadius: 99, border: `1px solid ${GOLD}`, background: 'rgba(120,90,20,.6)', color: '#FFF8E2', fontWeight: 900, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>わかった</button>
+                                        <button data-bt-goon onClick={() => goOn.current?.()} style={{ display: 'block', margin: '7px auto 2px', minHeight: 44, padding: '6px 26px', borderRadius: 99, border: `1px solid ${GOLD}`, background: 'rgba(120,90,20,.6)', color: '#FFF8E2', fontWeight: 900, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>{en('わかった')}</button>
                                     </div>
                                 )}
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 3, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>
@@ -642,7 +648,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                             </div>
                         </div>
                     )}
-                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? '勝利' : end === 'flee' ? '撤退' : near ? '惜しい' : '敗北'}{near > 0 && end === 'lose' && <div data-bt-near style={{ marginTop: 4, fontSize: 15, letterSpacing: 1, color: '#FCA5A5', animation: 'bt-up .4s .25s both' }}>あと一撃だった ・ 相手の体力 残り{near}%</div>}</div>}
+                    {phase === 'end' && <div style={{ textAlign: 'center', padding: '10px 0', fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: end === 'win' ? '#FFF6C8' : '#E8D9A8', textShadow: end === 'win' ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000', animation: 'bt-up .35s cubic-bezier(.2,1.4,.4,1) both' }}>{end === 'win' ? en('勝利') : end === 'flee' ? en('撤退') : near ? en('惜しい') : en('敗北')}{near > 0 && end === 'lose' && <div data-bt-near style={{ marginTop: 4, fontSize: 15, letterSpacing: 1, color: '#FCA5A5', animation: 'bt-up .4s .25s both' }}>{en('あと一撃だった ・ 相手の体力 残り')}{near}%</div>}</div>}
                 </div>
             </div>
         </div>

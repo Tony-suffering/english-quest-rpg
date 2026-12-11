@@ -6,7 +6,11 @@
  * 属性ごとに弾と粒の形がちがう(炎=火の粉が上へ / 水=しずくが落ちる / 草=葉が回る / 雷=折れ線 / 氷=とがった欠片 / ほかは光の粒)。
  */
 import { emit, ring as glRing, bolt as glBolt, beam, shot, rgb } from './FxGL';
-import { sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill, sndEvolve } from './FxSound';
+import { snd, sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill, sndEvolve } from './FxSound';
+import { sh } from './FxShader';
+import { FORMS, DEFAULT_FORM, RUSH_FORM, FINALE, finale, type Ctx } from './FxMoves';
+import { kitOf } from './MonKit';
+import type { Shape } from './FxGL';
 type RGB = [number, number, number];
 export type FxEl = 'fire' | 'water' | 'grass' | 'thunder' | 'ice' | 'light' | 'earth' | 'sky' | 'poison' | 'dark' | 'spirit';
 
@@ -244,6 +248,8 @@ function glImpact(el: FxEl, b: { x: number; y: number; w: number }, power: numbe
     emit({ x: b.x, y: b.y, n: 14 * power, c: [c0, c1, WHITE], speed: [320, 760 + 160 * power], life: [.2, .5], size: [2, 4.5], g: 700, drag: .95, kind: 1 });
     glRing(b.x, b.y, c1, (120 + 50 * power) * k, 380, 5 + 2 * power);
     if (power >= 2) later(70, () => glRing(b.x, b.y, c0, (170 + 60 * power) * k, 460, 3));
+    sh('flare', { x: b.x, y: b.y, w: (70 + 36 * power) * k, h: (70 + 36 * power) * k, ms: 260 + 40 * power, c1: c0, c2: c1, p: [.5, power >= 2 ? 1 : 0, 0, 0] });
+    sh('shock', { x: b.x, y: b.y, w: (90 + 50 * power) * k, h: (90 + 50 * power) * k, ms: 380 + 60 * power, c1, c2, p: [1, 1 + power * .5, 0, 0] });
 }
 /** 一瞬の停止(当たった絵のまま止まる) */
 function hitStop(els: (Element | null)[], ms: number) {
@@ -269,146 +275,7 @@ function ghosts(from: Element, dx: number, dy: number, color: string) {
         l.appendChild(im); const a = im.animate([{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], { duration: 300, delay: 170 + i * 45, fill: 'both' }); a.onfinish = () => im.remove(); later(900, () => im.remove());
     });
 }
-/** 属性ごとの光の粒。t0 = 始めるまでの待ち */
-function glPattern(el: FxEl, a: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }, t0: number, s: number) {
-    if (typeof window === 'undefined') return;
-    const [c0, c1, c2] = C3(el), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx) * 57.3, up = (-dy / len) < 0 ? -1 : 1, foot = b.y + b.h * .4;
-    switch (el) {
-        case 'fire':
-            for (let i = 0; i < 3; i++) later(t0 + i * 90, () => shot(a, b, [c0, c1, c2], 300, { bow: (i - 1) * 70, size: 20 * s, kind: 1, n: 6 }));
-            for (let k = 0; k < 14; k++) later(t0 + 420 + k * 28, () => {
-                emit({ x: b.x, y: foot, n: 10, c: [c1, c2, c2, c0], speed: [260, 620 * s], ang: [-104, -76], life: [.28, .6], size: [10 * s, 24 * s], grow: -20, spread: 26 * s, drag: .93, a: .75 });
-                emit({ x: b.x, y: foot, n: 3, c: [c0, c1], speed: [200, 520], ang: [-130, -50], life: [.5, 1], size: [2, 4], g: -260, kind: 1, spread: 40 * s });
-            });
-            later(t0 + 420, () => { glRing(b.x, foot, c1, 150 * s, 420, 7, .3); emit({ x: b.x, y: foot, n: 14, c: [[60, 40, 30]], speed: [40, 160], ang: [-160, -20], life: [.7, 1.3], size: [26 * s, 44 * s], grow: 30, kind: 3, a: .5 }); });
-            break;
-        case 'water':
-            for (let i = 0; i < 4; i++) later(t0 + i * 50, () => shot(a, b, [c1, c2, c2], 240, { bow: (i % 2 ? 1 : -1) * 16, size: 13 * s, n: 5, kind: 1 }));
-            later(t0 + 330, () => {
-                emit({ x: b.x, y: b.y, n: 46, c: [c0, c1, WHITE], speed: [220, 640], ang: [-160, -20], life: [.45, .9], size: [3, 6], g: 1300, drag: .98, kind: 1 });
-                emit({ x: b.x, y: b.y, n: 20, c: [c0, c1], speed: [60, 260], life: [.3, .6], size: [14 * s, 30 * s], grow: -20 });
-                glRing(b.x, foot, c0, 170 * s, 520, 6, .3); later(110, () => glRing(b.x, foot, c1, 220 * s, 600, 4, .3));
-            });
-            break;
-        case 'grass':
-            for (let i = 0; i < 7; i++) later(t0 + i * 30, () => shot(a, b, [c0, c1, c2], 360, { bow: (i % 2 ? 1 : -1) * (50 + i * 10), size: 11 * s, kind: 1, n: 3 }));
-            later(t0 + 410, () => {
-                for (const d of [-45, 45, 135, -135]) emit({ x: b.x, y: b.y, n: 12, c: [c0, c1, WHITE], speed: [500, 1100], ang: [d - 4, d + 4], life: [.16, .3], size: [3, 6], kind: 1, drag: .9 });
-                emit({ x: b.x, y: b.y, n: 26, c: [c1, c2, c0], speed: [80, 320], life: [.5, 1], size: [4, 8], g: 240, drag: .92 });
-            });
-            break;
-        case 'thunder':
-            later(t0 + 200, () => { glBolt(b.x + R2(-40, 40), -20, b.x, b.y, c1, 300, 6 * s); glBolt(b.x + R2(-90, 90), -20, b.x, b.y, c0, 220, 3 * s); });
-            later(t0 + 290, () => {
-                glBolt(b.x + R2(-60, 60), -20, b.x, b.y, c1, 240, 5 * s);
-                emit({ x: b.x, y: b.y, n: 44, c: [c0, c1, WHITE], speed: [300, 900], life: [.15, .4], size: [2, 4.5], kind: 1, drag: .9 });
-                emit({ x: b.x, y: b.y, n: 14, c: [c1, c0], speed: [40, 200], life: [.2, .5], size: [16 * s, 34 * s], grow: -30 });
-                glRing(b.x, foot, c1, 190 * s, 420, 6, .3);
-                for (let k = 0; k < 4; k++) later(k * 60, () => { const an = Math.random() * 6.28; glBolt(b.x, b.y, b.x + Math.cos(an) * 90 * s, b.y + Math.sin(an) * 70 * s, c0, 120, 2); });
-            });
-            break;
-        case 'ice':
-            for (let i = 0; i < 6; i++) later(t0 + i * 45, () => { const ox = (i - 2.5) * 30 * s; shot({ x: b.x + ox - 70, y: b.y - 330 }, { x: b.x + ox, y: b.y + b.h * .2 }, [c0, c1, WHITE], 300, { size: 10 * s, kind: 1, n: 4 }); });
-            later(t0 + 380, () => {
-                emit({ x: b.x, y: b.y, n: 40, c: [WHITE, c0, c1], speed: [20, 140], life: [.7, 1.4], size: [3, 7], g: 60, drag: .96, spread: 60 * s });
-                emit({ x: b.x, y: b.y, n: 30, c: [c0, c1, WHITE], speed: [260, 700], life: [.2, .45], size: [2.5, 5], kind: 1, drag: .9 });
-                emit({ x: b.x, y: b.y, n: 12, c: [[190, 235, 255]], speed: [20, 90], life: [.8, 1.4], size: [30 * s, 50 * s], grow: 20, kind: 3, a: .4 });
-                glRing(b.x, b.y, c1, 150 * s, 420, 5);
-            });
-            break;
-        case 'earth':
-            later(t0 + 200, () => {
-                emit({ x: b.x, y: foot, n: 30, c: [c1, c2, c0], speed: [320, 760], ang: [-125, -55], life: [.5, .95], size: [4, 9], g: 1700, drag: .985, kind: 1 });
-                emit({ x: b.x, y: foot, n: 22, c: [[150, 120, 84], [110, 86, 58]], speed: [80, 340], ang: [-180, 0], life: [.7, 1.3], size: [26 * s, 50 * s], grow: 40, kind: 3, a: .7, spread: 50 * s });
-                glRing(b.x, foot, c1, 210 * s, 520, 9, .28); later(90, () => glRing(b.x, foot, c0, 280 * s, 620, 4, .28));
-            });
-            break;
-        case 'sky':
-            later(t0 + 120, () => { for (let i = 0; i < 46; i++) later(i * 7, () => emit({ x: b.x - (dx / len) * 200 + R2(-20, 20), y: b.y - (dy / len) * 200 + R2(-90, 90) * s, n: 1, c: [c0, c1, WHITE], speed: [900, 1500], ang: [ang - 6, ang + 6], life: [.22, .4], size: [2.5, 5], kind: 1, drag: .99 })); });
-            later(t0 + 320, () => emit({ x: b.x, y: b.y, n: 22, c: [c0, c1], speed: [60, 300], life: [.3, .7], size: [12 * s, 26 * s], grow: -12 }));
-            break;
-        case 'poison':
-            for (let i = 0; i < 5; i++) later(t0 + i * 55, () => shot(a, { x: b.x + (i - 2) * 22, y: b.y }, [c0, c1, c2], 430, { bow: up * (110 + i * 12), size: 15 * s, n: 5 }));
-            later(t0 + 470, () => {
-                emit({ x: b.x, y: b.y, n: 30, c: [[150, 70, 210], [96, 30, 150]], speed: [20, 110], ang: [-160, -20], life: [1, 1.8], size: [30 * s, 56 * s], grow: 26, kind: 3, a: .6, spread: 50 * s });
-                emit({ x: b.x, y: b.y, n: 30, c: [c0, c1], speed: [40, 240], life: [.5, 1.1], size: [5, 12], g: -120, drag: .93, spread: 30 });
-            });
-            break;
-        case 'dark':
-            later(t0 + 120, () => emit({ x: b.x, y: b.y, n: 30, c: [[40, 20, 80], [20, 10, 40]], speed: [10, 70], life: [.6, 1], size: [40 * s, 70 * s], grow: -30, kind: 3, a: .7, spread: 70 * s }));
-            for (let i = 0; i < 3; i++) later(t0 + 230 + i * 60, () => { const oy = (i - 1) * 40 * s; for (let k = 0; k < 16; k++) emit({ x: b.x - 110 * s + k * 14 * s, y: b.y + oy + (110 * s - k * 14 * s) * .78, n: 1, c: [k % 2 ? c0 : WHITE], speed: [700, 1300], ang: [-40, -36], life: [.14, .26], size: [3, 6], kind: 1 }); emit({ x: b.x, y: b.y + oy, n: 8, c: [c0, c1], speed: [80, 300], life: [.3, .6], size: [8, 18], grow: -12 }); });
-            break;
-        case 'spirit':
-            for (let i = 0; i < 7; i++) later(t0 + i * 35, () => { const an = (-150 + i * 20) * Math.PI / 180; beam(b.x + Math.cos(an) * 360 * s, b.y + Math.sin(an) * 360 * s, b.x, b.y, i % 2 ? c1 : c2, 360, 5 * s); });
-            later(t0 + 60, () => { for (let i = 0; i < 40; i++) { const an = Math.random() * 6.28, d = 150 + Math.random() * 90; emit({ x: b.x + Math.cos(an) * d, y: b.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * 2.2, d * 2.6], ang: [an * 57.3 + 180, an * 57.3 + 180], life: [.34, .42], size: [5, 11], drag: .985 }); } });
-            later(t0 + 400, () => { emit({ x: b.x, y: b.y, n: 30, c: [c0, c1, WHITE], speed: [100, 420], life: [.4, .9], size: [6, 16], grow: -8, g: -80 }); glRing(b.x, b.y, c1, 180 * s, 500, 5); });
-            break;
-        default: break;
-    }
-}
-const R2 = (a: number, b: number) => a + Math.random() * (b - a);
-/** 大技のしめ。属性ごとに別の絵(最後の一撃と同時に出す) */
-function glFinisher(el: FxEl, b: { x: number; y: number; w: number; h: number }, s: number) {
-    const [c0, c1, c2] = C3(el), W = window.innerWidth, H = window.innerHeight, foot = b.y + b.h * .4;
-    switch (el) {
-        case 'fire':   // 大爆発: 輪が3つ、火の粉が舞い上がり、黒い煙が残る
-            for (let i = 0; i < 3; i++) later(i * 90, () => glRing(b.x, b.y, i ? c1 : c0, (220 + i * 90) * s, 560, 10 - i * 3));
-            emit({ x: b.x, y: b.y, n: 90, c: [c0, c1, c2], speed: [200, 900], life: [.4, 1], size: [12 * s, 34 * s], grow: -22, drag: .9 });
-            for (let k = 0; k < 10; k++) later(k * 50, () => emit({ x: b.x, y: foot, n: 10, c: [c0, c1], speed: [200, 700], ang: [-150, -30], life: [.8, 1.6], size: [2, 5], g: -200, kind: 1, spread: 80 * s }));
-            later(200, () => emit({ x: b.x, y: b.y, n: 26, c: [[50, 34, 28], [30, 22, 20]], speed: [40, 200], ang: [-140, -40], life: [1, 1.9], size: [40 * s, 70 * s], grow: 40, kind: 3, a: .6, spread: 50 * s }));
-            break;
-        case 'water':   // 水柱が立って、雨が降る
-            for (let k = 0; k < 16; k++) later(k * 28, () => emit({ x: b.x, y: foot, n: 14, c: [c1, c2, c0], speed: [500, 1200], ang: [-97, -83], life: [.4, .8], size: [3, 7], g: 1500, kind: 1, spread: 26 * s }));
-            for (let k = 0; k < 10; k++) later(k * 40, () => emit({ x: b.x, y: foot, n: 5, c: [c1, c0], speed: [100, 400], ang: [-110, -70], life: [.4, .8], size: [16 * s, 32 * s], grow: -14, a: .6, spread: 20 * s }));
-            for (let k = 0; k < 40; k++) later(250 + k * 14, () => emit({ x: Math.random() * W, y: -10, n: 1, c: [c0, c1], speed: [900, 1300], ang: [80, 84], life: [.5, .8], size: [1.5, 3], kind: 1, drag: 1 }));
-            glRing(b.x, foot, c0, 260 * s, 700, 8, .3);
-            break;
-        case 'grass':   // 葉の渦が巻き上がる
-            for (let k = 0; k < 60; k++) later(k * 9, () => { const an = k * .5, r = (30 + k * 2.4) * s; emit({ x: b.x + Math.cos(an) * r, y: foot - k * 3.4 * s, n: 2, c: [c1, c2, c0], speed: [240, 420], ang: [an * 57.3 + 80, an * 57.3 + 100], life: [.4, .8], size: [3, 7], g: -300, kind: 1 }); });
-            emit({ x: b.x, y: b.y, n: 50, c: [c0, c1], speed: [100, 500], life: [.5, 1.1], size: [5, 12], g: -120, drag: .93 });
-            glRing(b.x, foot, c1, 240 * s, 620, 7, .3);
-            break;
-        case 'thunder':   // 空じゅうに落ちる
-            for (let k = 0; k < 7; k++) later(k * 70, () => { const x = k % 2 ? b.x + R2(-60, 60) : R2(W * .1, W * .9); glBolt(x + R2(-80, 80), -20, x, k % 2 ? b.y : R2(H * .3, H * .7), k % 3 ? c1 : c0, 260, (4 + (k % 2) * 4) * s); if (k === 1 || k === 5) flash('#FFFBE0', 140); });
-            emit({ x: b.x, y: b.y, n: 80, c: [c0, c1, WHITE], speed: [300, 1100], life: [.2, .6], size: [2, 5], kind: 1, drag: .92 });
-            for (let i = 0; i < 3; i++) later(i * 100, () => glRing(b.x, foot, c1, (200 + i * 80) * s, 480, 7 - i * 2, .3));
-            break;
-        case 'ice':   // 氷の破片が四方へ、雪が舞う
-            for (let i = 0; i < 40; i++) { const an = (360 / 40) * i; emit({ x: b.x, y: b.y, n: 1, c: [i % 2 ? c0 : c1], speed: [600, 1200], ang: [an, an], life: [.3, .5], size: [4, 9], kind: 1, drag: .93 }); }
-            emit({ x: b.x, y: b.y, n: 30, c: [[200, 238, 255]], speed: [30, 160], life: [1, 1.8], size: [40 * s, 70 * s], grow: 30, kind: 3, a: .45, spread: 40 * s });
-            for (let k = 0; k < 60; k++) later(k * 16, () => emit({ x: Math.random() * W, y: R2(-10, H * .3), n: 1, c: [WHITE, c0], speed: [60, 180], ang: [70, 110], life: [1, 1.8], size: [2, 6], drag: .99 }));
-            glRing(b.x, b.y, WHITE, 240 * s, 520, 6); glRing(b.x, foot, c1, 300 * s, 700, 5, .3);
-            break;
-        case 'earth':   // 地面が割れて、岩が噴き上がる
-            for (let k = 0; k < 5; k++) later(k * 40, () => glBolt(b.x - 260 * s + R2(-20, 20), foot + R2(-6, 14), b.x + 260 * s, foot + R2(-10, 20), k % 2 ? [255, 170, 60] : c1, 520, (5 - k * .6) * s));
-            for (let k = 0; k < 8; k++) later(k * 45, () => emit({ x: b.x + R2(-150, 150) * s, y: foot, n: 12, c: [c1, c2, c0], speed: [400, 1000], ang: [-110, -70], life: [.6, 1.1], size: [5, 12], g: 1900, kind: 1 }));
-            emit({ x: b.x, y: foot, n: 34, c: [[150, 120, 84], [100, 78, 52]], speed: [80, 420], ang: [-180, 0], life: [.9, 1.7], size: [34 * s, 64 * s], grow: 50, kind: 3, a: .7, spread: 120 * s });
-            later(60, () => emit({ x: b.x, y: foot, n: 40, c: [[255, 170, 60], [255, 220, 150]], speed: [100, 500], ang: [-120, -60], life: [.3, .7], size: [8, 20], grow: -14, spread: 140 * s }));
-            break;
-        case 'sky':   // 竜巻
-            for (let k = 0; k < 90; k++) later(k * 7, () => { const an = k * .7, hh = (k / 90) * 320 * s, r = (20 + hh * .34); emit({ x: b.x + Math.cos(an) * r, y: foot - hh, n: 1, c: [c0, c1, WHITE], speed: [500, 800], ang: [an * 57.3 + 85, an * 57.3 + 95], life: [.22, .4], size: [3, 6], kind: 1 }); });
-            emit({ x: b.x, y: b.y, n: 30, c: [c0, c1], speed: [40, 240], life: [.5, 1], size: [16 * s, 36 * s], grow: 10, a: .5 });
-            glRing(b.x, foot, c0, 260 * s, 620, 6, .3);
-            break;
-        case 'poison':   // 毒の沼が噴き出す
-            emit({ x: b.x, y: b.y, n: 44, c: [[150, 70, 210], [96, 30, 150], [60, 16, 100]], speed: [30, 260], life: [1, 2], size: [36 * s, 72 * s], grow: 34, kind: 3, a: .65, spread: 60 * s });
-            for (let k = 0; k < 12; k++) later(k * 50, () => emit({ x: b.x + R2(-90, 90) * s, y: foot, n: 6, c: [c0, c1], speed: [120, 420], ang: [-110, -70], life: [.6, 1.2], size: [6, 16], g: -160, drag: .94 }));
-            glRing(b.x, foot, c1, 250 * s, 760, 8, .3);
-            break;
-        case 'dark':   // 吸いこんでから、はじける
-            for (let i = 0; i < 90; i++) { const an = Math.random() * 6.28, d = 220 + Math.random() * 260; emit({ x: b.x + Math.cos(an) * d, y: b.y + Math.sin(an) * d, n: 1, c: [c0, c1, WHITE], speed: [d * 2.4, d * 2.8], ang: [an * 57.3 + 180, an * 57.3 + 180], life: [.32, .4], size: [3, 6], kind: 1, drag: .99 }); }
-            emit({ x: b.x, y: b.y, n: 20, c: [[30, 12, 60], [10, 4, 24]], speed: [0, 30], life: [.5, .7], size: [70 * s, 110 * s], grow: -120, kind: 3, a: .9 });
-            later(400, () => { emit({ x: b.x, y: b.y, n: 80, c: [c0, c1, WHITE], speed: [300, 1200], life: [.3, .8], size: [3, 6], kind: 1, drag: .93 }); emit({ x: b.x, y: b.y, n: 30, c: [c0, c1], speed: [100, 500], life: [.4, .9], size: [14 * s, 30 * s], grow: -16 }); for (let i = 0; i < 3; i++) later(i * 80, () => glRing(b.x, b.y, i ? c1 : c0, (200 + i * 90) * s, 520, 8 - i * 2)); invert(60); });
-            break;
-        case 'spirit':   // 天から光の柱
-            beam(b.x, -40, b.x, foot, c1, 900, 46 * s); beam(b.x, -40, b.x, foot, WHITE, 700, 16 * s);
-            for (let k = 0; k < 14; k++) later(k * 45, () => emit({ x: b.x, y: foot, n: 8, c: [c0, c1, WHITE], speed: [120, 520], ang: [-170, -10], life: [.5, 1.1], size: [5, 13], g: -200, spread: 30 * s }));
-            for (let i = 0; i < 3; i++) later(i * 120, () => glRing(b.x, foot, i ? c1 : WHITE, (180 + i * 90) * s, 640, 6, .3));
-            break;
-        default: break;
-    }
-}
-type CastO = { power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string; /** 1 よく効いた / -1 効きがうすい */ eff?: number; crit?: boolean; /** この一撃で倒れる */ kill?: boolean };
+type CastO = { /** 図鑑の番号(m001…)。その子だけの技の型になる */ mon?: string; /** 技の育ち 1〜3(無ければ power) */ tier?: number; power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string; /** 1 よく効いた / -1 効きがうすい */ eff?: number; crit?: boolean; /** この一撃で倒れる */ kill?: boolean };
 /** 集中線(当たった所へ向かって画面じゅうの線が集まる) */
 function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
     const l = layer(); if (!l || still()) return;
@@ -419,7 +286,7 @@ function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
 function superHit(el: FxEl, b: { x: number; y: number; w: number; h: number }) {
     const [c0, c1] = C3(el), k = Math.max(1, b.w / 110);
     later(110, () => {
-        sndBoom(0, 2);
+        snd('super', 0); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
         glRing(b.x, b.y, WHITE, 230 * k, 420, 9); glRing(b.x, b.y, c0, 330 * k, 620, 5);
         radial(b, c0, 36);
         emit({ x: b.x, y: b.y, n: 70, c: [c0, c1, WHITE], speed: [260, 980], life: [.35, .9], size: [2.5, 6], g: 900, drag: .96, kind: 1 });
@@ -441,6 +308,7 @@ function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | n
         if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement; h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
     }
     dim('rgba(0,0,0,1)', 620, .62); invert(90); focusLines(b, PALETTE[el][0], 560);
+    sh('rays', { x: b.x, y: b.y, w: 520 * k, h: 520 * k, ms: 700, c1: c0, c2: c1, p: [70, -1, 3, .08] }); later(300, () => { sh('flare', { x: b.x, y: b.y, w: 380 * k, h: 380 * k, ms: 520, c1: c0, c2: c1, p: [.8, 1, 0, 0] }); for (let i = 0; i < 3; i++) sh('shock', { x: b.x, y: b.y, w: (260 + i * 150) * k, h: (260 + i * 150) * k, ms: 700, delay: i * 100, c1: i ? c1 : c0, c2, p: [1.2 - i * .3, 3, 0, 0] }); });
     hitStop([to, from], 300);
     glRing(b.x, b.y, WHITE, 120 * k, 300, 14);
     later(300, () => {
@@ -452,142 +320,70 @@ function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | n
         emit({ x: b.x, y: b.y, n: 16, c: [[40, 40, 52]], speed: [30, 160], life: [.8, 1.5], size: [30 * k, 60 * k], grow: 40, kind: 3, a: .5 });
     });
 }
-/** 属性ごとの動き。t0 = 始めるまでの待ち、s = 大きさ。返すのは当たる時刻(t0 から) */
-function pattern(l: HTMLElement, el: FxEl, a: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }, t0: number, s: number): number {
-    const [c0, c1, c2] = PALETTE[el];
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx) * 180 / Math.PI, nx = -dy / len, ny = dx / len;
-    const T = (x: number, y: number, extra = '') => `translate(${x}px,${y}px) ${extra}`;
-    glPattern(el, a, b, t0, s);
-    switch (el) {
-        case 'fire': {
-            for (let i = 0; i < 3; i++) {
-                const sz = (34 + i * 8) * s, bow = (i - 1) * 70;
-                put(l, `width:${sz}px;height:${sz}px;margin:-${sz / 2}px 0 0 -${sz / 2}px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,${c0} 30%,${c1} 60%,${c2});box-shadow:0 0 24px 8px ${c1}`,
-                    [{ transform: T(a.x, a.y, 'scale(.3)'), opacity: 0 }, { transform: T(a.x + dx * .5 + nx * bow, a.y + dy * .5 + ny * bow - 30, 'scale(1.1)'), opacity: 1, offset: .5 }, { transform: T(b.x, b.y, 'scale(.9)'), opacity: 1 }], 300, { delay: t0 + i * 90, easing: 'ease-in' });
-            }
-            const w = 96 * s, h = 150 * s;   // 火柱
-            const FLAME = 'clip-path:polygon(50% 0,60% 16%,56% 28%,72% 18%,69% 42%,86% 36%,80% 66%,94% 100%,6% 100%,20% 66%,14% 36%,31% 42%,28% 18%,44% 28%,40% 16%)';
-            put(l, `width:${w * 2.2}px;height:${w * 1.1}px;margin:-${w * .55}px 0 0 -${w * 1.1}px;border-radius:50%;background:radial-gradient(ellipse,${c0},${c1}aa 40%,transparent 70%)`, [{ transform: T(b.x, b.y + b.h * .4, 'scale(.3)'), opacity: 0 }, { transform: T(b.x, b.y + b.h * .4, 'scale(1)'), opacity: 1, offset: .3 }, { transform: T(b.x, b.y + b.h * .4, 'scale(1.3)'), opacity: 0 }], 560, { delay: t0 + 420 });
-            for (let k = 0; k < 3; k++) { const ww = w * [1, .7, .4][k], hh = h * [1, .82, .6][k]; put(l, `width:${ww}px;height:${hh}px;margin:-${hh}px 0 0 -${ww / 2}px;transform-origin:50% 100%;${FLAME};background:${[`linear-gradient(0deg,${c1} 0,${c2} 70%,${c2})`, `linear-gradient(0deg,${c0} 0,${c1} 80%)`, 'linear-gradient(0deg,#fff 0,#FFF6C8 60%,' + c0 + ')'][k]}`,
-                [{ transform: T(b.x, b.y + b.h * .45, 'scaleY(0) scaleX(.5)'), opacity: 1 }, { transform: T(b.x, b.y + b.h * .45, 'scaleY(1.1) scaleX(1)'), opacity: 1, offset: .35 }, { transform: T(b.x, b.y + b.h * .45, 'scaleY(1.25) scaleX(.8)'), opacity: .9, offset: .7 }, { transform: T(b.x, b.y + b.h * .45, 'scaleY(1.4) scaleX(.3)'), opacity: 0 }], 560, { delay: t0 + 420 + k * 30, easing: 'linear' }); }
-            if (!still()) for (let i = 0; i < 12; i++) { const z = 6 + Math.random() * 8, ox = (Math.random() - .5) * 90 * s; put(l, `width:${z}px;height:${z * 1.4}px;margin:-${z / 2}px;background:${i % 2 ? c0 : c1};${SHAPE.fire};box-shadow:0 0 8px ${c1}`, [{ transform: T(b.x + ox, b.y + b.h * .3), opacity: 1 }, { transform: T(b.x + ox * 1.4, b.y - 120 - Math.random() * 110, 'scale(.2)'), opacity: 0 }], 600 + Math.random() * 300, { delay: t0 + 430 + Math.random() * 160 }); }
-            return 440;
-        }
-        case 'water': {
-            for (let i = 0; i < 16; i++) { const z = (10 + (i % 4) * 4) * s, w = Math.sin(i * 1.3) * 14; put(l, `width:${z * 1.8}px;height:${z}px;margin:-${z / 2}px 0 0 -${z}px;border-radius:50%;background:linear-gradient(90deg,transparent,${c1},${c0},#fff);box-shadow:0 0 10px ${c1}`, [{ transform: T(a.x, a.y, `rotate(${ang}deg) scale(.4)`), opacity: 0 }, { transform: T(a.x + dx * .2 + nx * w, a.y + dy * .2 + ny * w, `rotate(${ang}deg)`), opacity: 1, offset: .2 }, { transform: T(b.x - nx * w, b.y - ny * w, `rotate(${ang}deg) scale(1.2)`), opacity: 1 }], 260, { delay: t0 + i * 16, easing: 'linear' }); }
-            if (!still()) for (let i = 0; i < 12; i++) { const z = 7 + Math.random() * 9, ox = (Math.random() - .5) * 170 * s, up = 70 + Math.random() * 110; put(l, `width:${z}px;height:${z * 1.3}px;margin:-${z / 2}px;background:${i % 3 ? c1 : c0};${SHAPE.water}`, [{ transform: T(b.x, b.y), opacity: 1 }, { transform: T(b.x + ox * .6, b.y - up), opacity: 1, offset: .45 }, { transform: T(b.x + ox, b.y + 60), opacity: 0 }], 700, { delay: t0 + 330 + Math.random() * 120, easing: 'ease-out' }); }
-            put(l, `width:${170 * s}px;height:${46 * s}px;margin:-${23 * s}px 0 0 -${85 * s}px;border-radius:50%;border:4px solid ${c0};box-shadow:0 0 14px ${c1}`, [{ transform: T(b.x, b.y + b.h * .35, 'scale(.2)'), opacity: 1 }, { transform: T(b.x, b.y + b.h * .35, 'scale(1.5)'), opacity: 0 }], 520, { delay: t0 + 340 });
-            return 350;
-        }
-        case 'grass': {
-            for (let i = 0; i < 8; i++) { const z = (22 + (i % 3) * 7) * s, side = i % 2 ? 1 : -1, bow = side * (50 + i * 9); put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;background:linear-gradient(135deg,${c0},${c1} 50%,${c2});${SHAPE.grass};box-shadow:0 0 8px ${c1}`, [{ transform: T(a.x, a.y, 'rotate(0deg) scale(.4)'), opacity: 0 }, { transform: T(a.x + dx * .5 + nx * bow, a.y + dy * .5 + ny * bow, 'rotate(360deg)'), opacity: 1, offset: .5 }, { transform: T(b.x, b.y, 'rotate(720deg) scale(.8)'), opacity: 1 }], 380, { delay: t0 + i * 28, easing: 'ease-in-out' }); }
-            for (let k = 0; k < 2; k++) put(l, `width:${200 * s}px;height:${14 * s}px;margin:-${7 * s}px 0 0 -${100 * s}px;border-radius:50%;background:linear-gradient(90deg,transparent,${c1} 15%,#fff 40%,#fff 60%,${c1} 85%,transparent);box-shadow:0 0 18px 4px ${c1}`, [{ transform: T(b.x, b.y, `rotate(${k ? 45 : -45}deg) scaleX(0)`), opacity: 1 }, { transform: T(b.x, b.y, `rotate(${k ? 45 : -45}deg) scaleX(1)`), opacity: 1, offset: .4 }, { transform: T(b.x, b.y, `rotate(${k ? 45 : -45}deg) scaleX(1.1)`), opacity: 0 }], 300, { delay: t0 + 400 + k * 70 });
-            return 430;
-        }
-        case 'thunder': {
-            dim('rgba(6,8,30,1)', 560, .55);
-            const H = b.y + 20, w = 70 * s;
-            for (let k = 0; k < 3; k++) put(l, `width:${w - k * 14}px;height:${H}px;margin:0 0 0 -${(w - k * 14) / 2}px;transform-origin:50% 0;background:${k === 2 ? '#fff' : k ? c1 : c2};box-shadow:0 0 26px 6px ${c1};clip-path:polygon(40% 0,62% 0,48% 22%,72% 22%,40% 48%,64% 48%,30% 76%,54% 76%,44% 100%,34% 100%,40% 80%,18% 80%,48% 52%,26% 52%,54% 26%,32% 26%)`,
-                [{ transform: T(b.x + (k - 1) * 6, 0, 'scaleY(0)'), opacity: 1 }, { transform: T(b.x + (k - 1) * 6, 0, 'scaleY(1)'), opacity: 1, offset: .3 }, { transform: T(b.x + (k - 1) * 6, 0, 'scaleY(1)'), opacity: .2, offset: .5 }, { transform: T(b.x + (k - 1) * 6, 0, 'scaleY(1)'), opacity: 1, offset: .65 }, { transform: T(b.x + (k - 1) * 6, 0, 'scaleY(1)'), opacity: 0 }], 360, { delay: t0 + 200, easing: 'linear' });
-            window.setTimeout(() => flash('#FFFBE0', 200), t0 + 280);
-            if (!still()) for (let i = 0; i < 8; i++) { const an = Math.random() * 360, d = 50 + Math.random() * 60; put(l, `width:${18 * s}px;height:${30 * s}px;margin:-15px 0 0 -9px;background:${i % 2 ? c1 : '#fff'};${SHAPE.thunder}`, [{ transform: T(b.x, b.y, `rotate(${an}deg)`), opacity: 1 }, { transform: T(b.x + Math.cos(an) * d, b.y + Math.sin(an) * d, `rotate(${an}deg) scale(.3)`), opacity: 0 }], 380, { delay: t0 + 300 }); }
-            return 300;
-        }
-        case 'ice': {
-            for (let i = 0; i < 6; i++) { const z = (22 + (i % 3) * 8) * s, ox = (i - 2.5) * 30 * s; put(l, `width:${z * .5}px;height:${z * 1.8}px;margin:-${z}px 0 0 -${z * .25}px;background:linear-gradient(180deg,#fff,${c1} 60%,${c2});clip-path:polygon(50% 100%,100% 20%,70% 0,30% 0,0 20%);box-shadow:0 0 12px ${c1}`, [{ transform: T(b.x + ox - 60, b.y - 320, 'rotate(12deg)'), opacity: 0 }, { transform: T(b.x + ox - 30, b.y - 160, 'rotate(12deg)'), opacity: 1, offset: .4 }, { transform: T(b.x + ox, b.y + b.h * .2, 'rotate(12deg)'), opacity: 1, offset: .9 }, { transform: T(b.x + ox, b.y + b.h * .25, 'rotate(12deg) scaleY(.4)'), opacity: 0 }], 330, { delay: t0 + i * 45, easing: 'ease-in' }); }
-            const z = 150 * s;
-            put(l, `width:${z}px;height:${z * 1.2}px;margin:-${z * .6}px 0 0 -${z / 2}px;background:linear-gradient(135deg,rgba(255,255,255,.95),${c1} 45%,${c2});clip-path:polygon(50% 0,85% 25%,100% 60%,70% 100%,30% 100%,0 60%,15% 25%);mix-blend-mode:screen`, [{ transform: T(b.x, b.y, 'scale(.2)'), opacity: 0 }, { transform: T(b.x, b.y, 'scale(1)'), opacity: .95, offset: .3 }, { transform: T(b.x, b.y, 'scale(1)'), opacity: .95, offset: .7 }, { transform: T(b.x, b.y, 'scale(1.5)'), opacity: 0 }], 520, { delay: t0 + 380 });
-            return 470;
-        }
-        case 'earth': {
-            for (let i = 0; i < 4; i++) { const w = (54 + (i % 2) * 22) * s, h = (120 + (i % 3) * 36) * s, ox = (i - 1.5) * 48 * s; put(l, `width:${w}px;height:${h}px;margin:-${h}px 0 0 -${w / 2}px;transform-origin:50% 100%;background:linear-gradient(100deg,${c0},${c1} 40%,${c2});clip-path:polygon(50% 0,78% 40%,100% 100%,0 100%,24% 46%);filter:drop-shadow(0 0 6px rgba(0,0,0,.5))`, [{ transform: T(b.x + ox, b.y + b.h * .5, 'scaleY(0)'), opacity: 1 }, { transform: T(b.x + ox, b.y + b.h * .5, 'scaleY(1.1)'), opacity: 1, offset: .3 }, { transform: T(b.x + ox, b.y + b.h * .5, 'scaleY(1)'), opacity: 1, offset: .7 }, { transform: T(b.x + ox, b.y + b.h * .5, 'scaleY(.2)'), opacity: 0 }], 560, { delay: t0 + 200 + i * 45, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
-            if (!still()) for (let i = 0; i < 10; i++) { const z = 22 + Math.random() * 26, side = i % 2 ? 1 : -1; put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;border-radius:50%;background:rgba(201,170,120,.75);filter:blur(4px)`, [{ transform: T(b.x, b.y + b.h * .45), opacity: .9 }, { transform: T(b.x + side * (60 + Math.random() * 90), b.y + b.h * .45 - Math.random() * 30, 'scale(2)'), opacity: 0 }], 650, { delay: t0 + 220 + Math.random() * 150 }); }
-            return 290;
-        }
-        case 'sky': {
-            const dir = dx >= 0 ? 1 : -1;
-            for (let i = 0; i < 3; i++) { const z = (110 + i * 30) * s, oy = (i - 1) * 34 * s; put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;border-radius:50%;border:${7 * s}px solid transparent;border-${dir > 0 ? 'right' : 'left'}-color:${i === 1 ? '#fff' : c1};filter:drop-shadow(0 0 10px ${c1})`, [{ transform: T(a.x, a.y + oy, 'scale(.4)'), opacity: 0 }, { transform: T(a.x + dx * .3, a.y + dy * .3 + oy, 'scale(.8)'), opacity: 1, offset: .25 }, { transform: T(b.x, b.y + oy, 'scale(1)'), opacity: 1, offset: .7 }, { transform: T(b.x + dir * 150, b.y + dy / len * 100 + oy, 'scale(1.2)'), opacity: 0 }], 400, { delay: t0 + i * 70, easing: 'ease-in' }); }
-            if (!still()) for (let i = 0; i < 9; i++) { const w = 60 + Math.random() * 120, y = b.y + (Math.random() - .5) * 160 * s; put(l, `width:${w}px;height:2.5px;margin:0 0 0 -${w / 2}px;background:linear-gradient(90deg,transparent,${c0},transparent)`, [{ transform: T(b.x - dir * 180, y), opacity: 0 }, { transform: T(b.x, y), opacity: 1, offset: .5 }, { transform: T(b.x + dir * 200, y), opacity: 0 }], 320, { delay: t0 + 180 + Math.random() * 200, easing: 'linear' }); }
-            return 320;
-        }
-        case 'poison': {
-            for (let i = 0; i < 5; i++) { const z = (20 + (i % 3) * 8) * s, ox = (i - 2) * 22; put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${c0} 25%,${c1} 60%,${c2});box-shadow:0 0 12px ${c1};opacity:.92`, [{ transform: T(a.x, a.y, 'scale(.4)'), opacity: 0 }, { transform: T(a.x + dx * .5 + ox, a.y + dy * .5 - 150, 'scale(1)'), opacity: 1, offset: .5 }, { transform: T(b.x + ox, b.y, 'scale(1.3)'), opacity: 1 }], 430, { delay: t0 + i * 55, easing: 'cubic-bezier(.3,0,.7,1)' }); }
-            for (let i = 0; i < 5; i++) { const z = (100 + Math.random() * 80) * s, ox = (Math.random() - .5) * 100, oy = (Math.random() - .5) * 60; put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;border-radius:50%;background:radial-gradient(circle,${c1}cc,${c2}88 50%,transparent 70%);filter:blur(8px)`, [{ transform: T(b.x + ox, b.y + oy, 'scale(.3)'), opacity: 0 }, { transform: T(b.x + ox, b.y + oy - 10, 'scale(1)'), opacity: .85, offset: .3 }, { transform: T(b.x + ox * 1.5, b.y + oy - 50, 'scale(1.5)'), opacity: 0 }], 1000, { delay: t0 + 470 + i * 50, easing: 'ease-out' }); }
-            return 480;
-        }
-        case 'dark': {
-            dim('rgba(10,4,24,1)', 620, .72);
-            for (let i = 0; i < 3; i++) { const w = 230 * s, oy = (i - 1) * 40 * s; put(l, `width:${w}px;height:${12 * s}px;margin:-${6 * s}px 0 0 -${w / 2}px;transform-origin:0 50%;border-radius:50%;background:linear-gradient(90deg,transparent,#fff 25%,${c0} 50%,${c1} 80%,transparent);box-shadow:0 0 18px ${c0}`, [{ transform: T(b.x, b.y + oy, 'rotate(-38deg) scaleX(0)'), opacity: 1 }, { transform: T(b.x, b.y + oy, 'rotate(-38deg) scaleX(1)'), opacity: 1, offset: .35 }, { transform: T(b.x, b.y + oy, 'rotate(-38deg) scaleX(1)'), opacity: 0 }], 380, { delay: t0 + 230 + i * 60, easing: 'ease-out' }); }
-            return 300;
-        }
-        case 'spirit': {
-            for (let i = 0; i < 7; i++) { const an = -150 + i * 20, h = 340 * s; put(l, `width:${10 * s}px;height:${h}px;margin:-${h}px 0 0 -${5 * s}px;transform-origin:50% 100%;background:linear-gradient(0deg,#fff,${c0} 30%,${c1} 70%,transparent);box-shadow:0 0 16px ${c1};mix-blend-mode:screen`, [{ transform: T(b.x, b.y, `rotate(${an + 90}deg) scaleY(0)`), opacity: 0 }, { transform: T(b.x, b.y, `rotate(${an + 90}deg) scaleY(1)`), opacity: 1, offset: .5 }, { transform: T(b.x, b.y, `rotate(${an + 90}deg) scaleY(1) scaleX(.2)`), opacity: 0 }], 460, { delay: t0 + i * 35 }); }
-            if (!still()) for (let i = 0; i < 8; i++) { const an = (Math.PI * 2 * i) / 8, z = 20 * s; put(l, `width:${z}px;height:${z}px;margin:-${z / 2}px;background:${i % 2 ? c0 : '#fff'};${SHAPE.spirit}`, [{ transform: T(b.x + Math.cos(an) * 130, b.y + Math.sin(an) * 130, 'rotate(0deg)'), opacity: 0 }, { transform: T(b.x + Math.cos(an + 1) * 70, b.y + Math.sin(an + 1) * 70, 'rotate(180deg)'), opacity: 1, offset: .6 }, { transform: T(b.x, b.y, 'rotate(360deg) scale(.2)'), opacity: 0 }], 460, { delay: t0 }); }
-            return 400;
-        }
-        default: return 0;
-    }
-}
-/** 技を放つ。返す数字 = 当たるまでのミリ秒 */
-export function cast(kind: 'tackle' | 'type' | 'big', from: Element | null, to: Element | null, el: FxEl, o: CastO = {}): number {
+const SHAPE_OF: Record<FxEl, Shape> = { fire: 'ember', water: 'drop', grass: 'leaf', thunder: 'star', ice: 'shard', light: 'star', earth: 'rock', sky: 'feather', poison: 'bubble', dark: 'feather', spirit: 'star' };
+/**
+ * 技を放つ。返す数字 = 当たるまでのミリ秒。
+ *   tackle = 体でぶつかる / rush = 連撃の1発(属性ごとの速い型) / type = その子だけの技(MonKit の型。番号が無ければ属性の型) / big = 必殺(帯 → その子の型を最大で → しめ)
+ */
+export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | null, to: Element | null, el: FxEl, o: CastO = {}): number {
     const l = layer(); if (!l || !from || !to) return 0;
     const a = mid(from), b = mid(to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
     const [c0, c1, c2] = PALETTE[el];
     const power = Math.max(1, Math.min(3, o.power || 1));
     const root = o.root ?? document.querySelector('[data-fx-root]');
-    const land = (at: number, p: number, text?: string) => { sndBoom(at, p); if (text) sndElement(kind === 'tackle' ? '' : el, at); return window.setTimeout(() => {
-        const bb = mid(to), weak = !!text && (o.eff || 0) < 0, sup = !!text && (o.eff || 0) > 0;
-        burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
-        if (text) word(bb.x, bb.y - bb.h * .45, text, weak ? '#D8DCE6' : c0, weak ? '#4B5263' : c2, weak ? .4 : p + (sup ? 1.4 : 0) + (o.crit ? 1 : 0));
-        if (text && o.kill) killBlow(el, to, from, root, bb); else hitStop([to, from], 50 + 30 * p + (sup ? 60 : 0));
-        if (p >= 3 && !(text && o.kill)) { invert(70); radial(bb, rgb(c0)); }
-        if (sup) superHit(el, bb);
-        if (weak) weakHit(bb);
-        if (text && o.crit) focusLines(bb, c0, 460);
-        rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
-    }, at); };
+    const land = (at: number, p: number, text?: string) => {
+        const weak = !!text && (o.eff || 0) < 0, sup = !!text && (o.eff || 0) > 0;
+        if (weak) snd('weak', at); else sndBoom(at, p);
+        if (text && !weak) sndElement(kind === 'tackle' ? '' : el, at);
+        if (text && o.crit) snd('crit', at, { vol: .8 });
+        return window.setTimeout(() => {
+            const bb = mid(to);
+            burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
+            if (text) word(bb.x, bb.y - bb.h * .45, text, weak ? '#D8DCE6' : c0, weak ? '#4B5263' : c2, weak ? .4 : p + (sup ? 1.4 : 0) + (o.crit ? 1 : 0));
+            if (text && o.kill) killBlow(el, to, from, root, bb); else hitStop([to, from], 50 + 30 * p + (sup ? 60 : 0));
+            if (p >= 3 && !(text && o.kill)) { invert(70); radial(bb, rgb(c0)); }
+            if (sup) superHit(el, bb);
+            if (weak) weakHit(bb);
+            if (text && o.crit) focusLines(bb, c0, 460);
+            rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
+        }, at);
+    };
     if (kind !== 'big' && o.name && !still()) {
         const tag = put(l, `padding:4px 12px;border-radius:99px;background:rgba(11,9,7,.88);border:1.5px solid ${c1};box-shadow:0 0 14px ${c1}88;font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:900;font-size:14px;letter-spacing:2px;color:${c0};white-space:nowrap`,
-            [{ transform: `translate(${a.x}px,${a.y - a.h * .62}px) translate(-50%,-50%) scale(.5)`, opacity: 0 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 8}px) translate(-50%,-50%) scale(1.08)`, opacity: 1, offset: .2 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 10}px) translate(-50%,-50%) scale(1)`, opacity: 1, offset: .75 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 22}px) translate(-50%,-50%) scale(1)`, opacity: 0 }], 760, { easing: 'linear' });
+            [{ transform: `translate(${a.x}px,${a.y - a.h * .62}px) translate(-50%,-50%) scale(.5)`, opacity: 0 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 8}px) translate(-50%,-50%) scale(1.08)`, opacity: 1, offset: .2 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 10}px) translate(-50%,-50%) scale(1)`, opacity: 1, offset: .75 }, { transform: `translate(${a.x}px,${a.y - a.h * .62 - 22}px) translate(-50%,-50%) scale(1)`, opacity: 0 }], 900, { easing: 'linear' });
         tag.textContent = o.name;
     }
-    if (kind === 'tackle' || el === 'light') {
-        // 本体が相手まで突っこむ
-        if (!still()) (from as HTMLElement).animate([{ translate: '0 0', scale: '1' }, { translate: `${-dx / len * 18}px ${-dy / len * 18}px`, scale: '.9', offset: .3 }, { translate: `${dx * .78}px ${dy * .78}px`, scale: '1.12', offset: .55 }, { translate: `${dx * .7}px ${dy * .7}px`, scale: '1', offset: .65 }, { translate: '0 0', scale: '1' }], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' });
-        if (!still()) for (let i = 0; i < 7; i++) { const w = 70 + Math.random() * 90, off = (Math.random() - .5) * 70; put(l, `width:${w}px;height:3px;margin:0 0 0 -${w / 2}px;background:linear-gradient(90deg,transparent,#fff,transparent)`, [{ transform: `translate(${a.x + dx * .2 - dy / len * off}px,${a.y + dy * .2 + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: 0 }, { transform: `translate(${a.x + dx * .6 - dy / len * off}px,${a.y + dy * .6 + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: .9, offset: .5 }, { transform: `translate(${b.x - dy / len * off}px,${b.y + dx / len * off}px) rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`, opacity: 0 }], 260, { delay: 150 + i * 14, easing: 'linear' }); }
-        ghosts(from, dx * .78, dy * .78, c1); sndWhoosh(120, .22);
-        later(150, () => emit({ x: a.x, y: a.y + mid(from).h * .35, n: 14, c: [[200, 190, 160]], speed: [40, 200], ang: [150, 210], life: [.4, .8], size: [14, 30], grow: 30, kind: 3, a: .5 }));
-        land(340, power, o.text);
-        return 340;
-    }
-    if (kind === 'type') {
-        lunge(from, dx, dy); sndCharge(0); sndWhoosh(150, .3);
-        put(l, `width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:radial-gradient(circle,${c0},${c1} 45%,transparent 70%);mix-blend-mode:screen`, [{ transform: `translate(${a.x}px,${a.y}px) scale(1.7)`, opacity: 0 }, { transform: `translate(${a.x}px,${a.y}px) scale(.5)`, opacity: 1 }], 170);
-        const sc = Math.max(1, Math.min(2, b.w / 100));
-        dim('rgba(5,8,22,1)', 1000, .34);
-        const t = 150 + pattern(l, el, a, b, 150, sc * (power >= 3 ? 1.2 : 1));
-        land(t, power, o.text);
-        return t;
-    }
-    // 大技: 暗転 → 名前と本体の帯 → 大きな動きが3回当たる
-    const W = window.innerWidth, H = window.innerHeight, pre = still() ? 200 : 780;
-    dim('rgba(4,3,12,1)', pre + 1700, .78); sndCutin(0); sndWhoosh(pre, .4);
-    if (!still()) {
+    if (still()) { land(220, power, o.text); return 220; }
+    const kit = kitOf(o.mon);
+    const mk = (tier: number, t0: number, big = 1): Ctx => ({
+        a, b, from: from as HTMLElement, to: to as HTMLElement, c: C3(el), tier, t0,
+        s: Math.max(.8, Math.min(1.9, b.w / 115)) * [.9, .9, 1.05, 1.25][Math.max(1, Math.min(3, tier))] * big,
+        dx, dy, len, ux: dx / len, uy: dy / len, ang: Math.atan2(dy, dx) * 57.2958, side: dx >= 0 ? 1 : -1,
+        foot: b.y + b.h * .4, afoot: a.y + a.h * .4, W: window.innerWidth, H: window.innerHeight,
+        shape: kit?.shape || SHAPE_OF[el], dim, flash, ghosts: (gx, gy) => ghosts(from, gx, gy, c1),
+    });
+    if (kind === 'tackle' || el === 'light') { const t = FORMS.dash(mk(power, 0)); land(t, power, o.text); return t; }
+    if (kind === 'rush') { const t = (FORMS[RUSH_FORM[el]] || FORMS.dash)(mk(1, 0)); land(t, power, o.text); return t; }
+    const form = FORMS[kit?.form || DEFAULT_FORM[el]] || FORMS.dash;
+    if (kind === 'type') { dim('rgba(5,8,22,1)', 1000, .3); const t = form(mk(o.tier ?? power, 0)); land(t, power, o.text); return t; }
+    // 大技: 暗転 → 名前と本体の帯 → その子の技を最大の大きさで → しめの絵
+    const W = window.innerWidth, H = window.innerHeight, pre = 780;
+    dim('rgba(4,3,12,1)', pre + 2300, .78); sndCutin(0);
+    {
         const band = put(l, `width:${W * 1.3}px;height:${Math.min(170, H * .24)}px;margin:-${Math.min(85, H * .12)}px 0 0 -${W * .15}px;background:linear-gradient(90deg,transparent,${c2} 12%,${c1} 50%,${c2} 88%,transparent);box-shadow:0 0 40px ${c1};overflow:hidden`,
             [{ transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .14 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .84 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }], pre, { easing: 'linear' });
         for (let i = 0; i < 10; i++) { const s = el2('span'); s.style.cssText = `position:absolute;left:0;top:${8 + i * 9}%;width:${30 + Math.random() * 40}%;height:2px;background:linear-gradient(90deg,transparent,#fff,transparent);opacity:.8`; band.appendChild(s); s.animate([{ transform: 'translateX(120vw)' }, { transform: 'translateX(-60vw)' }], { duration: 300 + Math.random() * 260, iterations: 3, delay: Math.random() * 200 }); }
-        if (o.img) { const im = el2('img') as HTMLImageElement; im.src = o.img; im.style.cssText = `position:absolute;left:${W * .15}px;top:-22%;height:144%;width:auto;filter:drop-shadow(0 0 16px #fff)${o.hurt ? '' : ''};transform:skewY(5deg) scaleX(${o.hurt ? 1 : -1})`; band.appendChild(im); im.animate([{ translate: '-60vw 0', easing: 'cubic-bezier(.1,.9,.3,1)' }, { translate: `${W * .06}px 0`, offset: .25 }, { translate: `${W * .12}px 0`, offset: .8 }, { translate: '120vw 0' }], { duration: pre, easing: 'linear' }); }
-        if (o.name) { const tx = el2('div'); tx.textContent = o.name; tx.style.cssText = `position:absolute;right:${W * .2}px;top:50%;translate:0 -50%;transform:skewY(5deg);font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:900;font-size:${Math.min(44, W * .09)}px;letter-spacing:6px;color:#fff;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 0 18px ${c0},0 4px 0 rgba(0,0,0,.5);white-space:nowrap`; band.appendChild(tx); tx.animate([{ opacity: 0, scale: '2.2' }, { opacity: 1, scale: '1', offset: .22 }, { opacity: 1, scale: '1.04', offset: .82 }, { opacity: 0, scale: '1.3' }], { duration: pre, easing: 'linear' }); }
+        if (o.img) { const im = el2('img') as HTMLImageElement; im.src = o.img; im.style.cssText = `position:absolute;left:${W * .15}px;top:-22%;height:144%;width:auto;filter:drop-shadow(0 0 16px #fff);transform:skewY(5deg) scaleX(${o.hurt ? 1 : -1})`; band.appendChild(im); im.animate([{ translate: '-60vw 0', easing: 'cubic-bezier(.1,.9,.3,1)' }, { translate: `${W * .06}px 0`, offset: .25 }, { translate: `${W * .12}px 0`, offset: .8 }, { translate: '120vw 0' }], { duration: pre, easing: 'linear' }); }
+        if (o.name) { const tx = el2('div'); tx.textContent = o.name; tx.style.cssText = `position:absolute;right:${W * .2}px;top:50%;translate:0 -50%;transform:skewY(5deg);font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:900;font-size:${Math.min(44, W * (o.name.length > 12 ? .055 : .09))}px;letter-spacing:${o.name.length > 12 ? 2 : 6}px;color:#fff;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 0 18px ${c0},0 4px 0 rgba(0,0,0,.5);white-space:nowrap`; band.appendChild(tx); tx.animate([{ opacity: 0, scale: '2.2' }, { opacity: 1, scale: '1', offset: .22 }, { opacity: 1, scale: '1.04', offset: .82 }, { opacity: 0, scale: '1.3' }], { duration: pre, easing: 'linear' }); }
+        sh('rays', { x: W / 2, y: H * .4, w: W * .8, h: W * .8, ms: pre, c1: rgb(c0), c2: rgb(c1), p: [80, -1, 2.4, .25] });
     }
-    lunge(from, dx, dy, 46);
-    const sc = Math.max(1, Math.min(2, b.w / 100));
-    const t1 = pre + pattern(l, el, a, b, pre, sc * 1.5);
-    window.setTimeout(() => pattern(l, el, a, { ...b, x: b.x + 26 }, 0, sc * 1.15), pre + 150);
-    land(t1 - 130, 1); land(t1 - 10, 2);
-    window.setTimeout(() => flash(c0, 260), t1 + 100);
-    land(t1 + 120, 3, o.text);
-    later(t1 + 120, () => glFinisher(el, mid(to), sc));
-    return t1 + 120;
+    const t1 = pre + form(mk(3, pre, 1.25));
+    land(t1, 2);
+    const t2 = t1 + 260, fc = mk(3, t2, 1.25);
+    later(t2, () => flash(c0, 260));
+    finale(fc); (FINALE[el] || (() => { /* 属性なし */ }))(fc);
+    land(t2, 3, o.text);
+    return t2;
 }
 
 /** 変化の技の見せ方。user = 使った子、target = 相手 */
