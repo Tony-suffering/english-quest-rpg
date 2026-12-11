@@ -108,6 +108,12 @@ export const SLOT_CSS = `
 .sx-study.noart .tx b { font-size: ${u(38)}; } .sx-study.noart .tx b.s1 { font-size: ${u(31)}; } .sx-study.noart .tx b.s2 { font-size: ${u(25)}; } .sx-study.noart .tx b.s3 { font-size: ${u(18)}; } .sx-study.noart .tx b.s4 { font-size: ${u(13.5)}; }
 .sx-study .tx i { font-style: normal; margin-top: ${u(8)}; min-height: ${u(24)}; font-size: ${u(17)}; line-height: 1.3; font-weight: 800; color: rgba(255,233,168,.38); }
 .sx-study.fl .tx i { color: #ffe9a8; animation: sx-ans .3s cubic-bezier(.2,1.5,.4,1) both; text-shadow: 0 0 ${u(10)} rgba(255,190,70,.7); }
+.sx-call { position: absolute; left: 50%; bottom: ${u(3)}; z-index: 4; display: flex; align-items: baseline; gap: ${u(8)}; padding: ${u(4)} ${u(16)}; border-radius: ${u(18)}; white-space: nowrap; pointer-events: none; background: linear-gradient(180deg,#3a2506,#0c0702); box-shadow: 0 0 0 ${u(1.5)} #ffd76a, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8), 0 0 ${u(16)} rgba(255,200,80,.45); font-family: "Arial Black","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; animation: sx-callin 1.9s cubic-bezier(.2,1.4,.4,1) both; }
+.sx-call b { font-size: ${u(15)}; font-weight: 900; letter-spacing: .08em; color: #ffe9a8; text-shadow: 0 ${u(1)} 0 #3b1c00; }
+.sx-call i { font-style: normal; font-size: ${u(14)}; font-weight: 900; color: #7cffb0; text-shadow: 0 0 ${u(8)} rgba(60,255,150,.7); }
+.sx-call.hot { box-shadow: 0 0 0 ${u(2)} #fff3b0, 0 0 ${u(22)} #ffb300, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.hot b { color: #fff; font-size: ${u(18)}; }
+@keyframes sx-callin { 0% { opacity: 0; transform: translate(-50%,60%) scale(.5); } 10% { opacity: 1; transform: translate(-50%,0) scale(1.14); } 18% { transform: translate(-50%,0) scale(1); } 84% { opacity: 1; transform: translate(-50%,0) scale(1); } 100% { opacity: 0; transform: translate(-50%,-40%) scale(.96); } }
+.sx.mini .sx-call { display: none; }
 @keyframes sx-ans { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
 .sx-study .bt { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: ${u(6)}; }
 .sx-study .bt button { flex: 1; height: ${u(36)}; border-radius: ${u(18)}; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: ${u(13.5)}; font-weight: 900; color: #3b1c00; background: linear-gradient(180deg,#fff3b0,#ffc93a 45%,#f09a00); box-shadow: 0 ${u(3)} 0 #7a4a00, 0 ${u(5)} ${u(8)} rgba(0,0,0,.5), inset 0 ${u(1)} 0 rgba(255,255,255,.8); }

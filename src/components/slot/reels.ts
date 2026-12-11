@@ -168,7 +168,8 @@ export class ReelSet {
             const cx = w / 2, cy = art.label ? (py + ph * .4) / 2 + h * .02 : h / 2;
             const g = x.createRadialGradient(cx, cy, 0, cx, cy, w * .46); g.addColorStop(0, hi + 'aa'); g.addColorStop(.6, hi + '44'); g.addColorStop(1, hi + '00');
             x.fillStyle = g; x.fillRect(0, 0, w, h);
-            const mh = art.label ? py + ph * .5 : h * .98, k2 = Math.min((w * .94) / im.width, mh / im.height), dw = im.width * k2, dh = im.height * k2;
+            // 文字の帯が無いときは、コマの中に余白を残して収める(上下の段が窓のふちで切れて見えていた。2026-12-11)
+            const mh = art.label ? py + ph * .5 : h * .9, k2 = Math.min((w * (art.label ? .94 : .8)) / im.width, (art.label ? mh : h * .82) / im.height), dw = im.width * k2, dh = im.height * k2;
             x.drawImage(im, (w - dw) / 2, mh - dh + h * .01, dw, dh);
         }
         // 下の帯(文字が無ければ帯は出さず、役の印だけを左下に置く)
@@ -181,7 +182,7 @@ export class ReelSet {
         rr(bx0, py, bx1, py + ph, r); x.strokeStyle = hi; x.lineWidth = Math.max(1.5, h * .028); x.stroke();
         }
         // 左の丸に元の絵柄(何の役か)
-        const b = this.images[k], bd = ph * 1.3, bcx = bx0 + bd * .5, bcy = py + ph / 2;
+        const b = this.images[k], bd = ph * (art.label ? 1.3 : 1.05), bcx = bx0 + bd * .5 + (art.label ? 0 : w * .02), bcy = art.label ? py + ph / 2 : h - bd / 2 - h * .06;
         x.beginPath(); x.arc(bcx, bcy, bd / 2, 0, Math.PI * 2); x.fillStyle = '#fffdf7'; x.fill(); x.strokeStyle = lo; x.lineWidth = Math.max(1.5, h * .03); x.stroke();
         const k3 = Math.min((bd * .8) / b.width, (bd * .8) / b.height); x.drawImage(b, bcx - b.width * k3 / 2, bcy - b.height * k3 / 2, b.width * k3, b.height * k3);
         // 単語(名前)

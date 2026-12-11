@@ -5,7 +5,8 @@
  *   - 音量・消音・振動の設定は localStorage の slot:v1:sound に残す。消音でも演出は全部見える
  *   - 振動は navigator.vibrate(Android)。音と同じ呼び出しの中で出すので、同じ瞬間に来る
  */
-export type SoundSettings = { vol: number; mute: boolean; vib: boolean };
+/** music = 曲 / sfx = 効果音。どちらも無ければ鳴らす扱い(前からの保存に無い項目) */
+export type SoundSettings = { vol: number; mute: boolean; vib: boolean; music?: boolean; sfx?: boolean };
 const KEY = 'slot:v1:sound';
 const SAMPLES = ['win', 'strike', 'ward', 'select', 'swing', 'heal', 'click', 'hit', 'draw'] as const;
 type Sample = typeof SAMPLES[number];
@@ -32,8 +33,8 @@ export class SlotSound {
     save(p: Partial<SoundSettings>) {
         this.set = { ...this.set, ...p };
         try { localStorage.setItem(KEY, JSON.stringify(this.set)); } catch { /* 残せなくても鳴る */ }
-        if (this.out && this.ac) this.out.gain.setTargetAtTime(this.set.mute ? 0 : this.set.vol, this.ac.currentTime, .02);
-        if (this.bgmEl) this.bgmEl.volume = this.set.mute ? 0 : this.set.vol * .55;
+        if (this.out && this.ac) this.out.gain.setTargetAtTime(this.set.mute || this.set.sfx === false ? 0 : this.set.vol, this.ac.currentTime, .02);
+        if (this.bgmEl) this.bgmEl.volume = this.set.mute || this.set.music === false ? 0 : this.set.vol * .55;
     }
     /** 最初のタップで呼ぶ */
     unlock() {
@@ -42,7 +43,7 @@ export class SlotSound {
             if (!this.ac) {
                 const A = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
                 this.ac = new A({ latencyHint: 'interactive' });
-                this.out = this.ac.createGain(); this.out.gain.value = this.set.mute ? 0 : this.set.vol;
+                this.out = this.ac.createGain(); this.out.gain.value = this.set.mute || this.set.sfx === false ? 0 : this.set.vol;
                 const comp = this.ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
                 this.out.connect(comp); comp.connect(this.ac.destination);
                 this.nz = this.ac.createBuffer(1, this.ac.sampleRate, this.ac.sampleRate);
@@ -212,7 +213,7 @@ export class SlotSound {
         const old = this.bgmEl; this.bgmName = name; this.bgmEl = null;
         if (old) { let v = old.volume; const t = window.setInterval(() => { v -= .06; if (v <= 0) { old.pause(); window.clearInterval(t); } else old.volume = v; }, 40); }
         if (!name) return;
-        const el = new Audio(`/slot/audio/${name}.mp3?v=3`); el.loop = true; el.volume = this.set.mute ? 0 : this.set.vol * .55; el.playbackRate = rate;
+        const el = new Audio(`/slot/audio/${name}.mp3?v=3`); el.loop = true; el.volume = this.set.mute || this.set.music === false ? 0 : this.set.vol * .55; el.playbackRate = rate;
         el.play().catch(() => { /* 自動再生を止められたら、無音で続ける */ });
         this.bgmEl = el;
     }

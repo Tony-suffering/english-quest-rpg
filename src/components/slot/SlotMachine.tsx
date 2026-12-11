@@ -50,18 +50,23 @@ type Props = {
     onAnswer?: (correct: boolean) => void;
     /** 札は英語だけ。めくる・覚えていた/忘れていた を出さず、1回押すとそのまま回る(onAnswer(true) が呼ばれる) */
     oneTap?: boolean;
+    /** 1ゲーム終わるたびに、リールの上に出す一言(何がそろって、何が入ったか)。渡さなければ小役の名前と払い出し。null を返すと出さない */
+    callout?: (g: Game) => SlotCall | null;
     /** RUSH で流す札(今日まわしたカード)。1ゲームごとに1枚もらう */
     nextCard?: () => RushCard | null;
     className?: string;
 };
+export type SlotCall = { title: string; sub?: string; hot?: boolean };
+const baseCall = (g: Game): SlotCall | null => (g.flag === 'bell' ? { title: 'BELL', sub: `+${g.payout}` } : g.flag === 'cherry' ? { title: 'CHERRY', sub: `+${g.payout}` } : g.flag === 'replay' ? { title: 'REPLAY' } : null);
 export type StudyCard = { en: string; ja: string; src?: string; tag?: string };
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
-const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, oneTap, nextCard, className }, ref) {
+const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, oneTap, callout, nextCard, className }, ref) {
     const root = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
-    const cb = useRef({ onLever, onGame, onCue, deal, nextCard }); cb.current = { onLever, onGame, onCue, deal, nextCard };
+    const cb = useRef({ onLever, onGame, onCue, deal, nextCard, callout }); cb.current = { onLever, onGame, onCue, deal, nextCard, callout };
+    const [call, setCall] = useState<(SlotCall & { k: number }) | null>(null), callT = useRef(0);
     const [flip, setFlip] = useState(false);
     const studyOn = useRef(false), flipRef = useRef(false), cb2 = useRef<((ok: boolean) => void) | undefined>(undefined);
     useEffect(() => { setFlip(false); }, [study?.en]);
@@ -102,6 +107,9 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
         const g = slot.bet(o);
         await d.play(g);
         cb.current.onGame?.(g);
+        const sc = cb.current.callout ? cb.current.callout(g) : baseCall(g);
+        window.clearTimeout(callT.current);
+        if (sc) { setCall({ ...sc, k: g.n }); callT.current = window.setTimeout(() => setCall(null), 1900); } else setCall(null);
         // 次のゲームの絵を用意する。回りだして、ぶれて見えなくなったところで入れかわる
         const nx = cb.current.deal?.();
         if (nx) void loadSkin(nx).then(sk => { if (dir.current !== d) return; if (d.busy) skinWait.current = sk; else reels.current?.setSkin(sk, 'spin'); });
@@ -153,6 +161,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 <div className="sx-reelw">
                     <div className="sx-leds l">{Array.from({ length: 7 }, (_, i) => <s key={i} style={{ animationDelay: `${-i * .07}s` }} />)}</div>
                     <div className="sx-leds r">{Array.from({ length: 7 }, (_, i) => <s key={i} style={{ animationDelay: `${-i * .07}s` }} />)}</div>
+                    {call && <div key={call.k} className={`sx-call ${call.hot ? 'hot' : ''}`}><b>{call.title}</b>{call.sub && <i>{call.sub}</i>}</div>}
                     <div className="sx-win">
                         <canvas ref={cv} className="sx-cv" />
                         <div className="sx-shade" />
