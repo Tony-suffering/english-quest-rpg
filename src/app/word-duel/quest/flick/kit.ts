@@ -12,7 +12,8 @@
  */
 export type Q = { id: string; word: string; ja: string; choices: string[] };   // choices[0] が正解
 export type Unit = { id: string; name: string; img: string; color: string };
-export type GameRes = { score: number; correct: number; miss: number; maxChain: number; fever: number; best: number };
+/** hitWords / missWords = 当てた・外したときに出ていた単語(Q.word)。呼ぶ側が、どの札を当てたかを知るため */
+export type GameRes = { score: number; correct: number; miss: number; maxChain: number; fever: number; best: number; hitWords?: string[]; missWords?: string[] };
 export type GameProps = { qs: Q[]; team: Unit[]; foe: Unit; mons?: Unit[]; bg: string; sfx: (n: string) => void; onDone: (r: GameRes) => void };
 export interface Game { step(dt: number): void; draw(): void; down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void; cancel?(): void; resize?(): void; onFever?(n: number): void; onFeverEnd?(): void; peek?(): unknown }
 
@@ -48,7 +49,7 @@ export class Stage {
     private banner: null | { s: string; sub: string; life: number; max: number; c: string; big: boolean } = null;
     // 進みぐあい
     word = ''; prompt = ''; lives = 3; score = 0; private shown = 0; chain = 0; private chainShown = 0; private chainPunch = 0; maxChain = 0;
-    correct = 0; miss = 0; streak = 0; best = 0; feverCount = 0; lamp = 0; over = false;
+    correct = 0; miss = 0; hitWords: string[] = []; missWords: string[] = []; streak = 0; best = 0; feverCount = 0; lamp = 0; over = false;
     fever = { on: false, t: 0, left: 0 };
     game: Game | null = null; private done: (r: GameRes) => void; sfx: (n: string) => void;
 
@@ -146,7 +147,7 @@ export class Stage {
     lampColor() { return LAMP_C[this.lamp]; }
     /** 決めた。点を足し、連続を進め、予告の色の確率で確変に入る。perfect は確率を上げる */
     success(x: number, y: number, pts: number, title: string, perfect = false) {
-        this.correct++; this.streak++; this.best = Math.max(this.best, this.streak); this.chain += 1; this.chainPunch = 1; this.maxChain = Math.max(this.maxChain, this.chain);
+        this.correct++; if (this.word) this.hitWords.push(this.word); this.streak++; this.best = Math.max(this.best, this.streak); this.chain += 1; this.chainPunch = 1; this.maxChain = Math.max(this.maxChain, this.chain);
         const gain = pts * (1 + Math.min(4, this.streak - 1) * .5); this.score += Math.round(gain);
         this.text(x, y - 24 * this.k, `+${Math.round(gain)}`, 24, '#FFF6C8', '#7C2D12', 1.1);
         this.banner = { s: title, sub: this.streak >= 2 ? `${this.streak} れんぞく` : '', life: 0, max: 1.1, c: GOLD, big: false };
@@ -159,7 +160,7 @@ export class Stage {
     }
     /** 外した。灯が1つ消える */
     fail(x: number, y: number, why: string) {
-        this.miss++; this.streak = 0; this.chain = 0; this.lives = Math.max(0, this.lives - 1);
+        this.miss++; if (this.word) this.missWords.push(this.word); this.streak = 0; this.chain = 0; this.lives = Math.max(0, this.lives - 1);
         this.banner = { s: why, sub: this.lives > 0 ? `灯 のこり ${this.lives}` : '', life: 0, max: 1.1, c: '#FCA5A5', big: false };
         this.kick(R(-1, 1), 1, 12, .5); this.emit(x, y, 16, ['248,113,113', '120,113,108'], { sp: [60, 300], life: [.3, .7], size: [6, 16], grow: -10 });
         this.sfx('die'); buzz(70);
@@ -195,7 +196,7 @@ export class Stage {
     finish() {
         if (this.over) return; this.over = true; if (this.fever.on) { this.fever.on = false; this.score += this.chain; }
         this.dim = .01; this.sfx('turn');
-        this.later(2600, () => this.done({ score: this.score, correct: this.correct, miss: this.miss, maxChain: this.maxChain, fever: this.feverCount, best: this.best }));
+        this.later(2600, () => this.done({ score: this.score, correct: this.correct, miss: this.miss, maxChain: this.maxChain, fever: this.feverCount, best: this.best, hitWords: this.hitWords, missWords: this.missWords }));
     }
 
     // ---- 1コマ ----
