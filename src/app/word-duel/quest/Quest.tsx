@@ -3,14 +3,13 @@
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
-import WalkMap, { toUrl, type Dest, type Npc } from './WalkMap';
+import WalkMap, { type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
-import { personSprite } from './MapArt';
 import Skirmish, { type SkQ } from './Skirmish';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
@@ -122,6 +121,8 @@ const ST = STORY as unknown as { cast: Record<string, { name: string }>; scenes:
 const FACE: Record<string, string> = {
     haru: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp',
     g500: '/quest/g500.webp', g600: '/quest/g600.webp', g700: '/quest/g700.webp', g800: '/quest/g800.webp', g900: '/quest/g900.webp',
+    // 住人5人(2026-12-11 描いた。前は会話でドット絵、地図ではホサクの絵だった)
+    v500: '/quest/v500.webp', v600: '/quest/v600.webp', v700: '/quest/v700.webp', v800: '/quest/v800.webp', v900: '/quest/v900.webp',
 };
 const LAND_BG: Record<number, string> = { 500: '/study-monster/map.webp', 600: '/quest/bg600.webp', 700: '/quest/bg700.webp', 800: '/quest/bg800.webp', 900: '/quest/bg900.webp' };
 const BADGE: Record<number, string> = { 500: '森', 600: '港', 700: '塔', 800: '峠', 900: '城' };
@@ -388,6 +389,8 @@ function Ask({ at }: { at: string }) {
         </div>
     );
 }
+/** 後ろに何も無い所で始まる場面の背景(2026-12-11 本人の画面: 旅のはじまりの語りが、題の画面の上にかぶっていた) */
+const TALK_BG: Record<string, string> = { intro: '/quest/bg600.webp' };
 function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
@@ -402,13 +405,10 @@ function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     if (!line) return null;
     const [k, text] = line;
-    const vm = /^v(\d+)$/.exec(k);
-    const dot = vm && typeof document !== 'undefined' ? toUrl(personSprite('elder', Number(vm[1]))) : '';
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
     return (
-        <div data-talk={id} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
+        <div data-talk={id} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: TALK_BG[id] ? `linear-gradient(180deg, rgba(11,9,7,.25), rgba(11,9,7,.35) 45%, rgba(11,9,7,.92) 80%), center 40% / cover url(${TALK_BG[id]}), #0B0907` : 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: TALK_BG[id] ? undefined : 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%' }}>
-                {dot && <img key={k} src={dot} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 160, height: '30%', maxWidth: '90%', objectFit: 'contain', imageRendering: 'pixelated', filter: 'drop-shadow(0 8px 0 rgba(0,0,0,.35))', animation: 'q-in .35s both' }} />}
                 {FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 150, height: 'min(58%, calc(100% - 190px))', maxWidth: '90%', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
                 <div style={{ position: 'absolute', left: 12, right: 12, bottom: 18, minHeight: 112, padding: '18px 18px 16px', borderRadius: 16, background: 'rgba(14,11,7,.94)', border: `2px solid ${GOLD}`, boxShadow: '0 10px 30px rgba(0,0,0,.6)' }}>
                     {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{who(k)}</div>}
@@ -537,6 +537,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const cWord = useRef<{ id: string; w: string; j: string } | null>(null);
     const cMon = useRef<HTMLImageElement | null>(null);
     const [el, setEl] = useState<El | null>(null);
+    /** 相棒えらびで、いま見ている子(押すと下に詳しく出る。決めるのは下のボタン) */
+    const [look, setLook] = useState<El>('fire');
+    /** 力だめしの1戦の前に出す説明(2026-12-11 本人「battle も説明がないとイミフ」) */
+    const [judgeHow, setJudgeHow] = useState(false);
     const [save, setSave] = useState<Save | null>(null);
     // 判定の1戦
     const [bi, setBi] = useState(0);             // いまの点数帯(0〜4)
@@ -585,7 +589,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number } | null>(null);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? null : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
+    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on);
@@ -664,13 +668,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
     // 札が出る
     useEffect(() => {
-        if (view !== 'battle' || phase !== 'appear' || !card) return;
+        if (view !== 'battle' || phase !== 'appear' || !card || judgeHow) return;
         say(card.id);
         setOrder(mix(card.choices)); setPick(null); setFly(null); setDrag(null); setAim(-1);
         const t = window.setTimeout(() => setPhase('ask'), 650);
         return () => window.clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [view, phase, bi, ci]);
+    }, [view, phase, bi, ci, judgeHow]);
 
     // ── 指ではじく: 札をつかんで、上の意味の玉へ投げる。下へはらうと見送る(=知らない札としてデッキへ) ──
     const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
@@ -721,8 +725,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         qc('q_pick');
         setEl(e); setView('battle'); setBi(0); setCi(0); setOk([]); setMiss([]); setWildHp(10); setMyHp(20); setPhase('appear'); setP5pick(null);
         started.current = Date.now();
-        window.setTimeout(() => show(`野生の${WILD.name}が あらわれた！`), 50);
+        setJudgeHow(true);
     };
+    const judgeGo = () => { qc('q_judge_how'); sx('click'); setJudgeHow(false); window.setTimeout(() => show(`野生の${WILD.name}が あらわれた！`), 50); };
     const dontKnow = () => { if (!card) return; setPick(null); landMiss(); };
     const combo = useRef(0);
     const $fx = (s: string) => (typeof document === 'undefined' ? null : document.querySelector(s));
@@ -1312,55 +1317,151 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {flash > 0 && <div key={flash} style={{ position: 'fixed', inset: 0, background: '#FFF6C8', zIndex: 79, pointerEvents: 'none', animation: 'q-flash .9s forwards' }} />}
 
-            {/* ── 題 ── */}
+            {/* ── 題: WORD MONSTERS(2026-12-11 本人「しょぼすぎる。ちょーはじめたくなるように」)。曲は battle-7 「Hope」= この遊びの主題。WORD DUEL の主題歌の動画は出さない ── */}
             {view === 'title' && (
-                <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: '100vh' }}>
-                    <div style={bg('/duel/official/hero-tall.webp', .1)} />
-                    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: '72%', background: 'linear-gradient(180deg, transparent, rgba(11,9,7,.72) 30%, rgba(11,9,7,.92))', zIndex: -1 }} />
-                    <div style={{ animation: 'q-in .7s both' }}>
-                        <div className="q-lbl" style={{ textShadow: '0 1px 4px #000, 0 0 10px #000' }}>TOEIC&reg; L&amp;R 頻出990語の単語RPG</div>
-                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 46, lineHeight: 1, letterSpacing: 3, margin: '8px 0 6px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>WORD DUEL</h1>
-                        <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 10px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br /><span style={{ color: '#F6C85F', fontWeight: 800 }}>ぜんぶ無料。登録なしで即スタート</span></p>
-                        <Showcase />
-                        <div style={{ height: 14 }} />
-                        <button className="q-cta" data-start onClick={startTour}>はじめる</button>
-                        <button className="q-ghost" data-movie onClick={() => { qc('q_movie'); setBgm(null); setMovie(true); }} style={{ marginTop: 10 }}>主題歌を見る(40秒)</button>
+                <div data-title style={{ position: 'relative', minHeight: '100dvh', overflowX: 'hidden' }}>
+                    <div aria-hidden style={{ position: 'fixed', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), rgba(7,5,12,.1) 30%, rgba(7,5,12,.75) 62%, #07050C 88%), center 30% / cover url(/duel/opening/tower.webp)', animation: 'qt-zoom 24s ease-in-out infinite alternate' }} />
+                    <div aria-hidden className="qt-rays" />
+                    <div aria-hidden className="qt-dust" />
+                    <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', padding: 'calc(env(safe-area-inset-top) + 14px) 18px 30px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+                        <div style={{ fontSize: 11, letterSpacing: 3, fontWeight: 900, color: '#FFF6C8', padding: '4px 12px', borderRadius: 99, background: 'rgba(0,0,0,.55)', border: '1px solid rgba(246,200,95,.5)', animation: 'q-in .6s both' }}>TOEIC&reg; L&amp;R 頻出990語 × モンスター151体</div>
+                        {/* モンスター: 伝説を大きく後ろに、最終形の相棒3体を前に */}
+                        <div data-title-mons style={{ position: 'relative', width: '100%', height: 'min(62vw, 270px)', marginTop: 6 }}>
+                            <img src={monImg('m150')} alt="" style={{ position: 'absolute', left: '50%', top: '-6%', width: '78%', translate: '-50% 0', opacity: .55, filter: 'brightness(.55) drop-shadow(0 0 30px rgba(246,200,95,.6))', animation: 'qt-in 1.2s .2s both, qt-breathe 5s 1.4s ease-in-out infinite' }} />
+                            <img src={monImg('m006')} alt="" style={{ position: 'absolute', left: '-2%', bottom: '2%', width: '40%', filter: 'drop-shadow(0 10px 16px rgba(0,0,0,.8))', animation: 'qt-left .8s .55s cubic-bezier(.2,1.3,.4,1) both, q-float 3s 1.4s ease-in-out infinite' }} />
+                            <img src={monImg('m009')} alt="" style={{ position: 'absolute', right: '-2%', bottom: '2%', width: '40%', filter: 'drop-shadow(0 10px 16px rgba(0,0,0,.8))', animation: 'qt-right .8s .7s cubic-bezier(.2,1.3,.4,1) both, q-float 3.3s 1.6s ease-in-out infinite' }} />
+                            <img src={monImg('m003')} alt="" style={{ position: 'absolute', left: '50%', bottom: '-4%', width: '52%', translate: '-50% 0', filter: 'drop-shadow(0 12px 20px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(239,68,68,.45))', animation: 'qt-up .9s .4s cubic-bezier(.2,1.3,.4,1) both, q-float 2.8s 1.4s ease-in-out infinite' }} />
+                        </div>
+                        <h1 aria-label="WORD MONSTERS" style={{ margin: '4px 0 0', lineHeight: .95, animation: 'qt-logo .9s .9s cubic-bezier(.2,1.4,.4,1) both' }}>
+                            <span style={{ display: 'block', fontFamily: '"Arial Black", Arial, sans-serif', fontSize: 20, letterSpacing: 14, paddingLeft: 14, color: '#FFF6C8', textShadow: '0 2px 0 #000, 0 0 12px rgba(246,200,95,.8)' }}>WORD</span>
+                            <span className="qt-logo" style={{ display: 'block', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: 'min(13.5vw, 60px)', letterSpacing: 1 }}>MONSTERS</span>
+                        </h1>
+                        <p style={{ fontFamily: serif, fontSize: 16, fontWeight: 800, lineHeight: 1.6, margin: '10px 0 0', textShadow: '0 2px 8px #000, 0 0 2px #000', animation: 'q-in .6s 1.2s both' }}>英単語を当てるたび、相棒が強くなる。<br /><span style={{ color: GOLD }}>151体を集めて、5つの土地を越えろ。</span></p>
+                        {/* これは何: 3つだけ */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, width: '100%', marginTop: 14, animation: 'q-in .6s 1.4s both' }}>
+                            {[['戦う', '単語の意味を当てて攻撃'], ['集める', 'はじいて仲間に。図鑑151体'], ['覚える', '990語が単語帳に残る']].map(([h, t]) => (
+                                <div key={h} style={{ padding: '8px 4px', borderRadius: 12, background: 'rgba(0,0,0,.62)', border: '1px solid rgba(246,200,95,.35)' }}>
+                                    <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, color: GOLD }}>{h}</div>
+                                    <div style={{ fontSize: 10.5, lineHeight: 1.45, color: '#E8D9A8', fontWeight: 700, marginTop: 2 }}>{t}</div>
+                                </div>
+                            ))}
+                        </div>
+                        <button className="q-cta" data-start onClick={startTour} style={{ marginTop: 16, fontSize: 21, letterSpacing: 4, minHeight: 62, animation: 'q-in .5s 1.6s both, q-glow 1.6s 2.2s ease-in-out infinite' }}>冒険をはじめる</button>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginTop: 8, textShadow: '0 1px 4px #000', animation: 'q-in .5s 1.7s both' }}>無料・登録なし。最初の3分で、ぜんぶの遊びを体験できる</div>
+                        <div style={{ width: '100%', marginTop: 26 }}>
+                            <div style={{ fontSize: 11, letterSpacing: 4, fontWeight: 900, color: GOLD, marginBottom: 8 }}>この旅でできること</div>
+                            <Showcase />
+                        </div>
+                        <button className="q-cta" onClick={startTour} style={{ marginTop: 16 }}>冒険をはじめる</button>
                         <p style={{ fontSize: 10, color: 'rgba(255,246,200,.55)', lineHeight: 1.6, margin: '16px 0 0' }}>TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
                     </div>
+                    <style>{`
+                        @keyframes qt-zoom { from { transform: scale(1) } to { transform: scale(1.08) } }
+                        @keyframes qt-in { from { opacity: 0; transform: scale(.7) } to { opacity: .55; transform: none } }
+                        @keyframes qt-breathe { 0%,100% { transform: scale(1) } 50% { transform: scale(1.04) } }
+                        @keyframes qt-up { from { opacity: 0; transform: translateY(60px) scale(.6) } to { opacity: 1; transform: none } }
+                        @keyframes qt-left { from { opacity: 0; transform: translateX(-80px) } to { opacity: 1; transform: none } }
+                        @keyframes qt-right { from { opacity: 0; transform: translateX(80px) } to { opacity: 1; transform: none } }
+                        @keyframes qt-logo { 0% { opacity: 0; transform: scale(2.2); filter: blur(8px) } 100% { opacity: 1; transform: none; filter: none } }
+                        @keyframes qt-shine { 0%, 60% { background-position: -150% 0 } 100% { background-position: 250% 0 } }
+                        @keyframes qt-spin { to { transform: translate(-50%, -50%) rotate(360deg) } }
+                        @keyframes qt-dust { from { background-position: 0 0, 0 0 } to { background-position: 0 -600px, 0 -400px } }
+                        .qt-logo { background: linear-gradient(100deg, #B8860B 0%, #FFE9A8 22%, #FFFFFF 30%, #FFE9A8 38%, #D4AF37 60%, #8B5A00 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 1.5px #3b2300; filter: drop-shadow(0 4px 0 #000) drop-shadow(0 0 18px rgba(246,200,95,.7)); animation: qt-shine 4s 1.8s ease-in-out infinite; }
+                        .qt-rays { position: fixed; left: 50%; top: 18%; width: 1200px; height: 1200px; transform: translate(-50%, -50%); background: repeating-conic-gradient(rgba(255,233,168,.12) 0 6deg, transparent 6deg 18deg); -webkit-mask-image: radial-gradient(circle, #000 5%, transparent 55%); mask-image: radial-gradient(circle, #000 5%, transparent 55%); animation: qt-spin 60s linear infinite; pointer-events: none; }
+                        .qt-dust { position: fixed; inset: 0; pointer-events: none; opacity: .7; background-image: radial-gradient(2px 2px at 20% 30%, #FFE9A8, transparent), radial-gradient(1.5px 1.5px at 70% 60%, #fff, transparent); background-size: 220px 300px, 170px 200px; animation: qt-dust 18s linear infinite; }
+                    `}</style>
                 </div>
             )}
 
-            {/* ── 相棒えらび ── */}
-            {view === 'pick' && (
-                <div style={col}>
-                    <div style={bg('/study-monster/map.webp', .5)} />
-                    <div style={{ textAlign: 'center', margin: '16px 0 18px', animation: 'q-in .5s both' }}>
-                        <div className="q-lbl">PARTNER</div>
-                        <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 2, margin: '8px 0 6px' }}>相棒をえらぶ</h2>
-                        <p style={{ fontSize: 13, color: '#E8D9A8', margin: 0 }}>単語の札で戦う相棒だ。</p>
+            {/* ── 相棒えらび(2026-12-11 本人「しょぼい。もっと選びたくなるように」): 3体を並べ、押した子の 進化の先・戦い方・決めの一言 を下に大きく出す。決めるのは下のボタン ── */}
+            {view === 'pick' && (() => {
+                const p = PARTNERS[look], base = Number(LEADS[look].slice(1));
+                const line = [0, 1, 2].map(i => `m${String(base + i).padStart(3, '0')}`);
+                const STYLE: Record<El, [string, number][]> = { fire: [['攻める', 5], ['数で押す', 2], ['守る', 2]], water: [['攻める', 3], ['数で押す', 5], ['守る', 3]], grass: [['攻める', 2], ['数で押す', 3], ['守る', 5]] };
+                return (
+                    <div data-pick style={{ position: 'relative', minHeight: '100dvh' }}>
+                        <div aria-hidden style={{ position: 'fixed', inset: 0, background: `radial-gradient(90% 55% at 50% 38%, ${p.color}55, transparent 70%), linear-gradient(180deg, rgba(7,5,12,.55), rgba(7,5,12,.95)), center / cover url(/quest/bg700.webp)`, transition: 'background .4s' }} />
+                        <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', padding: 'calc(env(safe-area-inset-top) + 14px) 16px 24px', boxSizing: 'border-box', textAlign: 'center' }}>
+                            <div className="q-lbl">PARTNER</div>
+                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 2, margin: '4px 0 4px' }}>最初の相棒を1体えらぶ</h2>
+                            <p style={{ fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8', margin: 0 }}>ずっといっしょに戦う、旅の先頭の子。<br />押すと、どう育つかが見られる。</p>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 12 }}>
+                                {(Object.keys(PARTNERS) as El[]).map((e, k) => {
+                                    const q = PARTNERS[e], on = e === look;
+                                    return (
+                                        <button key={e} data-partner-look={e} onClick={() => { sx('click'); setLook(e); }} style={{ position: 'relative', padding: '8px 4px 8px', borderRadius: 16, border: `2px solid ${on ? q.color : 'rgba(255,255,255,.18)'}`, background: on ? `linear-gradient(180deg, ${q.color}55, rgba(11,9,7,.85))` : 'rgba(11,9,7,.7)', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', transform: on ? 'translateY(-4px) scale(1.04)' : 'none', boxShadow: on ? `0 0 22px ${q.color}aa` : 'none', transition: 'all .25s', animation: `q-in .5s ${.1 + k * .1}s both` }}>
+                                            <img src={mon(e)} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', filter: on ? 'drop-shadow(0 6px 10px rgba(0,0,0,.7))' : 'grayscale(.5) brightness(.75)', animation: on ? 'q-float 2.4s ease-in-out infinite' : undefined }} />
+                                            <div style={{ fontSize: 10, fontWeight: 900, color: q.color, letterSpacing: 1 }}>{q.el}</div>
+                                            <div style={{ fontFamily: serif, fontSize: 16, fontWeight: 900 }}>{q.name}</div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {/* 見ている子の詳しく */}
+                            <div key={look} data-pick-detail style={{ marginTop: 12, padding: '12px 12px 14px', borderRadius: 18, background: 'rgba(11,9,7,.82)', border: `1.5px solid ${p.color}`, boxShadow: `0 0 30px ${p.color}44`, textAlign: 'left', animation: 'q-in .35s both' }}>
+                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                                    <span style={{ fontFamily: serif, fontSize: 24, fontWeight: 900 }}>{p.name}</span>
+                                    <span style={{ fontSize: 11.5, fontWeight: 900, color: p.color, letterSpacing: 1 }}>{p.el}タイプ ・ {p.cls}型</span>
+                                </div>
+                                <div style={{ fontSize: 14, fontWeight: 800, color: '#FFF6C8', marginTop: 2 }}>「{p.say}」</div>
+                                <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, margin: '12px 0 4px' }}>育つとこうなる</div>
+                                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                                    {line.map((id, i) => (
+                                        <Fragment key={id}>
+                                            {i > 0 && <span style={{ color: p.color, fontWeight: 900, fontSize: 18, paddingBottom: 30 }}>›</span>}
+                                            <div style={{ textAlign: 'center', flex: 1 }}>
+                                                <img src={monImg(id)} alt="" style={{ width: `${62 + i * 12}%`, aspectRatio: '1', objectFit: 'contain', filter: i ? `brightness(${i === 2 ? .9 : 1}) drop-shadow(0 0 10px ${p.color}88)` : 'none', animation: `q-in .4s ${.15 + i * .15}s both` }} />
+                                                <div style={{ fontSize: 11.5, fontWeight: 900 }}>{MON[id]?.n}</div>
+                                                <div style={{ fontSize: 9.5, color: '#A8A29E', fontWeight: 800 }}>{['はじめ', `Lv ${EVO[1]}`, `Lv ${EVO[2]}`][i]}</div>
+                                            </div>
+                                        </Fragment>
+                                    ))}
+                                </div>
+                                <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, margin: '12px 0 4px' }}>戦い方</div>
+                                {STYLE[look].map(([t, n]) => (
+                                    <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
+                                        <span style={{ width: 64, fontSize: 12, fontWeight: 800, color: '#E8D9A8' }}>{t}</span>
+                                        <span style={{ flex: 1, display: 'flex', gap: 3 }}>{[1, 2, 3, 4, 5].map(i => <i key={i} style={{ flex: 1, height: 8, borderRadius: 3, background: i <= n ? p.color : 'rgba(255,255,255,.12)' }} />)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                            <button className="q-cta" data-partner={look} onClick={() => begin(look)} style={{ marginTop: 14, minHeight: 60, fontSize: 19, letterSpacing: 2, background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, animation: 'q-glow 1.6s ease-in-out infinite' }}>{p.name}と旅に出る</button>
+                            <div style={{ fontSize: 11.5, color: '#A8A29E', marginTop: 8 }}>決めたら、すぐに力だめしの1戦。どの子でも最後まで行ける</div>
+                        </div>
                     </div>
-                    <div style={{ display: 'grid', gap: 12 }}>
-                        {(Object.keys(PARTNERS) as El[]).map((e, k) => {
-                            const p = PARTNERS[e];
-                            return (
-                                <button key={e} onClick={() => begin(e)} data-partner={e} style={{ display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', padding: '12px 14px', borderRadius: 16, border: `2px solid ${p.color}`, background: `linear-gradient(110deg, ${p.color}33, rgba(11,9,7,.88) 55%)`, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', animation: `q-in .5s ${.1 + k * .1}s both` }}>
-                                    <img src={mon(e)} alt="" width={96} height={96} style={{ width: 96, height: 96, objectFit: 'contain', flex: 'none', filter: 'drop-shadow(0 6px 12px rgba(0,0,0,.6))', animation: `q-float ${2.4 + k * .3}s ease-in-out infinite` }} />
-                                    <span style={{ display: 'block' }}>
-                                        <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: 2, color: p.color }}>{p.el} ・ {p.cls}型 {p.en}</span>
-                                        <span style={{ display: 'block', fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, margin: '2px 0' }}>{p.name}</span>
-                                        <span style={{ display: 'block', fontSize: 13, color: '#E8D9A8' }}>{p.say}</span>
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
+                );
+            })()}
 
             {/* ── 野生との1戦(レベル判定) ── */}
             {view === 'battle' && P && el && (
                 <div data-fx-root style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
                     <div style={bg('/study-monster/battle.webp', .25)} />
+                    {judgeHow && (
+                        <div data-judge-how style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'radial-gradient(100% 60% at 50% 20%, rgba(234,179,8,.25), rgba(7,5,12,.96) 65%), rgba(7,5,12,.9)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 18px) 18px 20px', overflowY: 'auto', textAlign: 'center', animation: 'q-in .35s both' }}>
+                            <div className="q-lbl">FIRST BATTLE</div>
+                            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 6, marginTop: 6 }}>
+                                <img src={mon(el)} alt="" style={{ width: 92, height: 92, objectFit: 'contain', animation: 'q-float 2.2s ease-in-out infinite' }} />
+                                <span style={{ fontFamily: '"Arial Black", Arial, sans-serif', fontSize: 22, color: GOLD, paddingBottom: 30, textShadow: '0 2px 0 #000' }}>VS</span>
+                                <img src={WILD.img} alt="" style={{ width: 92, height: 92, objectFit: 'contain', transform: 'scaleX(-1)', animation: 'q-float 2.6s .3s ease-in-out infinite' }} />
+                            </div>
+                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 28, letterSpacing: 3, margin: '6px 0 2px', textShadow: `0 0 18px ${GOLD}` }}>力だめしの1戦</h2>
+                            <div style={{ fontSize: 13.5, fontWeight: 800, color: GOLD }}>野生の{WILD.name}が、英単語を撃ってくる</div>
+                            <div style={{ width: '100%', maxWidth: 380, display: 'grid', gap: 8, marginTop: 14, textAlign: 'left' }}>
+                                {([
+                                    ['やり方', mouse ? '英単語の札が飛んでくる。上の3つの意味から、正しいものを押す' : '英単語の札が飛んでくる。札をつかんで、上の3つの意味の玉から正しいほうへ はじき返す', GOLD],
+                                    ['決まること', '500 → 600 → 700 → 800 → 900 と、帯ごとに2枚ずつ。2枚とも当てたら次の帯へ。止まった帯が、君の旅の出発点になる', '#86EFAC'],
+                                    ['知らない時', '「見送る」でいい。外しても減るものは無い。知らない単語は単語帳に入って、あとで覚えられる', '#C4B5FD'],
+                                ] as [string, string, string][]).map(([k, t, c]) => (
+                                    <div key={k} style={{ display: 'flex', gap: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(0,0,0,.5)', border: '1px solid rgba(246,200,95,.22)' }}>
+                                        <span style={{ flex: 'none', minWidth: 66, fontSize: 10.5, fontWeight: 900, color: c, paddingTop: 2 }}>{k}</span>
+                                        <span style={{ fontSize: 13.5, lineHeight: 1.6, color: '#FFF6C8', fontWeight: 700 }}>{t}</span>
+                                    </div>
+                                ))}
+                            </div>
+                            <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginTop: 14 }}>{BANDS.map((b, i) => <span key={b} style={{ fontSize: 12, fontWeight: 900, padding: '4px 10px', borderRadius: 99, border: `1px solid ${i ? 'rgba(255,246,200,.3)' : GOLD}`, background: i ? 'rgba(0,0,0,.4)' : 'rgba(246,200,95,.25)', color: '#FFF6C8' }}>{b}</span>)}</div>
+                            <button className="q-cta" data-judge-go onClick={judgeGo} style={{ marginTop: 16, maxWidth: 340, minHeight: 58, fontSize: 20, letterSpacing: 4, animation: 'q-glow 1.6s ease-in-out infinite' }}>戦う</button>
+                        </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div style={{ flex: 1 }}><Bar v={wildHp} max={10} color="#EAB308" label={`野生の${WILD.name}`} /></div>
                         <button onClick={toggleMute} className="q-ghost" style={{ width: 'auto', padding: '5px 10px', fontSize: 11 }}>{mute ? '音 OFF' : '音 ON'}</button>
@@ -1369,7 +1470,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <img data-fx-foe src={WILD.img} alt="" width={120} height={120} style={{ width: short ? 60 : 120, height: short ? 60 : 120, objectFit: 'contain', filter: 'drop-shadow(0 8px 14px rgba(0,0,0,.7))', animation: phase === 'win' ? 'q-break .8s forwards' : 'q-float 2.6s ease-in-out infinite' }} />
                     </div>
 
-                    {/* 判定の段 */}
+                    {/* 判定の段: 何を決めている戦いかを、いつも上に一言で */}
+                    <div data-judge-what style={{ textAlign: 'center', fontSize: 11.5, fontWeight: 800, color: '#E8D9A8', margin: '0 0 4px', textShadow: '0 1px 3px #000' }}>出発点を決める力だめし ・ <b style={{ color: GOLD }}>2枚とも当てたら次の帯へ</b></div>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center', margin: '0 0 8px' }}>
                         {BANDS.map((b, i) => {
                             const done = i < bi || (i === bi && ['turn', 'spell', 'spellres', 'win'].includes(phase));
@@ -1695,7 +1797,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     const stones = readGacha().stones;
                                     const items: { k: string; t: string; img?: string; sub?: string; lit?: boolean; on: () => void }[] = [
                                         { k: 'team', t: '手持ち', img: lead ? monImg(lead) : undefined, on: () => setSheet('team') },
-                                        { k: 'altar', t: '祭壇', img: '/gacha/egg-6.webp', sub: stones >= 100 ? '10連できる' : `石 ${stones}/100`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
+                                        { k: 'altar', t: '祭壇', img: '/gacha/altar.webp', sub: stones >= 100 ? '10連できる' : `石 ${stones}/100`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
                                         { k: 'slot', t: '単語帳', img: '/slot/sym/7g.webp', on: openSlot },   // 単語帳 = 言の葉スロット(中身は同じ。2026-12-11 地図の下の単語帳の札をここへまとめた)
                                         { k: 'dex', t: `${BADGE[cur]}の子`, img: pool[0] ? monImg(pool.find(x => !party.includes(x)) || pool[0]) : undefined, sub: `${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, on: () => setSheet('dex') },
                                         { k: 'menu', t: 'メニュー', on: () => setSheet('menu') },
@@ -2298,6 +2400,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {box && (
                 <div data-boxopen onClick={() => { const e = box.evo; setBox(null); if (e) setView('evolve'); }} style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'rgba(5,4,3,.72)' }}>
                     <div style={{ width: '100%', maxWidth: 340, padding: '20px 18px 18px', borderRadius: 18, background: 'linear-gradient(180deg, #2A1F0E, #14100A)', border: `2px solid ${GOLD}`, boxShadow: '0 20px 60px rgba(0,0,0,.7)', textAlign: 'center', animation: 'q-in .35s both' }}>
+                        <img src="/quest/box-open.webp" alt="" style={{ display: 'block', width: 132, height: 'auto', margin: '-62px auto 0', filter: 'drop-shadow(0 0 26px rgba(246,200,95,.75)) drop-shadow(0 10px 14px rgba(0,0,0,.6))', animation: 'q-encmon .6s cubic-bezier(.2,1.4,.4,1) both' }} />
                         <div className="q-lbl">WORD BOX {box.n} / 3</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 2, margin: '4px 0 12px' }}>ことばの箱を開けた</div>
                         {box.w ? <>
