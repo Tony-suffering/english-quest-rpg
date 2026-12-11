@@ -16,7 +16,7 @@ const BGM: Snd[] = [
     { n: 'battle-4', where: '団長' },
     { n: 'battle-5', where: '使っていない' },
     { n: 'battle-6', where: '使っていない' },
-    { n: 'battle-7', where: '使っていない' },
+    { n: 'battle-7', where: 'WORD MONSTERS の主題(題の画面・旅立ちの祝福のしめ)' },
     { n: 'victory', where: 'バッジ授与の場面だけ(1回きり、くり返さない)' },
 ];
 // vol は本編の SFX_SET(DuelGame.tsx)の値。旅も同じ値で鳴る(x0.8)

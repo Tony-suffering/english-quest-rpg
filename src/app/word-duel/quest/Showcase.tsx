@@ -38,10 +38,11 @@ const TILES: { h: string; s: string; art: React.ReactNode; bg: string }[] = [
         </div>,
     },
     {
-        h: '叡智の祭壇', s: '英語でためた石でガチャ', bg: 'center / cover url(/quest/sc/gacha-sky.webp)',
+        h: '名呼びの儀', s: '英語でためた石で仲間を呼ぶ', bg: 'center / cover url(/quest/sc/gacha-sky.webp)',
         art: <>
             <img src="/quest/sc/gacha-altar.webp" alt="" style={{ position: 'absolute', left: '4%', bottom: '30%', width: '92%' }} />
-            <img src="/quest/sc/gacha-egg-6.webp" alt="" style={{ position: 'absolute', left: '32%', top: '4%', width: '36%', animation: 'q-sc-bob 2.4s ease-in-out infinite, q-sc-hue 4s linear infinite' }} />
+            {/* 名呼びの儀(祭壇 v2): 祭壇の上に、名の浮かぶ前の白い札が光る(前は卵の台) */}
+            <img src="/duel/quest/blank.webp" alt="" style={{ position: 'absolute', left: '36%', top: '2%', width: '28%', filter: 'drop-shadow(0 0 12px rgba(255,246,220,.9))', animation: 'q-sc-bob 2.4s ease-in-out infinite' }} />
         </>,
     },
     {

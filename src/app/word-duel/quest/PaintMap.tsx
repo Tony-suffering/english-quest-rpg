@@ -271,7 +271,8 @@ const ZONE_EN: Record<Zone, string> = { g: 'tall grass', s: 'waterside', r: 'roc
 const ZONE_GLOW: Record<Zone, string> = { g: '#86EFAC', s: '#7DD3FC', r: '#FCD34D' };
 /** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
 export const PAINTED = new Set(Object.keys(MAPS).map(Number));
-const STAND: Record<string, string> = { elder: '/quest/haru.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp' };
+/** 立っている人。住人(elder)は土地ごとの絵 /quest/v<土地>.webp(2026-12-11 描いた) */
+const STAND: Record<string, string> = { elder: '/quest/v500.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp' };
 const HERO = '/study-monster/hero.webp';
 
 const walkable = (t: string | undefined) => t === '.' || t === 'g' || t === 's' || t === 'r';
@@ -580,7 +581,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         <div key={n.id} data-npc={n.id} style={stand(p, TS * 2.3, TS * 1.25)}>
                             {shadow}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={STAND[n.look] || STAND.elder} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.4s ease-in-out infinite' }} />
+                            <img src={n.look === 'elder' ? `/quest/v${land}.webp` : STAND[n.look] || STAND.elder} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.4s ease-in-out infinite' }} />
                             {n.alert && <div style={{ position: 'absolute', left: '50%', top: -24, marginLeft: -11, width: 22, height: 24, borderRadius: '50% 50% 50% 3px', background: n.red ? '#B91C1C' : '#FFF6C8', color: n.red ? '#fff' : '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 16, lineHeight: '24px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob .8s ease-in-out infinite' }}>!</div>}
                         </div>
                     ); })}
@@ -588,11 +589,10 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     {dests.house?.lit && <div style={{ position: 'absolute', left: PTS.house.x * TS + TS * .1, top: (PTS.house.y - 2.4) * TS, width: 26, height: 18, borderRadius: 3, background: '#FFFDF2', border: '2px solid #8A6A1C', zIndex: 400, pointerEvents: 'none', boxShadow: '0 0 12px #F6C85F', animation: 'pm-bob .8s ease-in-out infinite' }}><span style={{ position: 'absolute', left: 8, top: 4, width: 6, height: 6, borderRadius: '50%', background: '#B91C1C' }} /></div>}
                     {/* ことばの箱 */}
                     {boxes && BOXES.map((b, i) => { const open = !!boxes[i]; return (
-                        <div key={`box${i}`} data-box={i} data-open={open ? 1 : 0} style={{ position: 'absolute', left: b.x * TS + TS * .1, top: b.y * TS + TS * .16, width: TS * .8, height: TS * .72, zIndex: z(b.y), pointerEvents: 'none', opacity: open ? .6 : 1, filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.5))' }}>
-                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', borderRadius: 4, background: 'linear-gradient(180deg, #B8742A, #6E3F10)', border: '2px solid #3A2108' }} />
-                            <div style={{ position: 'absolute', left: -1, right: -1, top: open ? -7 : 0, height: '46%', borderRadius: '8px 8px 2px 2px', background: 'linear-gradient(180deg, #E0A040, #9A5A1A)', border: '2px solid #3A2108', transform: open ? 'rotate(-14deg)' : undefined, transformOrigin: '0 100%' }} />
-                            <div style={{ position: 'absolute', left: '50%', top: '34%', marginLeft: -4, width: 8, height: 9, borderRadius: 2, background: open ? '#8A6A1C' : '#F6C85F', border: '1px solid #3A2108' }} />
-                            {!open && <div style={{ position: 'absolute', left: '50%', top: -14, marginLeft: -4, width: 8, height: 8, background: '#FFF6C8', transform: 'rotate(45deg)', boxShadow: '0 0 10px 2px #F6C85F', animation: 'pm-bob .8s ease-in-out infinite' }} />}
+                        <div key={`box${i}`} data-box={i} data-open={open ? 1 : 0} style={{ position: 'absolute', left: b.x * TS - TS * .15, top: b.y * TS - TS * .25, width: TS * 1.3, height: TS * 1.3, zIndex: z(b.y), pointerEvents: 'none', opacity: open ? .7 : 1 }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={open ? '/quest/box-open.webp' : '/quest/box.webp'} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: open ? 'drop-shadow(0 3px 3px rgba(0,0,0,.5)) saturate(.6)' : 'drop-shadow(0 3px 3px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(246,200,95,.7))', animation: open ? undefined : 'pm-breath 2.4s ease-in-out infinite' }} />
+                            {!open && <div style={{ position: 'absolute', left: '50%', top: -10, marginLeft: -4, width: 8, height: 8, background: '#FFF6C8', transform: 'rotate(45deg)', boxShadow: '0 0 10px 2px #F6C85F', animation: 'pm-bob .8s ease-in-out infinite' }} />}
                         </div>
                     ); })}
                     {/* 鳴き声のする草むら */}
