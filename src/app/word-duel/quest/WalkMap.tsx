@@ -204,7 +204,18 @@ export default function WalkMap({ land, walker, dests, npcs, wilds, boxes, onBox
     const pausedRef = useRef(!!paused); pausedRef.current = !!paused;
     const since = useRef(0);                          // 前に飛び出してから草むらを歩いた数
     const frozen = useRef(false);
-    const [VH] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(540, Math.max(380, ih * .56))); });
+    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(960, Math.max(420, ih - 130)) : Math.min(860, Math.max(380, ih * .8))); });
+    const [VH, setVH] = useState(VH0);
+    useEffect(() => {   // PaintMap と同じ: 下のボタンが画面の下に出たら、その分だけ地図を縮める
+        const fit = () => {
+            const ds = [...document.querySelectorAll('[data-dock-btn]')]; if (!ds.length) return;
+            let sc: HTMLElement | null = ds[0].parentElement, top = window.scrollY; while (sc) { if (/auto|scroll/.test(getComputedStyle(sc).overflowY)) top += sc.scrollTop; sc = sc.parentElement; }
+            const over = Math.max(...ds.map(x => x.getBoundingClientRect().bottom + top)) - window.innerHeight + 8;
+            setVH(v => { const n = Math.round(Math.max(200, Math.min(VH0, v - over))); return Math.abs(n - v) < 2 ? v : n; });
+        };
+        fit(); const t = window.setInterval(fit, 700); window.addEventListener('resize', fit);
+        return () => { window.clearInterval(t); window.removeEventListener('resize', fit); };
+    }, [VH0]);
     const cv = useRef<HTMLCanvasElement>(null);
     const hold = useRef<number | null>(null);
     const cvTop = useRef<HTMLCanvasElement>(null);

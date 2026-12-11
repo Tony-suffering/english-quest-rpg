@@ -338,7 +338,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const frozen = useRef(false);
     // 縦の長さ: 最初は画面の高さから決め、そのあと下のボタン(data-dock-btn)が画面の下に出ていたら、出た分だけ地図を縮める。余ったら元の高さまで戻す
     // (12/9 単語帳の札や「札が光っている」の帯が増えると、スマホでも PC でも下のボタンがスクロールしないと見えなくなっていた。上下の札の高さは場面で変わるので、決め打ちでなく測る)
-    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(700, Math.max(420, ih - 210)) : Math.min(600, Math.max(380, ih * .64))); });
+    const [VH0] = useState(() => { const ih = typeof window === 'undefined' ? 760 : window.innerHeight, wide = typeof window !== 'undefined' && window.innerWidth >= 980; return Math.round(wide ? Math.min(960, Math.max(420, ih - 130)) : Math.min(860, Math.max(380, ih * .8))); });
     const [VH, setVH] = useState(VH0);
     useEffect(() => {
         const fit = () => {
