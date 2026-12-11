@@ -3,6 +3,7 @@
  * 上へなぞって投げ、転がっているあいだは指を置いた側へ曲がる。ちがう山に先に当たる・溝に落ちる = 灯が消える。6本ぜんぶで確変に入りやすい。
  */
 import { Stage, type Game, type GameProps, deal, R, clamp, GLD, WHITE, buzz, payout, gauge } from './kit';
+import { tx } from '../MonKit';
 
 type Pin = { x: number; y: number; vx: number; vy: number; c: number; down: boolean; ang: number; dir: number; gone: number };
 
@@ -14,16 +15,16 @@ export function bowl(st: Stage, p: GameProps): Game {
     const cxOf = (c: number) => L + (Rr - L) * (.19 + c * .31);
     const layout = () => { L = st.w * .082; Rr = st.w - L; pr = 9 * st.k; ball.r = 19 * st.k; guard.r = 21 * st.k; };
     const next = () => {
-        layout(); const { w, h, k } = st, d = deal(p.qs[qi++ % p.qs.length]); st.word = d.word; st.prompt = '正しい意味の山だけを 倒す'; st.rollLamp(); labels = d.labels; ok = d.ok; pins = [];
+        layout(); const { w, h, k } = st, d = deal(p.qs[qi++ % p.qs.length]); st.word = d.word; st.prompt = tx('正しい意味の山だけを 倒す', 'Knock down only the pins with the right meaning'); st.rollLamp(); labels = d.labels; ok = d.ok; pins = [];
         for (let c = 0; c < 3; c++) for (let row = 0; row < 3; row++) for (let i = 0; i <= 2 - row; i++) pins.push({ x: cxOf(c) + (i - (2 - row) / 2) * 28 * k, y: 98 * k + row * 23 * k, vx: 0, vy: 0, c, down: false, ang: 0, dir: 1, gone: 0 });
         ball.x = w / 2; ball.y = h - 74 * k; ball.vx = ball.vy = 0; trail.length = 0; first = -1; hitT = -1; gutter = false; state = 'aim'; steer = null;
         guard.on = qi >= 3; guard.y = h * .5; guard.ph = R(0, 6);
     };
     const settle = () => {
         if (state !== 'roll') return; state = 'wait'; const n = pins.filter(q => q.c === ok && q.down).length, X = cxOf(first < 0 ? 1 : first), Y = 110 * st.k;
-        if (first < 0) st.fail(ball.x, clamp(ball.y, 40, st.h - 40), gutter ? 'ガター' : 'からぶり');
-        else if (first !== ok) st.fail(X, Y, 'ちがう山');
-        else st.success(X, Y, 120 + n * 70, n >= 6 ? 'ストライク!' : `${n}本`, n >= 6);
+        if (first < 0) st.fail(ball.x, clamp(ball.y, 40, st.h - 40), gutter ? tx('ガター', 'Gutter') : tx('からぶり', 'Miss'));
+        else if (first !== ok) st.fail(X, Y, tx('ちがう山', 'Wrong pins'));
+        else st.success(X, Y, 120 + n * 70, n >= 6 ? tx('ストライク!', 'Strike!') : tx(`${n}本`, `${n} ${n === 1 ? 'pin' : 'pins'}`), n >= 6);
         st.later(1500, () => { if (!st.fever.on && !st.over) next(); });
     };
     const dirOf = () => { if (!aim) return null; const dx = aim.x - aim.x0, dy = aim.y - aim.y0, len = Math.hypot(dx, dy); if (len < 14 * st.k || dy > -6 * st.k) return null; return { ux: dx / len, uy: dy / len, pw: clamp(len / (150 * st.k), .15, 1) }; };
@@ -86,7 +87,7 @@ export function bowl(st: Stage, p: GameProps): Game {
                 st.ball(p.team[0].img, ball.x, ball.y, ball.r, p.team[0].color, { rot: ball.rot, ring: state === 'aim' });
             }
             for (let c = 0; c < 3; c++) st.plate(labels[c], clamp(cxOf(c), 58 * k, w - 58 * k), 34 * k, (Rr - L) * .31, 0);
-            if (state === 'roll' && !gutter && rollT < 1.2 && qi <= 2) st.label('指を置いた側へ 曲がる', w / 2, h - 26 * k, 13 * k, '#fff', 'rgba(0,0,0,.8)', 'center', true, .25);
+            if (state === 'roll' && !gutter && rollT < 1.2 && qi <= 2) st.label(tx('指を置いた側へ 曲がる', 'It curves toward your finger'), w / 2, h - 26 * k, 13 * k, '#fff', 'rgba(0,0,0,.8)', 'center', true, .25);
         },
     };
 }

@@ -8,7 +8,7 @@
  *   背後の群れ: crowd(fx) を渡すと、台の後ろと演出の中に出す。群れは図鑑に入った瞬間に1体増える
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CEILING, COST, RARITY_COLOR, RARITY_JA, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
+import { CEILING, COST, RARITY_COLOR, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
 import { CREAM, GACHA_CSS, GLOW, GOLD, NIGHT, serif } from './css';
 import { ART, Altar, Egg, Sky, Stars, preloadArt } from './parts';
 import Reveal, { type Fx } from './Reveal';
@@ -96,7 +96,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
                     <div style={{ display: 'flex', gap: 6 }}>
                         <button data-dexbtn className="gc-btn" onClick={() => { sfx.tap(); setDexOpen(true); }} style={chip}>{WORDS.dex} <b style={{ color: CREAM }}>{owned}</b><span style={{ opacity: .5 }}>/{mons.length}</span></button>
                         <div data-stones style={{ ...chip, gap: 6 }}><StoneIcon /> <b style={{ color: CREAM, fontVariantNumeric: 'tabular-nums' }}>{save.stones.toLocaleString()}</b></div>
-                        {sound && <button data-sound className="gc-btn" aria-label={sound.on ? '音を消す' : '音を出す'} onClick={() => { sound.toggle(); }} style={{ ...chip, flex: 'none', padding: '0 9px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>音</button>}
+                        {sound && <button data-sound className="gc-btn" aria-label={sound.on ? WORDS.mute : WORDS.unmute} onClick={() => { sound.toggle(); }} style={{ ...chip, flex: 'none', padding: '0 9px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>{WORDS.sound}</button>}
                     </div>
                 </div>
 
@@ -192,7 +192,7 @@ function Grid({ mons, save, pick, onPick, reveal, also = [] }: { mons: Mon[]; sa
                     <div key={m.id} data-mon={m.id} onClick={onPick ? () => onPick(m.id) : undefined} style={{ aspectRatio: '1 / 1.18', borderRadius: 9, position: 'relative', overflow: 'hidden', cursor: onPick ? 'pointer' : 'default', background: n ? 'rgba(255,246,200,.08)' : 'rgba(255,255,255,.03)', border: `${on ? 2 : 1}px solid ${on ? '#fff' : n || reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.08)'}`, boxShadow: on ? `0 0 16px ${GLOW[5]}` : undefined }}>
                         <img src={m.img} alt="" loading="lazy" style={{ position: 'absolute', left: '8%', top: '4%', width: '84%', height: '70%', objectFit: 'contain', filter: n || reveal ? undefined : 'brightness(0) opacity(.35)' }} />
                         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 2, textAlign: 'center' }}>
-                            {n ? <Stars n={Math.min(5, n)} size={7} /> : <div style={{ fontSize: 8.5, fontWeight: 800, color: reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.3)' }}>{reveal ? RARITY_JA[m.rarity] : String(m.no).padStart(3, '0')}</div>}
+                            {n ? <Stars n={Math.min(5, n)} size={7} /> : <div style={{ fontSize: 8.5, fontWeight: 800, color: reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.3)' }}>{reveal ? WORDS.rarity[m.rarity] : String(m.no).padStart(3, '0')}</div>}
                         </div>
                     </div>
                 );

@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tx } from './MonKit';
 
 export const HEAT = [
     { ja: '白', c: '#F5F1E6', glow: 'rgba(255,255,255,.55)', pj: .03, pr: .1 },
@@ -23,6 +24,8 @@ export const HEAT = [
     { ja: '金', c: '#F6C85F', glow: 'rgba(246,200,95,1)', pj: .85, pr: 1 },
     { ja: '虹', c: 'conic-gradient(#EF4444, #F59E0B, #FACC15, #4ADE80, #5CC8F5, #A78BFA, #EF4444)', glow: 'rgba(255,255,255,1)', pj: 1, pr: 1 },
 ];
+/** HEAT の色の英語(並びは HEAT と同じ) */
+const HEAT_EN = ['White', 'Blue', 'Green', 'Red', 'Gold', 'Rainbow'];
 export const CEIL = 25, FEVER = 3;
 const PACHI_KEY = 'duel:pachi:v1';
 type P = { pity: number; fever: number; jack: number; spins: number };
@@ -80,10 +83,10 @@ export function HoldLamp({ heat, size = 22, label = true }: { heat: number; size
         <span data-hold={heat} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span key={heat} style={{ width: size, height: size, borderRadius: '50%', flex: 'none', background: rain ? h.c : `radial-gradient(circle at 35% 30%, #fff, ${h.c} 55%, rgba(0,0,0,.35))`, boxShadow: `0 0 ${heat >= 3 ? 16 : 8}px ${h.glow}`, border: '2px solid rgba(255,255,255,.75)', animation: `ph-pop .35s cubic-bezier(.2,1.7,.4,1) both${heat >= 3 ? ', ph-beat .5s .35s ease-in-out infinite' : ''}${rain ? ', ph-spin 1.2s linear infinite' : ''}` }} />
             {label && <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: rain ? '#fff' : h.c, textShadow: heat >= 3 ? `0 0 8px ${h.glow}` : undefined, whiteSpace: 'nowrap' }}>
-                {h.ja}保留{heat === 5 ? ' 確定' : heat === 4 ? ' 激アツ' : heat === 3 ? ' アツい' : ''}
+                {tx(`${h.ja}保留`, `${HEAT_EN[heat]} hold`)}{heat === 5 ? tx(' 確定', ' LOCKED') : heat === 4 ? tx(' 激アツ', ' RED HOT') : heat === 3 ? tx(' アツい', ' HOT') : ''}
             </span>}
-            {label && (p.fever > 0 ? <span style={{ fontSize: 10.5, fontWeight: 900, color: '#FFD76A', whiteSpace: 'nowrap' }}>確変 あと{p.fever}</span>
-                : <span style={{ fontSize: 10, color: '#9C9072', whiteSpace: 'nowrap' }}>天井まで {Math.max(0, CEIL - p.pity)}</span>)}
+            {label && (p.fever > 0 ? <span style={{ fontSize: 10.5, fontWeight: 900, color: '#FFD76A', whiteSpace: 'nowrap' }}>{tx(`確変 あと${p.fever}`, `Fever ${p.fever} left`)}</span>
+                : <span style={{ fontSize: 10, color: '#9C9072', whiteSpace: 'nowrap' }}>{tx(`天井まで ${Math.max(0, CEIL - p.pity)}`, `Sure win in ${Math.max(0, CEIL - p.pity)}`)}</span>)}
             <style>{`
 @keyframes ph-pop { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
 @keyframes ph-beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
@@ -102,7 +105,7 @@ export function JackFlash({ n, sub }: { n: number; sub?: string }) {
     return createPortal(
         <div data-jack aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 960, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%, rgba(255,246,200,.95), rgba(246,200,95,.55) 35%, rgba(120,60,0,.25) 70%, transparent)', animation: 'ph-flash 1.6s ease-out both' }} />
-            <div style={{ position: 'relative', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 'min(64px, 15vw)', letterSpacing: 8, color: '#FFF', textShadow: '0 0 24px #F6C85F, 0 0 48px #EF4444, 0 4px 0 #7A3A00', animation: 'ph-big .5s cubic-bezier(.2,1.8,.4,1) both, ph-beat .4s .5s ease-in-out 2' }}>大当たり</div>
+            <div style={{ position: 'relative', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 'min(64px, 15vw)', letterSpacing: 8, color: '#FFF', textShadow: '0 0 24px #F6C85F, 0 0 48px #EF4444, 0 4px 0 #7A3A00', animation: 'ph-big .5s cubic-bezier(.2,1.8,.4,1) both, ph-beat .4s .5s ease-in-out 2' }}>{tx('大当たり', 'JACKPOT')}</div>
             {sub && <div style={{ position: 'relative', marginTop: 8, padding: '4px 16px', borderRadius: 99, background: 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)', border: '2px solid #FFF6C8', color: '#fff', fontWeight: 900, fontSize: 16, letterSpacing: 3, animation: 'ph-big .4s .3s cubic-bezier(.2,1.8,.4,1) both' }}>{sub}</div>}
             <style>{`
 @keyframes ph-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
@@ -121,7 +124,7 @@ export function FeverFrame() {
     return createPortal(
         <div data-fever aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 955, pointerEvents: 'none' }}>
             <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 0 3px #F6C85F, inset 0 0 40px 10px rgba(246,200,95,.55)', animation: 'ph-fv 1s ease-in-out infinite' }} />
-            <div style={{ position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', padding: '1px 12px', borderRadius: 99, background: 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)', border: '1px solid #FFF6C8', color: '#fff', fontWeight: 900, fontSize: 11, letterSpacing: 3, whiteSpace: 'nowrap' }}>確変中 あと{f}</div>
+            <div style={{ position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', padding: '1px 12px', borderRadius: 99, background: 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)', border: '1px solid #FFF6C8', color: '#fff', fontWeight: 900, fontSize: 11, letterSpacing: 3, whiteSpace: 'nowrap' }}>{tx(`確変中 あと${f}`, `FEVER · ${f} left`)}</div>
             <style>{`@keyframes ph-fv { 0%,100% { opacity: .55; } 50% { opacity: 1; } }`}</style>
         </div>,
         document.body,

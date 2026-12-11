@@ -6,6 +6,7 @@
  * 決まりは1版めと同じ: 台は片づけない / 続けて決めると倍率 / ちがう子を先に落とす・相棒だけ落ちる = 灯が消える。
  */
 import { Stage, type Game, type GameProps, type Q, type Unit, R, clamp, GLD, WHITE, buzz, payout, gauge, rgbOf } from './kit';
+import { tx } from '../MonKit';
 
 type B = { x: number; y: number; vx: number; vy: number; r: number; cue: boolean; q: Q | null; u: Unit; sink: number; px: number; py: number; pop: number };
 const ON_TABLE = 5;
@@ -21,7 +22,7 @@ export function pool2(st: Stage, p: GameProps): Game {
     const spot = (): [number, number] => { let x = st.w / 2, y = st.h * .4; for (let n = 0; n < 80; n++) { x = R(L + br * 2.2, Rr - br * 2.2); y = R(T + br * 2.6, done === 0 ? Bm - 262 * st.k : Bm - br * 4); if (free(x, y, br * (n < 50 ? 4.4 : 3))) break; } return [x, y]; };
     const nextQ = (): Q => { for (let n = 0; n < p.qs.length; n++) { const q = p.qs[qi++ % p.qs.length]; if (!balls.some(b => b.sink < 0 && b.q && (b.q.ja === q.ja || b.q.id === q.id))) return q; } return p.qs[qi++ % p.qs.length]; };
     const spawn = (from?: { x: number; y: number }) => { const [x, y] = spot(), b: B = { x, y, vx: 0, vy: 0, r: br, cue: false, q: nextQ(), u: wild[mi++ % wild.length], sink: -1, px: 0, py: 0, pop: 1 }; balls.push(b); if (from) { st.beam([from.x, from.y, x, y], GLD, 320, 4); st.ring(x, y, GLD, 90, 320, 5); st.emit(x, y, 12, [GLD, WHITE], { sp: [60, 300], life: [.3, .6], size: [3, 8] }); } return b; };
-    const pick = () => { const c = balls.filter(b => !b.cue && b.sink < 0 && b !== target); target = c.length ? c[Math.floor(Math.random() * c.length)] : null; st.word = target?.q?.word || ''; st.prompt = 'この意味の子を 金の穴へ落とす'; st.rollLamp(); shots = 0; wait = false; };
+    const pick = () => { const c = balls.filter(b => !b.cue && b.sink < 0 && b !== target); target = c.length ? c[Math.floor(Math.random() * c.length)] : null; st.word = target?.q?.word || ''; st.prompt = tx('この意味の子を 金の穴へ落とす', 'Sink the one with this meaning in the gold pocket'); st.rollLamp(); shots = 0; wait = false; };
     const begin = () => { layout(); balls = [{ x: st.w / 2, y: Bm - 70 * st.k, vx: 0, vy: 0, r: br * 1.14, cue: true, q: null, u: p.team[0], sink: -1, px: 0, py: 0, pop: 1 }]; for (let i = 0; i < ON_TABLE; i++) spawn(); target = null; pick(); };
     const drop = (b: B, P: { x: number; y: number }) => {
         b.sink = 0; b.px = P.x; b.py = P.y; b.vx = b.vy = 0; sunk.push(b); flash[pockets.indexOf(P)] = 1; st.white = Math.max(st.white, .12); st.stop(70); st.kick(0, 1, 7, .3); const c = rgbOf(b.u.color);
@@ -30,11 +31,11 @@ export function pool2(st: Stage, p: GameProps): Game {
     const settle = () => {
         live = false; const c = cue(), right = target && sunk.includes(target) ? target : null, firstObj = sunk.find(b => !b.cue), wrong = firstObj && firstObj !== target ? firstObj : undefined, scratch = sunk.includes(c), at = right || wrong || c, X = at.sink >= 0 ? at.px : at.x, Y = at.sink >= 0 ? at.py : at.y;
         const refill = () => { for (const b of sunk) { if (b.cue) { b.sink = -1; b.x = st.w / 2; b.y = Bm - 64 * st.k; b.pop = 1; } else st.later(500, () => { if (!st.over) spawn({ x: b.px, y: b.py }); }); } balls = balls.filter(b => b.cue || b.sink < 0); sunk.length = 0; };
-        if (wrong || (scratch && !right)) { mult = 1; st.fail(X, Y, wrong ? 'ちがう子を 落とした' : '相棒が 落ちた'); }
-        else if (right && scratch) { st.success(right.px, right.py, 200, '入った!'); done++; mult = 1; st.later(300, () => st.text(st.w / 2, st.h * .46, '相棒も落ちた 倍率が きれた', 15, '#FCA5A5', '#1c1917', .5, true)); }
-        else if (right) { const first = shots === 0; st.success(X, Y, Math.round((first ? 400 : 250) * mult), first ? (mult >= 2 ? `一発! ×${mult}` : '一発!') : '入った!', first); done++; mult = Math.min(9, mult + 1); multPunch = 1; }
-        else if (++shots >= 2) { mult = 1; st.fail(c.x, c.y, '入らず'); }
-        else { if (mult > 1) st.text(st.w / 2, st.h * .46, '倍率が きれた', 16, '#FCA5A5', '#1c1917', .5, true); mult = 1; st.streak = 0; st.text(st.w / 2, st.h * .52, 'もう1回 突ける', 17, '#FFF6C8', '#1c1917', .5, true); return; }
+        if (wrong || (scratch && !right)) { mult = 1; st.fail(X, Y, wrong ? tx('ちがう子を 落とした', 'Sank the wrong one') : tx('相棒が 落ちた', 'Your buddy fell in')); }
+        else if (right && scratch) { st.success(right.px, right.py, 200, tx('入った!', 'In!')); done++; mult = 1; st.later(300, () => st.text(st.w / 2, st.h * .46, tx('相棒も落ちた 倍率が きれた', 'Your buddy fell in too · multiplier lost'), 15, '#FCA5A5', '#1c1917', .5, true)); }
+        else if (right) { const first = shots === 0; st.success(X, Y, Math.round((first ? 400 : 250) * mult), first ? (mult >= 2 ? tx(`一発! ×${mult}`, `One shot! ×${mult}`) : tx('一発!', 'One shot!')) : tx('入った!', 'In!'), first); done++; mult = Math.min(9, mult + 1); multPunch = 1; }
+        else if (++shots >= 2) { mult = 1; st.fail(c.x, c.y, tx('入らず', 'No good')); }
+        else { if (mult > 1) st.text(st.w / 2, st.h * .46, tx('倍率が きれた', 'Multiplier lost'), 16, '#FCA5A5', '#1c1917', .5, true); mult = 1; st.streak = 0; st.text(st.w / 2, st.h * .52, tx('もう1回 突ける', 'One more shot'), 17, '#FFF6C8', '#1c1917', .5, true); return; }
         refill(); wait = true; st.later(1250, () => { if (!st.fever.on && !st.over) pick(); });
     };
     const guide = () => {
@@ -113,16 +114,16 @@ export function pool2(st: Stage, p: GameProps): Game {
             const c0 = cue();
             if (idle && !aim && c0.sink < 0) {
                 // 相棒の名札と、指の手本(1回決めるまで)
-                st.plate('相棒', c0.x, c0.y - c0.r * 1.36 - 15 * k, 80 * k, 1, .85);
+                st.plate(tx('相棒', 'Buddy'), c0.x, c0.y - c0.r * 1.36 - 15 * k, 80 * k, 1, .85);
                 if (done === 0) { const q = (st.clock * .0007) % 1, e = q < .6 ? q / .6 : 1, hx = c0.x + 14 * k, hy0 = c0.y + c0.r + 12 * k, hy = Math.min(Bm + 30 * k, hy0 + e * 46 * k), al = q < .6 ? 1 : 1 - (q - .6) / .4; cx.globalAlpha = al; cx.strokeStyle = '#fff'; cx.lineWidth = 2.5 * k; cx.setLineDash([4 * k, 5 * k]); cx.beginPath(); cx.moveTo(hx, hy0); cx.lineTo(hx, hy); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(hx, hy, 12 * k, 0, 7); cx.fill(); cx.fillStyle = '#F6C85F'; cx.beginPath(); cx.arc(hx, hy, 8 * k, 0, 7); cx.fill(); cx.globalAlpha = 1; }
             }
             if (done === 0 && idle && !aim) {
                 // まん中の案内(1回決めるまで)
-                const by = Bm - 190 * k, bw = Math.min(w - 2 * L - 16 * k, 320 * k), bh = 104 * k, lines = tried ? ['金の矢が 穴を向くように 当てる', '弱く引くと ゆっくり転がる'] : [`上の単語「${st.word}」の意味をさがす`, 'その子に 相棒を引っぱって ぶつける', '金の穴に 落とせば 成功'];
+                const by = Bm - 190 * k, bw = Math.min(w - 2 * L - 16 * k, 320 * k), bh = 104 * k, lines = tried ? [tx('金の矢が 穴を向くように 当てる', 'Hit it so the gold arrow points at the pocket'), tx('弱く引くと ゆっくり転がる', 'Pull gently for a slow roll')] : [tx(`上の単語「${st.word}」の意味をさがす`, `Find the meaning of "${st.word}" up top`), tx('その子に 相棒を引っぱって ぶつける', 'Pull back your buddy and hit that one'), tx('金の穴に 落とせば 成功', 'Sink it in the gold pocket to score')];
                 cx.save(); cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 14 * k; st.rrect(w / 2 - bw / 2, by - bh / 2, bw, bh, 16 * k); cx.fillStyle = 'rgba(10,12,30,.86)'; cx.fill(); cx.restore(); cx.lineWidth = 1.5 * k; cx.strokeStyle = 'rgba(246,200,95,.85)'; cx.stroke();
                 lines.forEach((ln, i) => { const y = by + (i - (lines.length - 1) / 2) * 29 * k; if (!tried) { cx.fillStyle = '#F6C85F'; cx.beginPath(); cx.arc(w / 2 - bw / 2 + 24 * k, y, 10 * k, 0, 7); cx.fill(); st.label(`${i + 1}`, w / 2 - bw / 2 + 24 * k, y + 1, 12 * k, '#1c1917', 'rgba(255,255,255,0)', 'center', false, .01); } st.fitLabel(ln, w / 2 + (tried ? 0 : 14 * k), y, bw - (tried ? 30 : 70) * k, 14.5 * k, '#FFF6C8', 'rgba(0,0,0,.85)'); });
             }
-            if (mult >= 2 && !st.fever.on) { const s = (22 + Math.min(14, mult * 2)) * k * (1 + multPunch * .5); st.label(`×${mult}`, L + 10 * k, h * .34, s, mult >= 5 ? '#FDE047' : '#fff', mult >= 5 ? '#B91C1C' : '#7C2D12', 'left'); st.label('倍率', L + 10 * k, h * .34 + s * .72, 11 * k, '#F6C85F', '#1c1917', 'left', true); }
+            if (mult >= 2 && !st.fever.on) { const s = (22 + Math.min(14, mult * 2)) * k * (1 + multPunch * .5); st.label(`×${mult}`, L + 10 * k, h * .34, s, mult >= 5 ? '#FDE047' : '#fff', mult >= 5 ? '#B91C1C' : '#7C2D12', 'left'); st.label(tx('倍率', 'MULTI'), L + 10 * k, h * .34 + s * .72, 11 * k, '#F6C85F', '#1c1917', 'left', true); }
         },
     };
 }

@@ -11,7 +11,7 @@
  *   操作: 1 = 1回、0 = 10連、←→ = 祭壇を替える
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CEILING, COST, RARITY_COLOR, RARITY_JA, draw, exchange, rank, type Force, type Mon, type Pull, type Save } from '../../../lib/gacha';
+import { CEILING, COST, RARITY_COLOR, draw, exchange, rank, type Force, type Mon, type Pull, type Save } from '../../../lib/gacha';
 import { GACHA_CSS } from '../css';
 import { ART, preloadArt } from '../parts';
 import { CSS2, CREAM, GOLD, NIGHT, fitBg, serif, useBox } from './look';
@@ -19,6 +19,7 @@ import { MonCard, Stars2 } from './MonCard';
 import { play, wake2 } from './sound';
 import { Stage } from './stage';
 import { KEEPER, LANDS, SHRINES, W2, type Chapter, type Land } from './story';
+import { WORDS } from '../words';
 import Summon from './Summon';
 import TenSummon from './TenSummon';
 
@@ -174,8 +175,8 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
         <div data-keeper key={line} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: keeper.who === 'haru' ? '8px 14px 8px 8px' : '9px 14px', borderRadius: 16, background: 'rgba(14,10,24,.74)', border: '1px solid rgba(246,200,95,.3)', backdropFilter: 'blur(5px)', animation: 'g2-rise .45s ease-out both' }}>
             {keeper.who === 'haru' && !wide && <div style={{ width: 46, height: 46, flex: 'none', borderRadius: '50%', border: `1.5px solid ${GOLD}`, background: 'top center / 250% auto no-repeat url(/quest/haru.webp), #1B1430', boxShadow: '0 0 12px rgba(246,200,95,.4)' }} />}
             <div style={{ minWidth: 0 }}>
-                {keeper.who === 'haru' && <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: '.3em', color: GOLD, marginBottom: 2 }}>札守 ホサク</div>}
-                <div style={{ fontFamily: serif, fontWeight: 700, fontSize: wide ? 15 : 13.5, lineHeight: 1.6, color: keeper.who === 'haru' ? '#FFF8E2' : 'rgba(255,246,200,.78)', fontStyle: keeper.who === 'narr' ? 'italic' : undefined }}>{keeper.who === 'haru' ? `「${line}」` : line}</div>
+                {keeper.who === 'haru' && <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: '.3em', color: GOLD, marginBottom: 2 }}>{W2.keeperName}</div>}
+                <div style={{ fontFamily: serif, fontWeight: 700, fontSize: wide ? 15 : 13.5, lineHeight: 1.6, color: keeper.who === 'haru' ? '#FFF8E2' : 'rgba(255,246,200,.78)', fontStyle: keeper.who === 'narr' ? 'italic' : undefined }}>{keeper.who === 'haru' ? `${W2.quoteOpen}${line}${W2.quoteClose}` : line}</div>
             </div>
         </div>
     );
@@ -223,7 +224,7 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
                     <div style={{ display: 'flex', gap: 6 }}>
                         <button data-dexbtn className="g2-btn" onClick={() => { play('tap'); setDexOpen(true); }} style={chip}>{W2.dex} <b style={{ color: CREAM }}>{ownedSet.size}</b>{wide && <span style={{ opacity: .5 }}>/{mons.length}</span>}</button>
                         <div data-stones style={{ ...chip, gap: 6 }}><Stone /> <b style={{ color: CREAM, fontVariantNumeric: 'tabular-nums' }}>{save.stones.toLocaleString()}</b></div>
-                        {sound && <button data-sound className="g2-btn" aria-label={sound.on ? '音を消す' : '音を出す'} onClick={() => sound.toggle()} style={{ ...chip, flex: 'none', padding: '0 10px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>音</button>}
+                        {sound && <button data-sound className="g2-btn" aria-label={sound.on ? WORDS.mute : WORDS.unmute} onClick={() => sound.toggle()} style={{ ...chip, flex: 'none', padding: '0 10px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>{WORDS.sound}</button>}
                     </div>
                 </div>
 
@@ -233,7 +234,7 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
                         const on = l === land, open = jr.open.includes(l);
                         return (
                             <button key={l} data-shrine={l} data-open={open} className="g2-btn" onClick={() => choose(l)} style={{ flex: 'none', padding: wide ? '7px 18px' : '6px 12px', borderRadius: 99, fontFamily: serif, fontWeight: 900, fontSize: wide ? 14 : 12.5, letterSpacing: '.1em', whiteSpace: 'nowrap', color: on ? '#2A1A02' : open ? CREAM : 'rgba(255,246,200,.32)', background: on ? `linear-gradient(180deg, #FFF3B0, ${GOLD} 60%, #C9A12A)` : 'rgba(14,10,24,.66)', border: `1px solid ${on ? '#FFF6C8' : open ? 'rgba(246,200,95,.4)' : 'rgba(255,246,200,.14)'}`, boxShadow: on ? '0 0 16px rgba(246,200,95,.6)' : undefined, backdropFilter: 'blur(4px)' }}>
-                                {!open && <span style={{ marginRight: 5, fontSize: '.8em', opacity: .8 }}>封</span>}{SHRINES[l].place}
+                                {!open && <span style={{ marginRight: 5, fontSize: '.8em', opacity: .8 }}>{W2.sealMark}</span>}{SHRINES[l].place}
                             </button>
                         );
                     })}
@@ -328,7 +329,7 @@ function Grid({ mons, save, pick, onPick, reveal, also = [] }: { mons: Mon[]; sa
                     <div key={m.id} data-mon={m.id} onClick={onPick ? () => onPick(m.id) : undefined} style={{ aspectRatio: '1 / 1.22', borderRadius: 10, position: 'relative', overflow: 'hidden', cursor: onPick && (lit || reveal) ? 'pointer' : 'default', background: lit ? `radial-gradient(circle at 50% 38%, ${RARITY_COLOR[m.rarity]}44 0%, rgba(18,14,30,.95) 72%)` : 'rgba(255,255,255,.03)', border: `${on ? 2 : 1}px solid ${on ? '#fff' : lit ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.08)'}`, boxShadow: on ? '0 0 18px rgba(255,246,200,.9)' : undefined, transition: 'transform .12s', transform: on ? 'scale(1.05)' : undefined }}>
                         <img src={m.img} alt="" loading="lazy" style={{ position: 'absolute', left: '8%', top: '5%', width: '84%', height: '66%', objectFit: 'contain', filter: lit ? 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' : 'brightness(0) opacity(.35)' }} />
                         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 3, textAlign: 'center' }}>
-                            {n ? <><div style={{ fontSize: 8.5, fontWeight: 800, color: CREAM, whiteSpace: 'nowrap', overflow: 'hidden' }}>{m.name}</div><Stars2 n={Math.min(5, n)} size={7.5} /></> : <div style={{ fontSize: 9, fontWeight: 800, color: reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.3)' }}>{reveal ? RARITY_JA[m.rarity] : `No.${String(m.no).padStart(3, '0')}`}</div>}
+                            {n ? <><div style={{ fontSize: 8.5, fontWeight: 800, color: CREAM, whiteSpace: 'nowrap', overflow: 'hidden' }}>{m.name}</div><Stars2 n={Math.min(5, n)} size={7.5} /></> : <div style={{ fontSize: 9, fontWeight: 800, color: reveal ? RARITY_COLOR[m.rarity] : 'rgba(255,255,255,.3)' }}>{reveal ? WORDS.rarity[m.rarity] : `No.${String(m.no).padStart(3, '0')}`}</div>}
                         </div>
                     </div>
                 );

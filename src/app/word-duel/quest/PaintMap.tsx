@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
 import DEX from '@/data/monster-dex-lite.json';
+import { tx } from './MonKit';
 
 /**
  * 描いた一枚絵の上を歩く地図(はじまりの森)。本人(2026-12-08)「ブラウザのまま、見た目を青木さんの水準まで上げる」。
@@ -266,6 +267,7 @@ for (const m of Object.values(MAPS)) m.Z = zonesOf(m.G);
 const TYPE_OF: Record<string, string> = Object.fromEntries((DEX as unknown as { mons: { id: string; type: string }[] }).mons.map(m => [m.id, m.type]));
 const HOME: Record<string, Zone[]> = { water: ['s'], ice: ['s'], earth: ['r'], fire: ['r'], sky: ['r', 's'] };
 const ZONE_NAME: Record<Zone, string> = { g: '草むら', s: '水辺', r: '岩場' };
+const ZONE_EN: Record<Zone, string> = { g: 'tall grass', s: 'waterside', r: 'rocky ground' };
 const ZONE_GLOW: Record<Zone, string> = { g: '#86EFAC', s: '#7DD3FC', r: '#FCD34D' };
 /** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
 export const PAINTED = new Set(Object.keys(MAPS).map(Number));
@@ -526,7 +528,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const onGrass = G[pos.y]?.[pos.x] === 'g';
     // 初めのうちの案内。草むらに入ったら、草むらでの遊び方に変える
     const zoneHere = Z[pos.y]?.[pos.x] || null;
-    const hintNow = hint && zoneHere ? `${ZONE_NAME[zoneHere]}の中。${roam.some(r => r.dark) ? '歩き回るか、「?」の影に触れると勝負' : '歩き回ると、野生が飛び出す'}` : hint;
+    const hintNow = hint && zoneHere ? tx(`${ZONE_NAME[zoneHere]}の中。${roam.some(r => r.dark) ? '歩き回るか、「?」の影に触れると勝負' : '歩き回ると、野生が飛び出す'}`, `You're in the ${ZONE_EN[zoneHere]}. ${roam.some(r => r.dark) ? 'Walk around, or touch a "?" shadow to battle' : 'Walk around and wild ones will jump out'}`) : hint;
     const signs = (Object.keys(PTS) as (keyof typeof PTS)[]).filter(k => k !== 'start' && dests[k as Dest['at']]).map(k => ({ at: k as Dest['at'], p: PTS[k], d: dests[k as Dest['at']]! }));
     const z = (y: number) => 10 + y * 2;
     // 立ち絵: 足もとをマスの下に合わせて置く
@@ -648,7 +650,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `drop-shadow(0 2px 2px rgba(0,0,0,.5))${onBuddy ? ' drop-shadow(0 0 6px #F6C85F)' : ''}` }} />
                     </div>
-                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || '相棒'} style={{ position: 'absolute', left: tail.x * TS + TS / 2, top: Math.min(tail.y * TS + TS - TS * 1.35, pos.y * TS + TS - TS * 2.3) - 6, translate: '-50% -100%', zIndex: 410, display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px 3px 4px', borderRadius: 99, border: '1.5px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 11, fontWeight: 900, whiteSpace: 'nowrap', cursor: 'pointer', boxShadow: '0 0 14px rgba(246,200,95,.9)', transition: `left ${STEP}ms linear, top ${STEP}ms linear`, animation: 'pm-bob .9s ease-in-out infinite' }}><span style={{ width: 16, height: 16, borderRadius: '50%', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontSize: 12, lineHeight: '16px', textAlign: 'center' }}>!</span>{buddyLabel || '札が光っている'}</button>}
+                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || tx('相棒', 'Buddy')} style={{ position: 'absolute', left: tail.x * TS + TS / 2, top: Math.min(tail.y * TS + TS - TS * 1.35, pos.y * TS + TS - TS * 2.3) - 6, translate: '-50% -100%', zIndex: 410, display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px 3px 4px', borderRadius: 99, border: '1.5px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 11, fontWeight: 900, whiteSpace: 'nowrap', cursor: 'pointer', boxShadow: '0 0 14px rgba(246,200,95,.9)', transition: `left ${STEP}ms linear, top ${STEP}ms linear`, animation: 'pm-bob .9s ease-in-out infinite' }}><span style={{ width: 16, height: 16, borderRadius: '50%', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontSize: 12, lineHeight: '16px', textAlign: 'center' }}>!</span>{buddyLabel || tx('札が光っている', 'Your card is glowing')}</button>}
                     {/* 主人公 */}
                     <div data-walker style={{ ...stand(pos, TS * 2.3, TS * 1.3), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {!onGrass && shadow}
@@ -657,7 +659,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                             <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55))' }} />
                         </div>
                         {bang && <div key={`gb${burst}`} aria-hidden style={{ position: 'absolute', left: '50%', bottom: TS * .2, width: 0, height: 0, zIndex: 4 }}>{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, d = TS * (1.1 + (i % 3) * .35); return <span key={i} style={{ position: 'absolute', left: -5, top: -3, width: 10, height: 6, borderRadius: '60% 0', background: i % 3 ? '#4CAF50' : '#A3E36B', ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d * .7 - TS * .6}px`, ['--r' as string]: `${i * 47}deg`, animation: 'pm-leaf .7s cubic-bezier(.15,.8,.3,1) both' } as React.CSSProperties} />; })}</div>}
-                        {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: picked.gold ? 20 : 15, color: picked.gold ? '#F6C85F' : '#A7F3D0', WebkitTextStroke: '1px #1C1917', textShadow: '0 2px 0 rgba(0,0,0,.5)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11, marginLeft: 4, color: '#fff' }}>{picked.chain}連</span> : null}</div>}
+                        {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: picked.gold ? 20 : 15, color: picked.gold ? '#F6C85F' : '#A7F3D0', WebkitTextStroke: '1px #1C1917', textShadow: '0 2px 0 rgba(0,0,0,.5)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11, marginLeft: 4, color: '#fff' }}>{tx(`${picked.chain}連`, `${picked.chain} chain`)}</span> : null}</div>}
                         {bang && <div style={{ position: 'absolute', left: '50%', top: -30, marginLeft: -14, width: 28, height: 32, borderRadius: '50% 50% 50% 4px', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, lineHeight: '32px', textAlign: 'center', boxShadow: '0 3px 8px rgba(0,0,0,.5)', animation: 'pm-bang .3s cubic-bezier(.2,1.6,.4,1) both' }}>!</div>}
                     </div>
                     {/* 人の名札 */}
@@ -697,7 +699,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     );
                 })()}
                 {/* 目的地へ歩く: 地図の下端に重ねる(2026-12-09 地図の下に積むと地図が画面の4割しかなかった) */}
-                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>目的地へ行く</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('目的地へ行く', 'Go to destination')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
                 {hintNow && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + (tp && !(target === 'grass' && onGrass) ? 68 : 10), padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
             </div>
         </div>

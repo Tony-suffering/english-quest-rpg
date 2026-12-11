@@ -21,6 +21,7 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 import { burst, word, shake, rim, confetti, sealFx, fxEl } from './Fx';
 import { emit, ring, beam, rgb } from './FxGL';
 import type { BUnit } from './Battle';
+import { tx, en, monName } from './MonKit';
 
 export type CapRes = { caught: boolean; slot: 'jack' | 'reach' | 'miss'; gauge: number; hits: number; maxCombo: number };
 type Props = {
@@ -46,8 +47,9 @@ const LAYOUTS: [number, number][][] = [
 ];
 const ORBS: [number, number][] = [[.5, .46], [.2, .4], [.8, .4], [.32, .64], [.68, .64], [.5, .7]];
 
-export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, sfx, onDone, mode = 'seal', dark = false, prize = '経験 +30', z = 5000 }: Props) {
+export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, sfx, onDone, mode = 'seal', dark = false, prize = tx('経験 +30', 'EXP +30'), z = 5000 }: Props) {
     const seal = mode === 'seal';
+    const foeName = monName(foe.id, foe.name);
     const team = useMemo(() => teamIn.slice(0, 3), [teamIn]);
     const n = Math.max(1, team.length);
     const ink = dark ? '#FFF6C8' : '#292524', sub = dark ? '#E8D9A8' : '#57534E', edge = dark ? '0 1px 4px #000' : '0 1px 0 #fff';
@@ -158,7 +160,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
             const v = (1.8 + speed / 420) * (1 + (s.combo - 1) * .15) * (weak ? 1.6 : 1) * s.mult;
             const p = abs(s.mx + nx * g.R, s.my + ny * g.R), power = weak ? 3 : s.combo >= 4 ? 2 : 1;
             s.stop = now + (weak ? 110 : 55);   // 当たった瞬間、一拍止める
-            burst(p, fxEl(team[s.ai]?.type), power, weak ? `弱点 +${Math.round(v)}` : `+${Math.round(v)}`);
+            burst(p, fxEl(team[s.ai]?.type), power, weak ? tx(`弱点 +${Math.round(v)}`, `Weak spot +${Math.round(v)}`) : `+${Math.round(v)}`);
             shake(arena.current, weak ? 2 : .6 + Math.min(1.4, s.combo * .2));
             if (weak) { rim(`${foe.color}aa`, 300); ring(p.x, p.y, WHITE, 150, 380, 7); }
             sfx(weak ? 'strike' : 'hit'); buzz(weak ? [20, 20, 40] : 14);
@@ -219,7 +221,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                     // 光の玉: この1投が2倍
                     if (s.orb.on && Math.hypot(b.x - s.orb.x, b.y - s.orb.y) < g.or + g.r) {
                         s.orb.on = false; s.mult = 2; if (orbEl.current) orbEl.current.style.display = 'none';
-                        const p = abs(s.orb.x, s.orb.y); burst(p, 'light', 2, '2倍'); ring(p.x, p.y, GLD, 130, 420, 7); sfx('heal'); buzz([10, 20, 30]);
+                        const p = abs(s.orb.x, s.orb.y); burst(p, 'light', 2, tx('2倍', 'x2')); ring(p.x, p.y, GLD, 130, 420, 7); sfx('heal'); buzz([10, 20, 30]);
                     }
                     // 立っている仲間: 触れると野生へ撃つ(1投に1回ずつ)
                     for (let k = 0; k < s.u.length && now - s.shotAt > 150; k++) {   // 弾いた直後は数えない(隣で止まっていた子にただで撃たせない)
@@ -229,7 +231,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                             beam(a.x, a.y, t2.x, t2.y, c, 380, 18); ring(a.x, a.y, c, 100, 320, 6);
                             unitEl.current[k]?.animate([{ scale: '1.5', filter: 'brightness(1.8)' }, { scale: '1', filter: 'none' }], { duration: 380, easing: 'ease-out' });
                             sfx('swing');
-                            later(160, () => { const v = 5 * s.mult; s.hits++; burst(abs(s.mx, s.my), fxEl(m.type), 2, `${m.name} +${v}`); shake(arena.current, 1); sfx('strike'); buzz(18); add(v); });
+                            later(160, () => { const v = 5 * s.mult; s.hits++; burst(abs(s.mx, s.my), fxEl(m.type), 2, `${monName(m.id, m.name)} +${v}`); shake(arena.current, 1); sfx('strike'); buzz(18); add(v); });
                         }
                     }
                 }
@@ -319,11 +321,11 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
             {/* 上: 相手の名札と、残りの回数 */}
             <div style={{ position: 'absolute', left: x + 10, width: Math.max(0, w - 20), top: 8, height: 42, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', boxSizing: 'border-box', borderRadius: 14, background: dark ? 'rgba(11,9,7,.82)' : 'rgba(255,255,255,.9)', border: `1.5px solid ${GOLD}`, boxShadow: '0 4px 14px rgba(0,0,0,.18)' }}>
                 <span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#fff', background: fresh ? 'linear-gradient(180deg,#E5C04A,#B8941E)' : '#78716C', padding: '2px 8px', borderRadius: 99, flex: 'none' }}>{kind === 'boss' ? 'LEGEND' : fresh ? 'NEW' : 'AGAIN'}</span>
-                <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{foe.name}</span>
-                <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none' }}>{foe.el} Lv{foe.lv}</span>
-                <span data-cap-shots={shots} style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, fontWeight: 900, color: sub }}>あと <b style={{ fontSize: 20, color: dark ? '#F6C85F' : '#A16207' }}>{shots}</b> 回</span>
+                <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{foeName}</span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none' }}>{en(foe.el)} Lv{foe.lv}</span>
+                <span data-cap-shots={shots} style={{ marginLeft: 'auto', flex: 'none', fontSize: 11, fontWeight: 900, color: sub }}>{tx('あと ', '')}<b style={{ fontSize: 20, color: dark ? '#F6C85F' : '#A16207' }}>{shots}</b>{tx(' 回', ' left')}</span>
                 {!seal && phase === 'aim' && <button type="button" data-cap-skip onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={skip}
-                    style={{ pointerEvents: 'auto', flex: 'none', minWidth: 44, height: 32, padding: '0 10px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: dark ? 'rgba(246,200,95,.14)' : '#FFFBEB', color: ink, fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>とばす</button>}
+                    style={{ pointerEvents: 'auto', flex: 'none', minWidth: 44, height: 32, padding: '0 10px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: dark ? 'rgba(246,200,95,.14)' : '#FFFBEB', color: ink, fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>{tx('とばす', 'Skip')}</button>}
             </div>
 
             {/* 場 */}
@@ -340,7 +342,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                     {g.peg.map((p, k) => <div key={k} ref={e => { pegEl.current[k] = e; }} style={{ position: 'absolute', left: p.x - g.pr, top: p.y - g.pr, width: g.pr * 2, height: g.pr * 2, pointerEvents: 'none' }}>
                         <div style={{ position: 'absolute', inset: 0, rotate: '45deg', borderRadius: 6, background: 'linear-gradient(135deg, #FFF6C8, #F6C85F 45%, #B8841E)', border: '2px solid #fff', boxShadow: `0 0 14px ${GOLD}, 0 4px 6px rgba(0,0,0,.3)`, animation: 'cp-glint 2.2s ease-in-out infinite', animationDelay: `${k * .3}s` }} />
                     </div>)}
-                    <div ref={orbEl} data-cap-orb style={{ position: 'absolute', left: 0, top: 0, width: g.or * 2, height: g.or * 2, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff, #A7F3D0 45%, #10B981)', border: '2px solid #fff', boxShadow: '0 0 16px 4px #34D399', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900, color: '#065F46', pointerEvents: 'none' }}>2倍</div>
+                    <div ref={orbEl} data-cap-orb style={{ position: 'absolute', left: 0, top: 0, width: g.or * 2, height: g.or * 2, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #fff, #A7F3D0 45%, #10B981)', border: '2px solid #fff', boxShadow: '0 0 16px 4px #34D399', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 900, color: '#065F46', pointerEvents: 'none' }}>{tx('2倍', 'x2')}</div>
                     {/* 野生 */}
                     <div ref={monEl} data-cap-mon style={{ position: 'absolute', left: 0, top: 0, width: g.R * 2, height: g.R * 2, willChange: 'transform', zIndex: 2, pointerEvents: 'none' }}>
                         <div style={{ position: 'absolute', inset: -4, borderRadius: '50%', border: `3px dashed ${foe.color}`, opacity: .7, animation: 'cp-spin 9s linear infinite' }} />
@@ -364,26 +366,26 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                         <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1, color: '#fff', WebkitTextStroke: '.5px #7C2D12', textShadow: '0 1px 3px #000' }}>×{(1 + (combo - 1) * .15).toFixed(2)}</div>
                     </div>}
                     {hint && phase === 'aim' && <div style={{ position: 'absolute', left: 0, right: 0, top: h * .58, textAlign: 'center', pointerEvents: 'none', zIndex: 6 }}>
-                        <span style={{ display: 'inline-block', padding: '7px 18px', borderRadius: 99, background: 'rgba(255,255,255,.95)', color: '#292524', border: `2px solid ${GOLD}`, fontSize: 15, fontWeight: 900, letterSpacing: 1, boxShadow: '0 4px 12px rgba(0,0,0,.2)', animation: 'cp-bob 1.2s ease-in-out infinite' }}>引っぱって はなす</span>
-                        <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 800, color: '#fff', textShadow: '0 1px 3px #000, 0 0 6px #000' }}>的の側から当てると強い{n > 1 ? ' ・ 仲間に触れると撃つ' : ''}</div>
+                        <span style={{ display: 'inline-block', padding: '7px 18px', borderRadius: 99, background: 'rgba(255,255,255,.95)', color: '#292524', border: `2px solid ${GOLD}`, fontSize: 15, fontWeight: 900, letterSpacing: 1, boxShadow: '0 4px 12px rgba(0,0,0,.2)', animation: 'cp-bob 1.2s ease-in-out infinite' }}>{tx('引っぱって はなす', 'Pull back and let go')}</span>
+                        <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 800, color: '#fff', textShadow: '0 1px 3px #000, 0 0 6px #000' }}>{tx('的の側から当てると強い', 'Hit it from the target side for more power')}{n > 1 ? tx(' ・ 仲間に触れると撃つ', ' · Bump a teammate to make it attack') : ''}</div>
                     </div>}
                 </>}
                 {/* 絵が3つ回る */}
                 {phase !== 'aim' && (
                     <div style={{ position: 'absolute', left: 0, right: 0, top: h * .5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, animation: 'cp-pop .3s cubic-bezier(.2,1.4,.4,1) both', zIndex: 7 }}>
                         <Reels ref={reels} strip={[{ id: foe.id, img: foe.img }, ...strip.filter(s => s.id !== foe.id)]} size={reelSize} sfx={sfx} cutin={team[0]?.img} />
-                        {phase === 'slot' && <div style={{ padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.75)', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8' }}>3つ そろえば {seal ? '仲間になる' : prize}</div>}
+                        {phase === 'slot' && <div style={{ padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.75)', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8' }}>{tx('3つ そろえば ', 'Match 3: ')}{seal ? tx('仲間になる', 'it joins you') : prize}</div>}
                         {!seal && phase === 'got' && <div data-cap-prize={slot || ''} style={{ textAlign: 'center', animation: 'cp-pop .35s cubic-bezier(.2,1.6,.4,1) both' }}>
-                            <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: slot === 'jack' ? 36 : 22, fontWeight: 900, letterSpacing: 5, color: slot === 'jack' ? '#F6C85F' : '#fff', textShadow: slot === 'jack' ? `0 0 18px ${GOLD}, 0 2px 0 #000` : '0 1px 4px #000' }}>{slot === 'jack' ? '大当たり' : slot === 'reach' ? 'おしい' : 'はずれ'}</div>
+                            <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: slot === 'jack' ? 36 : 22, fontWeight: 900, letterSpacing: 5, color: slot === 'jack' ? '#F6C85F' : '#fff', textShadow: slot === 'jack' ? `0 0 18px ${GOLD}, 0 2px 0 #000` : '0 1px 4px #000' }}>{slot === 'jack' ? tx('大当たり', 'JACKPOT') : slot === 'reach' ? tx('おしい', 'SO CLOSE') : tx('はずれ', 'MISS')}</div>
                             {slot === 'jack' && <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000' }}>{prize}</div>}
                         </div>}
                         {seal && phase === 'got' && <div data-cap-got style={{ textAlign: 'center', animation: 'cp-pop .4s cubic-bezier(.2,1.6,.4,1) .9s both' }}>
                             <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: 38, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', WebkitTextStroke: '1px #7C2D12', textShadow: `0 0 18px ${GOLD}` }}>GET</div>
-                            <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000, 0 0 8px #000' }}>{foe.name}が 仲間になった</div>
+                            <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000, 0 0 8px #000' }}>{tx(`${foeName}が 仲間になった`, `${foeName} joined your team!`)}</div>
                         </div>}
                         {phase === 'gone' && <div data-cap-gone style={{ textAlign: 'center', padding: '6px 16px', borderRadius: 14, background: 'rgba(255,255,255,.92)', color: '#292524' }}>
-                            <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>にげられた</div>
-                            <div style={{ fontSize: 13, fontWeight: 800, color: '#166534' }}>次は はじめから +15%</div>
+                            <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>{tx('にげられた', 'It got away!')}</div>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: '#166534' }}>{tx('次は はじめから +15%', 'Next time: head start +15%')}</div>
                         </div>}
                     </div>
                 )}
@@ -392,7 +394,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
             {/* 下: 太い目盛りと、隊の順番 */}
             <div style={{ position: 'absolute', left: x + 10, width: Math.max(0, w - 20), bottom: 10, height: 104, pointerEvents: 'none', boxSizing: 'border-box', padding: '8px 12px', borderRadius: 18, background: dark ? 'rgba(11,9,7,.86)' : 'rgba(255,255,255,.93)', border: `1.5px solid ${GOLD}`, boxShadow: '0 -4px 16px rgba(0,0,0,.16)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: sub, flex: 'none' }}>{seal ? '仲間になる' : '大当たり'}</span>
+                    <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: sub, flex: 'none' }}>{seal ? tx('仲間になる', 'CATCH') : tx('大当たり', 'JACKPOT')}</span>
                     <div style={{ flex: 1, height: 22, borderRadius: 11, background: dark ? '#1C1917' : '#E7E5E4', border: `2px solid ${full ? '#F6C85F' : dark ? '#57534E' : '#fff'}`, overflow: 'hidden', position: 'relative', boxShadow: full ? `0 0 14px ${GOLD}` : 'inset 0 2px 4px rgba(0,0,0,.2)' }}>
                         <div data-cap-gauge={gauge} style={{ height: '100%', width: `${sure ? 100 : gauge}%`, backgroundImage: full ? 'linear-gradient(90deg,#F6C85F,#FFF6C8,#F6C85F)' : 'linear-gradient(180deg, #6EE7B7, #10B981 55%, #047857)', backgroundSize: full ? '200% 100%' : '100% 100%', animation: full ? 'cp-run .8s linear infinite' : 'none', transition: 'width .22s cubic-bezier(.2,1.2,.4,1)', boxShadow: 'inset 0 2px 0 rgba(255,255,255,.5)' }} />
                         {[25, 50, 75].map(v => <span key={v} style={{ position: 'absolute', left: `${v}%`, top: 0, bottom: 0, width: 1.5, background: 'rgba(0,0,0,.22)' }} />)}
@@ -411,7 +413,7 @@ export default function Capture({ foe, team: teamIn, kind, bonus, sure, fresh, s
                             </div>
                         );
                     })}
-                    <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 800, color: dark ? '#86EFAC' : '#166534', textAlign: 'right', lineHeight: 1.35 }}>{bonus > 0 ? <>はじめから +{Math.min(95, bonus)}%<br /></> : null}<span style={{ color: sub }}>{sure ? 'かならず 当たる' : '目盛りが 当たりの確率'}</span></span>
+                    <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 800, color: dark ? '#86EFAC' : '#166534', textAlign: 'right', lineHeight: 1.35 }}>{bonus > 0 ? <>{tx(`はじめから +${Math.min(95, bonus)}%`, `Head start +${Math.min(95, bonus)}%`)}<br /></> : null}<span style={{ color: sub }}>{sure ? tx('かならず 当たる', 'Guaranteed hit') : tx('目盛りが 当たりの確率', 'Gauge = win chance')}</span></span>
                 </div>
             </div>
         </div>

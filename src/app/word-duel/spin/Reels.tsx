@@ -2,6 +2,10 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { slotFx } from '../quest/Fx';
+import { tx } from '../quest/MonKit';
+
+/** 台の上の帯の文字。flash は日本語のまま持ち、出すときに今の言葉にする */
+const flashText = (f: string) => f === 'リーチ' ? tx(f, 'REACH') : f === 'スーパーリーチ' ? tx(f, 'SUPER REACH') : f === '復活' ? tx(f, 'REVIVAL') : f;
 
 /**
  * スロットの台(窓が3つ)。単語スロット(/word-duel/spin)・旅の「言の葉スロット」・野生との勝負・判定の1戦で同じ台を回す。
@@ -101,7 +105,7 @@ const Reels = forwardRef<ReelsHandle, { strip: Sym[]; size?: number; cutin?: str
                     </div>
                 );
             })}
-            {flash && <div style={{ position: 'absolute', left: 0, right: 0, top: compact ? -13 : -17, textAlign: 'center', pointerEvents: 'none', zIndex: 3 }}><span key={flash} style={{ display: 'inline-block', padding: compact ? '0 10px' : '2px 18px', borderRadius: 99, background: flash === '復活' ? '#15803D' : flash === 'スーパーリーチ' ? 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)' : '#B91C1C', color: '#fff', border: '2px solid #FFF6C8', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: compact ? 13 : 18, letterSpacing: compact ? 3 : 6, animation: 'rl-pop .3s cubic-bezier(.2,1.6,.4,1) both, rl-beat .5s .3s ease-in-out infinite', boxShadow: '0 0 20px #EF4444', whiteSpace: 'nowrap' }}>{flash}</span></div>}
+            {flash && <div style={{ position: 'absolute', left: 0, right: 0, top: compact ? -13 : -17, textAlign: 'center', pointerEvents: 'none', zIndex: 3 }}><span key={flash} style={{ display: 'inline-block', padding: compact ? '0 10px' : '2px 18px', borderRadius: 99, background: flash === '復活' ? '#15803D' : flash === 'スーパーリーチ' ? 'linear-gradient(90deg, #B91C1C, #F59E0B, #B91C1C)' : '#B91C1C', color: '#fff', border: '2px solid #FFF6C8', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: compact ? 13 : 18, letterSpacing: compact ? 3 : 6, animation: 'rl-pop .3s cubic-bezier(.2,1.6,.4,1) both, rl-beat .5s .3s ease-in-out infinite', boxShadow: '0 0 20px #EF4444', whiteSpace: 'nowrap' }}>{flashText(flash)}</span></div>}
             {/* スーパーリーチ: 相棒が横切る */}
             {sup && cutin && (
                 <div style={{ position: 'absolute', left: -8, right: -8, top: '50%', height: size * 1.5, marginTop: -size * .75, overflow: 'hidden', pointerEvents: 'none', zIndex: 2, borderRadius: 12 }}>

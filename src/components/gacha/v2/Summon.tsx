@@ -10,7 +10,7 @@
  * 操作: どこを押しても先へ(Space / Enter でも)。右上の SKIP で結果まで。現れた札は、さわると倒れて箔が流れる
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RARITY_JA, STAR_MAX, type Pull, type Tier } from '../../../lib/gacha';
+import { STAR_MAX, type Pull, type Tier } from '../../../lib/gacha';
 import { bolt, emit, ring, shot } from '../../../app/word-duel/quest/FxGL';
 import { GACHA_CSS } from '../css';
 import { DexEntry } from '../parts';
@@ -19,6 +19,7 @@ import { CardBack, MonCard } from './MonCard';
 import { RATE_OF, buzz2, hush, play } from './sound';
 import { Stage } from './stage';
 import { OMEN, TITLE_OF, W2, type Shrine } from './story';
+import { WORDS } from '../words';
 
 type Phase = 'omen' | 'call' | 'glow' | 'shake' | 'burst' | 'show' | 'dex';
 const WHITE: [number, number, number] = [255, 255, 255];
@@ -32,7 +33,7 @@ export default function Summon({ pull, shrine, dexCount, total, onDone, banner, 
     note?: (p: Pull) => string | null;
 }) {
     const { plan, mon } = pull;
-    const omen = plan.freeze ? OMEN[mon.id] || ['……札が、ひとりでに白く光った。'] : null;
+    const omen = plan.freeze ? OMEN[mon.id] || WORDS.story.omenDefault : null;
     const [phase, setPhase] = useState<Phase>(omen ? 'omen' : 'call');
     const [tier, setTier] = useState<Tier | 0>(0);
     const [down, setDown] = useState(false);       // 札が降りてきた
@@ -232,9 +233,9 @@ export default function Summon({ pull, shrine, dexCount, total, onDone, banner, 
                             </div>
                         </div>
                         <div style={{ position: 'relative', textAlign: wide ? 'left' : 'center', maxWidth: wide ? 380 : 420, width: wide ? undefined : '100%', display: 'flex', flexDirection: 'column', alignItems: wide ? 'flex-start' : 'center', gap: wide ? 10 : 5 }}>
-                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: wide ? 17 : 13, letterSpacing: '.4em', color: c1, textShadow: `0 0 14px ${c2}`, animation: 'g2-rise .5s ease-out .3s both' }}>{TITLE_OF[mon.id] || RARITY_JA[mon.rarity]}</div>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: wide ? 17 : 13, letterSpacing: '.4em', color: c1, textShadow: `0 0 14px ${c2}`, animation: 'g2-rise .5s ease-out .3s both' }}>{TITLE_OF[mon.id] || WORDS.rarity[mon.rarity]}</div>
                             {wide && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(40px, 5vw, 64px)', lineHeight: 1.1, letterSpacing: '.08em', background: `linear-gradient(180deg, #fff, ${c1} 45%, ${c2})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', filter: `drop-shadow(0 0 18px ${c2})`, animation: 'g2-rise .6s ease-out .45s both' }}>{mon.name}</div>}
-                            {pull.up && <div style={{ padding: '3px 12px', borderRadius: 99, fontSize: 11.5, fontWeight: 900, letterSpacing: '.12em', color: '#1A1206', background: `linear-gradient(180deg, #FFF6C8, ${GOLD})`, animation: 'g2-rise .4s ease-out 1s both' }}>{shrine.place}の子</div>}
+                            {pull.up && <div style={{ padding: '3px 12px', borderRadius: 99, fontSize: 11.5, fontWeight: 900, letterSpacing: '.12em', color: '#1A1206', background: `linear-gradient(180deg, #FFF6C8, ${GOLD})`, animation: 'g2-rise .4s ease-out 1s both' }}>{W2.fromPlace.replace('{place}', shrine.place)}</div>}
                             {pull.starUp && <div style={{ fontSize: 13, fontWeight: 800, color: GOLD, animation: 'g2-rise .4s ease-out 1.2s both' }}>{W2.starUp}</div>}
                             {!pull.isNew && !pull.starUp && pull.copies > STAR_MAX && <div style={{ fontSize: 12.5, fontWeight: 800, color: 'rgba(255,246,200,.6)', animation: 'g2-rise .4s ease-out 1.2s both' }}>{W2.starMax}</div>}
                             {noteText && <div data-note style={{ padding: '8px 14px', borderRadius: 12, border: '1px solid rgba(246,200,95,.45)', background: 'rgba(14,10,24,.72)', fontSize: 12.5, fontWeight: 800, lineHeight: 1.6, color: CREAM, animation: 'g2-rise .4s ease-out 1.4s both', backdropFilter: 'blur(3px)' }}>{noteText}</div>}
