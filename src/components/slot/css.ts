@@ -104,8 +104,8 @@ export const SLOT_CSS = `
 .sx-study .tx { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-bottom: ${u(44)}; }
 .sx-study .tx small { font-size: ${u(9)}; letter-spacing: .32em; color: #ffd76a; font-weight: 800; margin-bottom: ${u(5)}; }
 .sx-study .tx b { font-size: ${u(31)}; line-height: 1.1; font-weight: 900; color: #fff; letter-spacing: .01em; text-shadow: 0 ${u(2)} 0 #3b1c00, 0 0 ${u(14)} rgba(255,205,100,.75); overflow-wrap: anywhere; }
-.sx-study .tx b.s1 { font-size: ${u(25)}; } .sx-study .tx b.s2 { font-size: ${u(20)}; }
-.sx-study.noart .tx b { font-size: ${u(38)}; } .sx-study.noart .tx b.s1 { font-size: ${u(31)}; } .sx-study.noart .tx b.s2 { font-size: ${u(25)}; }
+.sx-study .tx b.s1 { font-size: ${u(25)}; } .sx-study .tx b.s2 { font-size: ${u(20)}; } .sx-study .tx b.s3 { font-size: ${u(15)}; line-height: 1.2; } .sx-study .tx b.s4 { font-size: ${u(11.5)}; line-height: 1.22; }
+.sx-study.noart .tx b { font-size: ${u(38)}; } .sx-study.noart .tx b.s1 { font-size: ${u(31)}; } .sx-study.noart .tx b.s2 { font-size: ${u(25)}; } .sx-study.noart .tx b.s3 { font-size: ${u(18)}; } .sx-study.noart .tx b.s4 { font-size: ${u(13.5)}; }
 .sx-study .tx i { font-style: normal; margin-top: ${u(8)}; min-height: ${u(24)}; font-size: ${u(17)}; line-height: 1.3; font-weight: 800; color: rgba(255,233,168,.38); }
 .sx-study.fl .tx i { color: #ffe9a8; animation: sx-ans .3s cubic-bezier(.2,1.5,.4,1) both; text-shadow: 0 0 ${u(10)} rgba(255,190,70,.7); }
 @keyframes sx-ans { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }

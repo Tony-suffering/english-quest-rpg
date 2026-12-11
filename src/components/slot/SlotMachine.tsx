@@ -48,6 +48,8 @@ type Props = {
      */
     study?: StudyCard | null;
     onAnswer?: (correct: boolean) => void;
+    /** 札は英語だけ。めくる・覚えていた/忘れていた を出さず、1回押すとそのまま回る(onAnswer(true) が呼ばれる) */
+    oneTap?: boolean;
     /** RUSH で流す札(今日まわしたカード)。1ゲームごとに1枚もらう */
     nextCard?: () => RushCard | null;
     className?: string;
@@ -55,7 +57,7 @@ type Props = {
 export type StudyCard = { en: string; ja: string; src?: string; tag?: string };
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
-const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, nextCard, className }, ref) {
+const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, oneTap, nextCard, className }, ref) {
     const root = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
@@ -124,7 +126,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
         snd.current?.unlock();
         const d = dir.current; if (!d) return;
         // 上の画面に札が出ているあいだは、大きいボタンが めくる → 覚えていた になる
-        if (studyOn.current) { if (!flipRef.current) turn(); else answer(true); return; }
+        if (studyOn.current) { if (!flipRef.current && !oneTap) turn(); else answer(true); return; }
         if (d.press(true)) { if (d.busy && (hud.mode === 'RUSH' || hud.mode === 'FEVER' || hud.mode === 'BONUS')) queued.current = true; return; }
         lever.current();
     };
@@ -135,7 +137,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
     const rushy = hud.mode === 'RUSH' || hud.mode === 'FEVER';
     const showStudy = !!study && !!onAnswer && !mini && !hud.busy && !rushy && ready;
     studyOn.current = showStudy; flipRef.current = flip; cb2.current = onAnswer;
-    const label = hud.btn ? WORDS.push : showStudy ? (flip ? WORDS.knew : WORDS.turn) : hud.busy && eye ? WORDS.stop : WORDS.spin;
+    const label = hud.btn ? WORDS.push : showStudy ? (oneTap ? WORDS.spin : flip ? WORDS.knew : WORDS.turn) : hud.busy && eye ? WORDS.stop : WORDS.spin;
     const modeWord = hud.mode === 'BONUS' && hud.big ? WORDS.mode.BIG : WORDS.mode[hud.mode];
     const ceil = Math.max(0, slot.table().ceiling - hud.since);
     return (
@@ -180,10 +182,12 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                                 {study.src && <div className="art" style={{ backgroundImage: `url(${study.src})` }} />}
                                 <div className="tx">
                                     {study.tag && <small>{study.tag}</small>}
-                                    <b className={study.en.length > 15 ? 's2' : study.en.length > 10 ? 's1' : ''}>{study.en}</b>
-                                    <i key={flip ? 'a' : 'q'}>{flip ? study.ja : WORDS.ask}</i>
+                                    <b className={study.en.length > 90 ? 's4' : study.en.length > 45 ? 's3' : study.en.length > 15 ? 's2' : study.en.length > 10 ? 's1' : ''}>{study.en}</b>
+                                    {!oneTap && <i key={flip ? 'a' : 'q'}>{flip ? study.ja : WORDS.ask}</i>}
                                     <div className="bt">
-                                        {!flip
+                                        {oneTap
+                                            ? <button type="button" onClick={() => answer(true)}>{WORDS.spin}</button>
+                                            : !flip
                                             ? <button type="button" onClick={turn}>{WORDS.turn}</button>
                                             : <><button type="button" className="ng" onClick={() => answer(false)}>{WORDS.forgot}</button><button type="button" onClick={() => answer(true)}>{WORDS.knew}</button></>}
                                     </div>
@@ -230,9 +234,9 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 </div>
 
                 <div className="sx-deck" style={{ backgroundImage: `url(${theme.panelBottom})` }}>
-                    <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>目押し<i>{eye ? 'ON' : 'OFF'}</i></button>
+                    <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>{WORDS.eye}<i>{eye ? 'ON' : 'OFF'}</i></button>
                     <button type="button" className="sx-big" data-k="big" onPointerDown={e => { e.preventDefault(); down(); }} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}><b style={label.length > 4 ? { fontSize: 'calc(var(--u) * 17)' } : undefined}>{label}</b></button>
-                    <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>音<i>{mute ? 'OFF' : 'ON'}</i></button>
+                    <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>{WORDS.sound}<i>{mute ? 'OFF' : 'ON'}</i></button>
                 </div>
             </div>
             <div className="sx-black" data-k="black" />

@@ -42,6 +42,20 @@ export const WORDS = {
     turn: 'めくる', knew: '覚えていた', forgot: '忘れていた', ask: '？',
     spin: 'まわす', stop: 'とめる', push: 'PUSH', hold: '長押し', mash: '連打',
     left: 'あと', payout: '払い出し', count: '回転数', ceiling: '天井まで',
+    eye: '目押し', sound: '音',
 };
+/** 英語の文言(2026-12-11 本人「俺の個人のアプリだから全部英語でいい」)。setSlotWords(WORDS_EN) を台を出す前に1回呼ぶ */
+export const WORDS_EN: typeof WORDS = {
+    mode: { NORMAL: 'NORMAL', CZ: 'CHANCE ZONE', BONUS: 'BONUS', BIG: 'BIG BONUS', RUSH: 'RUSH', FEVER: 'FEVER', AFTER: 'NORMAL' },
+    czIn: 'CHANCE ZONE', bonus: 'BONUS', big: 'BIG BONUS', rushIn: 'RUSH START', cont: 'CONTINUE', feverIn: 'FEVER START',
+    revive: 'REVIVE', giji: 'ONE MORE', reach: 'REACH',
+    rushEnd: 'RUSH END', bonusEnd: 'BONUS END', gain: 'TOTAL', chain: 'CHAIN', games: ' GAMES',
+    after: 'NOT OVER YET',
+    turn: 'FLIP', knew: 'GOT IT', forgot: 'MISSED', ask: '?',
+    spin: 'SPIN', stop: 'STOP', push: 'PUSH', hold: 'HOLD', mash: 'MASH',
+    left: 'LEFT ', payout: 'PAYOUT', count: 'SPINS', ceiling: 'CEILING',
+    eye: 'STOP', sound: 'SOUND',
+};
+export function setSlotWords(w: typeof WORDS) { Object.assign(WORDS, w, { mode: { ...w.mode } }); }
 /** 段の色: 無し・白・青・緑・赤・金・虹(虹は CSS で回す) */
 export const TIER_COLOR = ['#00000000', '#f4f4f5', '#3b9dff', '#2fd45a', '#ff3b3b', '#ffcc33', '#ff5ad1'];
