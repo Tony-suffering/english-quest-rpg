@@ -22,6 +22,9 @@ export type { ReelSkin, SymArt } from './reels';
 import { SlotSound } from './sound';
 import { LCD, THEME_DUEL, WORDS, type SlotTheme } from './theme';
 
+/** 大きいボタンの横の小さいボタン。tone = 'red' は消す系 */
+export type SubBtn = { label: string; sub?: string; on?: boolean; tone?: 'red'; onPress: () => void };
+
 export type SlotMachineHandle = {
     /** 1ゲーム回す。演出が終わったら結果を返す。回っている最中なら null */
     spin: (o?: BetOpt) => Promise<Game | null>;
@@ -37,6 +40,8 @@ type Props = {
     size?: 'full' | 'mini';
     theme?: SlotTheme;
     onLever?: () => void;
+    /** 大きいボタンの左右の小さいボタンを差しかえる(片側2つまで)。渡さなければ 目押し と 音 */
+    subs?: { l?: SubBtn[]; r?: SubBtn[] };
     onGame?: (g: Game) => void;
     /** 演出の合図(予告の段の色・リーチ・当たり・状態の出入り)。台のうしろで騒ぐものが聞く */
     onCue?: (c: SlotCue) => void;
@@ -61,7 +66,7 @@ const baseCall = (g: Game): SlotCall | null => (g.flag === 'bell' ? { title: 'BE
 export type StudyCard = { en: string; ja: string; src?: string; tag?: string };
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
-const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, onGame, onCue, deal, study, onAnswer, oneTap, callout, nextCard, className }, ref) {
+const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ slot, size = 'full', theme = THEME_DUEL, onLever, subs, onGame, onCue, deal, study, onAnswer, oneTap, callout, nextCard, className }, ref) {
     const root = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
@@ -243,9 +248,10 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 </div>
 
                 <div className="sx-deck" style={{ backgroundImage: `url(${theme.panelBottom})` }}>
-                    <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>{WORDS.eye}<i>{eye ? 'ON' : 'OFF'}</i></button>
+                    {subs ? (['l', 'r'] as const).flatMap(sd => (subs[sd] ?? []).slice(0, 2).map((b, i, arr) => <button key={sd + i} type="button" data-sx-sub={b.label} className={`sx-sub ${sd} ${arr.length > 1 ? (i ? 'b' : 'a') : ''} ${b.on ? 'on' : ''} ${b.tone === 'red' ? 'red' : ''}`} onClick={b.onPress}>{b.label}{b.sub ? <i>{b.sub}</i> : null}</button>))
+                        : <button type="button" className={`sx-sub l ${eye ? 'on' : ''}`} onClick={toggleEye}>{WORDS.eye}<i>{eye ? 'ON' : 'OFF'}</i></button>}
                     <button type="button" className="sx-big" data-k="big" onPointerDown={e => { e.preventDefault(); down(); }} onPointerUp={up} onPointerLeave={up} onContextMenu={e => e.preventDefault()}><b style={label.length > 4 ? { fontSize: 'calc(var(--u) * 17)' } : undefined}>{label}</b></button>
-                    <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>{WORDS.sound}<i>{mute ? 'OFF' : 'ON'}</i></button>
+                    {!subs && <button type="button" className={`sx-sub r ${mute ? '' : 'on'}`} onClick={toggleMute}>{WORDS.sound}<i>{mute ? 'OFF' : 'ON'}</i></button>}
                 </div>
             </div>
             <div className="sx-black" data-k="black" />

@@ -222,6 +222,9 @@ export const SLOT_CSS = `
 .sx-big.hot b { color: #fff; font-style: italic; text-shadow: 0 ${u(2)} 0 #5a0000; font-family: inherit; }
 .sx-sub { position: absolute; top: ${u(58)}; width: ${u(58)}; height: ${u(40)}; border-radius: ${u(9)}; border: ${u(1.5)} solid #8b8b99; background: linear-gradient(180deg,#3a3344,#17121d); color: #d6d3d1; font-size: ${u(10.5)}; font-weight: 800; cursor: pointer; padding: 0; font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; box-shadow: 0 ${u(3)} ${u(5)} rgba(0,0,0,.6); }
 .sx-sub.l { left: ${u(30)}; } .sx-sub.r { right: ${u(30)}; }
+.sx-sub.a { top: ${u(34)}; } .sx-sub.b { top: ${u(82)}; }
+.sx-sub.red { border-color: #f87171; color: #fecaca; }
+.sx-sub:active { transform: translateY(${u(2)}); }
 .sx-sub.on { border-color: #ffcc33; color: #ffe9a0; box-shadow: 0 0 ${u(8)} rgba(255,200,60,.7); }
 .sx-sub i { display: block; font-style: normal; font-size: ${u(8)}; color: #a8a29e; margin-top: ${u(1)}; }
 
