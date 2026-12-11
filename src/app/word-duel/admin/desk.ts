@@ -31,6 +31,17 @@ export type Look = {
 
 export const LOOKS: Look[] = [
     {
+        id: 'mine-slot-bigcard-1211', date: '12/11', site: 'mine',
+        title: 'スロット: SPIN を押すまで札を大きく出す。音と解説は SETTINGS で選ぶ',
+        path: '/english/training/duel?open=slot',
+        see: [
+            '札が台の上に大きく出る(短い文は31px、長い文でも16.5px)。SPIN を押すと引っこんで回り、止まるとまた出る',
+            'NOTE を押すと、トレーニングのカードの解説が文の下に出る',
+            '右上の SETTINGS: ALL SOUND / MUSIC / SOUND FX / CARD VOICE / CARD NOTE / BIG CARD',
+        ],
+        not: '音は実際には聞いていない(設定が保存される所まで)。RUSH と BONUS の間の動き、実機のスマホは見ていない。曲を別の曲に替える選択肢は作っていない(入/切だけ)',
+    },
+    {
         id: 'mine-slot-1211', date: '12/11', site: 'mine',
         title: 'スロットを本人用に作り直した(英語だけ・1回押し・回すと隊が育つ)',
         path: '/english/training/duel?open=slot',
