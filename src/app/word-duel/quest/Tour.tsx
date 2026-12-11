@@ -97,7 +97,7 @@ export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; t
                 )}
                 {step === 'pool' && <div data-own-sfx><TourFlick sfx={sfx} onDone={r => { track('q_tour_flick_done'); setRes(r); go('end'); }} /></div>}
                 {step === 'end' && (
-                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.5), rgba(8,7,12,.92)), center / cover url(/duel/official/hero-tall.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 40px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,7,12,.5), rgba(8,7,12,.92)), center / cover url(/word-monsters/hero.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 40px) 22px 24px', color: '#FFF6C8', textAlign: 'center' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 32, letterSpacing: 6, textShadow: `0 0 22px ${GOLD}`, animation: 'q-in .6s both' }}>扉が開かれる</div>
                         {res && <div data-tour-score style={{ marginTop: 14, padding: '10px 22px', borderRadius: 14, border: `1px solid ${GOLD}88`, background: 'rgba(0,0,0,.5)' }}>
                             <div style={{ fontSize: 28, fontWeight: 900, color: res.slot === 'jack' ? GOLD : '#FFF6C8' }}>{res.slot === 'jack' ? '大当たり' : res.slot === 'reach' ? 'おしい' : 'はずれ'}</div>

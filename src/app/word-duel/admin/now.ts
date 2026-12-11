@@ -15,6 +15,7 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
         lead: 'はじめての人が着く所。ここから遊びへ送る。',
         rows: [
             { name: '売り場', path: '/word-duel', what: 'はじめての人に、なぜ覚えられるかを説明して本編へ送るページ。', from: '外からのリンク、本編の「このゲームについて」', state: 'live' },
+            { name: 'WORD MONSTERS 公式', path: '/word-monsters', what: '旅の公式ページ。物語・相棒・5つの土地とジム・遊びかた・図鑑151・奥付。', from: 'とにおラボのトップ(/english/home の #monsters)、本編のメニュー', state: 'live' },
             { name: '公式サイト', path: '/word-duel/official', what: 'お知らせ、住人、1日1枚の札引き、主題歌。', from: 'お知らせのデータから。売り場・本編からのリンクは無い', state: 'side', note: '入口が実質無い' },
             { name: 'きょうの10問', path: '/word-duel/10', what: '全員が同じ10問。点と時間を友だちに送れる。', from: '売り場、公式サイト、本編', state: 'live' },
             { name: '札1枚のページ', path: '/word-duel/card/…', what: 'X に貼ると札の絵が出る。開いた人はそのまま遊びに行ける。', from: '公式サイトの札引き、本編の共有', state: 'live' },
@@ -24,8 +25,8 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
         group: '遊び',
         lead: '中身のある遊びは4つ。幹は本編と旅。塔は旅の奥。',
         rows: [
-            { name: '本編(カードで戦う)', path: '/english/duel', what: '自分の英語カードで戦うカードゲーム。990語の札。', from: '売り場', state: 'live' },
-            { name: '旅(TOEIC の単語RPG)', path: '/word-duel/quest', what: '相棒を選び、5つの土地でジムのバッジを集める。野生は はじいて当てる戦い、ジムは技の戦い。物語は「名送り」。', from: '本編、売り場', state: 'live', note: 'この2日の作り直しはほぼここ' },
+            { name: '本編(カードで戦う)= WORD DUEL', path: '/english/duel', what: '自分の英語カードで戦うカードゲーム。990語の札。はじめての人も旅へ送らず、ここで始まる(12/11 分けた)。', from: '売り場の「無料ではじめる」', state: 'live' },
+            { name: '旅 = WORD MONSTERS(別のゲーム)', path: '/word-duel/quest', what: '相棒を選び、5つの土地でジムのバッジを集める。野生は はじいて当てる戦い、ジムは技の戦い。物語は「名送り」。', from: 'WORD MONSTERS の公式 /word-monsters、とにおラボのトップ、本編のメニュー', state: 'live', note: '12/11 に WORD DUEL から分けた。名前は src/lib/monster-game.ts' },
             { name: 'はじまりの森(1ラン)', path: '/word-duel/forest', what: '根本の設計の最初の形。分かれ道の地図をジムまで登る。勝つと加護・仲間・回復から1つ。倒れたらホサクの家に戻り、会話が1つ進む。灯で恒久の強化', from: '旅のメニュー(言葉の塔の上)', state: 'proto', note: '本人が遊んで、楽しいか判定する' },
             { name: '言葉の塔', path: '/word-duel/run', what: '単語の札で役を作る ローグライク。8階×3戦、店、出来事、主の掟。', from: '旅のメニューの中だけ', state: 'side', note: '表からの入口が無い' },
             { name: '最初の3戦', path: '/word-duel/play', what: '本編の軽い入口。開いて1回押すと1戦目が始まる。', from: '本編。リンクを配る用', state: 'side' },
@@ -56,6 +57,15 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
 
 /** この2日(12/9〜12/10)で本番に入ったもの。遊びごと。 */
 export const LANDED: { where: string; items: string[] }[] = [
+    {
+        where: 'WORD DUEL と旅を分けた(12/11。本人「ワードデュエルはもともとこっち」)',
+        items: [
+            'WORD DUEL = カードゲーム。売り場の「無料ではじめる」は /english/duel へ。はじめての人を旅へ送るのをやめた',
+            '町を言の葉島の町として見せるのは、旅の対戦(?from=quest)で来たときだけ',
+            '旅は別のゲーム WORD MONSTERS。名前・置き場は src/lib/monster-game.ts。旅の題・共有の文・祭壇の小見出しも替えた',
+            '公式ページ /word-monsters を新しく作った。とにおラボのトップ(tonio-build の home.html)に WORD DUEL の節の下に入口',
+        ],
+    },
     {
         where: '戦いの「溜めて撃つ」(12/11、quest/FxMoves.ts の charge と megaBeam)',
         items: [

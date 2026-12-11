@@ -19,6 +19,7 @@ import STYLES from '@/data/english/duel-styles.json';
 import FIXED_STYLES from '@/data/english/duel-card-styles.json';
 import STORY from '@/data/english/duel-story.json';   // 本編の会話(塔の階にはさむ)
 import StoryScene, { type StoryData, type StoryCast } from './StoryScene';
+import { MONSTER_GAME } from '@/lib/monster-game';
 import { jw, setJourneyWords, readJourney, hasJourney, J_LANDS, J_BADGE, J_PEOPLE, J_TOWN, J_CLASSIC, type Journey } from '@/lib/duel-journey';
 import type { Unit } from '@/lib/duel';
 import { PackOpen, Reveal, Cut } from './DuelPack';
@@ -1705,7 +1706,8 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
     DEEP = pack?.id === 'c2';
     const [jn, setJn] = useState<Journey | null>(null);
     const [jnHas, setJnHas] = useState(false);
-    useEffect(() => { if (pack?.id === 'toeic-500') { setJn(readJourney()); setJnHas(hasJourney()); } }, [pack]);
+    // 町を言の葉島の町として見せるのは、旅の対戦(?from=quest)で来たときだけ。WORD DUEL はカードゲームとして独り立ち(2026-12-11)
+    useEffect(() => { if (pack?.id === 'toeic-500' && /[?&]from=quest\b/.test(window.location.search)) { setJn(readJourney()); setJnHas(hasJourney()); } }, [pack]);
     JN = jn; setJourneyWords(!!jn);
     const dojoRef = useRef<{ art: string; label: string } | null>(null);   // 道場で向かい合う、旅の人
     HALL_NEED = 1;   // 「覚えた」と言って最終試験に通れば、その場で殿堂(糸)。何段も進化させない
@@ -2759,7 +2761,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             ...(pack && pool && !DEEP ? [{ key: 'zukan', icon: 'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z', title: lang === 'ja' ? '図鑑' : 'Collection', sub: lang === 'ja' ? jw(`糸にした札 ${pool.filter(c => inHall(prog, c.id)).length} / ${pool.length} 枚。絵は、糸にした札だけ見られる。`) : `${pool.filter(c => inHall(prog, c.id)).length} / ${pool.length} cards. Art shows only for words you have threaded`, on: () => setView('zukan') }] : []),
             ...(pack ? [{ key: 'story', icon: 'M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.500 19.500l1-6.300L3 8.900 9 8z', title: lang === 'ja' ? '街と殿堂' : 'Journey & Hall', sub: lang === 'ja' ? jw('地区ごとの糸、いまのデッキ、殿堂入りした単語') : 'Chapters and bosses, your deck, mastered words', on: () => { setPlacedMsg(null); setView('story'); } }] : []),
             ...(pack && worldHref ? [{ key: 'court', icon: 'M12 3l9 6v2H3V9zm-7 9h2v6H5zm4 0h2v6H9zm4 0h2v6h-2zm4 0h2v6h-2zM3 19h18v2H3z', title: lang === 'ja' ? 'はじまりの中庭' : 'The First Court', sub: lang === 'ja' ? '声をたよりに歩いて、言葉を捕まえる（3D）' : 'Walk toward the voice and catch the word (3D)', on: () => { window.location.href = worldHref; } }] : []),
-            ...(pack && !DEEP ? [{ key: 'quest', icon: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', title: lang === 'ja' ? (JN ? '旅へ戻る' : 'モンスターの旅') : 'Monster Journey', sub: lang === 'ja' ? (JN ? `${JN.land}の野原へ。ここで覚えた言葉は、旅の記録にも入っている` : '相棒と土地を回り、151体を集める。覚えた語はここと同じ記録に入る') : 'Travel with a partner and collect 151 monsters. Same word record as here', on: () => { window.location.href = JN ? '/word-duel/quest?back=1' : '/word-duel/quest'; } }] : []),
+            ...(pack && !DEEP ? [{ key: 'quest', icon: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', title: JN ? (lang === 'ja' ? '旅へ戻る' : 'Back to the journey') : MONSTER_GAME.name, sub: lang === 'ja' ? (JN ? `${JN.land}の野原へ。ここで覚えた言葉は、旅の記録にも入っている` : '別のゲーム。相棒と島を回り、151体を集める。覚えた語はここと同じ記録に入る') : 'Another game. Travel with a partner and collect 151 monsters. Same word record as here', on: () => { window.location.href = JN ? '/word-duel/quest?back=1' : MONSTER_GAME.home; } }] : []),
             ...(pack && !DEEP && lang === 'ja' ? [{ key: 'voice', icon: 'M4 4h16v12H8l-4 4zm4 5v2h8V9z', title: 'ひとこと感想', sub: '作った本人がぜんぶ読みます。名前もメールもいりません', on: () => { window.location.href = '/word-duel/feedback?from=town'; } }] : []),
             { key: 'guide', icon: 'M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2-3-2V5a2 2 0 0 1 2-2zm2 5v2h7V8zm0 4v2h7v-2z', title: t.guide, sub: t.guideSub, on: () => setView('guide') },
             { key: 'cards', icon: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 5l-3 4 3 4 3-4z', title: t.cards, sub: t.cardsSub, on: () => setView('cards'), off: !pool || !pool.length },

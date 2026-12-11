@@ -12,6 +12,7 @@ import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type 
 import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CardSpec } from '@/lib/duel';
+import { MONSTER_GAME } from '@/lib/monster-game';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import CHARM_JSON from '@/data/monster-charm.json';
@@ -1138,7 +1139,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (!save) return;
         qc('q_share');
         const land = LANDS[BANDS.indexOf(save.start)] || LANDS[0];
-        const t = `WORD DUEL の判定の1戦、${save.full ? `単語は${save.start}点の帯から` : `出発点は${save.start}点の帯「${land.name}」`}だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\n#TOEIC #WORDDUEL`;
+        const t = `${MONSTER_GAME.name} の判定の1戦、${save.full ? `単語は${save.start}点の帯から` : `出発点は${save.start}点の帯「${land.name}」`}だった。相棒は${MON[save.party?.[0] || '']?.n || PARTNERS[save.el].name}。\n#TOEIC #WORDMONSTERS`;
         window.open(`https://x.com/intent/post?text=${encodeURIComponent(t)}&url=${encodeURIComponent('https://www.toniolab.com/word-duel/quest')}`, '_blank', 'noopener');
     };
     /** 言の葉スロットで3つそろった子。はじめての子は仲間に、もういる子は相棒の経験に */
@@ -1315,11 +1316,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {/* ── 題 ── */}
             {view === 'title' && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: '100vh' }}>
-                    <div style={bg('/duel/official/hero-tall.webp', .1)} />
+                    <div style={bg('/word-monsters/hero.webp', .1)} />
                     <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, height: '72%', background: 'linear-gradient(180deg, transparent, rgba(11,9,7,.72) 30%, rgba(11,9,7,.92))', zIndex: -1 }} />
                     <div style={{ animation: 'q-in .7s both' }}>
                         <div className="q-lbl" style={{ textShadow: '0 1px 4px #000, 0 0 10px #000' }}>TOEIC&reg; L&amp;R 頻出990語の単語RPG</div>
-                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 46, lineHeight: 1, letterSpacing: 3, margin: '8px 0 6px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>WORD DUEL</h1>
+                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 46, lineHeight: 1, letterSpacing: 3, margin: '8px 0 6px', textShadow: '0 4px 24px rgba(0,0,0,.8)' }}>{MONSTER_GAME.name}</h1>
                         <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 10px', textShadow: '0 1px 6px #000' }}>相棒と、単語の旅に出る。<br /><span style={{ color: '#F6C85F', fontWeight: 800 }}>ぜんぶ無料。登録なしで即スタート</span></p>
                         <Showcase />
                         <div style={{ height: 14 }} />

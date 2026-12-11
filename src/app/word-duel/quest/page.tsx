@@ -28,7 +28,7 @@ function toQC(c: W, r: () => number): QC {
 
 export const dynamic = 'force-dynamic';
 
-const title = 'WORD DUEL | TOEIC L&R の単語RPG';
+const title = 'WORD MONSTERS | TOEIC L&R の単語RPG';
 const description = '相棒と、TOEIC頻出990語の旅に出る。最初の1戦で、あなたの点数帯が決まる。登録なし・無料。';
 export const metadata: Metadata = {
     title, description, robots: { index: false, follow: false },

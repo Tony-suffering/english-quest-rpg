@@ -12,7 +12,7 @@ type ShrineText = { place: string; name: string; line: string };
 
 export const WORDS = {
     title: '叡智の祭壇',
-    sub: 'WORD DUEL',
+    sub: 'WORD MONSTERS',
     stone: '石',
     stoneNote: '石は旅で英語を当てるとたまる。お金では買えない',
     one: '1回',
@@ -47,7 +47,7 @@ export const WORDS = {
     v2: {
         title: '叡智の祭壇',
         rite: '名呼びの儀',
-        sub: 'WORD DUEL',
+        sub: 'WORD MONSTERS',
         one: '1回',
         ten: '10連',
         call: '名を呼ぶ',
@@ -130,7 +130,7 @@ export const WORDS = {
 /** 英語の文言(2026-12-11 本人の個人アプリで全部英語にする)。setGachaWords(WORDS_EN) を祭壇を出す前に1回呼ぶ */
 export const WORDS_EN: typeof WORDS = {
     title: 'Altar of Wisdom',
-    sub: 'WORD DUEL',
+    sub: 'WORD MONSTERS',
     stone: 'Stones',
     stoneNote: 'Earn stones by getting words right on your journey. They cannot be bought.',
     one: '1 Pull',
@@ -162,7 +162,7 @@ export const WORDS_EN: typeof WORDS = {
     v2: {
         title: 'Altar of Wisdom',
         rite: 'Rite of Naming',
-        sub: 'WORD DUEL',
+        sub: 'WORD MONSTERS',
         one: '1 Pull',
         ten: '10-Pull',
         call: 'CALL A NAME',
