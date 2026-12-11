@@ -158,6 +158,8 @@ export class SlotSound {
     clash(k: number) { this.sample('hit', .8, 0, 1 + k * .08); this.noise({ dur: .12, type: 'lowpass', f0: 1800, f1: 300, gain: .3 }); this.tone({ dur: .14, f0: 140, f1: 60, gain: .35 }); this.vibrate(18); }
     yaku() { this.sample('strike', 1); this.noise({ dur: .7, f0: 2800, q: 2.5, gain: .3 }); this.noise({ dur: .5, type: 'highpass', f0: 5000, gain: .14 }); this.tone({ dur: .6, f0: 74, f1: 30, gain: .7 }); this.bell(523, .02, 1.2, .14); this.vibrate([80, 40, 160]); }
     buttonUp() { this.sample('select', .9); this.bell(1047, 0, .3, .1); this.bell(1568, .08, .4, .1); this.vibrate(20); }
+    /** 続いた回数ぶん音が上がる(12回で1オクターブ。5回ごとに和音) */
+    combo(n: number) { const k = Math.min(12, Math.max(0, n - 1)), f = 660 * Math.pow(2, k / 12); this.bell(f, 0, .35, .09); if (n >= 2) this.bell(f * 1.5, .06, .3, .06); if (n >= 5 && n % 5 === 0) { [1, 1.26, 1.5, 2].forEach((m, i) => this.bell(f * m, .1 + i * .06, .5, .08)); this.vibrate([15, 20, 40]); } }
     buttonTick(k: number) { this.tone({ dur: .05, wave: 'triangle', f0: 600 + k * 70, gain: .1 }); this.vibrate(8); }
     buttonFire() { this.sample('strike', 1); this.tone({ dur: .4, f0: 150, f1: 40, gain: .6 }); this.noise({ dur: .3, type: 'lowpass', f0: 2600, f1: 200, gain: .35 }); this.vibrate(50); }
     /** フリーズ: 音が消えて、低い音が落ちる。beat = 鼓動 */

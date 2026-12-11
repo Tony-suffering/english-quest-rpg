@@ -100,6 +100,8 @@ export class Director {
         if (this.dead) return;
         this.o.snd.stop(i, i === 0 && this.landHigh); this.cue({ t: 'stop', n: i });
         this.shelf(i);
+        // 止まった所に小さい火花(結果を先に言うものではない。どのゲームでも同じだけ出る)
+        if (!this.quick) this.fx?.burst([.24, .5, .76][i], .56, 5, { hue: 46, power: .22 });
         if (i === 0 && this.landHigh) { this.tier(Math.max(3, Number(this.o.root.getAttribute('data-heat')) || 0)); this.rflash(.5, 300); this.landHigh = false; }
         if (this.o.reels.spinning() <= 1) this.o.snd.spin(false);
     }
@@ -416,14 +418,35 @@ export class Director {
             await this.wait(f === 'bell' ? 170 : 60);
             return;
         }
-        if (f === 'bell' || f === 'replay') { reels.flash(g.lineSym); snd.small(f); this.cue({ t: 'small', flag: f }); if (g.payout) coins(g.payout); this.tier(1); this.rflash(.25); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(330); }
-        else if (f === 'cherry') { reels.flash('CHERRY', [1, -1, -1]); snd.small('cherry'); this.cue({ t: 'small', flag: 'cherry' }); setHud({ win: g.payout, credit: g.state.credit }); await this.wait(300); }
+        if (f === 'bell' || f === 'replay') {
+            reels.flash(g.lineSym); snd.small(f); this.cue({ t: 'small', flag: f }); if (g.payout) coins(g.payout); this.tier(1); this.rflash(f === 'bell' ? .45 : .3); setHud({ win: g.payout, credit: g.state.credit });
+            // 小役でも、そろった列からコインと火花が出て、相棒が跳ねる(2026-12-11 本人「演出をもっと楽しく」)
+            if (f === 'bell') { this.fx?.burst(.5, .56, Math.min(36, 10 + g.payout * 3), { coin: true, power: .75 }); this.fx?.burst(.5, .56, 22, { hue: 46, power: .9 }); this.shake(.45, 220); }
+            else this.fx?.burst(.5, .56, 26, { hue: 205, power: .8 });
+            this.hop(); void this.anim('winseg', [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320, { fill: 'none' });
+            await this.wait(380);
+        }
+        else if (f === 'cherry') { reels.flash('CHERRY', [1, -1, -1]); snd.small('cherry'); this.cue({ t: 'small', flag: 'cherry' }); setHud({ win: g.payout, credit: g.state.credit }); this.fx?.burst(.24, .56, 24, { hue: 350, power: .8 }); this.rflash(.3); this.hop(); void this.anim('winseg', [{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 320, { fill: 'none' }); await this.wait(340); }
         else if (f === 'chance') { reels.flash('FACE', [-1, 1, -1]); snd.chance(); this.cue({ t: 'small', flag: 'chance' }); this.tier(1); this.rflash(.5, 400); this.cls('edge', 'on', true); await this.wait(520); this.cls('edge', 'on', false); }
         else if (f === 'cz') { reels.flash('BAR'); }
         else if (p.reach && !p.sup && !p.revive) { snd.miss(); this.cue({ t: 'miss' }); void this.anim('pal', [{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(0)' }], 420, { fill: 'none' }); await this.wait(360); }
         else await this.wait(120);
     }
 
+    /** 相棒がひと跳ね */
+    private hop() { void this.anim('pal', [{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(0,-16%,0) scale(1.05)' }, { transform: 'translate3d(0,0,0)' }], 300, { fill: 'none', easing: 'ease-out' }); }
+    /**
+     * 台の下に一言が出た時の景気づけ(呼ぶ側の一言 = 札が上がった・小役。結果が出たあとにだけ呼ばれるので、当たりの予告にはならない)。
+     * n = 続いている回数。続くほど火花が増えて音が上がる。5回ごとに大きく
+     */
+    cheer(n: number, hot = false) {
+        if (this.dead) return;
+        const k = Math.min(12, Math.max(1, n)), big = n >= 5 && n % 5 === 0;
+        this.o.snd.combo(n);
+        this.fx?.burst(.5, .36, 8 + k * 4, { hue: hot ? 20 : 46, power: .55 + k * .04, rainbow: big });
+        this.hop();
+        if (big || hot) { this.flash(.3, 220); this.shake(.55, 240); this.fx?.burst(.5, .36, 40, { coin: true, power: .9 }); void this.anim('lamp', [{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], 360, { fill: 'none' }); }
+    }
     /** RUSH で流れる札を1枚出す */
     private card() {
         const c = this.o.nextCard(), el = this.q('card'); if (!el) return;

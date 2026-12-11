@@ -113,6 +113,9 @@ export const SLOT_CSS = `
 .sx-call i { font-style: normal; font-size: ${u(14)}; font-weight: 900; color: #7cffb0; text-shadow: 0 0 ${u(8)} rgba(60,255,150,.7); }
 .sx-call.hot { box-shadow: 0 0 0 ${u(2)} #fff3b0, 0 0 ${u(22)} #ffb300, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.hot b { color: #fff; font-size: ${u(18)}; }
 @keyframes sx-callin { 0% { opacity: 0; transform: translate(-50%,60%) scale(.5); } 10% { opacity: 1; transform: translate(-50%,0) scale(1.14); } 18% { transform: translate(-50%,0) scale(1); } 84% { opacity: 1; transform: translate(-50%,0) scale(1); } 100% { opacity: 0; transform: translate(-50%,-40%) scale(.96); } }
+.sx-call em { font-style: normal; font-size: ${u(17)}; font-weight: 900; color: #ffcc33; text-shadow: 0 0 ${u(8)} rgba(255,190,40,.9), 0 ${u(1)} 0 #3b1c00; margin-right: ${u(-2)}; }
+.sx-call.c2 { box-shadow: 0 0 0 ${u(2)} #ffd86b, 0 0 ${u(18)} #ff9d00, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.c2 em { font-size: ${u(20)}; color: #ffe27a; }
+.sx-call.c3 { box-shadow: 0 0 0 ${u(2)} #fff, 0 0 ${u(26)} #ff5ad1, 0 0 ${u(40)} #5ad1ff, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.c3 em { font-size: ${u(23)}; color: #fff; text-shadow: 0 0 ${u(10)} #ff5ad1, 0 0 ${u(18)} #5ad1ff; }
 .sx.mini .sx-call { display: none; }
 @keyframes sx-ans { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
 .sx-study .bt { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: ${u(6)}; }
