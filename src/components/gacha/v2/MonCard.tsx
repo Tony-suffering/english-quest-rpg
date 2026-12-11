@@ -12,10 +12,11 @@
  * 大きさは幅 w だけで決まる(高さは 1.5 倍)。中の字は w に合わせて伸び縮みする
  */
 import { useCallback, useRef } from 'react';
-import { RARITY_JA, STAR_MAX, type Mon, type Rarity, type Tier } from '../../../lib/gacha';
+import { STAR_MAX, type Mon, type Rarity, type Tier } from '../../../lib/gacha';
 import { ART } from '../parts';
 import { FOIL, GOLD, RARE_INK, frameSrc, frameWin, serif, tierCss } from './look';
-import { TYPES, cardBg, flavor, landName } from './story';
+import { TYPES, cardBg, flavor, landName, typeLabel } from './story';
+import { WORDS } from '../words';
 
 export function Star2({ on, size, fresh = false, delay = 0 }: { on: boolean; size: number; fresh?: boolean; delay?: number }) {
     return (
@@ -45,7 +46,7 @@ export function MonCard({ mon, w, stars = 0, isNew = false, tilt = false, inscri
     onInk?: (i: number, n: number) => void;
 }) {
     const R: Rarity = mon.rarity, h = w * 1.5, u = w / 100;
-    const win = frameWin(R), ty = TYPES[mon.type] || { ja: '', color: '#F6C85F' };
+    const win = frameWin(R), ty = TYPES[mon.type] || { ja: '', color: '#F6C85F' }, tyLabel = typeLabel(mon.type), tyLen = [...tyLabel].length;
     const full = R === 'legend' || R === 'myth';
     const mini = w < 130;
     void up;
@@ -98,7 +99,7 @@ export function MonCard({ mon, w, stars = 0, isNew = false, tilt = false, inscri
                         {!mini && (
                             <>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 2 * u, fontSize: 4.3 * u, fontWeight: 800, letterSpacing: '.12em', whiteSpace: 'nowrap' }}>
-                                    <span style={{ padding: `${.3 * u}px ${2.4 * u}px`, borderRadius: 99, color: '#14100A', background: R === 'myth' ? 'linear-gradient(90deg,#ff9a9a,#ffe08a,#9af0b0,#9ac8ff,#d2a8ff)' : `linear-gradient(180deg, ${c1}, ${c2})` }}>{RARITY_JA[R]}</span>
+                                    <span style={{ padding: `${.3 * u}px ${2.4 * u}px`, borderRadius: 99, color: '#14100A', background: R === 'myth' ? 'linear-gradient(90deg,#ff9a9a,#ffe08a,#9af0b0,#9ac8ff,#d2a8ff)' : `linear-gradient(180deg, ${c1}, ${c2})` }}>{WORDS.rarity[R]}</span>
                                     {landName(mon.land) && <span style={{ color: 'rgba(255,246,200,.72)' }}>{landName(mon.land)}</span>}
                                 </div>
                                 <div style={{ fontSize: 3.9 * u, lineHeight: 1.45, color: 'rgba(255,246,200,.78)', textAlign: 'center', fontFamily: serif, display: '-webkit-box', WebkitLineClamp: 2, flex: 'none', WebkitBoxOrient: 'vertical', overflow: 'hidden', padding: `0 ${1 * u}px` }}>{flavor(mon.id)}</div>
@@ -106,7 +107,7 @@ export function MonCard({ mon, w, stars = 0, isNew = false, tilt = false, inscri
                         )}
                     </div>
                     {/* 属性の石と番号 */}
-                    <div style={{ position: 'absolute', left: 2.4 * u, top: 2.4 * u, width: (mini ? 15 : 12) * u, height: (mini ? 15 : 12) * u, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: serif, fontWeight: 900, fontSize: (mini ? 8.4 : 6.6) * u, color: '#fff', background: `radial-gradient(circle at 35% 28%, #fff 0%, ${ty.color} 38%, rgba(0,0,0,.55) 100%)`, border: `${Math.max(1, .5 * u)}px solid rgba(255,246,200,.85)`, boxShadow: `0 0 ${3 * u}px ${ty.color}, inset 0 0 ${2 * u}px rgba(0,0,0,.4)`, textShadow: '0 1px 2px rgba(0,0,0,.8)' }}>{ty.ja}</div>
+                    <div style={{ position: 'absolute', left: 2.4 * u, top: 2.4 * u, width: (mini ? 15 : 12) * u, height: (mini ? 15 : 12) * u, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: serif, fontWeight: 900, fontSize: (mini ? 8.4 : 6.6) * u * (tyLen > 1 ? Math.min(1, 2.2 / tyLen) : 1), color: '#fff', background: `radial-gradient(circle at 35% 28%, #fff 0%, ${ty.color} 38%, rgba(0,0,0,.55) 100%)`, border: `${Math.max(1, .5 * u)}px solid rgba(255,246,200,.85)`, boxShadow: `0 0 ${3 * u}px ${ty.color}, inset 0 0 ${2 * u}px rgba(0,0,0,.4)`, textShadow: '0 1px 2px rgba(0,0,0,.8)' }}>{tyLabel}</div>
                     {!mini && <div style={{ position: 'absolute', right: 3 * u, top: 3.2 * u, fontSize: 4.2 * u, fontWeight: 800, color: 'rgba(255,246,200,.85)', letterSpacing: '.08em', fontVariantNumeric: 'tabular-nums', textShadow: '0 1px 3px #000' }}>No.{String(mon.no).padStart(3, '0')}</div>}
                     {/* 箔と照り */}
                     {foil > 0 && <div className="g2-foil" style={{ inset: 0, opacity: foil }} />}

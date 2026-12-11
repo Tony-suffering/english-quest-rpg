@@ -8,7 +8,7 @@
  * どこをタップしても先へとばせる(とばしても、出る子と色は同じ)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RARITY_COLOR, RARITY_JA, STAR_MAX, TIER_COLOR, type Pull, type Tier } from '../../lib/gacha';
+import { RARITY_COLOR, STAR_MAX, TIER_COLOR, type Pull, type Tier } from '../../lib/gacha';
 import { CREAM, GLOW, GOLD, NIGHT, RAINBOW, serif } from './css';
 import { ART, Altar, Confetti, DexEntry, Egg, Rays, Sky, Stars } from './parts';
 import { buzz, sfx } from './sound';
@@ -174,7 +174,7 @@ export default function Reveal({ pull, dexCount, total, onDone, onFx, banner, no
                     {pull.isNew && <div style={{ position: 'relative', zIndex: 2, alignSelf: 'center', marginBottom: -8, padding: '3px 16px', borderRadius: 6, background: `linear-gradient(180deg, #FFF6C8, ${GOLD})`, color: '#3A2604', fontWeight: 900, letterSpacing: 4, fontSize: 15, boxShadow: '0 0 22px rgba(246,200,95,.9)', animation: 'gc-stamp .45s cubic-bezier(.3,1.5,.5,1) .35s both' }}>{WORDS.isNew}</div>}
                     <img src={mon.img} alt="" style={{ position: 'relative', zIndex: 1, width: 'min(66vw, 280px)', height: 'min(66vw, 280px)', objectFit: 'contain', filter: `drop-shadow(0 0 26px ${GLOW[fin]}) drop-shadow(0 10px 18px rgba(0,0,0,.6))`, animation: 'gc-pop .7s cubic-bezier(.2,1.3,.4,1) both' }} />
                     <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', animation: 'gc-rise .45s ease-out .25s both' }}>
-                        <span style={{ display: 'inline-block', padding: '2px 14px', borderRadius: 99, background: fin === 6 ? RAINBOW : RARITY_COLOR[mon.rarity], color: '#1A1206', fontWeight: 900, fontSize: 12.5, letterSpacing: 2 }}>{RARITY_JA[mon.rarity]}</span>
+                        <span style={{ display: 'inline-block', padding: '2px 14px', borderRadius: 99, background: fin === 6 ? RAINBOW : RARITY_COLOR[mon.rarity], color: '#1A1206', fontWeight: 900, fontSize: 12.5, letterSpacing: 2 }}>{WORDS.rarity[mon.rarity]}</span>
                         <div data-plate style={{ width: 'min(84vw, 330px)', height: 'min(28vw, 110px)', margin: '2px auto 0', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `center / contain no-repeat url(${ART.plate})`, filter: `drop-shadow(0 0 14px ${GLOW[fin]})` }}><span style={{ fontFamily: serif, fontWeight: 900, fontSize: mon.name.length > 6 ? 24 : 28, letterSpacing: 3, color: '#FFF8E2', textShadow: `0 0 14px ${GLOW[fin]}, 0 2px 0 #000`, marginTop: '3%' }}>{mon.name}</span></div>
                         <div style={{ fontSize: 11, color: 'rgba(255,246,200,.6)', fontWeight: 700, marginBottom: 6, fontVariantNumeric: 'tabular-nums' }}>No.{String(mon.no).padStart(3, '0')}</div>
                         <Stars n={pull.stars} size={22} freshAt={pull.starUp ? pull.stars : 0} />

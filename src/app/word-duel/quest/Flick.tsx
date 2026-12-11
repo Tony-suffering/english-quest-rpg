@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 import { confetti, rim, fxEl } from './Fx';
 import { BEATS, type BUnit } from './Battle';
+import { tx, en, monName } from './MonKit';
 
 export type CapRes = { caught: boolean; slot: 'jack' | 'reach' | 'miss'; gauge: number; hits: number; maxCombo: number };
 type Props = {
@@ -36,6 +37,8 @@ const DMG = .072, SHOW = 31;
 type Combo = 'blast' | 'homing' | 'bolt' | 'laser' | 'cross';
 const KIND: Record<string, Combo> = { fire: 'blast', earth: 'blast', water: 'homing', ice: 'homing', spirit: 'homing', thunder: 'bolt', sky: 'bolt', grass: 'laser', light: 'laser', dark: 'cross', poison: 'cross' };
 const KIND_JA: Record<Combo, string> = { blast: '爆炎', homing: '追尾弾', bolt: '雷撃', laser: '光線', cross: '十字砲' };
+const KIND_EN: Record<Combo, string> = { blast: 'Blast', homing: 'Homing Shot', bolt: 'Bolt', laser: 'Laser', cross: 'Cross Fire' };
+const kindName = (kd: Combo) => tx(KIND_JA[kd], KIND_EN[kd]);
 type Layout = { bump: [number, number][]; ice?: [number, number][]; warp?: [[number, number], [number, number]]; swing?: boolean };
 const LANDS: Record<number, Layout[]> = {
     500: [{ bump: [[.12, .46], [.88, .46], [.5, .6]] }, { bump: [[.3, .53], [.7, .53]] }, { bump: [[.5, .47], [.16, .64], [.84, .64]] }],
@@ -58,12 +61,13 @@ type Txt = { x: number; y: number; vx: number; vy: number; life: number; max: nu
 type Line = { pts: number[]; life: number; max: number; c: string; w: number; jag: boolean; seed: number };
 type Proj = { x0: number; y0: number; x: number; y: number; t: number; dur: number; bow: number; c: string; dmg: number; wait: number };
 /** 1投ごとの予告の色。光る的に当てた瞬間、この確率で確変に入る(虹はどこに当てても入る) */
-const LAMP_P = [.02, .1, .3, .7, 1], LAMP_C = ['255,214,110', '96,165,250', '74,222,128', '248,113,113', '255,255,255'], LAMP_JA = ['', 'CHANCE', 'HOT', '激アツ', '虹'];
+const LAMP_P = [.02, .1, .3, .7, 1], LAMP_C = ['255,214,110', '96,165,250', '74,222,128', '248,113,113', '255,255,255'], LAMP_JA = ['', 'CHANCE', 'HOT', '激アツ', '虹'], LAMP_EN = ['', 'CHANCE', 'HOT', 'RED HOT', 'RAINBOW'];
+const lampName = (i: number) => tx(LAMP_JA[i], LAMP_EN[i]);
 const hueRgb = (h: number) => { const f = (n: number) => { const kk = (n + h / 30) % 12; return Math.round(255 * (.62 - .38 * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)))); }; return `${f(0)},${f(8)},${f(4)}`; };
 const ART = ['gem', 'shield', 'orb', 'portal', 'ice', 'weak', 'ring', 'circle'];
 type Peg = { x: number; y: number; r: number; kind: 'bump' | 'ice' | 'warp' | 'swing'; alive: boolean; flash: number; pair: number; side: number };
 
-export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, land = 500, sfx, onDone, mode = 'seal', prize = '経験 +30', z = 5000, debug = false }: Props) {
+export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, land = 500, sfx, onDone, mode = 'seal', prize = tx('経験 +30', 'EXP +30'), z = 5000, debug = false }: Props) {
     const seal = mode === 'seal';
     const team = useMemo(() => teamIn.slice(0, 3), [teamIn]);
     const n = Math.max(1, team.length);
@@ -217,7 +221,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         const doBreak = () => {
             S.phase = 'break'; S.drag = null; S.aim.on = false;
             S.tsT = .07; S.ts = .07; S.zoomT = 1.24; S.white = .95; S.trauma = 1;
-            S.banner = { s: 'BREAK!!', sub: seal ? 'かならず 仲間になる' : 'かならず 大当たり', life: 0, max: 1.7, c: GOLD };
+            S.banner = { s: 'BREAK!!', sub: seal ? tx('かならず 仲間になる', 'Sure catch') : tx('かならず 大当たり', 'Sure jackpot'), life: 0, max: 1.7, c: GOLD };
             play('strike'); buzz([40, 30, 40, 30, 160]);
             const X = S.fx, Y = S.fy;
             ring(X, Y, WHITE, 420, 700, 10); ring(X, Y, GLD, 300, 900, 7); ring(X, Y, foeC, 520, 1100, 5);
@@ -277,7 +281,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         const endShot = () => {
             S.moving = false; S.vx = S.vy = 0; S.combo = 0; S.mult = 1; S.charge = 0; S.hist = []; S.shots--; S.nth++;
             const whiff = S.shotHits === 0 && S.phase === 'aim';
-            if (whiff && S.shots > 0) { S.shots--; S.banner = { s: 'からぶり', sub: '1投 へった', life: 0, max: 1, c: '#FCA5A5' }; play('die'); buzz(70); kick(R(-1, 1), 1, 10, .4); }
+            if (whiff && S.shots > 0) { S.shots--; S.banner = { s: tx('からぶり', 'MISS'), sub: tx('1投 へった', 'Lost a shot'), life: 0, max: 1, c: '#FCA5A5' }; play('die'); buzz(70); kick(R(-1, 1), 1, 10, .4); }
             const d = (S.shotDmg / need) * 100;
             const rate = d >= 40 ? 'EXCELLENT' : d >= 24 ? 'GREAT' : d >= 12 ? 'NICE' : '';
             if (rate && !whiff && S.phase === 'aim') { S.banner = { s: rate, sub: `+${Math.round(d)}%`, life: 0, max: 1, c: rate === 'EXCELLENT' ? GOLD : rate === 'GREAT' ? '#6EE7B7' : '#fff' }; if (rate === 'EXCELLENT') { play('heal'); buzz([20, 30, 60]); } }
@@ -307,16 +311,16 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                 if (S.fever <= 0) { S.slowUntil = now + 240; S.punch = 1; }
                 for (let j = 0; j < 8; j++) { const a = a0 + (j - 3.5) * .42 + R(-.1, .1), L = R(120, 240) * k; line([X, Y, X + Math.cos(a) * L, Y + Math.sin(a) * L], j % 2 ? '253,224,71' : col, 300, 5); }
                 emit(X, Y, 40, ['253,224,71', WHITE, col], { sp: [300, 1300], life: [.25, .6], size: [2, 5], kind: 1, drag: 1.6 });
-                if (first && !S.extra && S.given < 2 && S.phase === 'aim') { S.extra = true; S.given++; S.shots++; setShots(S.shots); later(260, () => { text(X, Y + 44 * k, 'もう1投!', 19, '#86EFAC', '#14532D', .6); play('heal'); }); }
+                if (first && !S.extra && S.given < 2 && S.phase === 'aim') { S.extra = true; S.given++; S.shots++; setShots(S.shots); later(260, () => { text(X, Y + 44 * k, tx('もう1投!', 'Extra shot!'), 19, '#86EFAC', '#14532D', .6); play('heal'); }); }
             }
-            if (first && !weak && S.fever <= 0) { S.guardFx = { x: X + nx * 14 * k, y: Y + ny * 14 * k, t: 0 }; text(X, Y - 34 * k, 'ガード', 20, '#C4B5FD', '#1E1B4B', .7); ring(X, Y, '167,139,250', 120, 320, 6); play('ward'); }
+            if (first && !weak && S.fever <= 0) { S.guardFx = { x: X + nx * 14 * k, y: Y + ny * 14 * k, t: 0 }; text(X, Y - 34 * k, tx('ガード', 'GUARD'), 20, '#C4B5FD', '#1E1B4B', .7); ring(X, Y, '167,139,250', 120, 320, 6); play('ward'); }
             if (S.fever > 0) {
                 const hc = hueRgb((clock * .5) % 360); ring(X, Y, hc, 200, 360, 7); S.white = Math.max(S.white, .1);
                 const ex = Math.random() < .5 ? (Math.random() < .5 ? 0 : w) : R(0, w), ey = ex === 0 || ex === w ? R(0, h) : (Math.random() < .5 ? 0 : h); line([ex, ey, X, Y], hc, 220, 5, true);
-                if (S.combo >= 1_000_000 && !S.million) { S.million = true; S.banner = { s: '1,000,000 HIT', sub: 'ミリオン コンボ', life: 0, max: 1.6, c: '#fff' }; S.white = 1; S.trauma = 1; S.punch = 1; play('win'); buzz([60, 40, 60, 40, 300]); }
+                if (S.combo >= 1_000_000 && !S.million) { S.million = true; S.banner = { s: '1,000,000 HIT', sub: tx('ミリオン コンボ', 'MILLION COMBO'), life: 0, max: 1.6, c: '#fff' }; S.white = 1; S.trauma = 1; S.punch = 1; play('win'); buzz([60, 40, 60, 40, 300]); }
             } else if (!S.rolled && S.phase === 'aim' && ((first && weak) || S.lamp === 4)) { S.rolled = true; if (Math.random() < LAMP_P[S.lamp]) startFever(now); }
             if (S.charge) text(X + 30 * k, Y - 10 * k, `CHARGE ×${ch.toFixed(1)}`, 13, '#6EE7B7', '#064E3B', .8);
-            if (!S.advSaid && adv !== 1) { S.advSaid = true; text(X, Y + 30 * k, adv > 1 ? '効果ばつぐん' : 'いまひとつ', 14, adv > 1 ? '#86EFAC' : '#D6D3D1', adv > 1 ? '#14532D' : '#44403C', .5); }
+            if (!S.advSaid && adv !== 1) { S.advSaid = true; text(X, Y + 30 * k, adv > 1 ? tx('効果ばつぐん', "It's super effective!") : tx('いまひとつ', 'Not very effective'), 14, adv > 1 ? '#86EFAC' : '#D6D3D1', adv > 1 ? '#14532D' : '#44403C', .5); }
             text(X, Y, `${Math.max(1, Math.round(v * SHOW))}`, weak ? 34 : 20 + Math.min(12, v * .5), weak ? '#FFF6C8' : '#fff', weak ? '#B45309' : '#1c1917');
             S.charge = 0;
             play(weak ? 'strike' : 'hit'); buzz(weak ? [20, 20, 40] : 12);
@@ -325,14 +329,14 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
         /** 確変: しばらく止まらず相手へ向かいつづけ、当たるたびに連続の数が掛け算で増える。目盛りの 100% は確変が終わってから */
         const startFever = (now: number) => {
             S.fever = 4.4; S.feverT = 0; S.fmul = S.lamp === 4 || Math.random() < .2 ? 1.42 : R(1.14, 1.24); S.shotAt = now; S.white = 1; S.trauma = 1; S.punch = 1; S.slowUntil = now + 420; S.combo = Math.max(S.combo, 3); S.feverN++;
-            S.banner = { s: '確変', sub: '当たるたびに 連続が はねあがる', life: 0, max: 1.4, c: '#fff' }; play('win'); buzz([40, 30, 40, 30, 200]);
+            S.banner = { s: tx('確変', 'FEVER'), sub: tx('当たるたびに 連続が はねあがる', 'Every hit sends the combo soaring'), life: 0, max: 1.4, c: '#fff' }; play('win'); buzz([40, 30, 40, 30, 200]);
             const cs = [GLD, '248,113,113', '96,165,250', '74,222,128', '232,121,249', WHITE];
             for (let i = 0; i < 6; i++) ring(S.fx, S.fy, cs[i], 300 + i * 90, 700 + i * 120, 9 - i);
             emit(S.fx, S.fy, 120, cs, { sp: [200, 1300], life: [.6, 1.5], size: [2, 6], kind: 1, drag: 1.1 });
             const sp = Math.hypot(S.vx, S.vy) || 1, up = Math.max(1, 1700 * k / sp); S.vx *= up; S.vy *= up;
         };
         const endFever = () => {
-            S.fever = 0; S.banner = { s: `${S.combo.toLocaleString()} HIT`, sub: '確変 おわり', life: 0, max: 1.3, c: GOLD }; play('heal'); S.white = Math.max(S.white, .4);
+            S.fever = 0; S.banner = { s: `${S.combo.toLocaleString()} HIT`, sub: tx('確変 おわり', 'Fever over'), life: 0, max: 1.3, c: GOLD }; play('heal'); S.white = Math.max(S.white, .4);
             if (pctOf() >= 100 && S.phase === 'aim') later(500, () => { if (S.phase === 'aim' && !S.ended) doBreak(); });
         };
         /** 仲間の技。当たる瞬間に目盛りへ足す */
@@ -347,7 +351,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             u.used = true; u.pop = 1;
             const c = rgbOf(m.color), kd = KIND[m.type] || 'laser', pw = S.mult * advOf(m);
             ring(u.x, u.y, c, 110, 360, 6); emit(u.x, u.y, 14, [c, WHITE], { sp: [80, 380], life: [.25, .55], size: [2, 4], kind: 1 });
-            text(u.x, u.y - r - 16 * k, KIND_JA[kd], 15, '#fff', `rgb(${c})`, .45); play('swing'); buzz(14);
+            text(u.x, u.y - r - 16 * k, kindName(kd), 15, '#fff', `rgb(${c})`, .45); play('swing'); buzz(14);
             if (kd === 'laser') {
                 const dx = S.fx - u.x, dy = S.fy - u.y, L = Math.hypot(dx, dy) || 1, ex = u.x + dx / L * (L + h), ey = u.y + dy / L * (L + h);
                 later(110, () => { line([u.x, u.y, ex, ey], c, 480, 20); kick(dx / L, dy / L, 8, .25); comboHit(5 * pw, c); });
@@ -649,7 +653,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     cx.strokeStyle = `rgba(246,200,95,${.9 - ((S.t * 1.2) % 1) * .9})`; cx.lineWidth = 3 * k; cx.beginPath(); cx.arc(px, py, r + 6 * k + ((S.t * 1.2) % 1) * 22 * k, 0, 7); cx.stroke();
                     cx.globalCompositeOperation = 'source-over';
                 }
-                if (S.lamp > 0 && S.phase === 'aim' && !S.moving) { const lc = S.lamp === 4 ? hueRgb((clock * .5) % 360) : LAMP_C[S.lamp]; label(LAMP_JA[S.lamp], px, py - r - 24 * k - (aiming ? 22 * k : 0), (13 + S.lamp * 2) * k * (1 + Math.sin(S.t * 9) * .05), `rgb(${lc})`, '#1c1917', 'center', .24); }
+                if (S.lamp > 0 && S.phase === 'aim' && !S.moving) { const lc = S.lamp === 4 ? hueRgb((clock * .5) % 360) : LAMP_C[S.lamp]; label(lampName(S.lamp), px, py - r - 24 * k - (aiming ? 22 * k : 0), (13 + S.lamp * 2) * k * (1 + Math.sin(S.t * 9) * .05), `rgb(${lc})`, '#1c1917', 'center', .24); }
                 if (S.fever > 0) { cx.globalCompositeOperation = 'lighter'; dot(px, py, r * 3.4, hueRgb((clock * .5) % 360), .9); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
                 cx.globalAlpha = .45; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(px, py + r * 1.02, r * .9, r * .28, 0, 0, 7); cx.fill(); cx.globalAlpha = 1;
                 if (S.bsq > .06) drawDisc(S.ai, px, py, 1.08, Math.atan2(S.bny, S.bnx), 1 - .32 * S.bsq, 1 + .22 * S.bsq);
@@ -711,13 +715,13 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             if (S.banner) {
                 const bn = S.banner; bn.life += real; const q = bn.life / bn.max;
                 if (q >= 1) S.banner = null; else {
-                    const big = bn.s === 'BREAK!!' || bn.s === '確変' || bn.s.startsWith('1,000,000'), sc = q < .12 ? 2.4 - (q / .12) * 1.4 : 1 + Math.sin(q * 30) * .012, al = q > .78 ? 1 - (q - .78) / .22 : 1, by = big ? h * .46 : h * .55;
+                    const big = bn.s === 'BREAK!!' || bn.s === '確変' || bn.s === 'FEVER' || bn.s.startsWith('1,000,000'), sc = q < .12 ? 2.4 - (q / .12) * 1.4 : 1 + Math.sin(q * 30) * .012, al = q > .78 ? 1 - (q - .78) / .22 : 1, by = big ? h * .46 : h * .55;
                     cx.globalAlpha = al * .55; const g = cx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(0, by - (big ? 46 : 30) * k, w, (big ? 104 : 66) * k);
                     cx.globalAlpha = al; label(bn.s, w / 2, by, (bn.s.length > 8 ? 40 : big ? 58 : 34) * k * sc, bn.s === 'BREAK!!' || !big ? bn.c : `rgb(${hueRgb((clock * .6) % 360)})`, bn.s === 'BREAK!!' ? '#7C2D12' : big ? '#fff' : '#1c1917', 'center', big && bn.s !== 'BREAK!!' ? .08 : .16);
                     label(bn.sub, w / 2, by + (big ? 44 : 28) * k, (big ? 15 : 14) * k, '#fff', '#1c1917'); cx.globalAlpha = 1;
                 }
             }
-            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label('引っぱって はなす', w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label('最初に 光る的へ。当たれば もう1投 ・ 外すと はじかれる', w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
+            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label(tx('引っぱって はなす', 'Pull back and let go'), w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label(tx('最初に 光る的へ。当たれば もう1投 ・ 外すと はじかれる', 'Aim for the glowing target first. Hit it for an extra shot · miss and you bounce off'), w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
 
             // 画面ぜんたい
             cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -753,16 +757,16 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             <div style={{ position: 'absolute', left: '50%', translate: '-50% 0', width: `min(100% - 16px, ${vw - 16}px)`, top: 8, pointerEvents: 'none' }}>
                 <div style={{ ...plate, height: 40, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 12px', borderRadius: 12 }}>
                     <span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#1c1917', background: fresh ? 'linear-gradient(180deg,#FFE9A8,#D4AF37)' : '#A8A29E', padding: '2px 8px', borderRadius: 99, flex: 'none' }}>{kind === 'boss' ? 'LEGEND' : fresh ? 'NEW' : 'AGAIN'}</span>
-                    <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: '0 1px 3px #000' }}>{foe.name}</span>
-                    <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none', textShadow: '0 1px 2px #000' }}>{foe.el} Lv{foe.lv}</span>
+                    <span style={{ fontWeight: 900, fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textShadow: '0 1px 3px #000' }}>{monName(foe.id, foe.name)}</span>
+                    <span style={{ fontSize: 12, fontWeight: 900, color: foe.color, flex: 'none', textShadow: '0 1px 2px #000' }}>{en(foe.el)} Lv{foe.lv}</span>
                     <span data-flick-shots={shots} style={{ marginLeft: 'auto', flex: 'none', display: 'flex', gap: 5, alignItems: 'center' }}>
                         {Array.from({ length: Math.max(SHOTS, shots) }, (_, i) => <i key={i} style={{ width: 11, height: 11, rotate: '45deg', borderRadius: 2, background: i < shots ? 'linear-gradient(135deg,#FFF6C8,#F6C85F)' : 'rgba(255,255,255,.14)', boxShadow: i < shots ? '0 0 8px #F6C85F' : 'none', transition: 'background .2s' }} />)}
                     </span>
                     {!seal && phase === 'aim' ? <button type="button" data-flick-ui data-flick-skip onClick={() => api.current.skip()}
-                        style={{ pointerEvents: 'auto', flex: 'none', minWidth: 46, height: 30, marginLeft: 6, padding: '0 10px', borderRadius: 99, border: '1px solid rgba(246,200,95,.7)', background: 'rgba(246,200,95,.12)', color: '#FFF6C8', fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>とばす</button> : <span style={{ width: 6 }} />}
+                        style={{ pointerEvents: 'auto', flex: 'none', minWidth: 46, height: 30, marginLeft: 6, padding: '0 10px', borderRadius: 99, border: '1px solid rgba(246,200,95,.7)', background: 'rgba(246,200,95,.12)', color: '#FFF6C8', fontSize: 12, fontWeight: 900, cursor: 'pointer' }}>{tx('とばす', 'Skip')}</button> : <span style={{ width: 6 }} />}
                 </div>
                 <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px' }}>
-                    <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#FFF6C8', flex: 'none', textShadow: '0 1px 3px #000, 0 0 6px #000' }}>{seal ? '仲間になる' : '大当たり'}</span>
+                    <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: '#FFF6C8', flex: 'none', textShadow: '0 1px 3px #000, 0 0 6px #000' }}>{seal ? tx('仲間になる', 'CATCH') : tx('大当たり', 'JACKPOT')}</span>
                     <div ref={barBox} className="fk-bar" style={{ flex: 1, height: 16, borderRadius: 8, background: 'rgba(8,7,5,.85)', border: '1.5px solid rgba(246,200,95,.8)', overflow: 'hidden', position: 'relative' }}>
                         <div ref={lagEl} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '0%', background: '#fff', transition: 'width .16s ease-out' }} />
                         <div ref={barEl} data-flick-gauge className="fk-fill" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '0%', transition: 'width .55s cubic-bezier(.3,.9,.4,1) .12s' }} />
@@ -776,18 +780,18 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             {phase !== 'aim' && (
                 <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, animation: 'fk-pop .3s cubic-bezier(.2,1.4,.4,1) both', zIndex: 7, pointerEvents: 'none' }}>
                     <Reels ref={reels} strip={[{ id: foe.id, img: foe.img }, ...strip.filter(s => s.id !== foe.id)]} size={reelSize} sfx={sfx} cutin={team[0]?.img} />
-                    {phase === 'slot' && <div style={{ padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8' }}>3つ そろえば {seal ? '仲間になる' : prize}</div>}
+                    {phase === 'slot' && <div style={{ padding: '3px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8' }}>{tx('3つ そろえば ', 'Match 3: ')}{seal ? tx('仲間になる', 'it joins you') : prize}</div>}
                     {!seal && phase === 'got' && <div data-flick-prize={slot || ''} style={{ textAlign: 'center', animation: 'fk-pop .35s cubic-bezier(.2,1.6,.4,1) both' }}>
-                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: slot === 'jack' ? 36 : 22, fontWeight: 900, letterSpacing: 5, color: slot === 'jack' ? '#F6C85F' : '#fff', textShadow: slot === 'jack' ? `0 0 18px ${GOLD}, 0 2px 0 #000` : '0 1px 4px #000' }}>{slot === 'jack' ? '大当たり' : slot === 'reach' ? 'おしい' : 'はずれ'}</div>
+                        <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: slot === 'jack' ? 36 : 22, fontWeight: 900, letterSpacing: 5, color: slot === 'jack' ? '#F6C85F' : '#fff', textShadow: slot === 'jack' ? `0 0 18px ${GOLD}, 0 2px 0 #000` : '0 1px 4px #000' }}>{slot === 'jack' ? tx('大当たり', 'JACKPOT') : slot === 'reach' ? tx('おしい', 'SO CLOSE') : tx('はずれ', 'MISS')}</div>
                         {slot === 'jack' && <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000' }}>{prize}</div>}
                     </div>}
                     {seal && phase === 'got' && <div data-flick-got style={{ textAlign: 'center', animation: 'fk-pop .4s cubic-bezier(.2,1.6,.4,1) .9s both' }}>
                         <div style={{ fontFamily: 'Georgia, "Yu Mincho", serif', fontSize: 38, fontWeight: 900, letterSpacing: 6, color: '#F6C85F', WebkitTextStroke: '1px #7C2D12', textShadow: `0 0 18px ${GOLD}` }}>GET</div>
-                        <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000, 0 0 8px #000' }}>{foe.name}が 仲間になった</div>
+                        <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', textShadow: '0 1px 4px #000, 0 0 8px #000' }}>{tx(`${foe.name}が 仲間になった`, `${monName(foe.id, foe.name)} joined your team!`)}</div>
                     </div>}
                     {phase === 'gone' && <div data-flick-gone style={{ textAlign: 'center', padding: '6px 16px', borderRadius: 14, background: 'rgba(11,9,7,.85)', border: '1px solid rgba(246,200,95,.6)' }}>
-                        <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>にげられた</div>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: '#86EFAC' }}>次は はじめから +15%</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: 3 }}>{tx('にげられた', 'It got away!')}</div>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: '#86EFAC' }}>{tx('次は はじめから +15%', 'Next time: head start +15%')}</div>
                     </div>}
                 </div>
             )}
@@ -804,7 +808,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                             </div>
                             <div style={{ minWidth: 0, lineHeight: 1.25 }}>
                                 <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1, color: now ? '#F6C85F' : '#A8A29E' }}>{now ? 'GO' : `${i + 1}`}</div>
-                                <div style={{ fontSize: 12.5, fontWeight: 900, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{KIND_JA[KIND[m.type] || 'laser']}</div>
+                                <div style={{ fontSize: 12.5, fontWeight: 900, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kindName(KIND[m.type] || 'laser')}</div>
                             </div>
                         </div>
                     );

@@ -4,6 +4,7 @@
  * ちがう輪で止まる・どの輪にも入らない = 灯が消える。ど真ん中で確変に入りやすい。
  */
 import { Stage, type Game, type GameProps, deal, R, clamp, GLD, WHITE, buzz, payout, gauge, shuffle } from './kit';
+import { tx } from '../MonKit';
 
 type House = { x: number; y: number; r: number; label: string; c: string; pulse: number };
 const HC = ['239,68,68', '59,130,246', '168,85,247'];
@@ -14,7 +15,7 @@ export function curl(st: Stage, p: GameProps): Game {
     let L = 0, Rr = 0, T = 0, Bm = 0;
     const layout = () => { const { w, h, k } = st; L = w * .06; Rr = w - L; T = h * .04; Bm = h - T; stone.r = 20 * k; };
     const next = () => {
-        layout(); const { w, h, k } = st, d = deal(p.qs[qi++ % p.qs.length]); st.word = d.word; st.prompt = '正しい意味の輪の中で 止める'; st.rollLamp(); ok = d.ok;
+        layout(); const { w, h, k } = st, d = deal(p.qs[qi++ % p.qs.length]); st.word = d.word; st.prompt = tx('正しい意味の輪の中で 止める', 'Stop inside the ring with the right meaning'); st.rollLamp(); ok = d.ok;
         const hr = Math.max(36, 52 - qi * 2) * k, slots = shuffle([[.26, .17], [.72, .25], [.34, .42], [.74, .47], [.5, .3]]).slice(0, 3);
         houses = slots.map(([fx, fy], i) => ({ x: clamp(w * fx + R(-14, 14) * k, L + hr + 6, Rr - hr - 6), y: h * fy + R(-12, 12) * k, r: hr, label: d.labels[i], c: HC[i], pulse: 0 }));
         for (let n = 0; n < 30; n++) { let moved = false; for (const a of houses) for (const b of houses) { if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || 1, m = a.r + b.r + 26 * k; if (dd < m) { b.x = clamp(b.x + dx / dd * (m - dd), L + hr, Rr - hr); b.y = clamp(b.y + dy / dd * (m - dd), T + hr + 30 * k, h * .56); moved = true; } } if (!moved) break; }
@@ -23,9 +24,9 @@ export function curl(st: Stage, p: GameProps): Game {
     };
     const settle = () => {
         state = 'wait'; let hit: House | null = null, best = 1e9; for (const hs of houses) { const dd = Math.hypot(stone.x - hs.x, stone.y - hs.y); if (dd < hs.r + stone.r * .25 && dd < best) { best = dd; hit = hs; } }
-        if (!hit) st.fail(stone.x, stone.y, stone.y > st.h * .6 ? 'とどかず' : '輪の外');
-        else if (houses.indexOf(hit) !== ok) { hit.pulse = 1; st.fail(stone.x, stone.y, 'ちがう輪'); }
-        else { hit.pulse = 1; const q = clamp(1 - best / hit.r, 0, 1), bull = best < hit.r * .34; st.success(stone.x, stone.y, Math.round(150 + 450 * q), bull ? 'ど真ん中!' : 'イン!', bull); }
+        if (!hit) st.fail(stone.x, stone.y, stone.y > st.h * .6 ? tx('とどかず', 'Too short') : tx('輪の外', 'Outside the ring'));
+        else if (houses.indexOf(hit) !== ok) { hit.pulse = 1; st.fail(stone.x, stone.y, tx('ちがう輪', 'Wrong ring')); }
+        else { hit.pulse = 1; const q = clamp(1 - best / hit.r, 0, 1), bull = best < hit.r * .34; st.success(stone.x, stone.y, Math.round(150 + 450 * q), bull ? tx('ど真ん中!', 'Bullseye!') : tx('イン!', 'In!'), bull); }
         st.later(1500, () => { if (!st.fever.on && !st.over) next(); });
     };
     const dirOf = () => { if (!aim) return null; const dx = aim.x0 - aim.x, dy = aim.y0 - aim.y, len = Math.hypot(dx, dy); if (len < 10 * st.k) return null; return { ux: dx / len, uy: dy / len, pw: clamp(len / (135 * st.k), 0, 1) }; };
@@ -68,7 +69,7 @@ export function curl(st: Stage, p: GameProps): Game {
             if (st.lamp > 0 && !st.fever.on) { cx.globalCompositeOperation = 'lighter'; st.dot(stone.x, stone.y, stone.r * (2.6 + Math.sin(st.clock * .01) * .3), st.lampColor(), .8); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
             st.ball(p.team[0].img, stone.x, stone.y, stone.r, p.team[0].color, { ring: true, rot: stone.rot });
             for (const hs of houses) st.plate(hs.label, clamp(hs.x, 62 * k, w - 62 * k), hs.y - hs.r - 17 * k, 150 * k);
-            if (state === 'slide') { const on = sweep > 0; st.label(on ? 'みがいてる!' : 'こすると のびる', w / 2, h - 26 * k, (on ? 17 : 14) * k, on ? '#0EA5E9' : '#1E3A8A', '#fff', 'center', true, .3); }
+            if (state === 'slide') { const on = sweep > 0; st.label(on ? tx('みがいてる!', 'Sweeping!') : tx('こすると のびる', 'Sweep to slide farther'), w / 2, h - 26 * k, (on ? 17 : 14) * k, on ? '#0EA5E9' : '#1E3A8A', '#fff', 'center', true, .3); }
         },
     };
 }

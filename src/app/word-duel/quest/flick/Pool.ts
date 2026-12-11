@@ -5,6 +5,7 @@
  * 続けて決めるほど倍率が上がる。1回入らないと倍率が切れ、同じ単語で2回入らないと灯が消える。ちがう子を先に送る・相棒だけ落ちる = すぐ灯が消える(正しい子のあとの巻き添えは数えない)。
  */
 import { Stage, type Game, type GameProps, type Q, type Unit, R, clamp, GLD, WHITE, buzz, payout, gauge, rgbOf } from './kit';
+import { tx } from '../MonKit';
 
 type B = { x: number; y: number; vx: number; vy: number; r: number; cue: boolean; q: Q | null; u: Unit; sink: number; px: number; py: number; pop: number };
 const ON_TABLE = 5;
@@ -20,7 +21,7 @@ export function pool(st: Stage, p: GameProps): Game {
     const spot = (): [number, number] => { let x = st.w / 2, y = st.h * .4; for (let n = 0; n < 80; n++) { x = R(L + br * 2.2, Rr - br * 2.2); y = R(T + br * 2.6, Bm - br * 4); if (free(x, y, br * (n < 50 ? 4.4 : 3))) break; } return [x, y]; };
     const nextQ = (): Q => { for (let n = 0; n < p.qs.length; n++) { const q = p.qs[qi++ % p.qs.length]; if (!balls.some(b => b.sink < 0 && b.q && (b.q.ja === q.ja || b.q.id === q.id))) return q; } return p.qs[qi++ % p.qs.length]; };
     const spawn = (from?: { x: number; y: number }) => { const [x, y] = spot(), b: B = { x, y, vx: 0, vy: 0, r: br, cue: false, q: nextQ(), u: wild[mi++ % wild.length], sink: -1, px: 0, py: 0, pop: 1 }; balls.push(b); if (from) { st.beam([from.x, from.y, x, y], '167,139,250', 320, 4, true); st.ring(x, y, '167,139,250', 90, 320, 5); } return b; };
-    const pick = () => { const c = balls.filter(b => !b.cue && b.sink < 0 && b !== target); target = c.length ? c[Math.floor(Math.random() * c.length)] : null; st.word = target?.q?.word || ''; st.prompt = 'この意味を持つ子を 渡り門へ送る'; st.rollLamp(); shots = 0; wait = false; };
+    const pick = () => { const c = balls.filter(b => !b.cue && b.sink < 0 && b !== target); target = c.length ? c[Math.floor(Math.random() * c.length)] : null; st.word = target?.q?.word || ''; st.prompt = tx('この意味を持つ子を 渡り門へ送る', 'Send the one with this meaning through the gate'); st.rollLamp(); shots = 0; wait = false; };
     const begin = () => { layout(); balls = [{ x: st.w / 2, y: Bm - 64 * st.k, vx: 0, vy: 0, r: br * 1.12, cue: true, q: null, u: p.team[0], sink: -1, px: 0, py: 0, pop: 1 }]; for (let i = 0; i < ON_TABLE; i++) spawn(); target = null; pick(); };
     const drop = (b: B, P: { x: number; y: number }) => {
         b.sink = 0; b.px = P.x; b.py = P.y; b.vx = b.vy = 0; sunk.push(b); st.stop(70); st.kick(0, 1, 7, .3); const c = rgbOf(b.u.color);
@@ -29,11 +30,11 @@ export function pool(st: Stage, p: GameProps): Game {
     const settle = () => {
         live = false; const c = cue(), right = target && sunk.includes(target) ? target : null, firstObj = sunk.find(b => !b.cue), wrong = firstObj && firstObj !== target ? firstObj : undefined, scratch = sunk.includes(c), at = right || wrong || c, X = at.sink >= 0 ? at.px : at.x, Y = at.sink >= 0 ? at.py : at.y;
         const refill = () => { for (const b of sunk) { if (b.cue) { b.sink = -1; b.x = st.w / 2; b.y = Bm - 64 * st.k; b.pop = 1; } else st.later(500, () => { if (!st.over) spawn({ x: b.px, y: b.py }); }); } balls = balls.filter(b => b.cue || b.sink < 0); sunk.length = 0; };
-        if (wrong || (scratch && !right)) { mult = 1; st.fail(X, Y, wrong ? 'ちがう子を 送った' : '相棒が 落ちた'); }
-        else if (right && scratch) { st.success(right.px, right.py, 200, '送った!'); mult = 1; st.later(300, () => st.text(st.w / 2, st.h * .46, '相棒も落ちた 倍率が きれた', 15, '#FCA5A5', '#1c1917', .5, true)); }
-        else if (right) { const first = shots === 0; st.success(X, Y, Math.round((first ? 400 : 250) * mult), first ? (mult >= 2 ? `一発! ×${mult}` : '一発!') : '送った!', first); mult = Math.min(9, mult + 1); multPunch = 1; }
-        else if (++shots >= 2) { mult = 1; st.fail(c.x, c.y, '入らず'); }
-        else { if (mult > 1) st.text(st.w / 2, st.h * .46, '倍率が きれた', 16, '#FCA5A5', '#1c1917', .5, true); mult = 1; st.streak = 0; st.text(st.w / 2, st.h * .52, 'もう1回 突ける', 17, '#FFF6C8', '#1c1917', .5, true); return; }
+        if (wrong || (scratch && !right)) { mult = 1; st.fail(X, Y, wrong ? tx('ちがう子を 送った', 'Sent the wrong one') : tx('相棒が 落ちた', 'Your buddy fell in')); }
+        else if (right && scratch) { st.success(right.px, right.py, 200, tx('送った!', 'Sent!')); mult = 1; st.later(300, () => st.text(st.w / 2, st.h * .46, tx('相棒も落ちた 倍率が きれた', 'Your buddy fell in too · multiplier lost'), 15, '#FCA5A5', '#1c1917', .5, true)); }
+        else if (right) { const first = shots === 0; st.success(X, Y, Math.round((first ? 400 : 250) * mult), first ? (mult >= 2 ? tx(`一発! ×${mult}`, `One shot! ×${mult}`) : tx('一発!', 'One shot!')) : tx('送った!', 'Sent!'), first); mult = Math.min(9, mult + 1); multPunch = 1; }
+        else if (++shots >= 2) { mult = 1; st.fail(c.x, c.y, tx('入らず', 'No good')); }
+        else { if (mult > 1) st.text(st.w / 2, st.h * .46, tx('倍率が きれた', 'Multiplier lost'), 16, '#FCA5A5', '#1c1917', .5, true); mult = 1; st.streak = 0; st.text(st.w / 2, st.h * .52, tx('もう1回 突ける', 'One more shot'), 17, '#FFF6C8', '#1c1917', .5, true); return; }
         refill(); wait = true; st.later(1250, () => { if (!st.fever.on && !st.over) pick(); });
     };
     const guide = () => {
@@ -97,7 +98,7 @@ export function pool(st: Stage, p: GameProps): Game {
                 st.ball(b.u.img, x, y, r, b.u.color, { ring: true });
             }
             for (const b of balls) if (!b.cue && b.sink < 0 && b.q) st.plate(b.q.ja, clamp(b.x, 58 * k, w - 58 * k), b.y + b.r * 1.36 + 13 * k, 132 * k, 0, .9);
-            if (mult >= 2 && !st.fever.on) { const s = (22 + Math.min(14, mult * 2)) * k * (1 + multPunch * .5); st.label(`×${mult}`, 16 * k, h * .34, s, mult >= 5 ? '#FDE047' : '#fff', mult >= 5 ? '#B91C1C' : '#7C2D12', 'left'); st.label('倍率', 16 * k, h * .34 + s * .72, 11 * k, '#F6C85F', '#1c1917', 'left', true); }
+            if (mult >= 2 && !st.fever.on) { const s = (22 + Math.min(14, mult * 2)) * k * (1 + multPunch * .5); st.label(`×${mult}`, 16 * k, h * .34, s, mult >= 5 ? '#FDE047' : '#fff', mult >= 5 ? '#B91C1C' : '#7C2D12', 'left'); st.label(tx('倍率', 'MULTI'), 16 * k, h * .34 + s * .72, 11 * k, '#F6C85F', '#1c1917', 'left', true); }
         },
     };
 }

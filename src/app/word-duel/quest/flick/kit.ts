@@ -10,6 +10,8 @@
  * - 確変に入ると払い出しが始まり、連続の数が掛け算で増える。どこまで伸びるかは毎回ちがう(たまに100万)
  * 絵は canvas 1枚。待ち合わせは場の時計で数える(コマが落ちても順番が狂わない)。
  */
+import { tx } from '../MonKit';
+
 export type Q = { id: string; word: string; ja: string; choices: string[] };   // choices[0] が正解
 export type Unit = { id: string; name: string; img: string; color: string };
 /** hitWords / missWords = 当てた・外したときに出ていた単語(Q.word)。呼ぶ側が、どの札を当てたかを知るため */
@@ -35,7 +37,7 @@ export type EmitO = { sp?: [number, number]; ang?: [number, number]; life?: [num
 /** 予告の色ごとの、確変に入る確率 */
 const LAMP_P = [.05, .16, .4, .75, 1];
 const LAMP_C = ['226,232,240', '96,165,250', '74,222,128', '248,113,113', '255,255,255'];
-const LAMP_JA = ['', 'CHANCE', 'HOT', '激アツ', '虹'];
+const LAMP_JA = ['', 'CHANCE', 'HOT', '激アツ', '虹'], LAMP_EN = ['', 'CHANCE', 'HOT', 'RED HOT', 'RAINBOW'];
 
 export class Stage {
     cv: HTMLCanvasElement; cx: CanvasRenderingContext2D; private cx0: CanvasRenderingContext2D;
@@ -150,18 +152,18 @@ export class Stage {
         this.correct++; if (this.word) this.hitWords.push(this.word); this.streak++; this.best = Math.max(this.best, this.streak); this.chain += 1; this.chainPunch = 1; this.maxChain = Math.max(this.maxChain, this.chain);
         const gain = pts * (1 + Math.min(4, this.streak - 1) * .5); this.score += Math.round(gain);
         this.text(x, y - 24 * this.k, `+${Math.round(gain)}`, 24, '#FFF6C8', '#7C2D12', 1.1);
-        this.banner = { s: title, sub: this.streak >= 2 ? `${this.streak} れんぞく` : '', life: 0, max: 1.1, c: GOLD, big: false };
+        this.banner = { s: title, sub: this.streak >= 2 ? tx(`${this.streak} れんぞく`, `${this.streak} in a row`) : '', life: 0, max: 1.1, c: GOLD, big: false };
         this.white = Math.max(this.white, .3); this.kick(0, -1, 10, .4); this.stop(90);
         this.ring(x, y, GLD, 220, 520, 8); this.ring(x, y, WHITE, 130, 360, 5);
         this.emit(x, y, 40, [GLD, WHITE, '110,231,183'], { sp: [140, 760], life: [.35, .9], size: [2, 5], kind: 1, g: 500 });
         this.sfx('strike'); buzz([20, 20, 50]);
-        if (this.streak % 3 === 0 && this.lives < 3) { this.lives++; this.later(500, () => { this.text(this.w / 2, 30 * this.k, '灯が もどった', 15, '#86EFAC', '#14532D', .4, true); this.sfx('heal'); }); }
+        if (this.streak % 3 === 0 && this.lives < 3) { this.lives++; this.later(500, () => { this.text(this.w / 2, 30 * this.k, tx('灯が もどった', 'Got a life back'), 15, '#86EFAC', '#14532D', .4, true); this.sfx('heal'); }); }
         if (!this.fever.on && Math.random() < Math.min(1, LAMP_P[this.lamp] + (perfect ? .12 : 0))) this.later(520, () => this.startFever());
     }
     /** 外した。灯が1つ消える */
     fail(x: number, y: number, why: string) {
         this.miss++; if (this.word) this.missWords.push(this.word); this.streak = 0; this.chain = 0; this.lives = Math.max(0, this.lives - 1);
-        this.banner = { s: why, sub: this.lives > 0 ? `灯 のこり ${this.lives}` : '', life: 0, max: 1.1, c: '#FCA5A5', big: false };
+        this.banner = { s: why, sub: this.lives > 0 ? tx(`灯 のこり ${this.lives}`, `${this.lives} ${this.lives === 1 ? 'life' : 'lives'} left`) : '', life: 0, max: 1.1, c: '#FCA5A5', big: false };
         this.kick(R(-1, 1), 1, 12, .5); this.emit(x, y, 16, ['248,113,113', '120,113,108'], { sp: [60, 300], life: [.3, .7], size: [6, 16], grow: -10 });
         this.sfx('die'); buzz(70);
         if (this.lives <= 0) this.later(900, () => this.finish());
@@ -171,7 +173,7 @@ export class Stage {
         if (this.over || this.fever.on) return;
         const n = this.lamp >= 4 ? 34 : Math.random() < .22 ? Math.round(R(28, 34)) : Math.round(R(10, 24));
         this.fever = { on: true, t: 0, left: n }; this.feverCount++; this.chain = Math.max(this.chain, 3);
-        this.banner = { s: '確変', sub: 'FEVER', life: 0, max: 1.5, c: '#fff', big: true };
+        this.banner = { s: tx('確変', 'FEVER'), sub: tx('FEVER', 'PAYOUT TIME'), life: 0, max: 1.5, c: '#fff', big: true };
         this.white = 1; this.trauma = 1; this.slowmo(.25, 420); this.sfx('win'); buzz([40, 30, 40, 30, 200]);
         for (let i = 0; i < 6; i++) this.ring(this.w / 2, this.h * .45, [GLD, '248,113,113', '96,165,250', '74,222,128', '232,121,249', WHITE][i], 300 + i * 90, 700 + i * 120, 9 - i);
         this.emit(this.w / 2, this.h * .45, 120, [GLD, '248,113,113', '96,165,250', '74,222,128', '232,121,249', WHITE], { sp: [200, 1200], life: [.6, 1.5], size: [2, 6], kind: 1, drag: 1.1 });
@@ -190,7 +192,7 @@ export class Stage {
     private million = false;
     endFever() {
         if (!this.fever.on) return; this.fever.on = false; const add = this.chain; this.score += add;
-        this.banner = { s: `+${add.toLocaleString()}`, sub: '確変 おわり', life: 0, max: 1.4, c: GOLD, big: false }; this.sfx('heal');
+        this.banner = { s: `+${add.toLocaleString()}`, sub: tx('確変 おわり', 'Fever over'), life: 0, max: 1.4, c: GOLD, big: false }; this.sfx('heal');
         this.chain = 0; this.game?.onFeverEnd?.();
     }
     finish() {
@@ -277,20 +279,20 @@ export class Stage {
         this.label(this.prompt, W / 2, 80, 12.5, '#E8D9A8', 'rgba(0,0,0,.8)', 'center', true, .2);
         // 灯
         for (let i = 0; i < 3; i++) { const lx = x0 + 22 + i * 24, ly = 34, on = i < this.lives; if (on) { cx.globalCompositeOperation = 'lighter'; this.dot(lx, ly, 17, '251,146,60', .9); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; } cx.beginPath(); cx.moveTo(lx, ly - 11); cx.quadraticCurveTo(lx + 9, ly, lx, ly + 9); cx.quadraticCurveTo(lx - 9, ly, lx, ly - 11); cx.fillStyle = on ? '#FDBA74' : 'rgba(255,255,255,.13)'; cx.fill(); if (on) { cx.beginPath(); cx.arc(lx, ly + 3, 3.4, 0, 7); cx.fillStyle = '#fff'; cx.fill(); } }
-        this.label('灯', x0 + 46, 62, 10.5, '#A8A29E', 'rgba(0,0,0,.8)', 'center', true, .2);
+        this.label(tx('灯', 'LIVES'), x0 + 46, 62, 10.5, '#A8A29E', 'rgba(0,0,0,.8)', 'center', true, .2);
         // 点
         this.shown += (this.score - this.shown) * Math.min(1, real * 7); if (Math.abs(this.score - this.shown) < 1) this.shown = this.score;
         this.label(Math.round(this.shown).toLocaleString(), x0 + ww - 14, 34, 19, '#F6C85F', 'rgba(0,0,0,.85)', 'right');
         this.label('SCORE', x0 + ww - 14, 58, 9.5, '#A8A29E', 'rgba(0,0,0,.8)', 'right');
         // 予告
-        if (this.lamp > 0 && !this.fever.on && !this.over) { const lx = x0 + ww - 34, ly = 80, c = this.lamp >= 4 ? rgbHue((this.clock * .5) % 360) : LAMP_C[this.lamp]; cx.globalCompositeOperation = 'lighter'; this.dot(lx - 42, ly, 14 + Math.sin(this.clock * .012) * 3, c, 1); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; this.label(LAMP_JA[this.lamp], lx, ly, 11, `rgb(${c})`, 'rgba(0,0,0,.85)', 'center', true, .22); }
+        if (this.lamp > 0 && !this.fever.on && !this.over) { const lx = x0 + ww - 34, ly = 80, c = this.lamp >= 4 ? rgbHue((this.clock * .5) % 360) : LAMP_C[this.lamp]; cx.globalCompositeOperation = 'lighter'; this.dot(lx - 42, ly, 14 + Math.sin(this.clock * .012) * 3, c, 1); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; this.label(tx(LAMP_JA[this.lamp], LAMP_EN[this.lamp]), lx, ly, 11, `rgb(${c})`, 'rgba(0,0,0,.85)', 'center', true, .22); }
         // 連続の数
         this.chainPunch *= Math.exp(-9 * real); this.chainShown += (this.chain - this.chainShown) * Math.min(1, real * 10); if (Math.abs(this.chain - this.chainShown) < 1) this.chainShown = this.chain;
         if (this.chain >= 2 && !this.over) {
             const big = this.fever.on, n = Math.round(this.chainShown).toLocaleString(), base = big ? Math.min(64, 30 + Math.log10(this.chain + 1) * 7) : 30, s2 = base * k * (1 + this.chainPunch * .35);
             const cxx = big ? W / 2 : (W + w) / 2 - 14, cy = this.ay + this.h * (big ? .58 : .42), col = big ? hsl(this.fever.t * 300) : '#fff';
             this.label(n, cxx, cy, s2, col, big ? '#3b0764' : '#7C2D12', big ? 'center' : 'right');
-            this.label(big ? 'COMBO' : 'れんさ', cxx, cy + s2 * .72, (big ? 17 : 11) * k, '#F6C85F', '#1c1917', big ? 'center' : 'right', !big);
+            this.label(big ? 'COMBO' : tx('れんさ', 'CHAIN'), cxx, cy + s2 * .72, (big ? 17 : 11) * k, '#F6C85F', '#1c1917', big ? 'center' : 'right', !big);
         }
         // 帯
         if (this.banner) {
@@ -305,9 +307,9 @@ export class Stage {
         // 終わりの札
         if (this.over && this.dim > .4) {
             const cy = this.H * .42;
-            this.label('おしまい', W / 2, cy - 92 * k, 16 * k, '#E8D9A8', '#000', 'center', true);
+            this.label(tx('おしまい', 'FINISHED'), W / 2, cy - 92 * k, 16 * k, '#E8D9A8', '#000', 'center', true);
             this.label(Math.round(this.shown).toLocaleString(), W / 2, cy - 44 * k, 54 * k, '#F6C85F', '#7C2D12');
-            this.label(`正解 ${this.correct} ・ 最大れんさ ${this.maxChain.toLocaleString()} ・ 確変 ${this.feverCount}回`, W / 2, cy + 14 * k, 13 * k, '#fff', '#000', 'center', true);
+            this.label(tx(`正解 ${this.correct} ・ 最大れんさ ${this.maxChain.toLocaleString()} ・ 確変 ${this.feverCount}回`, `Correct ${this.correct} · Best chain ${this.maxChain.toLocaleString()} · Fever x${this.feverCount}`), W / 2, cy + 14 * k, 13 * k, '#fff', '#000', 'center', true);
         }
     }
     /** 確かめ用: 描かずに早送り */
