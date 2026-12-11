@@ -453,6 +453,10 @@ export class Director {
         el.classList.toggle('has', !!c); if (!c) return;
         const b = el.querySelector('b'), s = el.querySelector('span');
         if (b) b.textContent = c.en; if (s) s.textContent = c.ja;
+        // 長い文は字を小さくして枠に収める(長い英文と解説が枠からはみ出して、残りゲーム数に重なっていた。2026-12-11)
+        const n = c.en.length, fs = n <= 28 ? 22 : n <= 50 ? 18 : n <= 80 ? 15 : n <= 120 ? 12.5 : 10.5;
+        if (b) (b as HTMLElement).style.fontSize = `calc(var(--u) * ${fs})`;
+        if (s) (s as HTMLElement).style.display = c.ja && n <= 80 ? '' : 'none';
         void this.anim(el, [{ opacity: 0, transform: 'translate3d(40%,0,0) rotate(4deg)' }, { opacity: 1, transform: 'translate3d(0,0,0) rotate(0)' }], 220, { fill: 'none' });
     }
     /** 上乗せ: 数字が積み上がる */
