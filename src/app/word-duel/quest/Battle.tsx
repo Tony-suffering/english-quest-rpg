@@ -463,7 +463,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
             <div data-bt-plate style={{ minWidth: 0, flex: 1, padding: '7px 10px 8px', borderRadius: 12, background: 'rgba(11,9,7,.86)', border: `1px solid ${p <= .2 && x.hp > 0 ? '#EF4444' : x.u.color}`, boxShadow: '0 6px 16px rgba(0,0,0,.5)', animation: p <= .2 && x.hp > 0 ? 'bt-danger 1s ease-in-out infinite' : undefined }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span style={{ fontWeight: 900, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.u.name}</span>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: x.u.color }}>{x.u.el}</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: x.u.color }}>{en(x.u.el)}</span>
                     <span style={{ marginLeft: 'auto', fontSize: 11.5, color: '#E8D9A8', fontWeight: 800 }}>Lv {x.u.lv}</span>
                 </div>
                 <div style={{ position: 'relative', height: 9, borderRadius: 5, background: 'rgba(255,246,200,.16)', overflow: 'hidden', marginTop: 5 }}>
@@ -538,7 +538,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                 <div data-bt-intent={intent.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, padding: '3px 9px', borderRadius: 8, fontSize: 11.5, fontWeight: 800, background: big ? 'rgba(127,29,29,.88)' : 'rgba(11,9,7,.8)', border: `1px solid ${big ? '#F87171' : 'rgba(255,246,200,.25)'}`, color: '#FFF8E2', animation: big ? 'bt-pulse 1s ease-in-out infinite' : 'bt-up .25s ease-out both' }}>
                                     <span style={{ color: big ? '#FECACA' : '#C9BB94', letterSpacing: 1, flex: 'none' }}>{big ? en('必殺が来る') : en('次の手')}</span>
                                     <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{intent.name}</b>
-                                    {ty && <span style={{ color: ty.color, flex: 'none' }}>{ty.ja}</span>}
+                                    {ty && <span style={{ color: ty.color, flex: 'none' }}>{en(ty.ja)}</span>}
                                     {hurt > 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#FCA5A5' }}>{en('こちらに効く')}</span>}
                                     {hurt < 1 && <span style={{ marginLeft: 'auto', flex: 'none', color: '#86EFAC' }}>{en('こちらは平気')}</span>}
                                 </div>
@@ -587,7 +587,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     <button key={mv.id} data-bt-move={mv.id} onClick={() => void doMove(mv0)} style={{ ...btn, padding: 'min(16px, 1.5vh) 10px', minWidth: 0, borderColor: ty?.color || 'rgba(246,200,95,.75)', ...(short ? { opacity: .45 } : {}), ...(mv.id === 'big' && !short ? { background: `linear-gradient(180deg, ${ty?.color || GOLD}66, rgba(20,14,4,.98))`, boxShadow: `0 0 20px ${ty?.color || GOLD}`, animation: 'bt-wordglow 1.2s ease-in-out infinite' } : {}), ...(gr && gr.lv > 0 ? { boxShadow: `0 0 ${10 + gr.lv * 8}px ${ty?.color || GOLD}` } : {}), ...(mv.id === 'word' ? { gridColumn: '1 / -1', border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(90,66,14,.95), rgba(30,22,6,.95))', boxShadow: `0 0 18px ${GOLD}66`, animation: 'bt-wordglow 2s ease-in-out infinite' } : {}) }}>
                                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
                                             <span style={{ fontFamily: serif, fontWeight: 900, fontSize: mv.name.length > 4 ? 14.5 : 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{mv.name}</span>
-                                            <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{en(ty?.ja || en('無'))}</span>
+                                            <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{en(ty?.ja || '無')}</span>
                                             <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: GOLD, whiteSpace: 'nowrap' }}>{mv.cost ? en(`気 ${m.g}/${mv.cost}`) : mv.id === 'rush' ? `${mv.pow}x3` : mv.pow > 0 ? mv.pow : en('変化')}</span>
                                         </div>
                                         <div style={{ fontSize: 10.5, color: gr && gr.lv > 0 ? '#FDE68A' : '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.pow > 0 && mlt !== 1 && <b style={{ color: mlt > 1 ? '#86EFAC' : '#FCA5A5' }}>{mlt > 1 ? en('よく効く') : en('効きにくい')} ・ </b>}{gr ? (gr.lv === 2 ? en('覚醒 ・ 5連続正解') : gr.lv === 1 ? en(`育った ・ あと${5 - comboNow}連続で覚醒`) : en(`あと${3 - comboNow}連続で 上の技に育つ`)) : en(mv.note)}</div>
