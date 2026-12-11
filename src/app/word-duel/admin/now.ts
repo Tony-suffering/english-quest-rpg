@@ -11,16 +11,6 @@ export type Place = { name: string; path: string; what: string; from: string; st
 /** 遊びと入口。state: live=表から入れる / side=リンクを知っている人だけ・奥にある / proto=試作 / dev=開発者用 */
 export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
     {
-        where: '戦いの「溜めて撃つ」(12/11、quest/FxMoves.ts の charge と megaBeam)',
-        items: [
-            '体を回す動きをやめた(本人「キャラが回転とかするのはしょぼい」)。沈んで踏みこむ動きに置きかえ',
-            '溜め: 場が暗くなり、足もとに陣、まわりの光が口もとへ集まり、玉が育ち、体がふるえて白く光る',
-            '光線: 太い光線を撃ちつづける。撃つ側は反動で下がり、受ける側は押されつづけ、最後に弾ける。風の子は渦が巻きつく',
-            '必殺は 帯 → 長い溜め → 光線 → しめ。育ちきった技(3段め)は短い溜めのあとに撃つ',
-            '音の置き場は ?v=2 つきで読む(前の音が端末や CDN に残らないように)',
-        ],
-    },
-    {
         group: '入口',
         lead: 'はじめての人が着く所。ここから遊びへ送る。',
         rows: [
@@ -66,6 +56,16 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
 
 /** この2日(12/9〜12/10)で本番に入ったもの。遊びごと。 */
 export const LANDED: { where: string; items: string[] }[] = [
+    {
+        where: '戦いの「溜めて撃つ」(12/11、quest/FxMoves.ts の charge と megaBeam)',
+        items: [
+            '体を回す動きをやめた(本人「キャラが回転とかするのはしょぼい」)。沈んで踏みこむ動きに置きかえ',
+            '溜め: 場が暗くなり、足もとに陣、まわりの光が口もとへ集まり、玉が育ち、体がふるえて白く光る',
+            '光線: 太い光線を撃ちつづける。撃つ側は反動で下がり、受ける側は押されつづけ、最後に弾ける。風の子は渦が巻きつく',
+            '必殺は 帯 → 長い溜め → 光線 → しめ。育ちきった技(3段め)は短い溜めのあとに撃つ',
+            '音の置き場は ?v=2 つきで読む(前の音が端末や CDN に残らないように)',
+        ],
+    },
     {
         where: '叡智の祭壇(ガチャ)の作り直し(12/11、/word-duel/gacha と /word-duel/admin/gacha)',
         items: [
