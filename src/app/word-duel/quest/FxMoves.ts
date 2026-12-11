@@ -35,17 +35,18 @@ const an = (c: Ctx, f: Keyframe[], ms: number, at = 0, easing = 'cubic-bezier(.3
 const A = {
     lunge: (c: Ctx, at = 0, far = 34) => an(c, [{ translate: '0 0', scale: '1' }, { translate: `${-c.ux * 12}px ${-c.uy * 12}px`, scale: '.93', offset: .25 }, { translate: `${c.ux * far}px ${c.uy * far}px`, scale: '1.1', offset: .5 }, { translate: '0 0', scale: '1' }], 420, at),
     /** のけぞってから突き出す。放つのは at + 280 ごろ */
-    rear: (c: Ctx, at = 0) => an(c, [{ translate: '0 0', rotate: '0deg', scale: '1' }, { translate: `${-c.ux * 18}px ${-c.uy * 10 - 8}px`, rotate: `${-9 * c.side}deg`, scale: '1.07', offset: .45 }, { translate: `${c.ux * 26}px ${c.uy * 26}px`, rotate: `${7 * c.side}deg`, scale: '1.04', offset: .62 }, { translate: '0 0', rotate: '0deg', scale: '1' }], 460, at),
+    rear: (c: Ctx, at = 0) => an(c, [{ translate: '0 0', rotate: '0deg', scale: '1' }, { translate: `${-c.ux * 18}px ${-c.uy * 10 - 8}px`, scale: '1.07', offset: .45 }, { translate: `${c.ux * 26}px ${c.uy * 26}px`, scale: '1.04', offset: .62 }, { translate: '0 0', rotate: '0deg', scale: '1' }], 460, at),
     hop: (c: Ctx, at = 0) => an(c, [{ translate: '0 0', scale: '1 1' }, { translate: '0 4px', scale: '1.1 .86', offset: .2 }, { translate: '0 -30px', scale: '.93 1.1', offset: .5 }, { translate: '0 0', scale: '1.08 .9', offset: .8 }, { translate: '0 0', scale: '1 1' }], 440, at),
     /** 跳んで踏みつける。地面に着くのは at + 320 ごろ */
     stomp: (c: Ctx, at = 0) => an(c, [{ translate: '0 0', scale: '1 1' }, { translate: '0 5px', scale: '1.08 .9', offset: .15 }, { translate: '0 -46px', scale: '.94 1.1', offset: .42 }, { translate: '0 6px', scale: '1.22 .76', offset: .62 }, { translate: '0 0', scale: '1 1' }], 520, at, 'cubic-bezier(.4,0,.6,1)'),
     /** 息を吸いこんで吐く。吐くのは at + 430 ごろ */
     swell: (c: Ctx, at = 0) => an(c, [{ scale: '1', translate: '0 0' }, { scale: '1.18', translate: `${-c.ux * 8}px ${-c.uy * 8}px`, offset: .6 }, { scale: '.94', translate: `${c.ux * 14}px ${c.uy * 14}px`, offset: .72 }, { scale: '1', translate: '0 0' }], 620, at),
-    spin: (c: Ctx, at = 0, ms = 460) => an(c, [{ rotate: '0deg', scale: '1' }, { rotate: `${180 * c.side}deg`, scale: '.88', offset: .5 }, { rotate: `${360 * c.side}deg`, scale: '1' }], ms, at, 'cubic-bezier(.4,0,.2,1)'),
+    /** 身を沈めて溜め、前へ踏みこむ(12/11 前は体をぐるっと回していた。本人「キャラが回転とかするのはしょぼい」) */
+    spin: (c: Ctx, at = 0, ms = 460) => an(c, [{ translate: '0 0', scale: '1 1' }, { translate: `${-c.ux * 14}px ${-c.uy * 8 + 5}px`, scale: '1.12 .86', offset: .42 }, { translate: `${c.ux * 22}px ${c.uy * 16 - 4}px`, scale: '.94 1.1', offset: .64 }, { translate: '0 0', scale: '1 1' }], ms, at, 'cubic-bezier(.4,0,.2,1)'),
     rise: (c: Ctx, at = 0, ms = 760) => an(c, [{ translate: '0 0', filter: 'brightness(1)' }, { translate: '0 -24px', filter: 'brightness(1.8)', offset: .5 }, { translate: '0 -20px', filter: 'brightness(1.4)', offset: .8 }, { translate: '0 0', filter: 'brightness(1)' }], ms, at, 'ease-in-out'),
     shiver: (c: Ctx, at = 0, ms = 380) => an(c, [0, 5, -5, 4, -4, 3, -2, 0].map(x => ({ translate: `${x}px 0` })), ms, at, 'linear'),
     /** 相手まで突っこんで戻る。当たるのは at + 330 ごろ */
-    dash: (c: Ctx, at = 0, spin = 0) => { an(c, [{ translate: '0 0', scale: '1', rotate: '0deg' }, { translate: `${-c.ux * 18}px ${-c.uy * 18}px`, scale: '.9', rotate: '0deg', offset: .3 }, { translate: `${c.dx * .78}px ${c.dy * .78}px`, scale: '1.12', rotate: `${spin * c.side}deg`, offset: .55 }, { translate: `${c.dx * .7}px ${c.dy * .7}px`, scale: '1', rotate: `${spin * c.side}deg`, offset: .65 }, { translate: '0 0', scale: '1', rotate: `${spin * c.side}deg` }], 620, at, 'cubic-bezier(.4,0,.3,1)'); T(c, at, () => c.ghosts(c.dx * .78, c.dy * .78)); },
+    dash: (c: Ctx, at = 0, spin = 0) => { an(c, [{ translate: '0 0', scale: '1', rotate: '0deg' }, { translate: `${-c.ux * 18}px ${-c.uy * 18}px`, scale: '.9', rotate: '0deg', offset: .3 }, { translate: `${c.dx * .78}px ${c.dy * .78}px`, scale: '1.12', rotate: '0deg', offset: .55 }, { translate: `${c.dx * .7}px ${c.dy * .7}px`, scale: '1', rotate: '0deg', offset: .65 }, { translate: '0 0', scale: '1', rotate: '0deg' }], 620, at, 'cubic-bezier(.4,0,.3,1)'); T(c, at, () => c.ghosts(c.dx * .78, c.dy * .78)); },
     /** 空へ消えて、相手の真上から落ちてくる。当たるのは at + 500 */
     dive: (c: Ctx, at = 0) => { const up = -(c.a.y + c.a.h); an(c, [{ translate: '0 0', scale: '1' }, { translate: '0 8px', scale: '1.1 .86', offset: .1 }, { translate: `0 ${up}px`, scale: '.9 1.15', offset: .28 }, { translate: `${c.dx}px ${c.dy - c.b.y - c.b.h}px`, scale: '.9 1.2', offset: .3 }, { translate: `${c.dx * .94}px ${c.dy * .94}px`, scale: '1.15 .85', offset: .5 }, { translate: `${c.dx * .8}px ${c.dy * .8 - 26}px`, scale: '1', offset: .62 }, { translate: '0 0', scale: '1' }], 1000, at, 'linear'); },
     /** 消えて、相手のすぐ横に現れる。斬るのは at + 380 ごろ */
@@ -98,10 +99,93 @@ const circle = (c: Ctx, at: number, p: V, r: number, ms: number, n = 5, o: { c1?
 const fog = (c: Ctx, at: number, p: V, w: number, h: number, ms: number, col: RGB, col2: RGB, op = .6, lit = .1) => S(c, 'mist', at, { x: p.x, y: p.y, w, h, ms, c1: col, c2: col2, p: [lit, op, 0, 0], grow: 1.25 });
 const footB = (c: Ctx): V => ({ x: c.b.x, y: c.foot });
 const footA = (c: Ctx): V => ({ x: c.a.x, y: c.afoot });
-const wobble = (c: Ctx, at: number, ms: number, deg = 6) => { try { c.to.animate([{ rotate: '0deg' }, { rotate: `${deg}deg` }, { rotate: `${-deg}deg` }, { rotate: `${deg * .6}deg` }, { rotate: '0deg' }], { duration: ms, delay: Math.max(0, c.t0 + at), easing: 'ease-in-out' }); } catch { /* */ } };
+const wobble = (c: Ctx, at: number, ms: number, deg = 6) => { try { c.to.animate([{ translate: '0 0' }, { translate: `${deg}px -2px` }, { translate: `${-deg}px 1px` }, { translate: `${deg * .6}px -1px` }, { translate: '0 0' }], { duration: ms, delay: Math.max(0, c.t0 + at), easing: 'ease-in-out', iterations: Math.max(1, Math.round(ms / 320)) }); } catch { /* */ } };
+
+/* ───────── 溜め と 光線(12/11 本人「昔のポケモンのエアロブラストとか破壊光線とか ためる演出とか」) ───────── */
+/** 口もと(光が集まり、光線が出る所) */
+const mouth = (c: Ctx): V => ({ x: c.a.x + c.ux * c.a.w * .28, y: c.a.y - c.a.h * .1 + c.uy * c.a.h * .1 });
+/**
+ * 溜め。場が暗くなり、足もとに陣が開き、まわりから光の粒が口もとへ吸いこまれ、玉が育ち、体がふるえて白く光る。
+ * 返すのは 溜めが終わる時刻(ms)。k = 強さ(0.6 = 短い溜め 〜 1.3 = 必殺)
+ */
+export function charge(c: Ctx, at: number, ms: number, k = 1): number {
+    const m = mouth(c), s = c.s, f = footA(c), [c0, c1, c2] = c.c;
+    c.dim('rgba(3,4,14,1)', ms + 700, Math.min(.72, .42 * k + .12));
+    // 体: 沈んで踏んばり、ふるえが大きくなり、白く光る
+    const n = 14, fr: Keyframe[] = [{ translate: '0 0', scale: '1 1', filter: 'brightness(1)' }];
+    for (let i = 1; i < n; i++) { const t = i / n, j = (i % 2 ? 1 : -1) * (1 + t * 4.5 * k); fr.push({ translate: `${-c.ux * 12 * t + j}px ${-c.uy * 8 * t + 4 * t}px`, scale: `${1 + .1 * t} ${1 - .07 * t + .05 * t * t}`, filter: `brightness(${1 + t * 1.3 * k})`, offset: t * .94 }); }
+    fr.push({ translate: `${-c.ux * 14}px ${-c.uy * 9 + 3}px`, scale: '1.12 .98', filter: `brightness(${1.6 + 1.1 * k})`, offset: .97 }, { translate: '0 0', scale: '1 1', filter: 'brightness(1)' });
+    an(c, fr, ms + 90, at, 'linear');
+    // 足もとの陣・集まる光・育つ玉
+    circle(c, at, f, 96 * s * k, ms + 260, 6);
+    const cs = Math.min(s, 1.4);   // 集まる線は細く・少なく(太いと本体が隠れる)
+    S(c, 'rays', at, { x: m.x, y: m.y, w: 150 * cs * k, h: 150 * cs * k, ms, c1: c0, c2: c1, p: [30, -1, 2.6, .022] });
+    S(c, 'rays', at + ms * .5, { x: m.x, y: m.y, w: 95 * cs * k, h: 95 * cs * k, ms: ms * .5, c1: WHITE, c2: c0, p: [22, -1, 3.2, .018] });
+    S(c, 'orb', at + ms * .08, { x: m.x, y: m.y, w: 7 * s, h: 7 * s, ms: ms * .96, c1: c0, c2: c1, grow: 4.2 * k, p: [1.4, 0, 0, 0] });
+    S(c, 'flare', at + ms - 130, { x: m.x, y: m.y, w: 110 * s * k, h: 110 * s * k, ms: 260, c1: WHITE, c2: c0, p: [.7, 1, 0, 0] });
+    const N = Math.round(30 * k);
+    for (let i = 0; i < N; i++) {
+        const t = at + (i / N) * ms * .86, q = R(0, 6.283), r = R(110, 230) * s * k, p = { x: m.x + Math.cos(q) * r, y: m.y + Math.sin(q) * r * .8 }, life = R(.26, .42);
+        T(c, t, () => emit({ x: p.x, y: p.y, n: 1, c: [c0, c1, WHITE], life: [life, life], size: [3 * s, 7 * s], kind: 1, path: arc(p, m, R(-30, 30), 1.8) }));
+    }
+    // 足もとから砂と光が吸い上げられる
+    for (let i = 0; i < 6; i++) glow(c, at + i * ms / 6, f, 5, { ang: [-110, -70], speed: [90, 260], g: -260, life: [.4, .8], size: [2 * s, 5 * s], spread: 60 * s, col: [c1, c2, WHITE] });
+    Z(c, 'charge', at, .9, .85); Z(c, 'charge', at + ms * .5, .9, 1.25);
+    T(c, at + ms - 40, () => c.flash('#fff', 110));
+    return at + ms;
+}
+/**
+ * 太い光線を撃ちつづける。撃った反動で体が下がり、光線の上を輪が走り、当たった所は光と火花が噴きつづけ、最後に弾ける。
+ * spiral = 風の渦が光線に巻きつく(エアロブラストの組み立て)。返すのは 弾ける時刻(ms)
+ */
+export function megaBeam(c: Ctx, at: number, o: { spiral?: boolean; ms?: number } = {}): number {
+    const D = o.ms ?? 900, m = mouth(c), s = c.s, [c0, c1, c2] = c.c, b = c.b, end = at + D;
+    // 撃つ側: 反動で下がって、押されながらこらえる
+    const fr: Keyframe[] = [{ translate: '0 0', scale: '1 1', filter: 'brightness(2)' }, { translate: `${-c.ux * 24}px ${-c.uy * 14}px`, scale: '1.06 .96', filter: 'brightness(1.5)', offset: .08 }];
+    for (let i = 1; i < 10; i++) fr.push({ translate: `${-c.ux * (24 + i) + (i % 2 ? 2 : -2)}px ${-c.uy * 14 + (i % 2 ? -1 : 1)}px`, scale: '1.05 .97', filter: 'brightness(1.35)', offset: .08 + i * .084 });
+    fr.push({ translate: '0 0', scale: '1 1', filter: 'brightness(1)' });
+    an(c, fr, D + 200, at, 'linear');
+    // 受ける側: 光線に押されて下がり、ふるえつづける
+    try { const tf: Keyframe[] = [{ translate: '0 0', filter: 'brightness(1)' }]; for (let i = 1; i < 12; i++) tf.push({ translate: `${c.ux * 16 + (i % 2 ? 4 : -4)}px ${c.uy * 10 + (i % 2 ? -2 : 2)}px`, filter: `brightness(${1.5 + (i % 2) * .9})`, offset: i / 12.5 }); tf.push({ translate: '0 0', filter: 'brightness(1)' }); c.to.animate(tf, { duration: D - 60, delay: Math.max(0, c.t0 + at + 90), easing: 'linear' }); } catch { /* */ }
+    c.flash('#fff', 100);
+    // 口もとの光と、広がる輪
+    S(c, 'flare', at, { x: m.x, y: m.y, w: 100 * Math.min(s, 1.4), h: 100 * Math.min(s, 1.4), ms: 320, c1: WHITE, c2: c0, p: [.8, 1, 0, 0] });
+    for (let i = 0; i < 3; i++) S(c, 'shock', at + i * 90, { x: m.x, y: m.y, w: (50 + i * 30) * Math.min(s, 1.4), h: (50 + i * 30) * Math.min(s, 1.4), ms: 360, c1: i ? c1 : c0, c2, p: [.7, 2, 0, 0] });
+    S(c, 'orb', at, { x: m.x, y: m.y, w: 20 * Math.min(s, 1.4), h: 20 * Math.min(s, 1.4), ms: D, c1: WHITE, c2: c0, p: [1.6, 0, 0, 0] });
+    // 光線: 外の色・中の色・白い芯。立ち上がりは細く、すぐ太る
+    const bs = Math.min(s, 1.45);   // 太さは 描く枠(h)で決める。幅の指定は .3 まで(それより上は枠からはみ出して四角く切れる)
+    ray(c, at, 170, .1, 70 * bs, { c1: WHITE, c2: c0, p: m });
+    ray(c, at + 70, D - 70, .3, 185 * bs, { c1, c2, p: m });
+    ray(c, at + 80, D - 110, .2, 165 * bs, { c1: c0, c2: c1, p: m });
+    ray(c, at + 90, D - 150, .1, 150 * bs, { c1: WHITE, c2: c0, p: m });
+    // 光線の上を走る輪
+    for (let i = 0; i < 7; i++) S(c, 'shock', at + 110 + i * 105, { x: m.x, y: m.y, w: 15 * s, h: 62 * s, rot: c.ang, ms: 330, to: { x: b.x, y: b.y }, ease: 1.1, c1: WHITE, c2: c1, p: [1.3, 1, 0, 0] });
+    // 巻きつく渦(エアロブラスト)
+    if (o.spiral) {
+        for (let i = 0; i < 12; i++) orb(c, at + 60 + i * 62, m, b, 300, 8 * s, { bow: (i % 2 ? 1 : -1) * (50 - (i % 3) * 8) * s, c1: WHITE, c2: c1, shape: 'feather', turb: 1.8 });
+        S(c, 'vortex', at + 120, { x: b.x, y: b.y, w: 120 * s, h: 120 * s, ms: D - 80, c1: WHITE, c2: c1, p: [1, 0, 0, 0] });
+        Z(c, 'wind', at + 60, 1, 1.1); Z(c, 'wind', at + 480, .9, .9);
+    }
+    // 当たっている所: 光が噴きつづけ、火花が後ろへ飛ぶ
+    for (let t = 140; t < D - 40; t += 105) {
+        const q = { x: b.x + R(-14, 14) * s, y: b.y + R(-14, 14) * s };
+        S(c, 'flare', at + t, { x: q.x, y: q.y, w: R(80, 120) * s, h: R(80, 120) * s, ms: 230, c1: c0, c2: c1, p: [.6, 1, 0, 0] });
+        glow(c, at + t, q, 9, { kind: 1, ang: [c.ang - 70, c.ang + 70], speed: [300, 900], size: [2, 5], life: [.2, .5] });
+        T(c, at + t, () => emit({ x: q.x, y: q.y, n: 3, c: [c1, c2, c0], shape: c.shape, ang: [c.ang - 80, c.ang + 80], speed: [220, 620], life: [.5, 1], size: [5 * s, 10 * s], g: 500, drag: .96 }));
+    }
+    fog(c, at + D * .4, { x: b.x + c.ux * 30 * s, y: b.y }, 130 * s, 100 * s, D, SOOT, [24, 20, 22], .5);
+    Z(c, 'whoosh-l', at, 1, .8); Z(c, 'cutin', at + 60, .8, 1.1); Z(c, 'rumble', at + 240, .9);
+    // しめ: 細くなって消え、大きく弾ける
+    boom(c, end, b, 2, { c1: c0, shape: c.shape, n: 26 });
+    T(c, end, () => c.flash(`rgb(${c0[0]},${c0[1]},${c0[2]})`, 200));
+    return end;
+}
 
 /* ───────── 型 ───────── */
 export const FORMS: Record<string, Form> = {
+    /* ── 溜めて撃つ ── */
+    hyperBeam: c => megaBeam(c, charge(c, 0, 560 + 120 * c.tier, .8 + .15 * c.tier)),
+    aeroBlast: c => megaBeam(c, charge(c, 0, 560 + 120 * c.tier, .8 + .15 * c.tier), { spiral: true }),
     /* ── 体でぶつかる ── */
     dash: c => { A.dash(c); Z(c, 'whoosh', 120); glow(c, 150, footA(c), 12, { col: [DUST], kind: 3, size: [14, 30], grow: 30, a: .5, ang: [150, 210] }); boom(c, 340, c.b, .9); return 340; },
     rollout: c => { A.dash(c, 0, 720); Z(c, 'rumble', 0, .7); for (let k = 0; k < 6; k++) glow(c, 160 + k * 30, { x: c.a.x + c.dx * .13 * k, y: c.a.y + c.dy * .13 * k + c.a.h * .4 }, 5, { col: [DUST, [130, 104, 70]], kind: 3, size: [16, 34], grow: 36, a: .55 }); boom(c, 340, c.b, 1.1, { shape: 'rock' }); return 340; },

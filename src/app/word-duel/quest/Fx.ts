@@ -8,7 +8,7 @@
 import { emit, ring as glRing, bolt as glBolt, beam, shot, rgb } from './FxGL';
 import { snd, sndCharge, sndWhoosh, sndBoom, sndElement, sndCutin, sndSummon, sndVanish, sndAura, sndKill, sndEvolve } from './FxSound';
 import { sh } from './FxShader';
-import { FORMS, DEFAULT_FORM, RUSH_FORM, FINALE, finale, type Ctx } from './FxMoves';
+import { charge, megaBeam, FORMS, DEFAULT_FORM, RUSH_FORM, FINALE, finale, type Ctx } from './FxMoves';
 import { kitOf } from './MonKit';
 import type { Shape } from './FxGL';
 type RGB = [number, number, number];
@@ -286,7 +286,7 @@ function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
 function superHit(el: FxEl, b: { x: number; y: number; w: number; h: number }) {
     const [c0, c1] = C3(el), k = Math.max(1, b.w / 110);
     later(110, () => {
-        snd('super', 0); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
+        snd('super', 60, { vol: .6 }); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
         glRing(b.x, b.y, WHITE, 230 * k, 420, 9); glRing(b.x, b.y, c0, 330 * k, 620, 5);
         radial(b, c0, 36);
         emit({ x: b.x, y: b.y, n: 70, c: [c0, c1, WHITE], speed: [260, 980], life: [.35, .9], size: [2.5, 6], g: 900, drag: .96, kind: 1 });
@@ -333,9 +333,12 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
     const root = o.root ?? document.querySelector('[data-fx-root]');
     const land = (at: number, p: number, text?: string) => {
         const weak = !!text && (o.eff || 0) < 0, sup = !!text && (o.eff || 0) > 0;
-        if (weak) snd('weak', at); else sndBoom(at, p);
-        if (text && !weak) sndElement(kind === 'tackle' ? '' : el, at);
-        if (text && o.crit) snd('crit', at, { vol: .8 });
+        // 当たる瞬間の音は1本だけ(12/11 本人「音が圧倒的にへん」: 当たり+属性+会心+前の効果音 が同時に鳴っていた)。とどめは killBlow が鳴らす
+        if (o.kill && text) { /* とどめの音にまかせる */ }
+        else if (weak) snd('weak', at);
+        else if (text && o.crit) snd('crit', at);
+        else if (text && kind !== 'tackle' && el !== 'light') sndElement(el, at);
+        else sndBoom(at, p);
         return window.setTimeout(() => {
             const bb = mid(to);
             burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
@@ -365,10 +368,15 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
     if (kind === 'tackle' || el === 'light') { const t = FORMS.dash(mk(power, 0)); land(t, power, o.text); return t; }
     if (kind === 'rush') { const t = (FORMS[RUSH_FORM[el]] || FORMS.dash)(mk(1, 0)); land(t, power, o.text); return t; }
     const form = FORMS[kit?.form || DEFAULT_FORM[el]] || FORMS.dash;
-    if (kind === 'type') { dim('rgba(5,8,22,1)', 1000, .3); const t = form(mk(o.tier ?? power, 0)); land(t, power, o.text); return t; }
+    if (kind === 'type') {
+        const tier = o.tier ?? power;
+        // 3段め(育ちきった技)は、短い溜めを入れてから撃つ
+        const pre = tier >= 3 ? charge(mk(3, 0), 0, 440, .7) : 0;
+        dim('rgba(5,8,22,1)', pre + 1000, .3); const t = form(mk(tier, pre)); land(t, power, o.text); return t;
+    }
     // 大技: 暗転 → 名前と本体の帯 → その子の技を最大の大きさで → しめの絵
     const W = window.innerWidth, H = window.innerHeight, pre = 780;
-    dim('rgba(4,3,12,1)', pre + 2300, .78); sndCutin(0);
+    dim('rgba(4,3,12,1)', pre + 3200, .78); sndCutin(0);
     {
         const band = put(l, `width:${W * 1.3}px;height:${Math.min(170, H * .24)}px;margin:-${Math.min(85, H * .12)}px 0 0 -${W * .15}px;background:linear-gradient(90deg,transparent,${c2} 12%,${c1} 50%,${c2} 88%,transparent);box-shadow:0 0 40px ${c1};overflow:hidden`,
             [{ transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .14 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(1)`, opacity: 1, offset: .84 }, { transform: `translate(0px,${H * .4}px) skewY(-5deg) scaleY(0)`, opacity: 1 }], pre, { easing: 'linear' });
@@ -377,9 +385,12 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
         if (o.name) { const tx = el2('div'); tx.textContent = o.name; tx.style.cssText = `position:absolute;right:${W * .2}px;top:50%;translate:0 -50%;transform:skewY(5deg);font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;font-weight:900;font-size:${Math.min(44, W * (o.name.length > 12 ? .055 : .09))}px;letter-spacing:${o.name.length > 12 ? 2 : 6}px;color:#fff;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 0 18px ${c0},0 4px 0 rgba(0,0,0,.5);white-space:nowrap`; band.appendChild(tx); tx.animate([{ opacity: 0, scale: '2.2' }, { opacity: 1, scale: '1', offset: .22 }, { opacity: 1, scale: '1.04', offset: .82 }, { opacity: 0, scale: '1.3' }], { duration: pre, easing: 'linear' }); }
         sh('rays', { x: W / 2, y: H * .4, w: W * .8, h: W * .8, ms: pre, c1: rgb(c0), c2: rgb(c1), p: [80, -1, 2.4, .25] });
     }
-    const t1 = pre + form(mk(3, pre, 1.25));
-    land(t1, 2);
-    const t2 = t1 + 260, fc = mk(3, t2, 1.25);
+    // 12/11 本人「破壊光線とか ためる演出とか」: 帯のあと、長く溜めてから 太い光線を撃ちつづけ、最後にしめの絵
+    const bc = mk(3, 0, 1.15);
+    const tc = charge(bc, pre - 120, 820, 1.3);
+    const t1 = megaBeam(bc, tc, { spiral: el === 'sky', ms: 1000 });
+    land(tc + 260, 2);
+    const t2 = t1, fc = mk(3, t2, 1.25);
     later(t2, () => flash(c0, 260));
     finale(fc); (FINALE[el] || (() => { /* 属性なし */ }))(fc);
     land(t2, 3, o.text);

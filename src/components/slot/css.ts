@@ -113,6 +113,9 @@ export const SLOT_CSS = `
 .sx-call i { font-style: normal; font-size: ${u(14)}; font-weight: 900; color: #7cffb0; text-shadow: 0 0 ${u(8)} rgba(60,255,150,.7); }
 .sx-call.hot { box-shadow: 0 0 0 ${u(2)} #fff3b0, 0 0 ${u(22)} #ffb300, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.hot b { color: #fff; font-size: ${u(18)}; }
 @keyframes sx-callin { 0% { opacity: 0; transform: translate(-50%,60%) scale(.5); } 10% { opacity: 1; transform: translate(-50%,0) scale(1.14); } 18% { transform: translate(-50%,0) scale(1); } 84% { opacity: 1; transform: translate(-50%,0) scale(1); } 100% { opacity: 0; transform: translate(-50%,-40%) scale(.96); } }
+.sx-call em { font-style: normal; font-size: ${u(17)}; font-weight: 900; color: #ffcc33; text-shadow: 0 0 ${u(8)} rgba(255,190,40,.9), 0 ${u(1)} 0 #3b1c00; margin-right: ${u(-2)}; }
+.sx-call.c2 { box-shadow: 0 0 0 ${u(2)} #ffd86b, 0 0 ${u(18)} #ff9d00, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.c2 em { font-size: ${u(20)}; color: #ffe27a; }
+.sx-call.c3 { box-shadow: 0 0 0 ${u(2)} #fff, 0 0 ${u(26)} #ff5ad1, 0 0 ${u(40)} #5ad1ff, 0 ${u(4)} ${u(12)} rgba(0,0,0,.8); } .sx-call.c3 em { font-size: ${u(23)}; color: #fff; text-shadow: 0 0 ${u(10)} #ff5ad1, 0 0 ${u(18)} #5ad1ff; }
 .sx.mini .sx-call { display: none; }
 @keyframes sx-ans { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
 .sx-study .bt { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: ${u(6)}; }
@@ -140,7 +143,8 @@ export const SLOT_CSS = `
 .sx-card { position: absolute; left: 7%; right: 7%; top: 31%; height: 43%; display: none; flex-direction: column; align-items: center; justify-content: center; gap: ${u(4)}; border-radius: ${u(10)}; background: linear-gradient(180deg,rgba(255,255,255,.97),rgba(246,240,225,.97)); border: ${u(2)} solid #ffcc33; box-shadow: 0 ${u(4)} ${u(12)} rgba(0,0,0,.6), 0 0 ${u(12)} rgba(255,200,60,.7); color: #1c1917; will-change: transform, opacity; font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif; }
 .sx[data-mode="RUSH"] .sx-card.has, .sx[data-mode="FEVER"] .sx-card.has { display: flex; }
 .sx-card b { font-size: ${u(22)}; line-height: 1.15; padding: 0 ${u(10)}; text-align: center; font-weight: 800; }
-.sx-card span { font-size: ${u(12)}; color: #57534e; font-weight: 700; padding: 0 ${u(10)}; text-align: center; }
+.sx-card span { font-size: ${u(12)}; color: #57534e; font-weight: 700; padding: 0 ${u(10)}; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sx-card { overflow: hidden; } .sx-card b { overflow-wrap: anywhere; max-height: 100%; }
 
 /* ボタン演出 */
 .sx-btnp { position: absolute; left: 50%; top: 50%; width: ${u(120)}; height: ${u(120)}; margin: ${u(-60)} 0 0 ${u(-60)}; border-radius: 50%; display: none; align-items: center; justify-content: center; flex-direction: column; --p: 0;

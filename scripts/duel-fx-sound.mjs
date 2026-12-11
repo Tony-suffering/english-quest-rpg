@@ -1,197 +1,111 @@
-// WORD DUEL の戦いの音を作る。  node scripts/duel-fx-sound.mjs [名前...]
-// 2026-12-11 本人「音もちょーすごくして」。前の音は ブラウザの中で ノイズ1本+発振1本を鳴らすだけで、薄かった。
-// ここは1つの音を 何層も重ねて作る: 立ち上がりの芯 / 胴 / 低い押し出し / 録音の素材(public/duel/sfx)の質感 / 余韻(残響)。
-// 鐘・硝子・木は 倍音を1本ずつ減衰させて作り(モード合成)、泡・火の粉・葉・破片は 小さな音を何十も散らして作る。
-// 出力: public/duel/fx/<名前>.mp3 (44.1kHz ステレオ)。ffmpeg が要る。
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+// 戦いの音(public/duel/fx/*.mp3)を作る。
+//   node scripts/duel-fx-sound.mjs            全部
+//   node scripts/duel-fx-sound.mjs hit-1 kill  名前を指定
+//
+// 2026-12-11 作り直し。最初の版は全部を計算で合成していて、本人「音が圧倒的にへん おかしい」。
+// 測ると 既存の効果音(-18〜-28 LUFS)より 5〜15dB 大きく、当たる瞬間に 4〜5本重なっていた。
+// いまは 収録ずみの素材(public/duel/sfx と public/gacha/sfx、出どころは public/duel/AUDIO-CREDITS.txt)だけを使う:
+//   高さを変える・逆に回す・こもらせる・重ねる・短く切る。計算で作った音は足さない。
+//   本人「鐘の音みたいの多すぎない？」→ 測ると最初の版は 51本中30本以上が 音程のある音(平たさ 0.1 未満)だった。
+//   音程のある素材(end / turn / lose / win / star / ward)は、光・回復・レベルアップ など意味が合う所にだけ使う。
+//   大きさは 山(ピーク)を既存の効果音の並びに合わせる(当たり -7dB 前後 / 放つ・動き -12dB 前後 / 画面の音 -13dB 以下)。
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const SR = 44100, OUT = 'public/duel/fx';
-let seed = 20261211;
-const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const rr = (a, b) => a + rnd() * (b - a);
-const N = s => Math.max(1, Math.ceil(s * SR));
-const fn = v => (typeof v === 'function' ? v : () => v);
+const S = n => `public/duel/sfx/${n}.mp3`, G = n => `public/gacha/sfx/${n}.mp3`;
+const OUT = 'public/duel/fx';
+mkdirSync(OUT, { recursive: true });
 
-/* ── 素材 ── */
-function noise(sec, color = 'white') {
-    const n = N(sec), x = new Float32Array(n);
-    if (color === 'white') { for (let i = 0; i < n; i++) x[i] = rnd() * 2 - 1; return x; }
-    if (color === 'brown') { let v = 0; for (let i = 0; i < n; i++) { v = (v + (rnd() * 2 - 1) * .02) / 1.02; x[i] = v * 3.5; } return x; }
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;   // pink
-    for (let i = 0; i < n; i++) { const w = rnd() * 2 - 1; b0 = .99886 * b0 + w * .0555179; b1 = .99332 * b1 + w * .0750759; b2 = .969 * b2 + w * .153852; b3 = .8665 * b3 + w * .3104856; b4 = .55 * b4 + w * .5329522; b5 = -.7616 * b5 - w * .016898; x[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * .5362) * .11; b6 = w * .115926; }
-    return x;
-}
-function wave(sec, f, shape = 'sine') {
-    const n = N(sec), x = new Float32Array(n), F = fn(f); let ph = 0;
-    for (let i = 0; i < n; i++) { ph += F(i / SR) / SR; const p = ph - Math.floor(ph); x[i] = shape === 'sine' ? Math.sin(p * 6.283185) : shape === 'tri' ? 1 - 4 * Math.abs(p - .5) : shape === 'saw' ? 2 * p - 1 : (p < .5 ? 1 : -1); }
-    return x;
-}
-/** 2次のフィルタ。f は数でも、時刻から周波数を返す関数でもよい */
-function filt(x, type, f, q = .707) {
-    const y = new Float32Array(x.length), F = fn(f), Q = fn(q); let b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-    for (let i = 0; i < x.length; i++) {
-        if ((i & 15) === 0) { const w = 2 * Math.PI * Math.min(SR * .45, Math.max(20, F(i / SR))) / SR, al = Math.sin(w) / (2 * Q(i / SR)), c = Math.cos(w), a0 = 1 + al;
-            if (type === 'lp') { b0 = (1 - c) / 2 / a0; b1 = (1 - c) / a0; b2 = b0; } else if (type === 'hp') { b0 = (1 + c) / 2 / a0; b1 = -(1 + c) / a0; b2 = b0; } else { b0 = al / a0; b1 = 0; b2 = -al / a0; }
-            a1 = -2 * c / a0; a2 = (1 - al) / a0; }
-        const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
-    }
-    return y;
-}
-const env = (x, e) => { const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * e(i / SR); return y; };
-const ex = tau => t => Math.exp(-t / tau);
-const ad = (a, tau) => t => (t < a ? t / a : Math.exp(-(t - a) / tau));
-const bell = sec => t => { const p = Math.min(1, t / sec); return Math.sin(p * Math.PI) ** 2; };
-const swell = (sec, p = 2) => t => Math.min(1, t / sec) ** p;
-const drive = (x, g) => { const y = new Float32Array(x.length), k = Math.tanh(g); for (let i = 0; i < x.length; i++) y[i] = Math.tanh(x[i] * g) / k; return y; };
-const gain = (x, g) => { const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * g; return y; };
-const rev = x => Float32Array.from(x).reverse();
-const mix = (...xs) => { const n = Math.max(...xs.map(x => x.length)), y = new Float32Array(n); for (const x of xs) for (let i = 0; i < x.length; i++) y[i] += x[i]; return y; };
-const peak = x => { let p = 0; for (let i = 0; i < x.length; i++) p = Math.max(p, Math.abs(x[i])); return p || 1; };
-const nrm = (x, to = 1) => gain(x, to / peak(x));
-function resample(x, rate) { const n = Math.floor(x.length / rate), y = new Float32Array(n); for (let i = 0; i < n; i++) { const p = i * rate, k = Math.floor(p), f = p - k; y[i] = (x[k] || 0) * (1 - f) + (x[k + 1] || 0) * f; } return y; }
-/** 倍音を1本ずつ減衰させる(鐘・硝子・木・金属)。parts = [比, 大きさ, 減衰の秒] */
-function modal(sec, f0, parts, attack = .002) {
-    const n = N(sec), y = new Float32Array(n);
-    for (const [r, a, d] of parts) { const w = 2 * Math.PI * f0 * r / SR, ph = rnd() * 6.28; for (let i = 0; i < n; i++) { const t = i / SR; y[i] += Math.sin(w * i + ph) * a * Math.exp(-t / d) * Math.min(1, t / attack); } }
-    return y;
-}
-const BELL = [[.5, .5, 1.6], [1, 1, 1.2], [1.19, .7, .9], [1.5, .5, .8], [2, .6, .6], [2.51, .4, .45], [2.66, .3, .4], [3.01, .3, .3], [4.17, .2, .2], [5.43, .12, .14]];
-const GLASS = [[1, 1, .09], [2.32, .6, .06], [4.25, .4, .04], [6.63, .25, .03]];
-const WOOD = [[1, 1, .07], [1.69, .6, .05], [2.84, .4, .035], [4.3, .2, .02]];
-const METAL = [[1, 1, .5], [1.48, .8, .42], [2.09, .7, .36], [2.76, .5, .3], [3.71, .4, .22], [4.9, .3, .16]];
-/** 低い押し出し */
-const sub = (sec, f0, f1, g = 2) => drive(env(wave(sec, t => f1 + (f0 - f1) * Math.exp(-t / (sec * .28))), ad(.004, sec * .35)), g);
-/** 泡1つ(下から上へ鳴る短い音) */
-const blip = (f0, f1, sec) => env(wave(sec, t => f0 + (f1 - f0) * (t / sec) ** .6), ad(.003, sec * .4));
-
-class Buf {
-    constructor(sec) { this.n = N(sec); this.L = new Float32Array(this.n); this.R = new Float32Array(this.n); }
-    add(x, at = 0, g = 1, pan = 0) { const o = Math.floor(at * SR), gl = g * Math.cos((pan + 1) * Math.PI / 4) * 1.414, gr = g * Math.sin((pan + 1) * Math.PI / 4) * 1.414; for (let i = 0; i < x.length && o + i < this.n; i++) { if (o + i < 0) continue; this.L[o + i] += x[i] * gl; this.R[o + i] += x[i] * gr; } return this; }
-    /** 小さな音を散らす */
-    grains(count, f) { for (let i = 0; i < count; i++) { const g = f(i, i / count); if (g) this.add(g.x, g.at, g.g ?? 1, g.pan ?? rr(-.7, .7)); } return this; }
-    /** 残響。time = 消えるまでの秒、wet = 混ぜる量、damp = 高い音の吸われ方 */
-    reverb(time = .5, wet = .2, damp = .35, pre = .008) {
-        const run = (x, off) => {
-            const y = new Float32Array(x.length), combs = [.0297, .0371, .0411, .0437, .0353, .0491].map(d => d * (1 + off)), p = N(pre);
-            for (const d of combs) { const m = N(d), buf = new Float32Array(m), g = Math.pow(10, -3 * d / time); let k = 0, lp = 0; for (let i = 0; i < x.length; i++) { const o = buf[k]; lp = o * (1 - damp) + lp * damp; buf[k] = (i >= p ? x[i - p] : 0) + lp * g; k = (k + 1) % m; y[i] += o; } }
-            let z = y; for (const d of [.005, .0017, .0031]) { const m = N(d * (1 + off)), buf = new Float32Array(m), w = new Float32Array(z.length); let k = 0; for (let i = 0; i < z.length; i++) { const o = buf[k], v = z[i] + o * .7; buf[k] = v; k = (k + 1) % m; w[i] = o - v * .7; } z = w; }
-            return z;
-        };
-        const l = run(this.L, 0), r = run(this.R, .037);
-        for (let i = 0; i < this.n; i++) { this.L[i] += l[i] * wet * .16 + r[i] * wet * .03; this.R[i] += r[i] * wet * .16 + l[i] * wet * .03; }
-        return this;
-    }
-    hp(f = 28) { this.L = filt(this.L, 'hp', f); this.R = filt(this.R, 'hp', f); return this; }
-    fin(level = .9, fadeOut = .04) {
-        this.hp(); const p = Math.max(peak(this.L), peak(this.R)), k = 1.25 / p, f = N(fadeOut);
-        for (let i = 0; i < this.n; i++) { const e = i > this.n - f ? (this.n - i) / f : 1; this.L[i] = Math.tanh(this.L[i] * k) * level * e; this.R[i] = Math.tanh(this.R[i] * k) * level * e; }
-        return this;
-    }
-}
-
-/* ── 録音の素材(元からある効果音)を、質感の層として読む ── */
-const smp = {};
-for (const n of ['strike', 'hit', 'die', 'swing', 'ward']) {
-    try { const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', `public/duel/sfx/${n}.mp3`, '-f', 'f32le', '-ac', '1', '-ar', String(SR), 'pipe:1'], { maxBuffer: 64 << 20 }); smp[n] = nrm(new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + (raw.byteLength & ~3)))); }
-    catch { smp[n] = new Float32Array(1); }
-}
-const tex = (n, rate = 1, sec = 9) => { const x = resample(smp[n], rate); return x.subarray(0, Math.min(x.length, N(sec))); };
-
-/* ── 部品 ── */
-const click = (f = 4000, tau = .004) => env(filt(noise(.03), 'hp', f), ex(tau));
-const crackle = (sec, rate, f0, f1, tau = .25) => { const b = new Float32Array(N(sec)); for (let i = 0, n = Math.floor(sec * rate); i < n; i++) { const t = rr(0, sec), g = Math.exp(-t / tau) * rr(.3, 1), c = env(filt(noise(.012), 'bp', rr(f0, f1), 3), ex(.002)), o = Math.floor(t * SR); for (let k = 0; k < c.length && o + k < b.length; k++) b[o + k] += c[k] * g * 6; } return b; };
-function impact(b, p, at = 0) {   // p = 1〜3
-    const d = .16 + p * .1;
-    b.add(click(3500, .003 + p * .001), at, .9);
-    b.add(drive(env(filt(noise(d), 'bp', t => 420 - 240 * Math.min(1, t / d), 1.1), ad(.002, d * .3)), 3), at, .9);
-    b.add(sub(.2 + p * .13, 128 - p * 14, 50 - p * 6, 2 + p * .5), at, 1.1);
-    b.add(env(tex('strike', 1.02 - p * .11), ad(.001, .12 + p * .05)), at, .55);
-    b.add(env(tex('hit', .95 - p * .1), ad(.001, .1 + p * .04)), at + .004, .35, .2);
-    if (p >= 2) b.add(env(filt(noise(.35 + p * .1), 'lp', t => 1800 * Math.exp(-t * 7) + 120), ad(.01, .14 + p * .04)), at + .01, .5);
-    if (p >= 3) { b.add(sub(.7, 70, 30, 3), at + .03, .8); b.add(crackle(.6, 50, 500, 2500, .2), at + .05, .25); }
-}
-const riser = (sec, f0, f1) => env(filt(noise(sec, 'pink'), 'bp', t => f0 * Math.pow(f1 / f0, (t / sec) ** 1.6), 2.2), swell(sec, 2.2));
-const shimmer = (b, at, sec, n, f0, f1, g = .12) => b.grains(n, () => ({ x: modal(.25, rr(f0, f1), [[1, 1, rr(.05, .16)], [2.4, .3, .04]]), at: at + rr(0, sec), g: g * rr(.4, 1) }));
-const arp = (b, at, notes, step, g = .3, parts = BELL, len = .9) => notes.forEach((f, i) => b.add(modal(len, f, parts), at + i * step, g, (i / (notes.length - 1 || 1) - .5) * .6));
-
-/* ── 音の一覧 ── */
+// 1つの層: [素材, { p: 高さの倍率, rev: 逆回し, lp/hp: こもらせる/細くする(Hz), d: 長さ(秒), at: 遅らせる(ms), v: 大きさ }]
+// 2つめ = 山の大きさ(dB)、3つめ = 残響をつける
 const R = {
-    'hit-1': () => { const b = new Buf(.5); impact(b, 1); return b.reverb(.25, .18).fin(.82); },
-    'hit-2': () => { const b = new Buf(.75); impact(b, 2); return b.reverb(.4, .22).fin(.9); },
-    'hit-3': () => { const b = new Buf(1.3); impact(b, 3); return b.reverb(.8, .3).fin(.95); },
-    crit: () => { const b = new Buf(1.4); b.add(rev(env(filt(noise(.14), 'hp', 3000), ex(.04))), 0, .3); impact(b, 3, .13); b.add(modal(1, 2100, METAL), .13, .28, -.3); b.add(modal(1, 3150, METAL), .14, .2, .3); b.add(env(filt(noise(.2), 'hp', 6000), ex(.05)), .13, .3); return b.reverb(.9, .32).fin(.95); },
-    super: () => { const b = new Buf(1.3); impact(b, 2); b.add(riser(.3, 800, 6000), .06, .35); arp(b, .12, [660, 990, 1320, 1980], .035, .2, BELL, .8); shimmer(b, .15, .4, 26, 3000, 9000, .1); b.add(sub(.4, 90, 40), .12, .5); return b.reverb(.8, .3).fin(.92); },
-    weak: () => { const b = new Buf(.4); b.add(env(filt(noise(.1), 'lp', 320), ad(.003, .03)), 0, .9); b.add(env(wave(.12, t => 150 - 500 * t), ex(.04)), 0, .7); b.add(modal(.2, 2600, GLASS), .01, .12); return b.reverb(.2, .1).fin(.55); },
-    kill: () => { const b = new Buf(2.8); b.add(rev(env(filt(noise(.3, 'pink'), 'lp', 2400), ex(.1))), 0, .5); b.add(sub(.3, 60, 44, 3), 0, .9); b.add(wave(.26, 2000, 'sine'), 0, .02);
-        impact(b, 3, .3); b.add(sub(1.3, 78, 26, 4), .3, 1.2); b.add(env(tex('strike', .6), ad(.001, .3)), .3, .7); b.add(env(tex('die', .7), ad(.002, .4)), .32, .4, -.2);
-        b.add(env(filt(noise(1.4, 'pink'), 'lp', t => 3200 * Math.exp(-t * 3) + 90), ad(.01, .5)), .31, .8); b.grains(46, (i, k) => ({ x: modal(.2, rr(1800, 8000), GLASS), at: .36 + k * k * 1.1, g: .16 * (1 - k * .7) })); return b.reverb(1.8, .4, .3).fin(.97, .2); },
-    cutin: () => { const b = new Buf(1.25); b.add(riser(.6, 260, 5200), 0, .6); b.add(env(wave(.6, t => 60 + 240 * (t / .6) ** 2, 'saw'), swell(.6, 1.5)), 0, .16); b.add(env(wave(.6, t => 90.5 + 362 * (t / .6) ** 2, 'saw'), swell(.6, 1.5)), 0, .1, .4);
-        b.add(env(filt(noise(.6), 'hp', 5000), t => swell(.6, 3)(t) * (.6 + .4 * Math.sin(t * 90))), 0, .2); b.add(modal(.8, 1760, METAL), .6, .3); b.add(modal(.8, 2640, METAL), .6, .2, .4); b.add(sub(.4, 110, 44, 3), .6, .9); b.add(click(5000), .6, .6); b.add(env(tex('swing', .8), ad(.002, .2)), .5, .5); return b.reverb(.7, .3).fin(.9); },
-    charge: () => { const b = new Buf(.75); for (const [f, p] of [[180, -.4], [271, .4], [362, 0]]) b.add(env(wave(.55, t => f * Math.pow(4, (t / .55) ** 1.4) * (1 + .012 * Math.sin(t * (30 + t * 90)))), t => swell(.55, 1.6)(t) * (t > .52 ? 0 : 1)), 0, .16, p);
-        b.add(env(filt(noise(.55), 'bp', t => 1500 + 6000 * (t / .55) ** 2, 3), swell(.55, 2.4)), 0, .3); shimmer(b, .1, .42, 20, 2500, 8000, .07); return b.reverb(.4, .25).fin(.7); },
-    whoosh: () => { const b = new Buf(.42); const x = env(filt(noise(.3, 'pink'), 'bp', t => 500 + 2400 * Math.sin(Math.PI * Math.min(1, t / .28)) ** 1.5, 1.3), bell(.3)); for (let i = 0; i < 6; i++) b.add(x.subarray(Math.floor(i * x.length / 6), Math.floor((i + 1) * x.length / 6)), i * .05, 1.6, -.7 + i * .28); b.add(env(filt(noise(.24), 'hp', 5000), bell(.24)), .03, .2); return b.reverb(.2, .12).fin(.7); },
-    'whoosh-l': () => { const b = new Buf(.75); const x = env(filt(noise(.6, 'pink'), 'bp', t => 300 + 2000 * Math.sin(Math.PI * Math.min(1, t / .58)) ** 2, 1.1), bell(.6)); for (let i = 0; i < 10; i++) b.add(x.subarray(Math.floor(i * x.length / 10), Math.floor((i + 1) * x.length / 10)), i * .06, 1.7, -.8 + i * .18); b.add(env(filt(noise(.6, 'brown'), 'lp', 240), bell(.6)), 0, .7); b.add(env(tex('swing', .6), bell(.5)), .1, .35); return b.reverb(.35, .16).fin(.8); },
-    slash: () => { const b = new Buf(.4); b.add(env(filt(noise(.13), 'bp', t => 2200 + 7000 * Math.sin(Math.PI * Math.min(1, t / .12)), 1.6), bell(.13)), 0, 1.3, -.2); b.add(env(filt(noise(.1), 'hp', 7000), bell(.1)), .02, .5, .3); b.add(modal(.25, 5200, [[1, 1, .06], [1.31, .6, .05], [1.73, .4, .04]]), .05, .1); b.add(env(wave(.05, t => 340 - 2400 * t), ex(.02)), .01, .4); b.add(env(tex('swing', 1.5), ad(.001, .06)), 0, .5); return b.reverb(.22, .14).fin(.72); },
-    stomp: () => { const b = new Buf(.7); b.add(sub(.34, 86, 34, 3), 0, 1.2); b.add(env(filt(noise(.12), 'lp', 260), ad(.002, .04)), 0, 1); b.add(click(1500, .005), 0, .4); b.add(env(filt(noise(.4, 'pink'), 'bp', 900, .8), ad(.03, .12)), .02, .22); b.add(env(tex('hit', .6), ad(.001, .12)), 0, .4); return b.reverb(.35, .2).fin(.85); },
-    zap: () => { const b = new Buf(.36); let f = 1200, k = 0; const x = wave(.2, t => { const s = Math.floor(t * 70); if (s !== k) { k = s; f = rr(500, 3400); } return f; }, 'saw'); const n2 = noise(.2); for (let i = 0; i < x.length; i++) x[i] *= .5 + .5 * n2[i]; b.add(env(filt(x, 'bp', 2400, 1.2), ad(.002, .08)), 0, .9); b.add(crackle(.24, 180, 3000, 9000, .09), 0, .5); b.add(click(6000), 0, .5); return b.reverb(.2, .12).fin(.66); },
-    pop: () => { const b = new Buf(.2); b.add(blip(380, 1500, .045), 0, 1); b.add(click(3000, .002), 0, .35); b.add(blip(900, 2400, .03), .012, .3, .3); return b.reverb(.15, .12).fin(.6); },
-    chime: () => { const b = new Buf(2); b.add(modal(1.8, 880, BELL), 0, .7); b.add(modal(1.6, 1320, BELL), .012, .25, .4); b.add(click(6000, .002), 0, .15); return b.reverb(1.4, .35, .2).fin(.72, .3); },
-    rumble: () => { const b = new Buf(1.3); const a = filt(noise(1.2), 'lp', 12); b.add(env(filt(noise(1.2, 'brown'), 'lp', 130), t => bell(1.2)(t) * (.6 + 3 * Math.abs(a[Math.floor(t * SR)] || 0))), 0, 1.6); b.add(env(wave(1.2, t => 42 + 6 * Math.sin(t * 9)), bell(1.2)), 0, .7); b.grains(16, () => ({ x: env(filt(noise(.03), 'lp', rr(500, 1100)), ex(.008)), at: rr(.1, 1), g: rr(.2, .5) })); return b.reverb(.5, .2).fin(.8, .15); },
-    splash: () => { const b = new Buf(.95); b.add(env(filt(noise(.5), 'bp', t => 2400 * Math.exp(-t * 5) + 500, .7), ad(.004, .12)), 0, 1); b.add(env(wave(.14, t => 300 - 1500 * t), ex(.05)), 0, .5); b.grains(34, (i, k) => ({ x: blip(rr(500, 1400), rr(1200, 3600), rr(.02, .06)), at: .03 + k * .5 + rr(0, .05), g: .22 * (1 - k * .6) })); b.add(env(filt(noise(.6), 'hp', 4500), ad(.02, .18)), .02, .18); return b.reverb(.45, .22).fin(.78); },
-    shatter: () => { const b = new Buf(1); b.add(click(2500, .004), 0, .9); b.add(env(filt(noise(.12), 'hp', 3800), ex(.03)), 0, .6); b.grains(70, (i, k) => ({ x: modal(.3, rr(1800, 9500), GLASS), at: k * k * .45 + rr(0, .02), g: .26 * (1 - k * .75) })); b.add(env(filt(noise(.1), 'lp', 500), ex(.03)), 0, .4); return b.reverb(.55, .28, .2).fin(.8); },
-    wind: () => { const b = new Buf(1.3); b.add(env(filt(noise(1.2, 'pink'), 'bp', t => 700 + 900 * Math.sin(t * 5) + 600 * (t / 1.2), 2.4), bell(1.2)), 0, 1.3, -.3); b.add(env(filt(noise(1.2, 'pink'), 'bp', t => 1100 + 700 * Math.sin(t * 3.3 + 1), 3), bell(1.2)), 0, .9, .4); b.add(env(filt(noise(1.2), 'bp', t => 2600 + 500 * Math.sin(t * 7), 14), bell(1.2)), 0, .22); return b.reverb(.5, .2).fin(.7, .2); },
-    tick: () => { const b = new Buf(.16); b.add(modal(.1, 2300, WOOD), 0, .9); b.add(click(5000, .002), 0, .5); return b.reverb(.12, .1).fin(.5); },
-
-    'fire-cast': () => { const b = new Buf(1.15); const a = filt(noise(1), 'lp', 28); b.add(env(filt(noise(1, 'brown'), 'lp', t => 300 + 1400 * Math.min(1, t / .25)), t => ad(.09, .4)(t) * (.5 + 4 * Math.abs(a[Math.floor(t * SR)] || 0))), 0, 1.5); b.add(env(filt(noise(.9, 'pink'), 'bp', t => 500 + 1400 * Math.min(1, t / .2), .8), ad(.08, .3)), 0, .9); b.add(crackle(1, 70, 1800, 6000, .4), .05, .4); b.add(sub(.4, 80, 45), .06, .4); return b.reverb(.4, .18).fin(.82, .15); },
-    'fire-hit': () => { const b = new Buf(1.3); b.add(sub(.7, 96, 32, 3), 0, 1.2); b.add(drive(env(filt(noise(.8), 'lp', t => 3000 * Math.exp(-t * 6) + 140), ad(.004, .22)), 3), 0, 1); b.add(crackle(1, 90, 1500, 7000, .35), .04, .45); b.add(env(tex('strike', .75), ad(.001, .2)), 0, .5); b.add(env(filt(noise(.9, 'brown'), 'lp', 400), ad(.1, .4)), .05, .7); return b.reverb(.7, .26).fin(.9, .2); },
-    'water-cast': () => { const b = new Buf(.9); b.add(env(filt(noise(.7, 'pink'), 'bp', t => 900 + 700 * Math.sin(t * 40) + 900 * t, 1.6), ad(.06, .25)), 0, 1.1); b.grains(30, (i, k) => ({ x: blip(rr(300, 900), rr(900, 2600), rr(.03, .07)), at: k * .6, g: .3 * (1 - k * .5) })); b.add(env(filt(noise(.6), 'hp', 5000), ad(.05, .2)), .02, .12); return b.reverb(.4, .2).fin(.76, .12); },
-    'water-hit': () => { const b = new Buf(1.1); b.add(env(wave(.2, t => 320 * Math.exp(-t * 9) + 80), ad(.003, .07)), 0, 1.1); b.add(sub(.35, 90, 42), 0, .7); b.add(env(filt(noise(.6), 'bp', t => 2600 * Math.exp(-t * 4) + 400, .7), ad(.005, .16)), 0, 1); b.grains(40, (i, k) => ({ x: blip(rr(500, 1500), rr(1300, 3800), rr(.02, .05)), at: .04 + k * .7, g: .2 * (1 - k * .7) })); b.add(env(filt(noise(.7), 'hp', 4000), ad(.03, .2)), .02, .2); return b.reverb(.5, .24).fin(.86, .15); },
-    'grass-cast': () => { const b = new Buf(.8); b.grains(60, (i, k) => ({ x: env(filt(noise(.05), 'bp', rr(3000, 8500), 2), bell(rr(.015, .045))), at: k * .55 + rr(0, .04), g: .6 * Math.sin(Math.PI * k) })); b.add(env(filt(noise(.5, 'pink'), 'bp', t => 1500 + 3000 * (t / .5), 1.5), bell(.5)), .05, .5); return b.reverb(.3, .16).fin(.66, .1); },
-    'grass-hit': () => { const b = new Buf(.8); b.add(click(2500, .003), 0, .9); b.add(modal(.3, 300, WOOD), 0, .9); b.add(modal(.3, 470, WOOD), .004, .5, .3); b.add(env(filt(noise(.12), 'bp', 2200, 1), ex(.03)), 0, .8); b.add(sub(.22, 110, 55), 0, .6); b.grains(30, (i, k) => ({ x: env(filt(noise(.04), 'bp', rr(3500, 8000), 2), bell(rr(.015, .04))), at: .05 + k * .5, g: .4 * (1 - k) })); return b.reverb(.3, .18).fin(.82, .1); },
-    'thunder-cast': () => { const b = new Buf(2.1); b.add(click(1200, .008), 0, 1.3); b.add(drive(env(noise(.07), ex(.014)), 3), 0, 1.2); for (let i = 0; i < 7; i++) b.add(env(filt(noise(.06), 'hp', rr(900, 2400)), ex(rr(.008, .02))), rr(.015, .16), rr(.3, .8), rr(-.6, .6));
-        const a = filt(noise(1.9), 'lp', 9); b.add(env(filt(noise(1.9, 'brown'), 'lp', t => 420 * Math.exp(-t * 1.5) + 90), t => ad(.04, .7)(t) * (.4 + 5 * Math.abs(a[Math.floor(t * SR)] || 0))), .03, 1.8); b.add(sub(.9, 70, 30, 3), .01, 1); b.add(env(tex('strike', .55), ad(.001, .25)), 0, .5); return b.reverb(1.3, .3, .4).fin(.95, .3); },
-    'thunder-hit': () => { const b = new Buf(.9); b.add(R.zap().L.subarray(0, N(.3)), 0, 1.1); b.add(sub(.4, 110, 40, 3), .01, 1); b.add(drive(env(noise(.05), ex(.012)), 3), 0, .8); b.add(crackle(.5, 120, 2500, 9000, .16), .02, .4); return b.reverb(.5, .24).fin(.88, .12); },
-    'ice-cast': () => { const b = new Buf(1.05); b.grains(46, (i, k) => ({ x: modal(.3, 1800 * Math.pow(4.5, k) * rr(.94, 1.06), GLASS), at: k * .55, g: .22 * (.4 + k * .6) })); b.add(env(filt(noise(.7), 'hp', t => 3000 + 5000 * (t / .7)), bell(.7)), 0, .22); b.add(env(filt(noise(.6, 'pink'), 'bp', 1500, 6), bell(.6)), .05, .2); b.add(modal(.6, 3520, BELL), .55, .16); return b.reverb(.7, .3, .15).fin(.74, .15); },
-    'ice-hit': () => { const b = new Buf(1.1); b.add(sub(.3, 120, 50), 0, .9); b.add(click(3000, .004), 0, 1); b.add(env(filt(noise(.1), 'hp', 3500), ex(.03)), 0, .6); b.grains(80, (i, k) => ({ x: modal(.3, rr(2000, 10000), GLASS), at: k * k * .5 + rr(0, .02), g: .28 * (1 - k * .75) })); b.add(modal(.5, 2640, GLASS.map(p => [p[0], p[1], p[2] * 3])), 0, .3); b.add(env(tex('hit', 1.3), ad(.001, .06)), 0, .4); return b.reverb(.6, .28, .2).fin(.88, .12); },
-    'earth-cast': () => { const b = new Buf(1.1); b.add(R.rumble().L.subarray(0, N(1)), 0, 1); b.grains(18, (i, k) => ({ x: env(filt(noise(.04), 'lp', rr(600, 1400)), ex(.01)), at: .1 + k * .8, g: rr(.3, .7) })); return b.reverb(.4, .2).fin(.82, .15); },
-    'earth-hit': () => { const b = new Buf(1.3); b.add(sub(.75, 76, 28, 4), 0, 1.4); b.add(drive(env(filt(noise(.3), 'lp', 420), ad(.003, .09)), 3), 0, 1); b.add(click(1800, .006), 0, .6); b.add(env(tex('strike', .62), ad(.001, .22)), 0, .6); b.grains(26, (i, k) => ({ x: env(filt(noise(.05), 'bp', rr(500, 1600), 1.5), ex(rr(.008, .02))), at: .08 + k * .8, g: .5 * (1 - k * .7) })); b.add(env(filt(noise(.9, 'brown'), 'lp', 220), ad(.05, .35)), .03, .9); return b.reverb(.6, .24).fin(.95, .2); },
-    'sky-cast': () => { const b = new Buf(.9); b.add(env(filt(noise(.75, 'pink'), 'bp', t => 500 * Math.pow(7, t / .75), 2.2), bell(.75)), 0, 1.3, -.2); b.add(env(filt(noise(.75), 'bp', t => 1500 * Math.pow(3, t / .75), 12), bell(.75)), 0, .25, .3); b.add(env(tex('swing', .9), bell(.5)), .15, .4); return b.reverb(.4, .2).fin(.72, .12); },
-    'sky-hit': () => { const b = new Buf(.8); b.add(env(filt(noise(.2, 'pink'), 'bp', t => 1000 + 3600 * (t / .2), 1.2), ad(.004, .06)), 0, 1.2); b.add(sub(.22, 120, 60), 0, .6); b.add(env(filt(noise(.5, 'pink'), 'bp', 1800, 1.5), t => ad(.02, .16)(t) * (.5 + .5 * Math.sin(t * 170))), .03, .5); b.add(env(tex('swing', 1.3), ad(.001, .09)), 0, .6); return b.reverb(.35, .2).fin(.8, .1); },
-    'poison-cast': () => { const b = new Buf(1); b.grains(30, (i, k) => ({ x: blip(rr(150, 380), rr(420, 900), rr(.04, .09)), at: k * .75, g: .5 })); b.add(env(filt(noise(.9, 'pink'), 'bp', t => 520 + 260 * Math.sin(t * 26), 7), bell(.9)), 0, .6); b.add(env(filt(noise(.9), 'hp', 5500), swell(.9, 1.5)), 0, .1); return b.reverb(.4, .2).fin(.72, .12); },
-    'poison-hit': () => { const b = new Buf(1.1); b.add(drive(env(filt(noise(.2), 'lp', t => 2000 * Math.exp(-t * 14) + 280), ad(.003, .06)), 2.5), 0, 1.1); b.add(env(filt(noise(.3, 'pink'), 'bp', t => 700 - 900 * t, 8), ad(.01, .08)), 0, .7); b.add(sub(.25, 100, 48), 0, .7); b.add(crackle(.9, 110, 4500, 11000, .3), .05, .3); b.grains(16, (i, k) => ({ x: blip(rr(200, 500), rr(500, 1100), rr(.04, .08)), at: .1 + k * .7, g: .3 * (1 - k * .6) })); return b.reverb(.45, .22).fin(.84, .15); },
-    'dark-cast': () => { const b = new Buf(1.25); b.add(rev(env(filt(noise(.5, 'pink'), 'lp', 600), ex(.16))), 0, .7); const m = wave(1.1, 82.4), c2 = new Float32Array(N(1.1)); let ph = 0; for (let i = 0; i < c2.length; i++) { const t = i / SR; ph += (55 + 55 * 3.2 * Math.min(1, t / .5) * m[i]) / SR; c2[i] = Math.sin(ph * 6.283); }
-        b.add(env(c2, t => swell(.45, 1.5)(t) * Math.exp(-Math.max(0, t - .5) / .25)), 0, .8); b.add(env(wave(1.1, 58, 'saw'), t => swell(.5)(t) * Math.exp(-Math.max(0, t - .5) / .2)), 0, .12, -.5); b.add(env(wave(1.1, 61.6, 'saw'), t => swell(.5)(t) * Math.exp(-Math.max(0, t - .5) / .2)), 0, .12, .5); b.add(env(filt(noise(1), 'bp', t => 3000 + 400 * Math.sin(t * 13), 16), bell(1)), 0, .2); return b.reverb(1, .34, .5).fin(.84, .2); },
-    'dark-hit': () => { const b = new Buf(1.4); b.add(rev(env(tex('strike', .7, .14), ex(.05))), 0, .5); b.add(sub(.8, 128, 26, 4), .12, 1.4); b.add(env(tex('strike', .55), ad(.001, .26)), .12, .6); b.add(drive(env(filt(noise(.3), 'lp', 700), ad(.003, .1)), 3), .12, .8); b.add(env(wave(.8, 58, 'saw'), ex(.25)), .12, .1); b.add(env(filt(noise(.8), 'bp', 3200, 14), ex(.25)), .12, .14); return b.reverb(1.2, .36, .5).fin(.94, .25); },
-    'spirit-cast': () => { const b = new Buf(1.5); for (const [f, p] of [[440, -.5], [554.4, .5], [659.3, -.2], [987.8, .2], [1318.5, 0]]) b.add(env(wave(1.2, t => f * (1 + .004 * Math.sin(t * 34 + f))), bell(1.2)), 0, .13, p); b.add(env(filt(noise(1.2, 'pink'), 'bp', 1200, 4), bell(1.2)), 0, .16); shimmer(b, .1, .9, 40, 3500, 9500, .08); return b.reverb(1.4, .42, .2).fin(.74, .3); },
-    'spirit-hit': () => { const b = new Buf(1.6); b.add(modal(1.4, 1318.5, BELL), 0, .6); b.add(modal(1.2, 1975.5, BELL), .01, .3, .4); b.add(modal(1.2, 659.3, BELL), 0, .3, -.4); b.add(click(5000, .002), 0, .3); b.add(sub(.3, 100, 50), 0, .5); shimmer(b, .03, .6, 36, 4000, 10000, .1); return b.reverb(1.3, .4, .2).fin(.84, .3); },
-
-    summon: () => { const b = new Buf(1.3); b.add(riser(.3, 400, 4000), 0, .4); arp(b, .26, [523.3, 659.3, 784, 1046.5], .05, .3); shimmer(b, .3, .5, 24, 3500, 9000, .08); b.add(sub(.3, 90, 45), .26, .4); return b.reverb(1, .36, .2).fin(.72, .25); },
-    vanish: () => { const b = new Buf(1.3); b.grains(40, (i, k) => ({ x: modal(.3, 5200 * Math.pow(.22, k) * rr(.92, 1.08), GLASS.map(p => [p[0], p[1], p[2] * 2])), at: k * .7, g: .22 * (1 - k * .5) })); b.add(env(filt(noise(.8, 'pink'), 'bp', t => 3000 * Math.pow(.15, t / .8), 2), bell(.8)), 0, .4); return b.reverb(1, .36, .25).fin(.68, .25); },
-    buff: () => { const b = new Buf(1.2); arp(b, 0, [659.3, 880, 1318.5], .075, .32); b.add(riser(.35, 800, 5000), 0, .2); shimmer(b, .15, .5, 20, 4000, 9000, .07); return b.reverb(.9, .34, .2).fin(.7, .25); },
-    debuff: () => { const b = new Buf(1.1); arp(b, 0, [466.2, 329.6], .14, .3, METAL, .8); b.add(env(wave(.7, t => 150 - 80 * t, 'saw'), ad(.02, .25)), 0, .14); b.add(env(filt(noise(.6, 'pink'), 'bp', t => 900 - 800 * t, 5), bell(.6)), 0, .3); return b.reverb(.8, .3, .5).fin(.7, .2); },
-    heal: () => { const b = new Buf(1.6); arp(b, 0, [523.3, 659.3, 784, 1046.5, 1318.5], .07, .26); for (const f of [261.6, 392]) b.add(env(wave(1.2, f), bell(1.2)), 0, .1); shimmer(b, .2, .8, 30, 4000, 9500, .06); return b.reverb(1.3, .4, .2).fin(.7, .3); },
-    level: () => { const b = new Buf(1.9); const br = (f, sec) => env(mix(wave(sec, f, 'saw'), gain(wave(sec, f * 2.005, 'saw'), .3)), ad(.012, sec * .5)); [[392, 0], [523.3, .11], [659.3, .22], [784, .33]].forEach(([f, t], i) => b.add(filt(br(f, .22), 'lp', 2600), t, .22, -.3 + i * .2)); for (const [f, p] of [[523.3, -.4], [659.3, 0], [784, .4], [1046.5, 0]]) b.add(filt(br(f, 1.1), 'lp', 3000), .46, .17, p); arp(b, .46, [1046.5, 1568], .05, .22); shimmer(b, .5, .7, 34, 4000, 10000, .07); b.add(sub(.4, 100, 50), .46, .5); return b.reverb(1.2, .36, .25).fin(.8, .3); },
-    evolve: () => { const b = new Buf(3.4); [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => b.add(modal(.6, f, BELL), i * .19, .2 + i * .02, -.6 + i * .17)); b.add(riser(1.6, 250, 6000), 0, .5); for (const t of [.52, .94, 1.28]) b.add(sub(.3, 90, 46, 3), t, .8); impact(b, 3, 1.64); for (const [f, p] of [[523.3, -.5], [659.3, .5], [784, -.2], [1046.5, .2], [1568, 0]]) b.add(env(wave(1.6, f), ad(.03, .7)), 1.66, .12, p); arp(b, 1.66, [1046.5, 1318.5, 1568, 2093], .06, .24, BELL, 1.4); shimmer(b, 1.7, 1.2, 60, 3500, 10000, .08); return b.reverb(1.6, .4, .2).fin(.92, .4); },
-    intro: () => { const b = new Buf(1.4); b.add(rev(env(filt(noise(.4, 'pink'), 'bp', 1200, 1.5), ex(.12))), 0, .6); impact(b, 2, .4); for (const [f, p] of [[146.8, -.4], [155.6, .4], [293.7, 0]]) b.add(filt(env(wave(.7, f, 'saw'), ad(.01, .28)), 'lp', 1800), .4, .2, p); b.add(modal(.9, 1175, METAL), .4, .16); return b.reverb(.9, .32, .4).fin(.88, .25); },
-    ok: () => { const b = new Buf(.5); b.add(modal(.3, 880, BELL), 0, .5); b.add(modal(.35, 1318.5, BELL), .07, .5, .3); return b.reverb(.4, .25).fin(.5, .1); },
-    click: () => { const b = new Buf(.12); b.add(modal(.06, 1700, WOOD), 0, .8); b.add(click(4500, .0015), 0, .4); return b.fin(.4, .02); },
+    // 当たり
+    'hit-1': [[[S('hit'), { p: 1.15, d: .32 }]], -9],
+    'hit-2': [[[S('hit'), { p: .95, d: .5 }], [S('strike'), { p: 1.05, d: .5, v: .5 }]], -7],
+    'hit-3': [[[S('strike'), { p: .82, d: .9 }], [S('die'), { p: .7, lp: 900, d: .8, v: .7 }]], -6],
+    crit: [[[S('strike'), { p: 1.25, d: .7 }], [G('flip'), { p: 1.5, at: 40, v: .5, d: .2 }]], -7],
+    super: [[[G('streak'), { p: 1.2, d: .6 }], [S('strike'), { p: 1.4, d: .4, v: .5 }]], -9],
+    weak: [[[S('hit'), { p: .7, lp: 900, d: .28 }]], -15],
+    kill: [[[S('die'), { p: .62, d: 1.2 }], [S('strike'), { p: .7, d: 1, v: .8 }], [G('burst'), { d: 1.3, v: .45, at: 40 }]], -5],
+    // 動き
+    cutin: [[[G('streak'), { p: .8 }], [S('swing'), { p: .6, v: .7 }]], -9],
+    charge: [[[G('charge'), { p: 1.25, d: .8 }]], -14],
+    whoosh: [[[S('swing'), { p: 1.2, d: .34 }]], -12],
+    'whoosh-l': [[[S('swing'), { p: .72, d: .6 }]], -11],
+    slash: [[[S('swing'), { p: 1.6, d: .26 }], [G('flip'), { p: 1.3, v: .5, at: 30, d: .2 }]], -10],
+    stomp: [[[S('hit'), { p: .55, lp: 600, d: .5 }], [S('die'), { p: .5, lp: 300, d: .5, v: .5 }]], -8],
+    zap: [[[G('rattle'), { p: 1.8, hp: 1800, d: .28 }]], -12],
+    pop: [[[G('flip'), { p: 1.6, d: .14 }]], -14],
+    chime: [[[G('star'), {}]], -13],
+    rumble: [[[S('die'), { p: .42, lp: 320, d: 1 }]], -10],
+    splash: [[[S('draw'), { p: .72 }], [G('ink'), { p: .8, v: .6 }]], -11],
+    shatter: [[[G('rattle'), { p: 1.35, d: .5 }], [G('flip'), { p: 1.8, v: .5, d: .2 }]], -11],
+    wind: [[[S('swing'), { p: .5, lp: 2400, d: .9 }]], -13],
+    tick: [[[G('flip'), { p: 2, d: .07 }]], -16],
+    // 属性ごと: 放つ / 当たる
+    'fire-cast': [[[S('swing'), { p: .8, d: .5 }], [G('charge'), { p: 1.5, d: .45, v: .4 }]], -12],
+    'fire-hit': [[[S('strike'), { p: .9, d: .7 }], [G('rattle'), { p: .6, lp: 1600, v: .5, d: .6 }]], -8],
+    'water-cast': [[[S('draw'), { p: .85 }]], -12],
+    'water-hit': [[[S('draw'), { p: .6 }], [S('hit'), { p: .8, lp: 1500, v: .7, d: .4 }]], -8],
+    'grass-cast': [[[S('swing'), { p: 1.3, d: .36 }], [G('flip'), { p: .9, v: .5, at: 60 }]], -12],
+    'grass-hit': [[[S('hit'), { p: 1.1, d: .4 }], [G('flip'), { p: .9, v: .6 }]], -8],
+    'thunder-cast': [[[G('rattle'), { p: 1.6, hp: 1200, d: .4 }]], -12],
+    'thunder-hit': [[[S('strike'), { p: 1.2, d: .6 }], [G('rattle'), { p: 1.9, hp: 1500, v: .6, d: .35 }]], -8],
+    'ice-cast': [[[G('star'), { p: 1.3 }], [S('swing'), { p: 1.4, v: .6, d: .3 }]], -12],
+    'ice-hit': [[[S('hit'), { p: 1.3, d: .35 }], [G('rattle'), { p: 1.6, hp: 1500, v: .6, d: .4 }]], -8],
+    'earth-cast': [[[S('hit'), { p: .5, lp: 700, d: .5 }]], -11],
+    'earth-hit': [[[S('die'), { p: .55, lp: 800, d: .8 }], [S('hit'), { p: .6, d: .5, v: .8 }]], -7],
+    'sky-cast': [[[S('swing'), { p: 1, d: .5 }]], -12, true],
+    'sky-hit': [[[S('swing'), { p: 1.5, d: .3 }], [S('hit'), { p: 1.2, d: .35, v: .8, at: 40 }]], -8],
+    'poison-cast': [[[S('draw'), { p: .5, lp: 1800 }]], -12],
+    'poison-hit': [[[S('hit'), { p: .75, d: .4 }], [G('ink'), { p: .7, v: .7 }]], -8],
+    'dark-cast': [[[S('swing'), { p: .6, rev: true, d: .6 }]], -12],
+    'dark-hit': [[[S('die'), { p: .8, d: .7 }], [S('hit'), { p: .6, d: .45, v: .7 }]], -8],
+    'spirit-cast': [[[G('glow'), { p: 1.2, d: .7 }]], -13],
+    'spirit-hit': [[[S('ward'), {}], [G('star'), { v: .6, at: 40 }]], -8],
+    // 場面
+    summon: [[[G('reveal-1'), { d: 1 }]], -12],
+    vanish: [[[S('die'), { p: .6, lp: 1200, d: .9 }], [S('swing'), { p: .6, rev: true, d: .6, v: .7 }]], -11],
+    buff: [[[S('ward'), { p: 1.1 }], [S('heal'), { v: .6, d: .9 }]], -11],
+    debuff: [[[S('hit'), { p: .6, lp: 1000, d: .5 }], [S('draw'), { p: .5, v: .8 }]], -12],
+    heal: [[[S('heal'), {}]], -10],
+    level: [[[S('win'), {}]], -8],
+    evolve: [[[G('promote'), {}]], -8],
+    intro: [[[G('streak'), { p: .85 }], [S('strike'), { p: .7, d: .9, v: .8, at: 120 }]], -9],
+    ok: [[[S('select'), {}]], -13],
+    click: [[[G('flip'), { p: 1.4, d: .1 }]], -18],
 };
 
-function wav(b) {
-    const h = Buffer.alloc(44), d = Buffer.alloc(b.n * 4);
-    h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(SR, 24); h.writeUInt32LE(SR * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.length, 40);
-    for (let i = 0; i < b.n; i++) { d.writeInt16LE(Math.round(Math.max(-1, Math.min(1, b.L[i])) * 32767), i * 4); d.writeInt16LE(Math.round(Math.max(-1, Math.min(1, b.R[i])) * 32767), i * 4 + 2); }
-    return Buffer.concat([h, d]);
-}
-mkdirSync(OUT, { recursive: true });
-const only = process.argv.slice(2), tmp = join(tmpdir(), `duel-fx-${process.pid}.wav`);
-for (const name of Object.keys(R)) {
-    if (only.length && !only.includes(name)) continue;
-    const b = R[name](); writeFileSync(tmp, wav(b));
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', tmp, '-codec:a', 'libmp3lame', '-b:a', '112k', join(OUT, `${name}.mp3`)]);
-    console.log(name.padEnd(14), (b.n / SR).toFixed(2) + 's');
+const only = process.argv.slice(2);
+const names = only.length ? only : Object.keys(R);
+const tmp = join(tmpdir(), `duel-fx-${process.pid}.wav`);
+const ff = args => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+for (const n of names) {
+    const r = R[n]; if (!r) { console.log(`skip ${n}`); continue; }
+    const [layers, peak, echo] = r;
+    for (const [src] of layers) if (!existsSync(src)) throw new Error(`素材が無い: ${src}`);
+    const ins = layers.flatMap(([src]) => ['-i', src]);
+    const chains = layers.map(([, o], i) => {
+        const f = ['aresample=44100', 'aformat=channel_layouts=stereo'];
+        if (o.rev) f.push('areverse');
+        if (o.p && o.p !== 1) f.push(`asetrate=${Math.round(44100 * o.p)}`, 'aresample=44100');
+        if (o.lp) f.push(`lowpass=f=${o.lp}`);
+        if (o.hp) f.push(`highpass=f=${o.hp}`);
+        if (o.d) f.push(`atrim=0:${o.d}`, `afade=t=out:st=${Math.max(0, o.d - .08).toFixed(3)}:d=0.08`);
+        if (o.at) f.push(`adelay=${o.at}|${o.at}`);
+        f.push(`volume=${o.v ?? 1}`);
+        return `[${i}:a]${f.join(',')}[l${i}]`;
+    });
+    const mix = `${layers.map((_, i) => `[l${i}]`).join('')}amix=inputs=${layers.length}:normalize=0:duration=longest${echo ? ',aecho=0.8:0.5:70:0.25' : ''},afade=t=in:d=0.004[o]`;
+    ff([...ins, '-filter_complex', [...chains, mix].join(';'), '-map', '[o]', tmp]);
+    // 山の大きさを測って、決めた値に合わせる
+    const log = spawnSync('ffmpeg', ['-hide_banner', '-i', tmp, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr || '';
+    const m = /max_volume: (-?[\d.]+) dB/.exec(log);
+    if (!m) throw new Error(`${n}: 大きさが測れない`);
+    const gain = Math.min(40, peak - Number(m[1]));
+    ff(['-i', tmp, '-af', `volume=${gain.toFixed(2)}dB`, '-ac', '2', '-b:a', '112k', join(OUT, `${n}.mp3`)]);
+    console.log(`${n}  ${layers.length}層  山 ${peak}dB (元 ${m[1]}、${gain >= 0 ? '+' : ''}${gain.toFixed(1)}dB)`);
 }
 rmSync(tmp, { force: true });

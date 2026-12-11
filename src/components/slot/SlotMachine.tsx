@@ -71,7 +71,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
     const dir = useRef<Director | null>(null), reels = useRef<ReelSet | null>(null), snd = useRef<SlotSound | null>(null);
     const meoshi = useRef(false), queued = useRef(false);
     const cb = useRef({ onLever, onGame, onCue, deal, nextCard, callout }); cb.current = { onLever, onGame, onCue, deal, nextCard, callout };
-    const [call, setCall] = useState<(SlotCall & { k: number }) | null>(null), callT = useRef(0);
+    const [call, setCall] = useState<(SlotCall & { k: number; combo: number }) | null>(null), callT = useRef(0), combo = useRef(0);
     const [flip, setFlip] = useState(false);
     const studyOn = useRef(false), flipRef = useRef(false), cb2 = useRef<((ok: boolean) => void) | undefined>(undefined);
     useEffect(() => { setFlip(false); }, [study?.en]);
@@ -114,7 +114,8 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
         cb.current.onGame?.(g);
         const sc = cb.current.callout ? cb.current.callout(g) : baseCall(g);
         window.clearTimeout(callT.current);
-        if (sc) { setCall({ ...sc, k: g.n }); callT.current = window.setTimeout(() => setCall(null), 1900); } else setCall(null);
+        // 一言が続いた回数(札が上がりつづける・小役がつづく)。途切れたら 0 に戻る
+        if (sc) { combo.current += 1; setCall({ ...sc, k: g.n, combo: combo.current }); d.cheer(combo.current, !!sc.hot); callT.current = window.setTimeout(() => setCall(null), 1900); } else { combo.current = 0; setCall(null); }
         // 次のゲームの絵を用意する。回りだして、ぶれて見えなくなったところで入れかわる
         const nx = cb.current.deal?.();
         if (nx) void loadSkin(nx).then(sk => { if (dir.current !== d) return; if (d.busy) skinWait.current = sk; else reels.current?.setSkin(sk, 'spin'); });
@@ -166,7 +167,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 <div className="sx-reelw">
                     <div className="sx-leds l">{Array.from({ length: 7 }, (_, i) => <s key={i} style={{ animationDelay: `${-i * .07}s` }} />)}</div>
                     <div className="sx-leds r">{Array.from({ length: 7 }, (_, i) => <s key={i} style={{ animationDelay: `${-i * .07}s` }} />)}</div>
-                    {call && <div key={call.k} className={`sx-call ${call.hot ? 'hot' : ''}`}><b>{call.title}</b>{call.sub && <i>{call.sub}</i>}</div>}
+                    {call && <div key={call.k} className={`sx-call ${call.hot ? 'hot' : ''} ${call.combo >= 10 ? 'c3' : call.combo >= 5 ? 'c2' : ''}`}>{call.combo >= 2 && <em>×{call.combo}</em>}<b>{call.title}</b>{call.sub && <i>{call.sub}</i>}</div>}
                     <div className="sx-win">
                         <canvas ref={cv} className="sx-cv" />
                         <div className="sx-shade" />
@@ -244,7 +245,7 @@ const SlotMachine = forwardRef<SlotMachineHandle, Props>(function SlotMachine({ 
                 <div className="sx-lampw">
                     <div className="sx-seg"><span>CREDIT</span><b>{pad(hud.credit, 5)}</b></div>
                     <div className="sx-lamp" data-k="lamp"><em>{theme.crest}</em></div>
-                    <div className="sx-seg g"><span>{rushy ? WORDS.chain : 'WIN'}</span><b>{rushy ? pad(hud.chain, 3) : pad(hud.win, 3)}</b></div>
+                    <div className="sx-seg g" data-k="winseg"><span>{rushy ? WORDS.chain : 'WIN'}</span><b>{rushy ? pad(hud.chain, 3) : pad(hud.win, 3)}</b></div>
                 </div>
 
                 <div className="sx-deck" style={{ backgroundImage: `url(${theme.panelBottom})` }}>
