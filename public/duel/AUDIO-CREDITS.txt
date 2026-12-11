@@ -22,3 +22,6 @@ Opening (public/duel/opening), CC0 from opengameart.org:
 - bed.mp3   "Prologue Theme" by cleytonkauffman
 - rise.mp3  "Adventure Theme Intro" by nene
 Narration (n1-n6) is generated speech.
+
+Altar (gacha) sound effects (public/gacha/sfx), built by scripts/gacha-sfx-build.mjs from the files above
+(public/duel/sfx and the head of bgm/victory.mp3): reversed, pitched, layered, echoed. No synthesized tones.

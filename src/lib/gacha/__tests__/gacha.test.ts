@@ -104,6 +104,24 @@ const fake = draw(freshSave(5), MONS, 1, { free: true, force: { rarity: 'common'
 ok('ノーマルに虹と暗転を指定しても出ない', fake.ok && fake.pulls[0].plan.final === 1 && !fake.pulls[0].plan.freeze);
 const kn = draw(freshSave(8), MONS, 1, { free: true, force: { mon: 'm001' }, known: ['m001'] });
 ok('旅の仲間にいる子は NEW にしない', kn.ok && !kn.pulls[0].isNew && kn.pulls[0].copies === 1 && lies(kn.pulls, false).length === 0);
+// ---- 土地の祭壇: その土地の子が出やすい。珍しさの出やすさは変えない ----
+{
+    const N = 20000, cnt: Record<string, number> = {}, cnt0: Record<string, number> = {};
+    let here = 0, here0 = 0, upOk = true, sv = freshSave(606), sv0 = freshSave(606);
+    for (let i = 0; i < N; i++) {
+        const r = draw(sv, MONS, 1, { free: true, land: 600 }); assert(r.ok); sv = { ...r.save, marks: 0 };
+        const p = r.pulls[0]; cnt[p.mon.rarity] = (cnt[p.mon.rarity] || 0) + 1;
+        if (p.mon.land === 600) here++;
+        if (!!p.up !== (p.mon.land === 600)) upOk = false;
+        const r0 = draw(sv0, MONS, 1, { free: true }); assert(r0.ok); sv0 = { ...r0.save, marks: 0 };
+        cnt0[r0.pulls[0].mon.rarity] = (cnt0[r0.pulls[0].mon.rarity] || 0) + 1; if (r0.pulls[0].mon.land === 600) here0++;
+        if (r0.pulls[0].up) upOk = false;
+    }
+    const drift = Math.max(...RARITIES.map(r => Math.abs((cnt[r] || 0) - (cnt0[r] || 0)) / N));
+    ok(`港町の祭壇では港町の子が半分以上(${(here / N * 100).toFixed(1)}% / ふだん ${(here0 / N * 100).toFixed(1)}%)`, here / N > .5 && here / N > here0 / N * 2);
+    ok(`土地を選んでも珍しさの出やすさは変わらない(ずれ最大 ${(drift * 100).toFixed(2)}%)`, drift < .015);
+    ok('その土地の子にだけ up の印が付く', upOk);
+}
 storeCheck();
 
 console.log(fails ? `\n${fails} 件 NG` : '\n全部 OK');

@@ -7,11 +7,11 @@
  */
 import { makeRng, pick, type Rng } from './rng';
 import {
-    CEILING, COST, DROP, FINAL_TIER, FREEZE, FREEZE_FLOOR, RARITIES, RATE, SHAKES_MAX, SHAKES_MIN, STAR_MAX, TEN_FLOOR, TIER_FLOOR, TIER_JA, rank,
+    CEILING, COST, DROP, FINAL_TIER, FREEZE, FREEZE_FLOOR, PICKUP, RARITIES, RATE, SHAKES_MAX, SHAKES_MIN, STAR_MAX, TEN_FLOOR, TIER_FLOOR, TIER_JA, rank,
     type Rarity, type Tier,
 } from './table';
 
-export type Mon = { id: string; no: number; name: string; rarity: Rarity; type: string; img: string };
+export type Mon = { id: string; no: number; name: string; rarity: Rarity; type: string; img: string; land?: number };
 /** 演出の筋書き。start で光り始め、揺れ(ひび)ごとに steps の色になる。最後が final */
 export type Plan = { start: Tier; steps: Tier[]; final: Tier; freeze: boolean };
 export type Pull = {
@@ -22,6 +22,8 @@ export type Pull = {
     copies: number; stars: number; starUp: boolean;
     /** 10連の確定枠から出た子 */
     sure: boolean;
+    /** 呼んだ祭壇の土地の子 */
+    up?: boolean;
 };
 export type Save = {
     v: 1; seed: number;
@@ -74,14 +76,18 @@ export function planFor(rarity: Rarity, g: Rng, f: Force = {}): Plan {
     return { start, steps, final, freeze };
 }
 
-function monOf(mons: Mon[], rarity: Rarity, g: Rng): Mon {
+function monOf(mons: Mon[], rarity: Rarity, g: Rng, land?: number): Mon {
     const pool = mons.filter(m => m.rarity === rarity);
+    if (land) {
+        const here = pool.filter(m => m.land === land);
+        if (here.length && g.r() < PICKUP) return here[Math.floor(g.r() * here.length)];
+    }
     return pool[Math.floor(g.r() * pool.length)] ?? mons[0];
 }
-function rollOne(mons: Mon[], g: Rng, w: readonly (readonly [Rarity, number])[], f?: Force): { mon: Mon; plan: Plan } {
+function rollOne(mons: Mon[], g: Rng, w: readonly (readonly [Rarity, number])[], f?: Force, land?: number): { mon: Mon; plan: Plan } {
     const fm = f?.mon ? mons.find(m => m.id === f.mon) : undefined;
     const rarity = fm?.rarity ?? f?.rarity ?? pick(g.r(), w);
-    const mon = fm ?? monOf(mons, rarity, g);
+    const mon = fm ?? monOf(mons, rarity, g, land);
     return { mon, plan: planFor(mon.rarity, g, f) };
 }
 /** よい順(珍しさ → 光の色) */
@@ -100,28 +106,29 @@ export type DrawResult = { ok: true; save: Save; pulls: Pull[] } | { ok: false; 
  * 引く。count = 1 か 10。free = 石を払わない(検査用)
  * force は 1回なら その1回に、10連なら いちばんいい枠(最後に出る子)に効く
  */
-export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Force; free?: boolean; known?: readonly string[] } = {}): DrawResult {
+export function draw(prev: Save, mons: Mon[], count: 1 | 10, opt: { force?: Force; free?: boolean; known?: readonly string[]; /** 呼ぶ祭壇の土地(その土地の子が出やすい) */ land?: number } = {}): DrawResult {
     const cost = count === 10 ? COST.ten : COST.one;
     if (!opt.free && prev.stones < cost) return { ok: false, save: prev, reason: 'stones' };
     const save: Save = { ...prev, got: { ...prev.got }, dex: [...prev.dex] };
     const g = makeRng(save.seed);
     const raw: { mon: Mon; plan: Plan; sure: boolean }[] = [];
-    if (count === 1) raw.push({ ...rollOne(mons, g, RARITY_W, opt.force), sure: false });
+    const L = opt.land;
+    if (count === 1) raw.push({ ...rollOne(mons, g, RARITY_W, opt.force, L), sure: false });
     else {
-        for (let i = 0; i < 9; i++) raw.push({ ...rollOne(mons, g, RARITY_W), sure: false });
+        for (let i = 0; i < 9; i++) raw.push({ ...rollOne(mons, g, RARITY_W, undefined, L), sure: false });
         // 確定枠への指定がレアより下なら、指定を捨てる(確定の約束が先)
         const tf = opt.force && rank((opt.force.mon ? mons.find(m => m.id === opt.force?.mon)?.rarity : opt.force.rarity) ?? TEN_FLOOR) < rank(TEN_FLOOR) ? undefined : opt.force;
-        raw.push({ ...rollOne(mons, g, TEN_W, tf), sure: true });
+        raw.push({ ...rollOne(mons, g, TEN_W, tf, L), sure: true });
         if (tf) {
             // 指定した子がいちばんいい枠になるように、ほかの枠を指定より上にしない
             const cap = score(raw[9]);
-            for (let i = 0; i < 9; i++) while (score(raw[i]) > cap) raw[i] = { ...rollOne(mons, g, RARITY_W), sure: false };
+            for (let i = 0; i < 9; i++) while (score(raw[i]) > cap) raw[i] = { ...rollOne(mons, g, RARITY_W, undefined, L), sure: false };
         }
         // いちばんいい子を最後に(同じなら後ろのほうを)
         let best = 0; for (let i = 1; i < 10; i++) if (score(raw[i]) >= score(raw[best])) best = i;
         const [b] = raw.splice(best, 1); raw.push(b);
     }
-    const pulls = raw.map(x => give(save, x, x.sure, opt.known));
+    const pulls = raw.map(x => ({ ...give(save, x, x.sure, opt.known), up: !!L && x.mon.land === L }));
     save.seed = g.seed();
     if (!opt.free) save.stones -= cost;
     save.pulls += count;
@@ -179,5 +186,5 @@ export function lies(pulls: Pull[], ten: boolean): string[] {
 /** 図鑑(monster-dex-lite.json)から引ける子の一覧を作る */
 export function monsFromDex(dex: { mons: { no: number; id: string; name: string; rarity: string; type: string; art: string | null }[] }): Mon[] {
     return dex.mons.filter(m => (RARITIES as readonly string[]).includes(m.rarity))
-        .map(m => ({ id: m.id, no: m.no, name: m.name, rarity: m.rarity as Rarity, type: m.type, img: m.art || `/monster/${m.id}.webp` }));
+        .map(m => ({ id: m.id, no: m.no, name: m.name, rarity: m.rarity as Rarity, type: m.type, img: m.art || `/monster/${m.id}.webp`, land: (m as { land?: number }).land }));
 }

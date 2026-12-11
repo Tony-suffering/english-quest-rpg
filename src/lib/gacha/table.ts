@@ -46,6 +46,12 @@ export const FREEZE_FLOOR: Rarity = 'legend';
 /** 10連の10枠目は「レア以上」から引く */
 export const TEN_FLOOR: Rarity = 'uncommon';
 
+/**
+ * 土地の祭壇(名呼び)。その土地の祭壇で呼ぶと、同じ珍しさの中で、その土地の子が出る割合。
+ * 珍しさの出やすさ(RATE)は変えない。その土地にその珍しさの子がいなければ、ふつうに選ぶ
+ */
+export const PICKUP = 0.5;
+
 /** 石(英語でたまる。お金では買えない) */
 export const COST = { one: 10, ten: 100 } as const;
 /** 1回引くごとに印が1つ。これだけたまると好きな子1体と交換できる */

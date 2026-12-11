@@ -10,6 +10,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
 import GachaMachine from '@/components/gacha/GachaMachine';
+import Altar from '@/components/gacha/v2/Altar';
+import { LANDS, SHRINES, type Chapter, type Land } from '@/components/gacha/v2/story';
 import { setSound } from '@/components/gacha/sound';
 import {
     CEILING, COST, EARN, FINAL_TIER, FREEZE, RARITIES, RARITY_COLOR, RARITY_JA, RATE, TIERS, TIER_COLOR, TIER_FLOOR, TIER_JA,
@@ -44,6 +46,12 @@ export default function GachaLab() {
     const [sound, setSnd] = useState(true);
     const [stats, setStats] = useState<SimStats | null>(null);
     const [simMs, setSimMs] = useState(0);
+    // 版: 2 = 名呼びの祭壇(12/11 作り直し)、1 = 卵の台(12/10)。旅の進みと画面の幅は、この台でだけ好きに替えられる
+    const [ver, setVer] = useState<1 | 2>(2);
+    const [chapter, setChapter] = useState<Chapter>(5);
+    const [view, setView] = useState<'pc' | 'sp'>('pc');
+    useEffect(() => { if (window.innerWidth < 900) setView('sp'); }, []);
+    const open = LANDS.slice(0, Math.max(1, Math.min(5, chapter + 1))) as Land[];
 
     useEffect(() => {
         try { const s = loadSave(JSON.parse(localStorage.getItem(KEY) || 'null')); if (s) setSave(s); } catch { /* 読めなければ新しく始める */ }
@@ -77,12 +85,30 @@ export default function GachaLab() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
                 {/* 台 */}
-                <div style={{ width: '100%', maxWidth: 400, borderRadius: 22, overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,.25)', border: `1px solid ${LINE}`, flex: 'none' }}>
-                    {ready && <GachaMachine mons={MONS} save={save} onSave={setSave} force={sc ? sc.f : null} onForceUsed={() => setScene(null)} crowd={crowd} height={720} />}
+                <div style={{ width: '100%', maxWidth: ver === 2 && view === 'pc' ? 1080 : 400, borderRadius: 22, overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,.25)', border: `1px solid ${LINE}`, flex: ver === 2 && view === 'pc' ? '1 1 100%' : 'none' }}>
+                    {ready && ver === 2 && <Altar mons={MONS} save={save} onSave={setSave} force={sc ? sc.f : null} onForceUsed={() => setScene(null)} height={view === 'pc' ? 680 : 720} story={{ chapter, open, at: open[open.length - 1] }} />}
+                    {ready && ver === 1 && <GachaMachine mons={MONS} save={save} onSave={setSave} force={sc ? sc.f : null} onForceUsed={() => setScene(null)} crowd={crowd} height={720} />}
                 </div>
 
                 {/* つまみ */}
                 <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <Box title="版と、旅の進み">
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            <button data-ver={2} onClick={() => setVer(2)} style={{ ...chip, ...(ver === 2 ? on : {}) }}>名呼びの祭壇(12/11)</button>
+                            <button data-ver={1} onClick={() => setVer(1)} style={{ ...chip, ...(ver === 1 ? on : {}) }}>卵の台(12/10)</button>
+                            <span style={{ width: 8 }} />
+                            <button data-view="pc" onClick={() => setView('pc')} style={{ ...chip, ...(view === 'pc' ? on : {}) }}>広い画面</button>
+                            <button data-view="sp" onClick={() => setView('sp')} style={{ ...chip, ...(view === 'sp' ? on : {}) }}>スマホの幅</button>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            {([0, 1, 2, 3, 4, 5, 6] as Chapter[]).map(c => <button key={c} data-chapter={c} onClick={() => setChapter(c)} style={{ ...chip, ...(chapter === c ? on : {}) }}>{c === 0 ? '旅立ち前' : c === 6 ? '名送りの夜のあと' : `バッジ ${c}`}</button>)}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: SUB, marginTop: 8, lineHeight: 1.7 }}>
+                            祭壇は土地ごとに1つ({LANDS.map(l => SHRINES[l].name).join(' / ')})。旅でその土地に着くと開き、その土地の子が同じ珍しさの中で半分の割合で出る(珍しさの出やすさは変わらない)。
+                            札守ホサクの一言は旅の進みで変わり、名送りの夜のあとは茶碗だけが残る。伝説と幻は、暗転に物語のその子の場面の地の文が出る。操作: 1 = 1回、0 = 10連、←→ = 祭壇、Space = 次へ、A = 全部めくる。
+                        </div>
+                    </Box>
+
                     <Box title="石(英語でたまる)">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             <input data-stone-range type="range" min={0} max={5000} step={10} value={Math.min(5000, save.stones)} onChange={e => setSave(s => ({ ...s, stones: Number(e.target.value) }))} style={{ flex: 1, accentColor: GOLD }} />
@@ -134,8 +160,8 @@ export default function GachaLab() {
                             ))}</tbody>
                         </table>
                         <div style={{ fontSize: 11.5, color: SUB, marginTop: 8, lineHeight: 1.7 }}>
-                            光は最後の色から0〜3段さげて始まり、卵の揺れのどこかで上がる(昇格)。虹は必ず最後に来る。暗転は伝説の{Math.round(FREEZE.legend * 100)}%・幻の{Math.round(FREEZE.myth * 100)}%で、伝説より下では出ない。
-                            10連はいちばんいい子を最後の大きな札に置き、緑以上か暗転つきなら卵で出す。
+                            光は最後の色から0〜3段さげて始まり、札(前の版では卵)の揺れのどこかで上がる(昇格)。虹は必ず最後に来る。暗転は伝説の{Math.round(FREEZE.legend * 100)}%・幻の{Math.round(FREEZE.myth * 100)}%で、伝説より下では出ない。
+                            10連はいちばんいい子を最後の大きな札に置き、緑以上か暗転つきなら1体を呼ぶ演出で出す。
                         </div>
                     </Box>
 
