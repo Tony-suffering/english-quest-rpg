@@ -62,7 +62,7 @@ export default function Gacha() {
     return (
         <main style={{ minHeight: '100dvh', background: NIGHT, display: 'flex', justifyContent: 'center' }}>
             <div style={{ width: '100%' }}>
-                {save && <Altar mons={MONS} save={save} onSave={onSave} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?dex' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on: !!on, toggle }} story={story} />}
+                {save && <Altar mons={MONS} save={save} onSave={onSave} height="100dvh" back={{ label: WORDS.back, href: '/word-duel/quest?back=1' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on: !!on, toggle }} story={story} />}
             </div>
         </main>
     );

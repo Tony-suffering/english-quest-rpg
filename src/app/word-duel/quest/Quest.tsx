@@ -206,16 +206,6 @@ const PLOT: Record<number, string> = {   // 12/9 章の札は種明かしをし�
     800: '峠は吹雪。先を行く足あとが、ひとり分だけ続いている。',
     900: '王城の書庫は、塔になっていた。天井まで、札が積まれている。',
 };
-/** この旅で出会うもの。いま遊べる物だけ href を付ける */
-const ROAD: { t: string; d: string; href?: string; now?: string }[] = [
-    { t: 'Part 5 の詠唱', d: '相棒の必殺技。短文の穴埋めを当てると2倍。この1戦で使ったもの', now: 'いま使った' },
-    { t: '仲間・属性・色違い', d: '仲間は1体ずつ育つ。先頭を入れ替え、相手より強い属性で挑むと体力 +2。Lvが上がるほど体力も増える。まれに色違いも出る', now: '野原から' },
-    { t: 'Part 1・2 の鳴き声', d: '草むらにひそむ子。写真の描写や問いかけを聞いて当てると、戦わずに仲間にできる', now: '野原から' },
-    { t: 'Part 7 の手紙', d: '戦うたびに住人から1通届く。全部読み解くと、お礼に1体', now: '野原から' },
-    { t: 'Part 6 の覚醒', d: '土地ごとに1回、相棒の札が光る。文の空所を埋めるたびに経験値が入る', now: '野原から' },
-    { t: 'ジムとバッジの試験', d: 'ジムリーダーに勝つとバッジ試験。港町からは問いかけ、時計塔からはリーダーの語り(Part 3・4)を聞いて答える', now: '野原から' },
-    { t: '王城 = 本番形式の模試 200問', d: '2時間、L&R の全7パート', href: '/english/scorepass/10' },
-];
 
 /** 土地ごとの空気: 降るもの・地面の色・出てくるときの粒・草むらの代わり */
 const FX: Record<number, { kind: 'leaf' | 'mist' | 'dust' | 'snow' | 'gold'; n: number; ground: string; burst: string; mound: string }> = {
@@ -529,6 +519,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** ことばの箱を開けたところ */
     const [box, setBox] = useState<{ w?: string; j?: string; l?: string; lj?: string; xp: number; n: number; evo: boolean } | null>(null);
     const [how, setHow] = useState(false);
+    const [landsOpen, setLandsOpen] = useState(false);
     /** 野原の引き出し(2026-12-09 本人「画面ごちゃごちゃしすぎ」): 地図を主役にして、ほかはボタンの奥へ */
     const [sheet, setSheet] = useState<null | 'team' | 'dex' | 'menu'>(null);
     useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
@@ -615,7 +606,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const s: Save = { ...s0, party: (s0.party || [LEADS[s0.el], WILD.id]).map(mid).filter((k, i, a) => MON[k] && a.indexOf(k) === i) };
                 // 物語はどの点数でも第1章から(本人 2026-12-08「どのレヴェルでも物語はしっかりできるように」)。バッジがまだ無い前の記録は、はじまりの森へ戻す
                 if (!s.full && s.start > 500 && !(s.badges || []).length) { s.full = true; s.land = 500; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 同上 */ } }
-                setSave(s); setEl(s.el); setView('result');
+                setSave(s); setEl(s.el); setView('field');   // 2回目からは地図へ直行(2026-12-11 本人「個々の画面が全然だめ」)
                 const c = JSON.parse(localStorage.getItem('duel:quest:caught:v1') || 'null') as Caught | null;
                 if (c && MON[mid(c.key)] && c.at > (s.caughtAt || 0)) {
                     settle(s, c, JSON.parse(localStorage.getItem(PEND) || 'null') as Pend | null);
@@ -1730,12 +1721,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                         <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                     </div>
                         {/* 相棒と隊 */}
-                        <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.25)', marginBottom: 10 }}>
+                        <div style={{ marginBottom: 10 }}>
                             {lead && MON[lead] && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <img src={monImg(lead)} alt="" width={56} height={56} style={{ width: 56, height: 56, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
+                                <div data-lead-card style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, border: `1.5px solid ${GOLD}`, background: 'rgba(120,90,20,.18)' }}>
+                                    <img src={monImg(lead)} alt="" width={88} height={88} style={{ width: 88, height: 88, objectFit: 'contain', flex: 'none', filter: shinyF(lead) }} />
                                     <div style={{ flex: 1 }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 17 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 21 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
                                         {charmOf(lead) && <div data-lead-charm style={{ fontSize: 12, lineHeight: 1.5, color: '#E8D9A8', marginTop: 4 }}><b style={{ color: MON[lead].c, marginRight: 5 }}>{charmOf(lead)!.trait}</b>{charmOf(lead)!.quirk}</div>}
                                         <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の初勝利は 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
@@ -1747,29 +1738,25 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </div>
                                 </div>
                             )}
-                            {/* 隊: 戦いに出る3体。先頭が最初に出る */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                                <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD, flex: 'none' }}>手持ち</span>
+                            {/* 隊: 戦いに出る3体。名前が切れない大きさ(2026-12-11) */}
+                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: resPick ? GOLD : '#C9BB94', margin: '14px 0 6px' }}>{resPick ? `${MON[resPick]?.n}と入れ替える子を押す` : '隊(ジムとライバル戦はこの3体。押すと先頭)'}</div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                                 {[0, 1, 2].map(i => {
                                     const k = party[i];
-                                    if (!k) return <div key={i} style={{ flex: 1, height: 50, borderRadius: 12, border: '1px dashed rgba(255,246,200,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, color: '#8F8468' }}>空き</div>;
+                                    if (!k) return <div key={i} style={{ minHeight: 112, borderRadius: 14, border: '1px dashed rgba(255,246,200,.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: '#8F8468' }}>空き</div>;
                                     return (
-                                        <button key={k} data-team={k} onClick={() => resPick ? swapIn(resPick, k) : i > 0 && setLead(k)} style={{ flex: 1, minWidth: 0, height: 64, padding: '0 6px', display: 'flex', alignItems: 'center', gap: 5, borderRadius: 12, background: i === 0 ? 'rgba(246,200,95,.16)' : 'rgba(255,255,255,.06)', border: `${resPick ? 2 : 1}px solid ${resPick ? '#FFF6C8' : i === 0 ? GOLD : MON[k]?.c || GOLD}`, boxShadow: resPick ? `0 0 12px ${GOLD}` : undefined, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-                                            <img src={`/monster/s/${k}.webp`} alt="" width={36} height={36} style={{ width: 36, height: 36, objectFit: 'contain', flex: 'none', filter: shinyF(k) }} />
-                                            <span style={{ minWidth: 0 }}>
-                                                <span style={{ display: 'block', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{MON[k]?.n}</span>
-                                                <span style={{ display: 'block', fontSize: 10, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
-                                                
-                                            </span>
+                                        <button key={k} data-team={k} onClick={() => resPick ? swapIn(resPick, k) : i > 0 && setLead(k)} style={{ minWidth: 0, padding: '8px 4px', textAlign: 'center', borderRadius: 14, background: i === 0 ? 'rgba(120,90,20,.25)' : 'transparent', border: `${resPick || i === 0 ? 2 : 1}px solid ${resPick ? '#FFF6C8' : i === 0 ? GOLD : 'rgba(255,246,200,.3)'}`, boxShadow: resPick ? `0 0 12px ${GOLD}` : undefined, color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt="" width={60} height={60} style={{ width: 60, height: 60, objectFit: 'contain', display: 'block', margin: '0 auto', filter: shinyF(k) }} />
+                                            <span style={{ display: 'block', fontSize: MON[k]?.n && MON[k].n.length > 5 ? 12 : 13.5, fontWeight: 900, marginTop: 2, whiteSpace: 'nowrap' }}>{MON[k]?.n}</span>
+                                            <span style={{ display: 'block', fontSize: 11, color: '#C9BB94' }}><span style={{ color: MON[k]?.c }}>{MON[k]?.el}</span> Lv {lvOf(xpIn(save, k))}{i === 0 ? ' ・ 先頭' : ''}</span>
                                         </button>
                                     );
                                 })}
                             </div>
-                            <div style={{ fontSize: 10.5, color: resPick ? GOLD : '#C9BB94', marginTop: 5, fontWeight: resPick ? 800 : 400 }}>{resPick ? `${MON[resPick]?.n}を手持ちのだれと入れ替える？(手持ちの子を押す)` : 'ジムやライバル戦は、この3体で戦う。押すと先頭になる'}</div>
                             {/* 控え */}
                             {party.length > 3 && (
-                                <div style={{ display: 'flex', gap: 5, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                                    <span style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none' }}>控え</span>
+                                <div style={{ display: 'flex', gap: 6, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none', width: '100%' }}>控え(押して隊の子と入れ替え)</span>
                                     {party.slice(3).map(k => (
                                         <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を手持ちに入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
                                             <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', filter: shinyF(k) }} />
@@ -1787,29 +1774,30 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div data-sheet="dex" onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', animation: 'q-fade .2s both' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>{land.name}の子</b>
-                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                        <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>{land.name}の子 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD, fontSize: 18 }}>{caughtIn(cur)}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / {pool.length + (leg ? 1 : 0)}</span></b>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 56, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                     </div>
-                        {/* この土地の子: 仲間にした子は色つき、まだの子は影。集める楽しみを見える所に */}
-                        <div data-landdex style={{ margin: '0 0 10px', padding: '9px 10px 10px', borderRadius: 14, background: 'rgba(11,9,7,.84)', border: '1px solid rgba(255,246,200,.22)' }}>
-                            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
-                                <b style={{ fontSize: 13 }}>{land.name}にいる子</b>
-                                <span style={{ fontSize: 12, color: GOLD, fontWeight: 900 }}>{caughtIn(cur)} / {pool.length + (leg ? 1 : 0)} 仲間にした ・ ボックス {(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3</span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
-                                {[...pool, ...(leg ? [leg] : [])].map(k => {
+                        {/* この土地の子: 仲間にした子は絵、まだの子は影絵(2026-12-11 真っ黒の四角では何がいるかわからない) */}
+                        <div data-landdex>
+                            <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden', marginBottom: 12 }}><div style={{ width: `${(caughtIn(cur) / Math.max(1, pool.length + (leg ? 1 : 0))) * 100}%`, height: '100%', background: GOLD }} /></div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 6 }}>
+                                {[...pool, ...(leg ? [leg] : [])].map((k, i) => {
                                     const have = party.includes(k);
                                     return (
-                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ aspectRatio: '1', borderRadius: 8, background: have ? `radial-gradient(circle at 50% 40%, ${MON[k].c}55, rgba(0,0,0,.35) 75%)` : 'rgba(0,0,0,.42)', border: `1px solid ${have ? MON[k].c : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.12)'}` }}>
+                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ position: 'relative', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', background: have ? 'rgba(120,90,20,.3)' : 'rgba(255,255,255,.04)', border: `1px solid ${have ? GOLD : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.18)'}` }}>
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img src={monImg(k)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain', filter: have ? undefined : 'brightness(0) opacity(.5)' }} />
+                                            <img src={`/monster/s/${k}.webp`} alt="" loading="lazy" style={{ position: 'absolute', inset: '8%', width: '84%', height: '84%', objectFit: 'contain', filter: have ? 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' : 'brightness(0) drop-shadow(0 0 2px rgba(255,246,200,.55))' }} />
+                                            <span style={{ position: 'absolute', left: 3, top: 1, fontSize: 8.5, fontFamily: 'Arial, sans-serif', color: have ? GOLD : '#6B6250' }}>{String(i + 1).padStart(2, '0')}</span>
                                         </div>
                                     );
                                 })}
                             </div>
+                            <div style={{ margin: '12px 0 0', fontSize: 12, color: '#C9BB94', textAlign: 'center' }}>{caughtIn(cur) >= pool.length + (leg ? 1 : 0) ? 'この土地の子は、全部そろった' : '影の子は、この土地の草むら・水辺・岩場にいる'}{(save.box || []).filter(k => k.startsWith(`${cur}:`)).length ? ` ・ ボックス ${(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3` : ''}</div>
                         </div>
-                                    <button className="q-ghost" onClick={() => setView('dex')}>図鑑をひらく(島じゅうの子 {party.length} / 151)</button>
-                                    <button data-to-gacha className="q-ghost" onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ marginTop: 8, borderColor: GOLD, color: GOLD }}>叡智の祭壇(石 {readGacha().stones})</button>
+                                    <div style={{ display: 'flex', gap: 6, marginTop: 14 }}>
+                                        <button onClick={() => setView('dex')} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'rgba(255,255,255,.04)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>図鑑 {party.length} / 151</button>
+                                        <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(255,255,255,.04)', color: GOLD, fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
+                                    </div>
 
                                 </div>
                             </div>
@@ -1818,82 +1806,77 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div data-sheet="menu" onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', animation: 'q-fade .2s both' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                                        <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>メニュー</b>
+                                        <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 3 }}>{land.name}</b>
                                         <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                     </div>
-                        {/* 土地をえらぶ */}
-                        <div style={{ display: 'flex', gap: 4, justifyContent: 'center', marginBottom: 6 }}>
-                            {BANDS.map(b => {
-                                const ok2 = open(b), on = b === cur;
-                                return <button key={b} data-land={b} disabled={!ok2} onClick={() => ok2 && !on && goLand(b)} style={{ fontSize: 11, fontWeight: 800, padding: '4px 9px', borderRadius: 99, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit' }}>{ok2 ? b : `${b} まだ`}</button>;
-                            })}
-                        </div>
-                        <div style={{ textAlign: 'center', animation: 'q-in .4s both', position: 'relative', background: 'linear-gradient(180deg, rgba(11,9,7,.66), rgba(11,9,7,.4))', borderRadius: 16, padding: '8px 10px 10px', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }} key={cur}>
-                            <div className="q-lbl">{cur} ・ FIELD</div>
-                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0', textShadow: '0 2px 12px #000' }}>{land.name}</h2>
-                            <div style={{ fontSize: 12, color: '#E8D9A8', textShadow: '0 1px 4px #000', marginTop: 2 }}>
-                                この土地で仲間にした {caughtIn(cur)} / {pool.length + (leg ? 1 : 0)}種
-                                {!gymDone && <> ・ {gymOk ? 'ジムに挑める' : `あと ${UNLOCK - caughtIn(cur)}種でジム`}</>}
-                                {gymDone && nextB && <> ・ {LANDS[BANDS.indexOf(nextB)].name}へ行ける</>}
-                            </div>
-                            {/* バッジ */}
-                            <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 6 }}>
-                                {BANDS.map(b => <span key={b} data-badge={b} style={{ width: 24, height: 24, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, fontFamily: serif, background: badges.includes(b) ? 'radial-gradient(circle at 35% 30%, #FFF6C8, #D4AF37 55%, #8A6A1C)' : 'rgba(0,0,0,.45)', color: badges.includes(b) ? '#2A1F08' : 'rgba(255,246,200,.3)', border: `1px solid ${badges.includes(b) ? '#FFF6C8' : 'rgba(255,246,200,.25)'}`, boxShadow: badges.includes(b) ? `0 0 10px ${GOLD}` : undefined }}>{BADGE[b]}</span>)}
-                            </div>
-                        </div>
                         {(() => {
-                            // 章の札: 何の話か・いま何をするか・次はどこか。本人(2026-12-07)「どこにいけばいいのか、なんの話なのか、なにをすればいいのか、なにが楽しいのか、いまわからない」
+                            // この土地でやること 3行。いまの行だけ金色(2026-12-11 本人「最初から最後までUIUXしっかりわかりやすく」)
                             const ci = BANDS.indexOf(cur);
                             const steps = [
-                                { t: `草むら・水辺・岩場を歩いて、${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
-                                { t: `ジムの${who(`g${cur}`)}に勝って、${BADGE_NAME[cur]}`, s: '', done: gymDone },
-                                cur === 900 ? { t: `団長${who('boss')}を倒して、大試験へ`, s: '', done: beaten('boss900') } : { t: `道しるべで ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
+                                { t: `野生を ${UNLOCK}種 仲間にする`, s: `${Math.min(UNLOCK, caughtIn(cur))} / ${UNLOCK}`, done: gymOk },
+                                { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
+                                cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[ci + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                             ];
                             const now = steps.findIndex(x => !x.done);
                             return (
-                                <div data-chapter style={{ margin: '8px 0 8px', padding: '10px 12px 8px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                        <span style={{ flex: 'none', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: '#0B0907', background: GOLD, borderRadius: 6, padding: '2px 7px' }}>第{ci + 1}章</span>
-                                        <span data-countdown style={{ flex: 1, fontSize: 12, color: '#FCA5A5', fontWeight: 800, lineHeight: 1.4, letterSpacing: 1 }}>{beaten('boss900') ? '名送りの夜は、明けた' : `名送りの夜まで あと ${Math.max(1, 30 - ci * 6)}日`}</span>
-                                        <button data-goal onClick={() => { qc('q_how'); setHow(true); }} style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 99, padding: '2px 8px', background: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>あそびかた</button>
+                                <div data-chapter>
+                                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 0 6px' }}>
+                                        <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 3, color: '#C9BB94' }}>この土地でやること</span>
+                                        <span data-countdown style={{ fontSize: 11, color: '#FCA5A5', fontWeight: 800 }}>第{ci + 1}章 ・ {beaten('boss900') ? '名送りの夜は、明けた' : `名送りの夜まで あと ${Math.max(1, 30 - ci * 6)}日`}</span>
                                     </div>
-                                    <p style={{ margin: '7px 0 6px', fontSize: 13, lineHeight: 1.65 }}>{PLOT[cur]}</p>
-                                    {steps.map((x, k) => (
-                                        <div key={k} data-step={k === now ? 'now' : x.done ? 'done' : 'todo'} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', opacity: x.done ? .5 : k === now ? 1 : .65, borderTop: '1px solid rgba(255,246,200,.1)' }}>
-                                            <span style={{ width: 20, height: 20, borderRadius: '50%', flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 900, background: x.done ? '#22C55E' : k === now ? GOLD : 'rgba(255,246,200,.18)', color: '#0B0907', boxShadow: k === now ? `0 0 10px ${GOLD}` : undefined }}>{x.done ? <svg width={11} height={11} viewBox="0 0 12 12"><path d="M2 6.5 L5 9.5 L10 3" fill="none" stroke="#0B0907" strokeWidth="2.2" /></svg> : k + 1}</span>
-                                            <span style={{ flex: 1, fontSize: k === now ? 14.5 : 13, fontWeight: k === now ? 900 : 700 }}>{x.t}</span>
-                                            {x.s && <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>{x.s}</span>}
-                                            {k === now && <span style={{ fontSize: 10, fontWeight: 900, color: '#0B0907', background: GOLD, borderRadius: 5, padding: '1px 5px' }}>いま</span>}
-                                        </div>
-                                    ))}
+                                    <div style={{ display: 'grid', gap: 6 }}>
+                                        {steps.map((x, k) => {
+                                            const on = k === now;
+                                            return (
+                                                <div key={k} data-step={on ? 'now' : x.done ? 'done' : 'todo'} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 12px', borderRadius: 14, border: on ? `2px solid ${GOLD}` : '1px solid rgba(255,246,200,.2)', background: on ? 'rgba(120,90,20,.35)' : 'transparent', color: on ? '#FFF8E2' : '#C9BB94', opacity: x.done ? .55 : 1 }}>
+                                                    <span style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, background: x.done ? '#22C55E' : on ? GOLD : 'transparent', border: on || x.done ? 'none' : '1.5px solid rgba(255,246,200,.35)', color: on || x.done ? '#0B0907' : '#C9BB94' }}>{x.done ? <svg width={12} height={12} viewBox="0 0 12 12"><path d="M2 6.5 L5 9.5 L10 3" fill="none" stroke="#0B0907" strokeWidth="2.2" /></svg> : k + 1}</span>
+                                                    <span style={{ flex: 1, fontSize: on ? 14.5 : 14, fontWeight: on ? 900 : 800, textDecoration: x.done ? 'line-through' : undefined }}>{x.t}</span>
+                                                    {x.s && !x.done && <span style={{ fontSize: 13, fontWeight: 900, color: GOLD }}>{x.s}</span>}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             );
                         })()}
-                        {/* はじまりの森の1ラン(12/10 根本の設計の最初の形)。旅のメニューから入れる */}
-                        <a href="/word-duel/forest" data-menu-forest style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 0', padding: 10, borderRadius: 16, textDecoration: 'none', color: '#FFF6C8', border: `2px solid ${GOLD}`, background: 'linear-gradient(90deg, rgba(22,48,26,.95), rgba(20,14,8,.95))', boxShadow: '0 0 18px rgba(123,196,127,.25)' }}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/quest/haru.webp" alt="" style={{ width: 56, height: 84, objectFit: 'cover', objectPosition: '50% 12%', borderRadius: 10, flex: 'none', background: 'rgba(255,255,255,.06)' }} />
-                            <span style={{ flex: 1 }}><b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>はじまりの森</b><span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>毎回変わる道を登り、セノエのジムへ。倒れてもホサクの家から何度でも</span></span>
-                            <b style={{ color: GOLD, fontSize: 13 }}>入る</b>
-                        </a>
-                        <a href="/word-duel/run" data-menu-tower style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 6px', padding: 10, borderRadius: 16, textDecoration: 'none', color: '#FFF6C8', border: `2px solid ${GOLD}`, background: 'linear-gradient(90deg, rgba(43,31,63,.95), rgba(20,14,8,.95))', boxShadow: '0 0 18px rgba(246,200,95,.25)' }}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src="/duel/tower/title.webp" alt="" style={{ width: 56, height: 84, objectFit: 'cover', borderRadius: 10, flex: 'none' }} />
-                            <span style={{ flex: 1 }}><b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>言葉の塔</b><span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>単語の札で役を作って登る。毎回ちがう店とお守り</span></span>
-                            <b style={{ color: GOLD, fontSize: 13 }}>登る</b>
-                        </a>
-                        <button className="q-ghost" onClick={() => setView('result')}>デッキと旅立ち</button>
+                        {/* 森と塔: 絵の札を2枚 */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
+                            {([['/word-duel/forest', 'data-menu-forest', '/quest/haru.webp', '50% 12%', 'はじまりの森', '毎回ちがう道', '入る'], ['/word-duel/run', 'data-menu-tower', '/duel/tower/title.webp', '50% 30%', '言葉の塔', '札で役を作る', '登る']] as const).map(([href, dk, img, pos, t, d, go]) => (
+                                <a key={href} href={href} {...{ [dk]: true }} style={{ position: 'relative', display: 'block', height: 150, borderRadius: 16, overflow: 'hidden', border: `2px solid ${GOLD}`, background: `url(${img}) ${pos} / cover`, textDecoration: 'none', color: '#FFF8E2' }}>
+                                    <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 35%, rgba(11,9,7,.92))' }} />
+                                    <span style={{ position: 'absolute', left: 10, right: 8, bottom: 9 }}><b style={{ display: 'block', fontFamily: serif, fontSize: 16, letterSpacing: 1 }}>{t}</b><span style={{ fontSize: 11, color: '#E8D9A8' }}>{d} <b style={{ color: GOLD }}>{go}</b></span></span>
+                                </a>
+                            ))}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, marginTop: 14 }}>
+                            {([['図鑑', () => setView('dex')], ['ことば帳', openWords], ['土地をえらぶ', () => setLandsOpen(o => !o)]] as [string, () => void][]).map(([t, f]) => (
+                                <button key={t} data-menu-small={t} onClick={f} style={{ flex: 1, minHeight: 44, borderRadius: 12, border: `1px solid ${t === '土地をえらぶ' && landsOpen ? GOLD : 'rgba(255,246,200,.3)'}`, background: 'rgba(255,255,255,.04)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>
+                            ))}
+                        </div>
+                        {landsOpen && (
+                            <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginTop: 8 }}>
+                                {BANDS.map(b => {
+                                    const ok2 = open(b), on = b === cur;
+                                    return <button key={b} data-land={b} disabled={!ok2} onClick={() => { if (ok2 && !on) { goLand(b); setSheet(null); setLandsOpen(false); } }} style={{ flex: 1, minHeight: 44, fontSize: 11.5, fontWeight: 800, padding: '2px 0', borderRadius: 12, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit', lineHeight: 1.2 }}><span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 10.5, letterSpacing: -.3 }}>{LANDS[BANDS.indexOf(b)].name}</span><span style={{ fontSize: 10, color: '#C9BB94' }}>{ok2 ? b : 'まだ'}</span></button>;
+                                })}
+                            </div>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '4px 18px', marginTop: 16 }}>
+                            {([['あそびかた', () => { qc('q_how'); setHow(true); }], ['Xに書く', shareX]] as [string, () => void][]).map(([t, f]) => <button key={t} onClick={f} style={{ minHeight: 36, background: 'none', border: 'none', color: '#8F8366', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>)}
+                            <FeedbackButton area="quest" label="感想を送る" style={{ display: 'inline-block', width: 'auto', minHeight: 36, padding: 0, border: 'none', background: 'none', color: '#8F8366', fontSize: 12, fontWeight: 400 }} />
+                            <button data-again onClick={again} style={{ minHeight: 36, background: 'none', border: 'none', color: againArm ? '#FCA5A5' : '#8F8366', fontSize: 12, fontWeight: againArm ? 800 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{againArm ? '記録が全部消える。もう一度押すと消す' : 'やり直し'}</button>
+                        </div>
                         {party.length >= 3 && <Ask at="1体仲間にしたあと" />}
-                        <FeedbackButton area="quest" style={{ marginTop: 8 }} />
 
                                 </div>
                             </div>
                         )}
                         {how && (
-                            <div data-how onClick={() => setHow(false)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(8,6,2,.88)', overflowY: 'auto', padding: '24px 18px' }}>
+                            <div data-how onClick={() => setHow(false)} style={{ position: 'fixed', inset: 0, zIndex: 90, background: '#0B0907', overflowY: 'auto', padding: '24px 18px' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, margin: '0 auto', animation: 'q-in .3s both' }}>
                                     <div className="q-lbl" style={{ textAlign: 'center' }}>HOW TO PLAY</div>
                                     <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, textAlign: 'center', margin: '6px 0 14px' }}>あそびかた</h2>
+                                    <p data-plot style={{ margin: '0 0 12px', padding: '10px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, fontSize: 13, lineHeight: 1.7, color: '#FFF8E2' }}>{PLOT[cur]}</p>
                                     {HOW.map((h, i) => (
                                         <div key={h.t} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', marginBottom: 8, borderRadius: 12, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,246,200,.18)' }}>
                                             <span style={{ flex: 'none', width: 24, height: 24, borderRadius: '50%', background: GOLD, color: '#0B0907', fontWeight: 900, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
@@ -2049,7 +2032,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
                             <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={slotMode} ids={slotIds} onCard={slotCard} onPay={slotPay}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
-                                bar={<TourBar title="単語帳スロット" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; const st = readGacha().stones; return `${bookBand}章 第${(bk.lap[bookBand] || 0) + 1}周 ${d}/${n} ・ 復習 ${due}語 ・ 石 ${st}${slotRun.current.stones ? `(+${slotRun.current.stones})` : ''} ・ 当たれば${LANDS[BANDS.indexOf(land)]?.name || ''}の子が仲間に`; })()} next="野原へ戻る" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
+                                bar={<TourBar title="単語帳" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `覚えた ${d} / ${n}語${due ? ` ・ 復習 ${due}語` : ''}`; })()} next="← 野原へ" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
                             {jack && <div data-own-sfx data-slot-jack style={{ position: 'absolute', inset: 0, zIndex: 900 }}>
                                 <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} sfx={sx} onDone={jackDone} />
                             </div>}
@@ -2094,10 +2077,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={col}>
                         <div style={bg('/study-monster/map.webp', .82)} />
-                        <div style={{ textAlign: 'center', margin: '8px 0 12px' }}>
-                            <div className="q-lbl">WORD BOOK</div>
-                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 2px' }}>ことば帳</h2>
-                            <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>金の絵札 {total} / {all.length || 990}枚 ・ 戦いで当てると金になる</div>
+                        <div data-words-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 12px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
+                            <button data-words-back onClick={() => { setView('field'); window.scrollTo(0, 0); }} style={{ minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>← 野原へ</button>
+                            <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>ことば帳</b>
+                            <span style={{ fontSize: 11.5, color: '#E8D9A8', textAlign: 'right', lineHeight: 1.3 }}>金の絵札<br /><b style={{ color: GOLD, fontSize: 14 }}>{total}</b> / {all.length || 990}</span>
                         </div>
                         {!wl && <p style={{ textAlign: 'center', fontSize: 13 }}>読み込み中…</p>}
                         {wl && <>
@@ -2169,26 +2152,37 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={col}>
                         <div style={bg('/study-monster/map.webp', .8)} />
-                        <div style={{ textAlign: 'center', margin: '8px 0 14px' }}>
-                            <div className="q-lbl">MONSTER DEX</div>
-                            <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '4px 0 0' }}>図鑑 {dexN} / 151</h2>
-                            {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', marginTop: 2 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
+                        {/* 上に もどる と数を貼りつけ、土地ごとに分ける(2026-12-11 151マスの一番下まで行かないと戻れなかった) */}
+                        <div data-dex-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 10px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
+                            <button data-dex-back onClick={() => setView('field')} style={{ minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>← 野原へ</button>
+                            <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>図鑑 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{dexN}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / 151</span></b>
+                            <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 40, padding: '0 10px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 16 }}>
-                            {D.mons.map(m => {
-                                const mt = met(m.id), got = party.includes(m.id) || mt;
-                                const big = m.rarity === 'legend' || m.rarity === 'myth';
-                                return (
-                                    <div key={m.id} data-dex={m.id} role="button" onClick={() => setDexPick(m.id)} style={{ cursor: 'pointer', borderRadius: 10, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(11,9,7,.85)' : 'rgba(11,9,7,.55)', border: `1px solid ${got ? D.types[m.type].color : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.12)'}` }}>
-                                        <div style={{ fontSize: 9, color: '#C9BB94', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4 }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) || mt ? GOLD : '#C9BB94' }}>{mt ? '祭壇' : shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
-                                        <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? shinyF(m.id) : 'brightness(0) opacity(.45)' }} />
-                                        <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
+                        {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', textAlign: 'center', marginBottom: 8 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
+                        {[...LANDS.map(l => ({ k: String(l.b), t: l.name, ms: D.mons.filter(m => m.land === l.b) })), { k: 'etc', t: 'そのほか', ms: D.mons.filter(m => !LANDS.some(l => l.b === m.land)) }].filter(g => g.ms.length).map(g => {
+                            const n = g.ms.filter(m => party.includes(m.id) || met(m.id)).length;
+                            return (
+                                <div key={g.k} data-dex-land={g.k} style={{ marginBottom: 16 }}>
+                                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '0 2px 6px' }}>
+                                        <b style={{ fontFamily: serif, fontSize: 16, letterSpacing: 2 }}>{g.t}</b>
+                                        <span style={{ fontSize: 12.5, fontWeight: 900, color: n === g.ms.length ? '#86EFAC' : GOLD }}>{n} / {g.ms.length}</span>
                                     </div>
-                                );
-                            })}
-                        </div>
-                        <button data-to-gacha className="q-ghost" onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ marginBottom: 10, borderColor: GOLD, color: GOLD }}>叡智の祭壇へ(石 {readGacha().stones})</button>
-                        <button className="q-cta" onClick={() => setView('field')}>野原へ戻る</button>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+                                        {g.ms.map(m => {
+                                            const mt = met(m.id), got = party.includes(m.id) || mt;
+                                            const big = m.rarity === 'legend' || m.rarity === 'myth';
+                                            return (
+                                                <div key={m.id} data-dex={m.id} role="button" onClick={() => setDexPick(m.id)} style={{ cursor: 'pointer', borderRadius: 12, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(120,90,20,.28)' : 'rgba(255,255,255,.04)', border: `1px solid ${got ? GOLD : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.18)'}` }}>
+                                                    <div style={{ fontSize: 9, color: got ? GOLD : '#6B6250', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4, fontFamily: 'Arial, sans-serif' }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) || mt ? GOLD : '#C9BB94' }}>{mt ? '祭壇' : shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
+                                                    <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? shinyF(m.id) : 'brightness(0) drop-shadow(0 0 2px rgba(255,246,200,.55))' }} />
+                                                    <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        })}
                         {dexPick && (() => { const m = D.mons.find(x => x.id === dexPick); if (!m) return null; const mt = met(m.id), got = party.includes(m.id) || mt, ch = charmOf(m.id), w = got ? wordOf(save.carve, m.id) : undefined, L = LANDS.find(x => x.b === m.land); return (
                             <div data-dex-card onClick={() => setDexPick(null)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(6,5,2,.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, animation: 'q-fade .2s both' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ width: 'min(380px, 100%)', borderRadius: 18, padding: '16px 18px 18px', textAlign: 'center', background: `radial-gradient(circle at 50% 22%, ${D.types[m.type].color}44, #120E07 70%)`, border: `2px solid ${got ? D.types[m.type].color : 'rgba(255,246,200,.25)'}`, boxShadow: '0 18px 50px rgba(0,0,0,.7)', animation: 'q-in .25s both' }}>
@@ -2318,80 +2312,29 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 </div>
             )}
             {view === 'result' && save && (() => {
-                const p = PARTNERS[save.el];
+                // 判定のあとに1回だけ。中身は 点数・土地・相棒・野原へ の3つ(2026-12-11 本人「個々の画面が全然だめ」)
                 const wi = BANDS.indexOf(save.start);
                 const si = save.full ? 0 : wi;
                 const land = LANDS[si] || LANDS[0];
-                const b = bag(save);
+                const lk = (save.party || [])[0] || LEADS[save.el];
                 return (
-                    <div style={col}>
-                        <div style={bg('/study-monster/map.webp', .62)} />
-                        <div style={{ textAlign: 'center', margin: '18px 0 20px', animation: 'q-in .5s both' }}>
-                            <div className="q-lbl">YOUR START</div>
-                            <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 64, lineHeight: 1.05, color: GOLD, textShadow: '0 4px 24px rgba(0,0,0,.8)', marginTop: 6 }}>{save.start}</div>
-                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 3, marginTop: 2 }}>{land.name}</div>
-                            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: '#E8D9A8', margin: '8px 0 0' }}>単語は{save.start}点帯から。{save.full && wi > 0 ? <><br />旅は「{LANDS[0].name}」の第1章から。物語は最初からたどる。<br />出てくる単語だけ、{save.start}点より上になる。</> : si > 0 ? <><br />ここより下の帯は、もう見切った。</> : <><br />最初の土地から、すべての札を集める。</>}</p>
+                    <div data-start style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#0B0907' }}>
+                        <div style={{ position: 'absolute', inset: 0, background: `url(${LAND_BG[land.b] || '/study-monster/map.webp'}) center 70% / cover` }} />
+                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.4), rgba(11,9,7,.15) 40%, rgba(11,9,7,.85))' }} />
+                        <div style={{ position: 'relative', height: '100%', maxWidth: 460, margin: '0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'max(56px, env(safe-area-inset-top)) 24px max(40px, env(safe-area-inset-bottom))', boxSizing: 'border-box', textAlign: 'center' }}>
+                            <div style={{ animation: 'q-in .5s both' }}>
+                                <div className="q-lbl">YOUR START</div>
+                                <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 76, lineHeight: 1, color: GOLD, textShadow: '0 4px 18px rgba(0,0,0,.6)' }}>{save.start}</div>
+                                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 6, textShadow: '0 2px 10px #000' }}>{land.name}</div>
+                                {save.full && wi > 0 && <div style={{ fontSize: 12.5, color: '#E8D9A8', marginTop: 6, textShadow: '0 1px 4px #000' }}>物語は第1章から。単語だけ {save.start}点帯</div>}
+                            </div>
+                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', animation: 'q-in .5s .2s both' }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={monImg(lk)} alt="" style={{ width: 190, height: 190, objectFit: 'contain', filter: 'drop-shadow(0 10px 18px rgba(0,0,0,.6))' }} />
+                                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 3, marginTop: 4, textShadow: '0 2px 8px #000' }}>{MON[lk]?.n} と行く</div>
+                            </div>
+                            <button className="q-cta" data-go-field onClick={() => setView('field')} style={{ width: '100%', animation: 'q-in .5s .4s both' }}>野原へ出る</button>
                         </div>
-
-                        {/* 土地のならび */}
-                        <div style={{ display: 'flex', alignItems: 'center', margin: '0 0 22px' }}>
-                            {LANDS.map((l, i) => (
-                                <div key={l.b} style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
-                                    <div style={{ textAlign: 'center', flex: 'none', width: 58 }}>
-                                        <div style={{ width: i === si ? 22 : 14, height: i === si ? 22 : 14, margin: '0 auto', borderRadius: 99, background: i < si ? '#22C55E' : i === si ? GOLD : 'rgba(255,246,200,.18)', border: '2px solid #FFF6C8', boxShadow: i === si ? `0 0 16px ${GOLD}` : undefined }} />
-                                        <div style={{ fontSize: 10.5, fontWeight: 800, marginTop: 5, color: i === si ? GOLD : '#E8D9A8' }}>{l.b}</div>
-                                        <div style={{ fontSize: 9.5, color: '#C9BB94', whiteSpace: 'nowrap' }}>{l.name}</div>
-                                    </div>
-                                    {i < LANDS.length - 1 && <div style={{ flex: 1, height: 2, background: i < si ? '#22C55E' : 'rgba(255,246,200,.25)', marginBottom: 28 }} />}
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* 隊 */}
-                        <div className="q-lbl" style={{ marginBottom: 8 }}>PARTY</div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 22 }}>
-                            {(save.party || [LEADS[save.el], WILD.id]).slice(0, 6).map((k, i) => ({ img: monImg(k), n: MON[k]?.n || k, s: i === 0 ? `${p.el} ・ ${p.cls}` : `${MON[k]?.el || ''} ・ 仲間`, c: MON[k]?.c || GOLD })).map(m => (
-                                <div key={m.n} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 12, border: `1px solid ${m.c}`, background: 'rgba(11,9,7,.75)' }}>
-                                    <img src={m.img} alt="" width={52} height={52} style={{ width: 52, height: 52, objectFit: 'contain' }} />
-                                    <div><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 16 }}>{m.n}</div><div style={{ fontSize: 10.5, color: '#C9BB94' }}>{m.s}</div></div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* デッキ: 20枚ぜんぶ見せる(2026-12-10 本人「いみわからんし、このカードだけ表示とか」) */}
-                        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <div className="q-lbl">あなたの単語 20枚</div>
-                            <span style={{ fontSize: 11, color: '#C9BB94' }}>横にスクロール</span>
-                        </div>
-                        <p style={{ fontSize: 13, lineHeight: 1.6, color: '#E8D9A8', margin: '0 0 8px' }}>戦いでは、この20枚から出る。覚えた札は抜けて、次の単語が入る。</p>
-                        <div data-deck style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '4px 2px 10px', margin: '0 -4px 18px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}>
-                            {b.map(byId).filter(Boolean).map(c => { const m = save.miss.includes((c as QC).id); return (
-                                <div key={(c as QC).id} style={{ flex: 'none', textAlign: 'center', scrollSnapAlign: 'start', position: 'relative' }}>
-                                    {m && <span style={{ position: 'absolute', top: -2, left: '50%', transform: 'translateX(-50%)', zIndex: 2, padding: '1px 8px', borderRadius: 99, background: '#B91C1C', color: '#fff', fontSize: 10, fontWeight: 900, whiteSpace: 'nowrap' }}>外した</span>}
-                                    <DuelCard spec={{ ...(c as QC).spec, ability: 'NONE', spell: undefined }} w={84} noCost />
-                                    <div style={{ fontSize: 11, color: '#FFF6C8', marginTop: 3, width: 84, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(c as QC).ja}</div>
-                                </div>); })}
-                        </div>
-
-                        <button className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 10 }}>{land.name}の野原へ出る</button>
-                        <Ask at="判定のあと" />
-                        {/* 結果のあとは、出る1つ+小さい3つ。残りはしまう(2026-12-09 本人「だらだら長い」) */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, margin: '4px 0 14px' }}>
-                            {([['X に書く', shareX], ['ことば帳', openWords]] as [string, () => void][]).map(([t, f]) => <button key={t} className="q-ghost" onClick={f} style={{ minHeight: 48, padding: '8px 4px', fontSize: 13 }}>{t}</button>)}
-                        </div>
-                        <details style={{ marginTop: 6 }}>
-                            <summary style={{ cursor: 'pointer', fontSize: 12.5, color: 'rgba(255,246,200,.6)', padding: '12px 0', listStyle: 'none', textAlign: 'center' }}>そのほか(この先の遊び・やり直し)</summary>
-                            <button className="q-ghost" data-again onClick={again} style={againArm ? { borderColor: '#F87171', color: '#FCA5A5' } : undefined}>{againArm ? 'いまの記録が全部消える。消すなら、もう一度押す' : '最初からやり直す(記録を消す)'}</button>
-                            <div className="q-lbl" style={{ margin: '22px 0 10px' }}>ON THE ROAD</div>
-                        <div style={{ display: 'grid', gap: 8 }}>
-                            {ROAD.map(r => {
-                                const inner = <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><b style={{ fontSize: 14 }}>{r.t}</b><span style={{ fontSize: 10.5, fontWeight: 800, color: r.href || r.now ? '#86EFAC' : '#C9BB94', flex: 'none' }}>{r.now || (r.href ? 'いま遊べる' : '準備中')}</span></div><div style={{ fontSize: 12, color: '#C9BB94', marginTop: 3, lineHeight: 1.6 }}>{r.d}</div></>;
-                                const st: React.CSSProperties = { display: 'block', padding: '11px 14px', borderRadius: 12, border: `1px solid ${r.href ? 'rgba(134,239,172,.5)' : 'rgba(255,246,200,.2)'}`, background: 'rgba(11,9,7,.78)', color: '#FFF8E2', textDecoration: 'none' };
-                                return r.href ? <a key={r.t} href={r.href} style={st}>{inner}</a> : <div key={r.t} style={st}>{inner}</div>;
-                            })}
-                        </div>
-                        </details>
-                        <p style={{ fontSize: 10, color: 'rgba(255,246,200,.45)', lineHeight: 1.6, margin: '22px 0 0' }}>問題はすべて自作。TOEIC is a registered trademark of ETS. This product is not endorsed or approved by ETS.</p>
                     </div>
                 );
             })()}
