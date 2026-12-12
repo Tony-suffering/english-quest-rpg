@@ -4,7 +4,7 @@
  * 中身が変わったら、この表を書きかえる(課題の一覧 studio.ts とは別。あちらは部門ごとの長い台帳)。
  */
 
-export const NOW_DATE = '2026-12-11';
+export const NOW_DATE = '2026-12-12';
 
 export type Place = { name: string; path: string; what: string; from: string; state: 'live' | 'side' | 'proto' | 'dev'; note?: string };
 
@@ -57,6 +57,15 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
 
 /** この2日(12/9〜12/10)で本番に入ったもの。遊びごと。 */
 export const LANDED: { where: string; items: string[] }[] = [
+    {
+        where: '旅の題で1発撃てる(12/12、quest/TitlePlay.tsx)',
+        items: [
+            '題のまんなかに英単語3問。当てると前の相棒が後ろの伝説の子を撃つ(命中 → 連撃 → 会心)。外しても「かすった」で弱く当たる',
+            '理由: 題は絵と説明とボタンだけで、押す前に何が起きるゲームか分からなかった。動画の最初の1秒に動く絵が要る',
+            '足あとに q_title_tap(1問めを押した)と q_title_3(3問を終えた)。来た人の一覧にも出る',
+            '音・実機は未確認',
+        ],
+    },
     {
         where: '旅のはじまりを全部作り直し(12/11、/word-duel/quest の 題・旅立ちの祝福・相棒えらび・判定の1戦・地図の人と箱)',
         items: [

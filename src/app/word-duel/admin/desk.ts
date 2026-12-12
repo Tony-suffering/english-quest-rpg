@@ -9,7 +9,7 @@
  *   - 本人の返事(よい / 直して と一言)は /duel-studio の v:<id> と v:<id>.note に残る。統括は作業の前にそれを読む
  *   - id は付けたら変えない(本人の返事がずれる)
  */
-export const DESK_DATE = '2026-12-11';
+export const DESK_DATE = '2026-12-12';
 
 export type Site = 'tonio' | 'mine';
 export const SITE: Record<Site, { name: string; color: string; base: string }> = {
@@ -30,6 +30,17 @@ export type Look = {
 };
 
 export const LOOKS: Look[] = [
+    {
+        id: 'quest-title-play-1212', date: '12/12', site: 'tonio',
+        title: '旅の題で、開いてすぐ1発撃てる(英単語3問。当てると相棒が伝説の子を撃つ)',
+        path: '/word-duel/quest?reset',
+        see: [
+            '題のまんなかに英単語が1つと意味が3つ。押すと、前の相棒が後ろの伝説の子を撃つ',
+            '3問で終わり。外しても「かすった」で弱く当たる。終わると「伝説の子は、まだ倒れない。つづきは旅で」',
+            '「冒険をはじめる」は今までどおり、最初の画面に収まっている(スマホ幅 375x812 で確認)',
+        ],
+        not: '音は聞いていない。スマホの実機では見ていない(手元のスマホ幅だけ)。当たる場所が相棒の頭と重なって見える。文面は別のAIに通していない。?reset は記録を消すので、消したくない端末では付けずに開く(2回目からは題が出ない)',
+    },
     {
         id: 'both-english-switch-1211', date: '12/11', site: 'tonio',
         title: '勝ったあとの遊び・地図・リール・祭壇に英語の切りかえ(既定は日本語のまま。俺のサイトだけ英語で出す)',
