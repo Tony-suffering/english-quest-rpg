@@ -20,6 +20,7 @@ import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Flick from './Flick';
 import Showcase from './Showcase';
+import TitlePlay from './TitlePlay';
 import dynamic from 'next/dynamic';
 import { Bar as TourBar } from './TourBar';
 // 祭壇・スロット・はじく場面は重いので、入口の画面には入れない。入口が出たあと、裏で先に読んでおく(下の useEffect)
@@ -1328,16 +1329,18 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ fontSize: 11, letterSpacing: 3, fontWeight: 900, color: '#FFF6C8', padding: '4px 12px', borderRadius: 99, background: 'rgba(0,0,0,.55)', border: '1px solid rgba(246,200,95,.5)', animation: 'q-in .6s both' }}>TOEIC&reg; L&amp;R 頻出990語 × モンスター151体</div>
                         {/* モンスター: 伝説を大きく後ろに、最終形の相棒3体を前に */}
                         <div data-title-mons style={{ position: 'relative', width: '100%', height: 'min(62vw, 270px)', marginTop: 6 }}>
-                            <img src={monImg('m150')} alt="" style={{ position: 'absolute', left: '50%', top: '-6%', width: '78%', translate: '-50% 0', opacity: .55, filter: 'brightness(.55) drop-shadow(0 0 30px rgba(246,200,95,.6))', animation: 'qt-in 1.2s .2s both, qt-breathe 5s 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '50%', top: '-6%', width: '78%', translate: '-50% 0' }}><img data-tp="foe" src={monImg('m150')} alt="" style={{ display: 'block', width: '100%', opacity: .55, filter: 'brightness(.55) drop-shadow(0 0 30px rgba(246,200,95,.6))', animation: 'qt-in 1.2s .2s both, qt-breathe 5s 1.4s ease-in-out infinite' }} /></div>
                             <img src={monImg('m006')} alt="" style={{ position: 'absolute', left: '-2%', bottom: '2%', width: '40%', filter: 'drop-shadow(0 10px 16px rgba(0,0,0,.8))', animation: 'qt-left .8s .55s cubic-bezier(.2,1.3,.4,1) both, q-float 3s 1.4s ease-in-out infinite' }} />
                             <img src={monImg('m009')} alt="" style={{ position: 'absolute', right: '-2%', bottom: '2%', width: '40%', filter: 'drop-shadow(0 10px 16px rgba(0,0,0,.8))', animation: 'qt-right .8s .7s cubic-bezier(.2,1.3,.4,1) both, q-float 3.3s 1.6s ease-in-out infinite' }} />
-                            <img src={monImg('m003')} alt="" style={{ position: 'absolute', left: '50%', bottom: '-4%', width: '52%', translate: '-50% 0', filter: 'drop-shadow(0 12px 20px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(239,68,68,.45))', animation: 'qt-up .9s .4s cubic-bezier(.2,1.3,.4,1) both, q-float 2.8s 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '50%', bottom: '-4%', width: '52%', translate: '-50% 0' }}><img data-tp="me" src={monImg('m003')} alt="" style={{ display: 'block', width: '100%', filter: 'drop-shadow(0 12px 20px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(239,68,68,.45))', animation: 'qt-up .9s .4s cubic-bezier(.2,1.3,.4,1) both, q-float 2.8s 1.4s ease-in-out infinite' }} /></div>
                         </div>
                         <h1 aria-label={MONSTER_GAME.name} style={{ margin: '4px 0 0', lineHeight: .95, animation: 'qt-logo .9s .9s cubic-bezier(.2,1.4,.4,1) both' }}>
                             <span style={{ display: 'block', fontFamily: '"Arial Black", Arial, sans-serif', fontSize: 20, letterSpacing: 14, paddingLeft: 14, color: '#FFF6C8', textShadow: '0 2px 0 #000, 0 0 12px rgba(246,200,95,.8)' }}>{MONSTER_GAME.name.split(' ')[0]}</span>
                             <span className="qt-logo" style={{ display: 'block', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: 'min(13.5vw, 60px)', letterSpacing: 1 }}>{MONSTER_GAME.name.split(' ').slice(1).join(' ')}</span>
                         </h1>
                         <p style={{ fontFamily: serif, fontSize: 16, fontWeight: 800, lineHeight: 1.6, margin: '10px 0 0', textShadow: '0 2px 8px #000, 0 0 2px #000', animation: 'q-in .6s 1.2s both' }}>英単語を当てるたび、相棒が強くなる。<br /><span style={{ color: GOLD }}>151体を集めて、5つの土地を越えろ。</span></p>
+                        {/* 開いてすぐ1発撃てる(12/12)。外から来た人が題で何も押さずに帰っていたので、押す前に遊びを見せる */}
+                        <TitlePlay onStep={qc} />
                         {/* これは何: 3つだけ */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, width: '100%', marginTop: 14, animation: 'q-in .6s 1.4s both' }}>
                             {[['戦う', '単語の意味を当てて攻撃'], ['集める', 'はじいて仲間に。図鑑151体'], ['覚える', '990語が単語帳に残る']].map(([h, t]) => (
