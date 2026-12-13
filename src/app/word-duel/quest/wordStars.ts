@@ -25,3 +25,7 @@ export const markStar = (id: string, ok: boolean): { from: number; to: number } 
 };
 /** 星つきの数と、極めた数 */
 export const starCount = (s: Stars = loadStars()) => { const v = Object.values(s); return { any: v.length, full: v.filter(d => d.length >= STAR_MAX).length }; };
+/** きょう星を増やせる言葉の数(星が3つ未満で、最後に当てたのが きょうではない)。次の日に来た人への声かけに使う */
+export const growable = (s: Stars = loadStars()) => Object.values(s).filter(d => d.length > 0 && d.length < STAR_MAX && d[d.length - 1] !== today()).length;
+/** 声かけは 1日1回 */
+export const greetOnce = (): boolean => { try { const K = 'duel:quest:stargreet:v1', t = String(today()); if (localStorage.getItem(K) === t) return false; localStorage.setItem(K, t); return true; } catch { return false; } };

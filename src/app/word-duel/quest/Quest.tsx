@@ -10,7 +10,7 @@ import PaintMap, { PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, ty
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
-import { loadStars, starsIn, markStar } from './wordStars';
+import { loadStars, starsIn, markStar, growable, greetOnce } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
@@ -600,6 +600,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [myHp, setMyHp] = useState(20);
     const [hitMe, setHitMe] = useState(0);
     const [banner, setBanner] = useState<{ t: string; k: number } | null>(null);
+    const [greet, setGreet] = useState<{ img: string; name: string; c: string; n: number } | null>(null);
     const [flash, setFlash] = useState(0);
     /** バッジを受け取る場面(2026-12-09 本人「ジムバッジ作ったの？勝ってもつまらない」) */
     const [badgeGot, setBadgeGot] = useState<{ land: number; then?: string } | null>(null);
@@ -1414,6 +1415,15 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { if (view === 'slot' && wl && !slotIds) setSlotIds(slotOrder(wl, bookBand)); }, [view, wl, slotIds, bookBand]);
     const beaten = (k: string) => (save?.beat || []).includes(k);
     useEffect(() => { if (view === 'field') qc('q_field'); }, [view]);
+    // 次の日に来た人へ: 相棒が きのうの言葉を覚えている(星を増やせる言葉があるときだけ、1日1回)
+    useEffect(() => {
+        if (view !== 'field' || !save) return; const n = growable(); if (!n || !greetOnce()) return;
+        const lead = MON[mid((save.party || [])[0] || LEADS[save.el])]; qc('q_star_greet');
+        const k = mid((save.party || [])[0] || LEADS[save.el]);
+        const t = window.setTimeout(() => setGreet({ img: monImg(k), name: lead?.n || '相棒', c: lead?.c || '#F6C85F', n }), 900), t2 = window.setTimeout(() => setGreet(null), 7500);
+        return () => { window.clearTimeout(t); window.clearTimeout(t2); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view, !!save]);
     // 離れたとき、どの画面だったかが足あとに残る
     useEffect(() => {
         const V: Record<string, string> = { title: '題の画面', pick: '相棒えらび', result: '出発点の画面', catch: '仲間にした画面', evolve: '進化の画面', dex: '図鑑', exam: 'バッジの試験', end: '大試験', words: 'ことば帳' };
@@ -1444,6 +1454,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         <div id="duel-quest" style={shell}>
             <style>{DUEL_CSS}</style>
             <style>{CSS}</style>
+            {greet && view === 'field' && (
+                <button data-star-greet onClick={() => setGreet(null)} style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', top: '34%', zIndex: 130, width: 'min(340px, 88vw)', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px 10px 8px', borderRadius: 18, border: `2px solid ${greet.c}`, background: 'rgba(11,9,7,.94)', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer', boxShadow: `0 0 26px ${greet.c}88`, animation: 'q-in .45s cubic-bezier(.2,1.4,.4,1) both' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={greet.img} alt="" style={{ width: 64, height: 64, objectFit: 'contain', flex: 'none' }} />
+                    <span style={{ minWidth: 0 }}>
+                        <b style={{ display: 'block', fontSize: 10.5, letterSpacing: 2, color: greet.c }}>{greet.name}</b>
+                        <span style={{ display: 'block', fontSize: 16, fontWeight: 900, lineHeight: 1.4 }}>きのうの言葉、まだ言える？</span>
+                        <span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>星を増やせる言葉 {greet.n}つ ・ 野生との勝負で出る</span>
+                    </span>
+                </button>
+            )}
             {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 1000, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 'min(22px, 5.4vw)', letterSpacing: 2, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.5, color: '#FFF6C8' }}>{banner.t}</div></div>}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
