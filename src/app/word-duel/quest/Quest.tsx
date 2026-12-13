@@ -10,6 +10,7 @@ import PaintMap, { PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, ty
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
+import { loadStars, starsIn } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
@@ -1045,8 +1046,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const b = wb(land), up = BANDS[Math.min(BANDS.length - 1, BANDS.indexOf(b) + 1)];
         const all = mix(words), ok = all.filter(x => known(x.i) && !missed(x.i)), band = all.filter(x => x.b === b && !known(x.i));
         // 知ってる語がまだ少ないうちは、この土地と500の帯の語で埋める
+        // 星つきの言葉(自分の武器)を 先に配る。育て中の言葉と 極めた言葉を 混ぜて出す(極めた言葉は 使えるのがごほうび)
+        const st = loadStars(), mine = all.filter(x => starsIn(st, x.i) > 0);
         const pools: Record<Tier, typeof words> = {
-            0: [...ok, ...all.filter(x => x.b === 500), ...band],
+            0: [...mine, ...ok, ...all.filter(x => x.b === 500), ...band],
             1: [...mix([...all.filter(x => missed(x.i) && x.b <= b).slice(0, 4), ...band.slice(0, 8)]), ...band, ...all.filter(x => x.b === b)],
             2: [...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
         };

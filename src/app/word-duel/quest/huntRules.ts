@@ -13,9 +13,11 @@ export const huntPlays = () => { try { return Number(localStorage.getItem(PLAYS_
 export const BETS = [{ stones: 5, shiny: .12 }, { stones: 15, shiny: .35 }];
 
 /** 1回の攻めの強さ。edge: 1 有利 / -1 不利 / 0 ふつう */
-export const damage = (tier: Tier, edge: number, myLv: number, foeLv: number) => {
+/** 言葉の星ごとの強さ(wordStars.ts と同じ数字。こちらは画面を読まずに試せるよう 数字だけ持つ) */
+export const OWN = [34, 46, 62, 85];
+export const damage = (tier: Tier, edge: number, myLv: number, foeLv: number, stars = 0) => {
     const lv = Math.max(.85, Math.min(1.3, 1 + (myLv - foeLv) * .04));
-    return Math.round(POWER[tier] * (edge > 0 ? 1.5 : edge < 0 ? .75 : 1) * lv);
+    return Math.round(Math.max(POWER[tier], OWN[Math.max(0, Math.min(3, stars))]) * (edge > 0 ? 1.5 : edge < 0 ? .75 : 1) * lv);
 };
 
 /** 使った席に次の言葉を配る段。手元が難しい言葉だけにならないようにする */

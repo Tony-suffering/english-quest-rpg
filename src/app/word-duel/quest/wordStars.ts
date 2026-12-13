@@ -1,0 +1,27 @@
+/**
+ * 言葉の星: 覚えた言葉が、自分の武器になる(2026-12-13)。
+ * 本番を新しい人として遊んで分かったこと: 勝負では「知っている言葉」がいちばん弱く、覚えたことが強さになっていなかった。
+ *   - 勝負で当てた言葉に 星が1つ。別の日にもう一度当てると 2つめ、3つめ(1日に増えるのは1つ)
+ *   - 星の数だけ、その言葉の一撃が強い。星3つ = 極めた言葉。知らない難しい言葉より強い
+ *   - 星のついた言葉を外すと、星が1つ落ちる(忘れたら弱くなる)
+ * 記録は この端末の中(単語帳の記録とは別。単語帳を開いたことが無い人でも効く)。
+ */
+const KEY = 'duel:quest:stars:v1';
+export const STAR_MAX = 3;
+/** 星の数ごとの、言葉の強さ(huntRules の POWER と比べて大きいほうを使う)。難しい言葉(80)より 極めた言葉(85)が上 */
+export const STAR_POWER = [34, 46, 62, 85];
+export type Stars = Record<string, number[]>;   // 言葉の id → 当てた日(古い順、最大3つ)
+const today = () => Math.floor((Date.now() + 9 * 3600e3) / 864e5);
+export const loadStars = (): Stars => { try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return s && typeof s === 'object' ? s : {}; } catch { return {}; } };
+const save = (s: Stars) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 書けなくても続く */ } };
+export const starsIn = (s: Stars, id: string) => Math.min(STAR_MAX, (s[id] || []).length);
+/** 当てた / 外した を記録して、星がどう変わったかを返す */
+export const markStar = (id: string, ok: boolean): { from: number; to: number } => {
+    const s = loadStars(), d = s[id] || [], from = Math.min(STAR_MAX, d.length);
+    if (ok) { if (d.length < STAR_MAX && d[d.length - 1] !== today()) s[id] = [...d, today()]; else return { from, to: from }; }
+    else { if (!d.length) return { from, to: from }; s[id] = d.slice(0, -1); if (!s[id].length) delete s[id]; }
+    save(s);
+    return { from, to: Math.min(STAR_MAX, (s[id] || []).length) };
+};
+/** 星つきの数と、極めた数 */
+export const starCount = (s: Stars = loadStars()) => { const v = Object.values(s); return { any: v.length, full: v.filter(d => d.length >= STAR_MAX).length }; };

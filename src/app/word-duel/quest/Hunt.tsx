@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl, rim, shake, levelFx } from './Fx';
 import type { SkQ } from './Skirmish';
+import { loadStars, markStar, starsIn, starCount, STAR_MAX } from './wordStars';
 import { BETS, PLAYS_KEY, TURNS, huntPlays, damage, firstTiers, nextTier, type Tier } from './huntRules';
 
 /**
@@ -41,6 +42,10 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     const limit = plays < 2 ? 20000 : 7000;
     const [seats, setSeats] = useState<Seat[]>(() => firstTiers(team.length).map(tier => ({ tier, q: draw(tier), down: false })));
     const [hp, setHp] = useState(hp0);
+    // 言葉の星: 覚えた言葉ほど強い。この勝負で増えた・落ちた星は 結びの画面に並べる
+    const [stars, setStars] = useState(loadStars);
+    const [grew, setGrew] = useState<{ w: string; from: number; to: number }[]>([]);
+    const star = (id: string, w: string, ok: boolean) => { const ch = markStar(id, ok); if (ch.to !== ch.from) { setStars(loadStars()); setGrew(g => [...g.filter(x => x.w !== w), { w, ...ch }]); } return ch; };
     const [turns, setTurns] = useState(TURNS + plus);
     const [ask, setAsk] = useState<Ask | null>(null);
     const [pick, setPick] = useState<string | null | undefined>(undefined);   // undefined = まだ / null = 時間切れ
@@ -62,7 +67,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         later(() => onDone(win, used.current, right.current, wrong.current, extra), ms);
     };
     const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); };
-    const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv) }); };
+    const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv, starsIn(stars, s.q.id)) }); };
     const gamble = () => { if (phase !== 'bet') return; sfx('ward'); open({ seat: null, q: draw(2), pw: BETS[bet].stones }); };
     const take = () => {
         if (phase !== 'bet') return;
@@ -76,6 +81,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         setPick(c);
         const ok = c === ask.q.ja;
         (ok ? right : wrong).current.push(ask.q.id);
+        const ch = star(ask.q.id, ask.q.word, ok);
         const unit = team[ask.seat ?? 0], root = rootRef.current;
 
         // ── 賭けの1語 ──
@@ -105,6 +111,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             const now = Math.max(0, hp - ask.pw);
             sfx('strike');
             strike(meRef.current, monRef.current, fxEl(unit.el), { power: ask.pw >= 75 ? 3 : ask.pw >= 50 ? 2 : 1, text: String(ask.pw), root });
+            if (ch.to > ch.from) later(() => { if (meRef.current) burst(meRef.current, 'light', ch.to >= STAR_MAX ? 3 : 2, ch.to >= STAR_MAX ? '極めた' : `星 ${ch.to}`); if (ch.to >= STAR_MAX) sfx('win'); }, 650);
             later(() => setHp(now), 420);
             later(() => {
                 locked.current = false;
@@ -120,7 +127,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             }, 1250);
         } else {
             sfx('die');
-            strike(monRef.current, meRef.current, fxEl(mon.el), { power: 2, text: c === null ? '時間切れ' : 'ちがう', hurt: true, root });
+            strike(monRef.current, meRef.current, fxEl(mon.el), { power: 2, text: ch.to < ch.from ? '星 -1' : c === null ? '時間切れ' : 'ちがう', hurt: true, root });
             const alive = seats.filter((s, k) => k !== seat && !s.down).length;
             setSeats(a => a.map((s, k) => (k === seat ? { ...s, down: true } : s)));
             later(() => {
@@ -178,15 +185,16 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 <div className="hu-low">
                     {/* 選ぶ: 3体が言葉を1枚ずつ持つ */}
                     {phase === 'choose' && <>
-                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : 'どの言葉で攻める？'}</div>
+                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : seats.some(x => !x.down && starsIn(stars, x.q.id) > 0) ? '星のついた言葉は 君の武器。当てるほど強くなる' : 'どの言葉で攻める？'}</div>
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                             {team.map((u, k) => {
-                                const s = seats[k], pw = damage(s.tier, u.edge, u.lv, mon.lv), kill = !s.down && pw >= hp;
+                                const s = seats[k], sn = starsIn(stars, s.q.id), pw = damage(s.tier, u.edge, u.lv, mon.lv, sn), kill = !s.down && pw >= hp;
                                 return (
-                                    <button key={u.id} data-hunt-seat={k} data-tier={s.tier} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : undefined, animationDelay: `${k * .06}s` }}>
+                                    <button key={u.id} data-hunt-seat={k} data-tier={s.tier} data-word={s.q.id} data-stars={sn} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill || sn >= STAR_MAX ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : sn >= STAR_MAX ? `0 0 16px ${GOLD}, inset 0 0 18px rgba(246,200,95,.35)` : undefined, animationDelay: `${k * .06}s` }}>
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} />
-                                        <span key={s.q.id} className="hu-word" style={{ fontSize: s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18 }}>{s.q.word}</span>
+                                        <span key={s.q.id} className="hu-word" style={{ fontSize: s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18, color: sn >= STAR_MAX ? '#FFF6C8' : undefined, textShadow: sn >= STAR_MAX ? `0 0 10px ${GOLD}` : undefined }}>{s.q.word}</span>
+                                        <span aria-label={`星 ${sn}`} style={{ display: 'flex', justifyContent: 'center', gap: 3, height: 9 }}>{sn > 0 && Array.from({ length: STAR_MAX }, (_, i) => <i key={i} style={{ width: 8, height: 8, transform: 'rotate(45deg)', borderRadius: 1.5, background: i < sn ? GOLD : 'rgba(255,255,255,.18)', boxShadow: i < sn ? `0 0 6px ${GOLD}` : 'none' }} />)}</span>
                                         <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><b style={{ fontFamily: num, fontSize: 25, lineHeight: 1, color: s.tier === 2 ? '#FCA5A5' : s.tier === 1 ? GOLD : '#FFF8E2' }}>{pw}</b></span>
                                         <span style={{ fontSize: 11, fontWeight: 800, minHeight: 16, color: s.down ? '#FCA5A5' : u.edge > 0 ? '#86EFAC' : u.edge < 0 ? '#FCA5A5' : '#C9BB94' }}>{s.down ? '倒れた' : kill ? <span style={{ color: '#FFF6C8' }}>とどめ</span> : u.edge > 0 ? '有利' : u.edge < 0 ? '不利' : u.name}</span>
                                     </button>);
@@ -240,6 +248,18 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                         <div style={{ textAlign: 'center', paddingTop: 26, animation: 'hu-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
                             <div data-hunt-end={end.win ? 'win' : 'lose'} style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 5, color: end.win ? '#FFF6C8' : '#E8D9A8', textShadow: end.win ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end.t}</div>
                             <div style={{ marginTop: 6, fontSize: 14, fontWeight: 800, color: '#E8D9A8' }}>{end.s}</div>
+                            {grew.length > 0 && (
+                                <div data-hunt-stars style={{ display: 'inline-grid', gap: 4, marginTop: 12, padding: '8px 14px', borderRadius: 14, background: 'rgba(11,9,7,.78)', border: '1px solid rgba(246,200,95,.5)', textAlign: 'left' }}>
+                                    {grew.slice(-4).map(g => (
+                                        <div key={g.w} data-star-word={g.to} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 900, color: g.to > g.from ? '#FFF8E2' : '#FCA5A5' }}>
+                                            <span style={{ display: 'flex', gap: 3 }}>{Array.from({ length: STAR_MAX }, (_, i) => <i key={i} style={{ width: 9, height: 9, transform: 'rotate(45deg)', borderRadius: 1.5, background: i < g.to ? GOLD : 'rgba(255,255,255,.18)', boxShadow: i < g.to ? `0 0 6px ${GOLD}` : 'none' }} />)}</span>
+                                            <span style={{ fontFamily: serif, fontSize: 16 }}>{g.w}</span>
+                                            <span style={{ fontSize: 11.5, color: g.to > g.from ? GOLD : '#FCA5A5' }}>{g.to < g.from ? '星が落ちた' : g.to >= STAR_MAX ? '極めた。いちばん強い' : g.to === 1 ? '君の言葉になった。あした当てると 星2つ' : 'あした当てると 極まる'}</span>
+                                        </div>
+                                    ))}
+                                    <div style={{ fontSize: 11, color: '#C9BB94' }}>星つきの言葉 {starCount(stars).any} ・ 極めた言葉 {starCount(stars).full}</div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
