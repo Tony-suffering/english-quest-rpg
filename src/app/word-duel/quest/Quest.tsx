@@ -663,7 +663,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 } else if (/[?&]dex\b/.test(window.location.search)) setView('dex');
                 else if (/[?&]back\b/.test(window.location.search)) setView('field');
                 if (/[?&](back|dex)\b/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
-            }
+            } else if (!/[?&]old\b/.test(window.location.search)) { window.location.replace('/word-duel/first'); return; }   // 初めての人は 最初の1分へ(first/First.tsx)。前のはじまり方は ?old
             setMute(localStorage.getItem('duel:quest:mute:v1') === '1');
         } catch { /* 無ければ最初から */ }
     }, []);
