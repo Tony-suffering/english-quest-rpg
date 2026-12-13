@@ -346,7 +346,7 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
 
 // ── 森のチェッカー ─────────────────────────────────────
 export type Cell = { id: string; t: string; ok: boolean; now?: string; hint?: string };
-export function Checker({ cells, bag, lines, onClose, next, bounty }: { cells: Cell[]; bag: Bag; lines: number; onClose: () => void; next?: Cell; bounty?: { where: string; name: string; img: string; done: boolean } | null }) {
+export function Checker({ cells, bag, lines, onClose, next, bounty, lamps }: { cells: Cell[]; bag: Bag; lines: number; onClose: () => void; next?: Cell; bounty?: { where: string; name: string; img: string; done: boolean } | null; lamps?: { t: string; how: string; on: boolean }[] }) {
     const [sel, setSel] = useState<Cell | null>(null);
     const done = cells.filter(c => c.ok).length, pct = Math.round(done / cells.length * 100);
     return (
@@ -356,6 +356,18 @@ export function Checker({ cells, bag, lines, onClose, next, bounty }: { cells: C
                     <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>森のチェッカー <span data-checker-pct={pct} style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{pct}%</span></b>
                     <button data-sheet-close onClick={onClose} style={{ ...ghost, minHeight: 44 }}>とじる</button>
                 </div>
+                {lamps && (() => { const n = lamps.filter(l => l.on).length; return (
+                    <div data-lamps={n} style={{ padding: '8px 10px', marginBottom: 8, borderRadius: 12, border: `1.5px solid ${n >= lamps.length ? GOLD : 'rgba(253,224,71,.45)'}`, background: 'rgba(120,90,20,.22)' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDE047' }}>今日の 森めぐり</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15 }}>{n}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {lamps.length}</span></span>{n > 0 && <span style={{ fontSize: 11.5, fontWeight: 900, color: GOLD }}>いま 何をしても 石 +{n}</span>}</div>
+                        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lamps.length}, 1fr)`, gap: 4, margin: '7px 0 6px' }}>
+                            {lamps.map(l => <div key={l.t} title={l.how} style={{ textAlign: 'center' }}>
+                                <span style={{ display: 'block', width: 16, height: 16, margin: '0 auto 3px', borderRadius: '50%', background: l.on ? 'radial-gradient(#FFFBEB, #FDE047 55%, #F59E0B)' : 'rgba(255,255,255,.1)', boxShadow: l.on ? '0 0 10px 2px rgba(253,224,71,.8)' : 'inset 0 0 0 1.5px rgba(255,255,255,.25)' }} />
+                                <span style={{ fontSize: 9.5, fontWeight: 800, color: l.on ? '#FFF8E2' : '#9CA3AF', whiteSpace: 'nowrap' }}>{l.t}</span>
+                            </div>)}
+                        </div>
+                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.5 }}>ちがうことをするたび 灯りが1つ。灯りの数だけ 石が上乗せ。野生に負けると 1つ消える。7つそろうと 石 +50 と かおり袋。あしたの朝 0 から</div>
+                    </div>
+                ); })()}
                 {bounty && (
                     <div data-bounty={bounty.done ? 'done' : 'on'} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 8, borderRadius: 12, border: `1.5px solid ${bounty.done ? 'rgba(134,239,172,.6)' : '#F87171'}`, background: bounty.done ? 'rgba(20,83,45,.35)' : 'rgba(127,29,29,.35)' }}>
                         <Img src={bounty.img} size={46} style={{ filter: bounty.done ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 0 6px #F87171)' }} />

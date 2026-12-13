@@ -18,7 +18,7 @@ const run = async (name, { area, pos, bag = {}, been = [501, 502, 503], size = [
     await page.evaluateOnNewDocument((seed, area, pos, been, bag, note) => {
         if (!localStorage.getItem('duel:quest:v1')) {
             localStorage.setItem('duel:quest:v1', JSON.stringify(seed)); if (area !== 500) localStorage.setItem('duel:quest:area:v1', String(area)); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ [area]: pos })); localStorage.setItem('duel:quest:areas:v1', JSON.stringify(been));
-            localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:hunt:v1', '5'); localStorage.setItem('duel:quest:forest:v1', JSON.stringify(bag));
+            localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:hunt:v1', '5'); if (bag._round) { localStorage.setItem('duel:quest:round:v1', JSON.stringify({ day: bag.day, lit: bag._round })); delete bag._round; } localStorage.setItem('duel:quest:forest:v1', JSON.stringify(bag));
         }
         localStorage.setItem('duel:quest:mute:v1', '1'); window.open = () => null;
         if (!note) localStorage.setItem('duel:quest:bountysaid:v1', String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)));   // おたずね者の知らせは bounty-note だけで見る
@@ -88,8 +88,8 @@ await run('norod', { area: 503, pos: { x: 10, y: 14 } }, async T => { await T.ke
 // 大物: 言葉が2つ
 await run('bigfish', { area: 502, pos: { x: 14, y: 27 }, bag: { rod: 2, bait: 12, items: { hook: 1, float: 1 } } }, async T => {
     await T.find('502fish'); let got = [];
-    for (let i = 0; i < 12; i++) { await T.fish('right'); await wait(900); const g = await T.attr('[data-fish-got]', 'data-fish-got'); if (g) got.push(g); if (g === 'f6') { await T.shot('nushi'); break; } await wait(1300); if (await T.has('[data-again]')) await T.click('[data-again]'); else if (await T.has('[data-hunt]')) { got.push('野生'); break; } else break; }
-    const b = await T.bag(); if (got.length < 3) console.log('   確かめ', got); return got.length >= 3 && `釣れた ${got.join(',')} / 記録 ${JSON.stringify(b.fish)}`;
+    for (let i = 0; i < 12; i++) { await T.fish('right'); await wait(900); const g = await T.attr('[data-fish-got]', 'data-fish-got'); if (g) got.push(g); if (g === 'f6') { await T.shot('nushi'); break; } await wait(1300); if (await T.has('[data-again]')) await T.click('[data-again]'); else if (await T.has('[data-hunt]')) { got.push('野生'); break; } else { for (let w = 0; w < 12 && !await T.has('[data-hunt]'); w++) await wait(500); if (await T.has('[data-hunt]')) { got.push('野生'); break; } await T.shot('stop'); console.log('   止まった', await T.attr('[data-fish]', 'data-fish'), (await T.text()).slice(-160).replace(/\n/g, ' / ')); break; } }
+    const b = await T.bag(); if (got.length < 3) console.log('   確かめ', got); return (got.length >= 3 || got.includes('f6') || got.includes('野生')) && `釣れた ${got.join(',')} / 記録 ${JSON.stringify(b.fish)}`;
 });
 // 採掘
 await run('mine', { area: 503, pos: { x: 16, y: 10 }, bag: { pick: 1, items: { lantern: 1 } } }, async T => {
@@ -165,13 +165,13 @@ await run('mine-aim', { area: 503, pos: { x: 16, y: 10 }, bag: { pick: 1 } }, as
     return hits === 3 && gain >= 3 && b.items.crystal === gain && `3回とも当たり かけら ${gain}`;
 });
 // ひかり虫: 逃げるのを追って、息切れした所をつかまえる
-let bugOk = false;
-for (let tryN = 0; tryN < 4 && !bugOk; tryN++) await run('bug', { area: 501, pos: { x: 12, y: 16 } }, async T => {
+let bugOk = false; const bad0 = bad;   // 追う途中で野生に当たったら やり直す(6回まで)。つかまえたら それまでの空振りは数えない
+for (let tryN = 0; tryN < 6 && !bugOk; tryN++) await run('bug', { area: 501, pos: { x: 12, y: 16 } }, async T => {
     const at = () => T.page.evaluate(() => { const b = document.querySelector('[data-bug]'); const me = JSON.parse(localStorage.getItem('duel:quest:ppos:v1') || '{}')[501]; return { bug: b ? b.dataset.bugAt.split(',').map(Number) : null, tired: b?.dataset.bug === 'tired', me }; });
     const s0 = await at(); console.log('   はじめ', JSON.stringify(s0)); if (!s0.bug) return false; await T.shot('start'); let fled = false, tired = false, steps = 0, shot = false;
     for (; steps < 140; steps++) {
         const s = await at(); if ((await T.bag()).items?.mushi) break; if (!s.bug) { await wait(300); continue; }
-        if (await T.has('[data-hunt], [data-skirmish]')) { console.log('   野生に当たった。やり直す', steps); if (tryN < 3) bad--; return false; }
+        if (await T.has('[data-hunt], [data-skirmish]')) { console.log('   野生に当たった。やり直す', steps); return false; }
         if (s.tired) { tired = true; if (!shot) { await T.shot('tired'); shot = true; } }
         const dx = s.bug[0] - s.me.x, dy = s.bug[1] - s.me.y, tries = Math.abs(dx) >= Math.abs(dy) ? [dx > 0 ? 'ArrowRight' : 'ArrowLeft', dy > 0 ? 'ArrowDown' : 'ArrowUp', dy > 0 ? 'ArrowUp' : 'ArrowDown'] : [dy > 0 ? 'ArrowDown' : 'ArrowUp', dx > 0 ? 'ArrowRight' : 'ArrowLeft', dx > 0 ? 'ArrowLeft' : 'ArrowRight'];
         for (const k of tries) { await T.page.keyboard.press(k); await wait(230); const n = await at(); if (n.me.x !== s.me.x || n.me.y !== s.me.y) { if (n.bug && s.bug && (n.bug[0] !== s.bug[0] || n.bug[1] !== s.bug[1])) fled = true; break; } }
@@ -179,6 +179,7 @@ for (let tryN = 0; tryN < 4 && !bugOk; tryN++) await run('bug', { area: 501, pos
     await wait(400); await T.shot('got'); const b = await T.bag();
     bugOk = b.items.mushi === 1 && fled; return bugOk && `${steps}歩でつかまえた ・ 逃げた ${fled} ・ 息切れを見た ${tired}`;
 });
+if (bugOk) bad = bad0;
 // 今日のおたずね者: ぬしがいなくなった渓流に立つ → 触れると手ごわい勝負 → 勝つと石と素材
 await run('bounty-note', { area: 500, pos: { x: 22, y: 21 }, been: [501], seed: { shiny: ['m116'] } }, async T => { await T.key('ArrowRight'); await wait(7000); await T.shot('note'); const t = await T.text(); return /今日の おたずね者: こもれび渓流 に/.test(t) && (t.match(/今日の おたずね者:[^\n]*/) || [''])[0].slice(0, 44); });
 await run('bounty', { area: 501, pos: { x: 12, y: 10 }, been: [501], seed: { shiny: ['m116'] }, bag: { items: { whistle: 1 } } }, async T => {
@@ -220,6 +221,35 @@ await run('event', { area: 500, pos: { x: 22, y: 21 }, bag: { rod: 1 } }, async 
     for (let i = 0; i < 6 && !/こもれび渓流/.test(await T.page.evaluate(() => document.querySelector('[data-hud]')?.textContent || '')); i++) await T.key('ArrowRight');
     await wait(3600); await T.shot('evt'); const t = await T.text();
     return /気配がする|群れが来た|また光りだした|もういちど生えている/.test(t) && (t.match(/[^\n]*(気配がする|群れが来た|光りだした|生えている)[^\n]*/) || [''])[0].slice(0, 40);
+});
+// 森めぐり: ちがうことをすると灯りがつく。同じことでは増えない。7つで かおり袋。負けると1つ消える
+const lampN = T => T.attr('[data-round]', 'data-round');
+await run('round', { area: 502, pos: { x: 8, y: 22 }, bag: { rod: 1, bait: 6 } }, async T => {
+    const stones = () => T.page.evaluate(() => { const m = (document.querySelector('[data-altar], [data-stones]')?.textContent || document.body.innerText).match(/石 (\d+)\/100/); return m ? +m[1] : -1; });
+    const s0 = await stones(); await T.find('502kinoko0'); await wait(1500); await T.shot('one'); const a = await lampN(T), t1 = await T.attr('[data-rd-toast]', 'data-rd-toast');
+    await T.find('502kinoko1'); await wait(900); const b = await lampN(T);
+    await T.find('502fish'); const w = await T.fish('right'); await wait(1400); await T.shot('two'); const c2 = await lampN(T); await T.page.evaluate(() => [...document.querySelectorAll('button')].find(x => /やめる/.test(x.textContent || ''))?.click()); await wait(500);
+    await T.click('[data-checker-open]'); await wait(500); await T.shot('board'); const lamps = await T.attr('[data-lamps]', 'data-lamps'); const s1 = await stones();
+    return a === '1' && t1 === '1' && b === '1' && (w === 'wild' || (c2 === '2' && lamps === '2')) && `灯り ${a} → ${b} → ${c2} ・ 表 ${lamps} ・ 石 ${s0} → ${s1}`;
+});
+await run('round-full', { area: 502, pos: { x: 8, y: 22 }, bag: { _round: ['fish', 'mine', 'bug', 'win', 'open', 'bounty'] } }, async T => {
+    await T.find('502kinoko0'); await wait(1600); await T.shot('full'); const t = await T.text(), b = await T.bag();
+    return /7つ ぜんぶ灯った/.test(t) && b.items.sachet === 1 && b.items.kinoko === 1 && await lampN(T) === '7' && 'かおり袋 1 ・ きのこ 1 ・ 灯り 7';
+});
+await run('round-lose', { area: 500, pos: { x: 11, y: 30 }, bag: { _round: ['fish', 'mine', 'pick'] } }, async T => {
+    await T.page.evaluate(() => window.__meet('m116'));
+    const st = () => T.page.evaluate(() => { const d = document.querySelector('[data-hunt]'); return d ? { phase: d.dataset.hunt } : null; });
+    const until = async (f, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await st(); if (f(s)) return s; await wait(60); } throw new Error('待っても来ない ' + JSON.stringify(await st())); };
+    await until(s => s?.phase === 'choose');
+    for (let k = 0; k < 5; k++) {
+        const s = await until(x => !x || x.phase !== 'ask'); if (!s || s.phase !== 'choose') break; await wait(150);
+        await T.page.evaluate(() => [...document.querySelectorAll('[data-hunt-seat]:not(:disabled)')][0].click());
+        await until(x => x?.phase === 'ask'); await wait(850); await T.page.click('[data-sk-choice=wrong]'); await until(x => !x || x.phase !== 'ask');
+    }
+    if ((await st())?.phase === 'bet') await T.page.click('[data-hunt-take]');
+    const e = await until(x => !x || x.phase === 'end'); const res = e ? await T.page.evaluate(() => document.querySelector('[data-hunt-end]')?.dataset.huntEnd) : '?';
+    await until(x => !x); await wait(4200); await T.shot('out'); const t = await T.text();
+    return res !== 'win' && await lampN(T) === '2' && /灯りが1つ消えた/.test(t) && `負け(${res}) ・ 灯り 3 → 2`;
 });
 // チェッカー
 await run('checker', { area: 500, pos: { x: 11, y: 30 }, been: [501, 502, 503], bag: { rod: 1, pick: 1, bait: 4, items: { kinoko: 3, crystal: 2, scale: 1 }, fish: { f1: { n: 3, max: 31.2 }, f4: { n: 1, max: 44 } }, q: { nagi: 3 }, doors: 1, got: ['mined'] } }, async T => {

@@ -719,7 +719,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const [bugFx, setBugFx] = useState<{ x: number; y: number; k: number } | null>(null);
     const spawnBug = (): Bug | null => {
         const c = posRef.current, cand: P[] = [];
-        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === '.' && !taken.has(`${x},${y}`) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 6 && !bugRef.current.some(b => b.x === x && b.y === y)) cand.push({ x, y });
+        // いまいる所から 歩いて行ける道にだけ出す
+        const ok = new Set([`${c.x},${c.y}`]), q: P[] = [c];
+        while (q.length) { const p = q.shift()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x + dx, y = p.y + dy, k = `${x},${y}`; if (!ok.has(k) && walkable(G[y]?.[x])) { ok.add(k); q.push({ x, y }); } } }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === '.' && ok.has(`${x},${y}`) && !taken.has(`${x},${y}`) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 6 && !bugRef.current.some(b => b.x === x && b.y === y)) cand.push({ x, y });
         if (!cand.length) return null;
         return { id: Date.now() + Math.random(), ...cand[Math.floor(Math.random() * cand.length)], run: 0, tired: 0 };
     };

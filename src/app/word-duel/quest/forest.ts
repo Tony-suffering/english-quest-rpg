@@ -186,6 +186,18 @@ export const DAILY: Record<string, Step[]> = {
 };
 export const dailyOf = (id: string, day = today()) => DAILY[id][(day + id.length) % DAILY[id].length];
 export const dailyDone = (b: Bag, id: string) => b.daily?.day === today() && b.daily.done.includes(id);
+/** 森めぐり: 1日のうちに 7種のことをやると 灯りが1つずつつく。灯りの数だけ、森でもらう石が上乗せされる。
+ *  野生に負けると 最後の灯りが1つ消える(7つそろった後は消えない)。翌朝 0 から */
+export const DEEDS = [
+    { id: 'fish', t: '釣る', how: '魚を1匹 釣り上げる' }, { id: 'mine', t: '掘る', how: '光る岩から かけらを掘り出す' }, { id: 'bug', t: '虫', how: 'ひかり虫を つかまえる' },
+    { id: 'pick', t: '摘む', how: 'きのこか つきみ草を 摘む' }, { id: 'win', t: '勝つ', how: '野生との勝負に 勝つ' }, { id: 'open', t: '開ける', how: '箱か 水晶の扉を 開ける' }, { id: 'bounty', t: 'おたずね者', how: '今日の おたずね者を 倒す' },
+] as const;
+export type Deed = typeof DEEDS[number]['id'];
+export type Round = { day: number; lit: Deed[]; full?: boolean };
+export const ROUND_FULL = 50;
+const ROUND_KEY = 'duel:quest:round:v1';
+export const loadRound = (): Round => { try { const r = JSON.parse(localStorage.getItem(ROUND_KEY) || 'null') as Round | null; if (r && r.day === today() && Array.isArray(r.lit)) return r; } catch { /* 無い */ } return { day: today(), lit: [] }; };
+export const saveRound = (r: Round) => { try { localStorage.setItem(ROUND_KEY, JSON.stringify(r)); } catch { /* 書けなくても続く */ } };
 /** 今日のおたずね者: 日替わりの手ごわい1体。倒すと石と素材 */
 export const BOUNTY = { stones: 25, hp: 200, drops: 3 };   // ふつうは 100〜120。3つの席を全部当てて やっと届く
 export const folkDone = (b: Bag, id: string) => (b.q[id] || 0) >= FOLK[id].steps.length;
