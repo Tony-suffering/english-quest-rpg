@@ -1,5 +1,7 @@
 'use client';
 
+import Shout from './Shout';
+import { lineOf, type Mood } from './voice';
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl, rim, shake, levelFx } from './Fx';
 import type { SkQ } from './Skirmish';
@@ -67,7 +69,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         later(() => onDone(win, used.current, right.current, wrong.current, extra), ms);
     };
     const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); };
-    const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv, starsIn(stars, s.q.id)) }); };
+    const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; speak(u.id, 'pick'); open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv, starsIn(stars, s.q.id)) }); };
     const gamble = () => { if (phase !== 'bet') return; sfx('ward'); open({ seat: null, q: draw(2), pw: BETS[bet].stones }); };
     const take = () => {
         if (phase !== 'bet') return;
@@ -75,6 +77,9 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         finish(true, '勝利', stones ? `石 +${stones} を持ち帰る` : mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones, shiny }, 900);
     };
 
+    const [shout, setShout] = useState<{ id: string; img: string; word: string; color: string; stars: number; k: number } | null>(null);
+    const [line, setLine] = useState(''); const lineN = useRef(Math.floor(Math.random() * 9));
+    const speak = (id: string, m: Mood) => setLine(lineOf(id, m, lineN.current++));
     const answer = (c: string | null) => {
         if (!ask || pick !== undefined || done.current) return;
         if (clock.current) { window.clearTimeout(clock.current); clock.current = null; }
@@ -83,6 +88,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         (ok ? right : wrong).current.push(ask.q.id);
         const ch = star(ask.q.id, ask.q.word, ok);
         const unit = team[ask.seat ?? 0], root = rootRef.current;
+        speak(unit.id, ok ? (ch.to >= STAR_MAX && ch.to > ch.from ? 'max' : ch.to > ch.from ? 'star' : 'hit') : ch.to < ch.from ? 'fall' : 'miss');
 
         // ── 賭けの1語 ──
         if (ask.seat === null) {
@@ -109,6 +115,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         setTurns(left);
         if (ok) {
             const now = Math.max(0, hp - ask.pw);
+            setShout({ id: unit.id, img: unit.img, word: ask.q.word, color: unit.color, stars: ch.to, k: Date.now() }); later(() => setShout(null), 820);   // 当てた英語を その子が叫ぶ
             sfx('strike');
             strike(meRef.current, monRef.current, fxEl(unit.el), { power: ask.pw >= 75 ? 3 : ask.pw >= 50 ? 2 : 1, text: String(ask.pw), root });
             if (ch.to > ch.from) later(() => { if (meRef.current) burst(meRef.current, 'light', ch.to >= STAR_MAX ? 3 : 2, ch.to >= STAR_MAX ? '極めた' : `星 ${ch.to}`); if (ch.to >= STAR_MAX) sfx('win'); }, 650);
@@ -154,6 +161,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     return (
         <div data-skirmish data-hunt={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'hu-in .25s ease-out both' }}>
             <style>{CSS}</style>
+            {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} />}
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
             {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 22%, rgba(70,6,10,.78) 85%)', animation: 'hu-in .5s both' }} />}
@@ -206,6 +214,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     {/* 答える */}
                     {phase === 'ask' && q && (
                         <div style={{ animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
+                            {line && !isBet && <div key={line} data-hunt-line className="hu-line" style={{ borderColor: me.color }}><b style={{ color: me.color }}>{me.name}</b>{line}</div>}
                             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}` }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img ref={meRef} src={me.img} alt="" style={{ width: 62, height: 62, objectFit: 'contain', transform: 'scaleX(-1)', flex: 'none', filter: me.shiny ? SHINY : undefined }} />
@@ -269,6 +278,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
 }
 
 const CSS = `
+.hu-line { display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 0 0 6px 8px; padding: 5px 12px 6px; border-radius: 13px 13px 13px 3px; border: 1.5px solid; background: rgba(11,9,7,.92); font-size: 14px; font-weight: 900; line-height: 1.3; animation: hu-word .25s cubic-bezier(.2,1.5,.4,1) both; }
+.hu-line b { font-size: 10.5px; letter-spacing: 1px; flex: none; }
 .hu-root { position: relative; max-width: 460px; height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden }
 .hu-low { flex: none; height: 268px }
 .hu-card { flex: 1 1 0; min-width: 0; max-width: 144px; height: 226px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 5px 8px; border: 2px solid var(--c); border-radius: 14px; color: #FFF8E2; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 48%, #14100a), #14100a 62%); cursor: pointer; font-family: inherit; text-align: center; animation: hu-word .3s cubic-bezier(.2,1.3,.4,1) both; transition: translate .15s }

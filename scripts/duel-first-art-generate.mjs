@@ -13,6 +13,9 @@ const KIND = {
     water: { id: 'm004', p: 'Element: water. A crashing crescent wave and spinning droplets explode around it; light refracts through the water like glass; the palette is azure, cyan and white on deep navy.' },
     grass: { id: 'm007', p: 'Element: grass. A storm of glowing leaves and whipping vines spirals around it with shafts of green light; the palette is emerald, lime and gold on deep forest black-green.' },
 };
+const F = 'Element: fire. A roaring spiral of orange and gold flame bursts from its mouth and claws; embers and heat shimmer everywhere; the palette is red, orange and gold on deep crimson-black.', Wt = 'Element: water. A crashing crescent wave and spinning droplets explode around it; light refracts through the water like glass; the palette is azure, cyan and white on deep navy.', G = 'Element: grass. A storm of glowing leaves and whipping vines spirals around it with shafts of green light; the palette is emerald, lime and gold on deep forest black-green.';
+// 進化した姿(出力は cut-m002-a.webp のように 番号で)
+Object.assign(KIND, { m002: { id: 'm002', p: F }, m003: { id: 'm003', p: F }, m005: { id: 'm005', p: Wt }, m006: { id: 'm006', p: Wt }, m008: { id: 'm008', p: G }, m009: { id: 'm009', p: G } });
 const OUT = path.join('public', 'duel', 'first'); fs.mkdirSync(OUT, { recursive: true });
 const one = async (el, tag) => {
     const k = KIND[el], ref = await sharp(art(k.id)).flatten({ background: '#ffffff' }).png().toBuffer();

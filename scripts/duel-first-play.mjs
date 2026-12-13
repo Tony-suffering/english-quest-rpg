@@ -30,7 +30,7 @@ ok(seen.includes(w0), `外した言葉が もう一度出る(${w0})`);
 await p.waitForSelector('[data-first-win]', { timeout: 8000 }); await wait(1600); await shot('6win');
 const secs = Math.round((Date.now() - t0) / 1000); ok(secs < 60, `開いてから勝ちまで ${secs}秒`);
 const st = await p.evaluate(() => ({ stars: Object.keys(JSON.parse(localStorage.getItem('duel:quest:stars:v1') || '{}')).length, save: JSON.parse(localStorage.getItem('duel:quest:v1') || 'null') }));
-ok(st.stars === 3, `星のついた言葉 ${st.stars}`); ok(st.save?.party?.length === 1 && st.save.el === el, '旅の記録ができる');
+ok(st.stars === 3, `星のついた言葉 ${st.stars}`); ok(st.save?.party?.length === 2 && st.save.el === el && await p.$('[data-first-join]'), '野生が仲間になって 旅の記録ができる(2体)');
 await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle2', timeout: 120000 }), p.click('[data-first-go]')]); await wait(3500); await shot('7field');
 ok(/word-duel\/quest/.test(p.url()) && await p.evaluate(() => /はじまりの森/.test(document.body.innerText)), `旅の地図に立つ ${p.url().split('/').slice(3).join('/')}`);
 ok(!errs.length, `画面のエラー ${errs.length} ${errs[0] || ''}`);

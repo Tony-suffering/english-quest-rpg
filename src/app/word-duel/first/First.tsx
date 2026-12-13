@@ -31,8 +31,10 @@ const PARTNER: Record<El, { id: string; name: string; img: string; cut: string; 
     grass: { id: 'm007', name: 'メブリ', img: '/study-monster/grass-1.webp', cut: '/duel/first/cut-grass.webp', color: '#22C55E', deep: '#052E16', kind: '草',
         pick: 'いっしょに がんばろ！', ask: ['ゆっくりでいいよ', 'その調子。つぎ！', 'さいごの ひとつ！'], hit: ['やったあ！', 'すごいすごい！', 'とどいた！'], miss: 'だいじょうぶ。いまので覚えたね', last: 'あと ちょっと！', win: 'この言葉、だいじにするね。' },
 };
-const WILD = { name: 'ピリヌク', img: '/monster/m010.webp', el: '雷' };
+const WILD = { id: 'm010', name: 'ピリヌク', img: '/monster/m010.webp', el: '雷' };
 const NEED = 3;
+/** 1語めは、多くの人が知っている言葉から(手で遊んだら 1語めが itinerary だった。最初の1発は 当てさせる) */
+const EASY = new Set('submit confirm deadline available schedule deliver purchase reserve cancel discount customer repair budget employee contract hire document lobby supply equipment increase request branch offer client'.split(' '));
 const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const muted = () => { try { return localStorage.getItem(MUTE) === '1'; } catch { return false; } };
 const sfx = (n: string) => { if (!muted()) playSfx(n); };
@@ -67,7 +69,8 @@ export default function First() {
         if (!words || !P) return;
         const back = again.current.length && Math.random() < .7 ? again.current.shift() : undefined;
         const pool = words.filter(x => x.b === 500 && !used.current.has(x.i) && x.w.length <= 10 && !x.w.includes(' '));
-        const x = back || mix(pool)[0] || words[0]; used.current.add(x.i);
+        const soft = n === 0 ? pool.filter(y => EASY.has(y.w)) : [];
+        const x = back || mix(soft.length ? soft : pool)[0] || words[0]; used.current.add(x.i);
         const same = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && (!x.p || y.p === x.p));
         setQ({ x, choices: mix([x.j, ...mix(same).slice(0, 2).map(y => y.j)]) }); setPick(null); setLine(n >= NEED - 1 ? P.ask[2] : P.ask[Math.min(n, 1)]);
         setPhase('ask'); lock.current = false; later(() => say(x.i), 250);
@@ -97,7 +100,7 @@ export default function First() {
                     setPhase('win'); sfx('win'); fc('f_win'); setLine(P.win);
                     if (foeRef.current) victory(foeRef.current, fxEl(P.kind), true); confetti(fxEl(P.kind), 70);
                     try {
-                        if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify({ el, start: 500, ok: [...hits, q.x].map(x => x.i), miss: again.current.map(x => x.i), at: Date.now(), party: [P.id], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { [P.id]: 30 }, day: 0, full: true }));
+                        if (!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify({ el, start: 500, ok: [...hits, q.x].map(x => x.i), miss: again.current.map(x => x.i), at: Date.now(), party: [P.id, WILD.id], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { [P.id]: 30, [WILD.id]: 0 }, day: 0, full: true }));
                     } catch { /* 書けなくても 旅の側で作り直せる */ }
                 } else next(n);
             }, 2500);
@@ -123,7 +126,7 @@ export default function First() {
             {phase === 'pick' && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(120% 70% at 50% 30%, rgba(246,200,95,.16), transparent 60%), linear-gradient(180deg, rgba(7,5,12,.72), rgba(7,5,12,.3) 40%, #07050C 94%), center 30% / cover url(/study-monster/battle.webp)' }} />
-                    <div style={{ position: 'relative', flex: 'none', textAlign: 'center', padding: 'calc(env(safe-area-inset-top) + 26px) 16px 0', animation: 'f-up .6s ease-out both' }}>
+                    <div style={{ position: 'relative', flex: 'none', textAlign: 'center', padding: 'calc(env(safe-area-inset-top) + 48px) 16px 0', animation: 'f-up .6s ease-out both' }}>
                         <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: GOLD }}>WORD MONSTERS</div>
                         <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(8.4vw, 40px)', letterSpacing: 2, lineHeight: 1.25, margin: '10px 0 0', textShadow: '0 3px 18px #000' }}>覚えた英語が、<br />この子の技になる。</h1>
                     </div>
@@ -151,10 +154,10 @@ export default function First() {
                         {/* 野生 */}
                         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: phase === 'enter' ? 0 : 1, animation: phase === 'enter' ? 'f-drop .5s 1s cubic-bezier(.2,1.4,.4,1) forwards' : undefined }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img ref={foeRef} src={WILD.img} alt="" style={{ width: 'min(210px, 24vh)', height: 'min(210px, 24vh)', objectFit: 'contain', animation: phase === 'win' ? 'f-down .9s ease-in both' : 'f-float 3s ease-in-out infinite' }} />
+                            <img ref={foeRef} src={WILD.img} alt="" style={{ width: 'min(210px, 24vh)', height: 'min(210px, 24vh)', objectFit: 'contain', animation: phase === 'win' ? 'f-join 1.6s ease-in-out both, f-float 3s 1.6s ease-in-out infinite' : 'f-float 3s ease-in-out infinite' }} />
                             <div data-first-hp={hp} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(234,179,8,.6)' }}>
-                                <span style={{ fontSize: 13, fontWeight: 900 }}>野生の {WILD.name}</span>
-                                {Array.from({ length: NEED }, (_, i) => <i key={i} style={{ width: 22, height: 9, borderRadius: 5, background: i < hp ? '#4ADE80' : 'rgba(255,255,255,.16)', transition: 'background .3s .4s' }} />)}
+                                <span data-first-join={phase === 'win' ? 1 : undefined} style={{ fontSize: 13, fontWeight: 900, color: phase === 'win' ? GOLD : undefined }}>{phase === 'win' ? `${WILD.name}が 仲間になった` : `野生の ${WILD.name}`}</span>
+                                {phase !== 'win' && Array.from({ length: NEED }, (_, i) => <i key={i} style={{ width: 22, height: 9, borderRadius: 5, background: i < hp ? '#4ADE80' : 'rgba(255,255,255,.16)', transition: 'background .3s .4s' }} />)}
                             </div>
                         </div>
                         {/* 相棒と ひとこと */}
@@ -215,6 +218,7 @@ const CSS = `
 @keyframes f-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
 @keyframes f-blink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @keyframes f-drop { from { opacity: 0; transform: translateY(-60px) scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes f-join { 0% { transform: none; } 30% { transform: translateY(26px) rotate(14deg) scale(.8); filter: grayscale(.8); } 60% { transform: translateY(0) rotate(-6deg) scale(1.12); filter: none; } 100% { transform: none; } }
 @keyframes f-down { to { opacity: 0; transform: translateY(40px) rotate(18deg) scale(.7); filter: grayscale(1); } }
 @keyframes f-cutbg { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes f-band { 0% { clip-path: polygon(0 50%, 100% 50%, 100% 50%, 0 50%); } 12%, 84% { clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); } 100% { clip-path: polygon(0 50%, 100% 50%, 100% 50%, 0 50%); } }
