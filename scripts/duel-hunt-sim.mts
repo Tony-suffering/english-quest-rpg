@@ -23,7 +23,7 @@ function one(know: Know, style: typeof STYLE[number], seatsN: number, hp0: numbe
     const win = hp <= 0, bets = win ? Math.min(t, BETS.length) : 0;
     return { win, bets };
 }
-for (const [label, seats, hp] of [['最初の2回(2体) 体力70', 2, HP.first], ['2体 体力100', 2, HP.fresh], ['3体 体力100', 3, HP.fresh], ['3体 珍しい子 120', 3, HP.rare], ['3体 もう仲間の子 60', 3, HP.had]] as [string, number, number][]) {
+for (const [label, seats, hp] of [['最初の2回(2体) 体力70', 2, HP.first], ['2体 体力100', 2, HP.fresh], ['1体 体力70', 1, HP.first], ['3体 体力100', 3, HP.fresh], ['3体 珍しい子 120', 3, HP.rare], ['3体 もう仲間の子 60', 3, HP.had]] as [string, number, number][]) {
     console.log(`\n${label}`);
     for (const [who, k] of Object.entries(PEOPLE)) console.log(`  ${who}: ` + STYLE.map(st => { let w = 0, b = 0; for (let i = 0; i < N; i++) { const r = one(k, st, seats, hp); if (r.win) w++; if (r.bets) b++; } return `${st} 勝ち${(w / N * 100).toFixed(0)}% 賭けられる${(b / N * 100).toFixed(0)}%`; }).join(' | '));
 }

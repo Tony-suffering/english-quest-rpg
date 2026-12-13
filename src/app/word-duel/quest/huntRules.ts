@@ -4,7 +4,7 @@
 export type Tier = 0 | 1 | 2;            // 0 = 知ってる語 / 1 = この土地の新しい語 / 2 = 1つ上の帯の語
 export const TURNS = 3;                  // この手数で倒せないと逃げられる
 export const POWER: Record<Tier, number> = { 0: 34, 1: 50, 2: 80 };
-export const HP = { first: 70, fresh: 100, had: 60, rare: 120 };   // first = はじめの2回だけ。何をする画面か分かる前に逃げられないように
+export const HP = { first: 70, fresh: 100, had: 60, rare: 120 };   // first = はじめの2回と、隊が3体そろうまで。席が少ないと外した時に後が無いので、負け続けて仲間が増えない形を避ける
 /** 何回やったか(Hunt.tsx が数える) */
 export const PLAYS_KEY = 'duel:quest:hunt:v1';
 export const huntPlays = () => { try { return Number(localStorage.getItem(PLAYS_KEY) || 0); } catch { return 9; } };

@@ -6,6 +6,7 @@ import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
+import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
@@ -71,6 +72,15 @@ const PEND = 'duel:quest:pend:v1';
 /** 野生の勝負を、前の3択(Skirmish)に戻しているか。メニューで切りかえる */
 const OLD_WILD = 'duel:quest:oldwild:v1';
 const oldWild = () => { try { return localStorage.getItem(OLD_WILD) === '1'; } catch { return false; } };
+/** 3択のはずれ2つ。同じ帯・同じ品詞から。正解と似た意味の語(duel-word-clash.json)と、はずれ同士で同じ・似た意味は出さない */
+const CLASH = wordClash as Record<string, string[]>;
+type WordRow = { i: string; j: string; b: number; p: string };
+const wrongJa = (words: WordRow[], x: WordRow): string[] => {
+    const near = (a: WordRow, b: WordRow) => a.i === b.i || a.j === b.j || !!CLASH[a.i]?.includes(b.i);
+    const pool = words.filter(y => y.b === x.b && !near(x, y)), same = pool.filter(y => y.p === x.p), out: WordRow[] = [];
+    for (const y of [...mix(same), ...mix(pool)]) { if (out.length >= 2) break; if (!out.some(o => near(o, y))) out.push(y); }
+    return out.map(y => y.j);
+};
 type Caught = { key: string; win: boolean; at: number };
 
 const KEY = 'duel:quest:v1';
@@ -997,9 +1007,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         for (const id of all) { if (picks.length >= n) break; if (!picks.includes(id)) picks.push(id); }
         return picks.map(id => {
             const x = by.get(id)!;
-            const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j), same = pool.filter(y => y.p === x.p);
-            const others = sh(same.length >= 2 ? same : pool).slice(0, 2).map(y => y.j);
-            return { id, word: x.w, ja: x.j, choices: sh([x.j, ...others]), line: x.l, lineJa: x.lj, fresh: !known(id) };
+            return { id, word: x.w, ja: x.j, choices: mix([x.j, ...wrongJa(words, x)]), line: x.l, lineJa: x.lj, fresh: !known(id) };
         });
     };
     /** 駆け引き(Hunt.tsx)で配る言葉。段 0 = 知ってる語 / 1 = この土地の新しい語・前に外した語 / 2 = 1つ上の帯。同じ勝負の中では同じ語を出さない */
@@ -1019,8 +1027,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const out = new Set<string>();
         return t => {
             const x = pools[t].find(y => !out.has(y.i)) || all.find(y => !out.has(y.i)) || all[0]; out.add(x.i);
-            const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j), same = pool.filter(y => y.p === x.p);
-            return { id: x.i, word: x.w, ja: x.j, choices: mix([x.j, ...mix(same.length >= 2 ? same : pool).slice(0, 2).map(y => y.j)]), line: x.l, lineJa: x.lj, fresh: !known(x.i) };
+            return { id: x.i, word: x.w, ja: x.j, choices: mix([x.j, ...wrongJa(words, x)]), line: x.l, lineJa: x.lj, fresh: !known(x.i) };
         };
     };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
@@ -1039,7 +1046,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             const draw = nl || oldWild() ? null : huntDraw(land);
             if (draw && save) {
                 const team = (save.party || []).slice(0, 3).map(x => ({ id: x, name: MON[x]?.n || '', img: monImg(x), el: MON[x]?.el || '', color: MON[x]?.c || GOLD, lv: lvOf(xpIn(save, x)), edge: edgeOf(x, k), shiny: (save.shiny || []).includes(x) }));
-                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, hp: huntPlays() < 2 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
+                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, hp: huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
             }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
             if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
@@ -1064,7 +1071,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setSk(null); setEnc(null);
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', cur.qs.filter(q => q.fresh && right.includes(q.id)).length)], 3200);
         const add = win ? (save.day !== today() ? 90 : 30) : 10;   // settle と同じ量
-        settle(shareTeam(save, add), { key: cur.k, win, at: Date.now() }, { kind: 'wild', land: cur.land, key: cur.k, shiny: cur.shy });
+        // 隊にいる子と同じ種に勝って、その子がこの勝負で進化したとき: 進化前の名前のままだと「まだ持っていない子」と数えられ、もう1体増えていた
+        const team2 = shareTeam(save, add), at = (save.party || []).indexOf(cur.k), key = at >= 0 && !(team2.party || []).includes(cur.k) ? (team2.party || [])[at] || cur.k : cur.k;
+        settle(team2, { key, win, at: Date.now() }, { kind: 'wild', land: cur.land, key, shiny: cur.shy });
     };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     /** 旅立ちの祝福(Tour.tsx)へ。終わったら物語 */

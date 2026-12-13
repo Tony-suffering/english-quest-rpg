@@ -208,7 +208,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 4, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>{!answered && <div style={{ height: '100%', background: isBet ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `hu-time ${limit}ms linear .25s both` }} />}</div>
                             </div>
                             <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
-                                {q.choices.map(c => {
+                                {/* 外した時は例文が出て札が高くなるので、正解と選んだ物だけ残す(低い画面で下がはみ出さないように) */}
+                                {q.choices.filter(c => !answered || ok || c === q.ja || c === pick).map(c => {
                                     const isRight = c === q.ja, mine = pick === c;
                                     const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                         : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
@@ -222,7 +223,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
                     {/* 手を余らせて倒した: 仲間にするか、賭けるか */}
                     {phase === 'bet' && (
                         <div data-hunt-bet={bet} style={{ textAlign: 'center', animation: 'hu-word .35s cubic-bezier(.2,1.3,.4,1) both' }}>
-                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, textShadow: '0 2px 8px #000' }}>{bet ? 'もう1語 いくか？' : '追いつめた。ここで やめるか？'}</div>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 1, whiteSpace: 'nowrap', textShadow: '0 2px 8px #000' }}>{bet ? 'もう1語 いくか？' : '追いつめた。ここで やめるか？'}</div>
                             {stones > 0 && <div style={{ marginTop: 2, fontSize: 14, fontWeight: 900, color: GOLD }}>いま 石 +{stones}</div>}
                             <button data-hunt-gamble onClick={gamble} className="hu-bet">
                                 <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: 2 }}>難しい1語に 賭ける</span>
