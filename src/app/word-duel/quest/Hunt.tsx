@@ -213,7 +213,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
 
                     {/* 答える */}
                     {phase === 'ask' && q && (
-                        <div style={{ animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
+                        <div style={{ position: 'relative', animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
                             {line && !isBet && <div key={line} data-hunt-line className="hu-line" style={{ borderColor: me.color }}><b style={{ color: me.color }}>{me.name}</b>{line}</div>}
                             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}` }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -278,7 +278,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
 }
 
 const CSS = `
-.hu-line { display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; margin: 0 0 6px 8px; padding: 5px 12px 6px; border-radius: 13px 13px 13px 3px; border: 1.5px solid; background: rgba(11,9,7,.92); font-size: 14px; font-weight: 900; line-height: 1.3; animation: hu-word .25s cubic-bezier(.2,1.5,.4,1) both; }
+.hu-line { position: absolute; left: 8px; bottom: 100%; z-index: 2; pointer-events: none; display: inline-flex; align-items: baseline; gap: 8px; max-width: calc(100% - 16px); margin: 0 0 6px; white-space: nowrap; padding: 5px 12px 6px; border-radius: 13px 13px 13px 3px; border: 1.5px solid; background: rgba(11,9,7,.92); font-size: 14px; font-weight: 900; line-height: 1.3; animation: hu-word .25s cubic-bezier(.2,1.5,.4,1) both; }
 .hu-line b { font-size: 10.5px; letter-spacing: 1px; flex: none; }
 .hu-root { position: relative; max-width: 460px; height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden }
 .hu-low { flex: none; height: 268px }
