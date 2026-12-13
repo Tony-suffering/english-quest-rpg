@@ -7,6 +7,15 @@ for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m 
 const area = Number(process.argv[2]), n = Number(process.argv[3] || 2);
 const BASE = `Top-down fantasy RPG field map, painted pixel-art style exactly like the reference image (same camera angle looking straight down with slight tilt, same brush, same level of detail, same scale of trees, rocks and paths). Portrait 2:3. This is a DIFFERENT place in the same forest (or inside it), so the LAYOUT MUST BE DIFFERENT from the reference: do not copy the house, the pond or the grass patch positions. Walkable ground must be clearly readable and wide enough to walk (paths at least as wide as in the reference). Places where the map continues are sandy paths that run off the edge of the picture. All other edges are blocked by trees, cliffs or rocks. No people, no monsters, no text, no UI, no grid, no border.`;
 const AREA = {
+    507: `Place: a lively small town at the foot of the forest ("Kotonoha Town"), full of everyday life. Daytime, warm and cheerful. NO forest floor paths; this is a town with cobblestone streets.
+- STREET LAYOUT (very important, keep it simple and exact): one wide straight cobblestone main street runs vertically through the exact center of the picture, from the CENTER OF THE BOTTOM EDGE all the way up to the station. One wide straight cobblestone cross street runs horizontally across the exact middle of the picture, from the LEFT EDGE to the RIGHT EDGE. Where they cross there is a round plaza with a stone fountain. Both streets are about one eighth of the picture wide, light beige cobblestone, clearly readable and empty of obstacles.
+- Top strip: a railway line runs horizontally along the top with a brick train station building, a platform with a roof and a clock, a signal, and empty rails (no train).
+- Upper-left block: a school with a red roof, a bell tower and a fenced school yard with a small playground and a nursery garden with tiny chairs.
+- Upper-right block: a stone bank with pillars and, next to it, a town hall with a flag and a notice board.
+- Lower-left block: a market square with colourful striped stalls, crates of fruit, a bakery with a chimney, and a small river with a stone bridge and a park bench under a tree at the far lower-left corner.
+- Lower-right block: a small ballpark: a baseball diamond with bases, a wooden scoreboard, benches and a small grandstand, with a few bicycles and a parked wooden cart outside.
+- At the bottom edge center: a town gate arch with lanterns where the main street leaves the town toward the forest.
+- Details of life everywhere: street lamps, flower boxes, laundry lines, a postbox, barrels, signboards with pictures only (no readable letters). No people, no characters, no animals.`,
     501: `Place: a sunlit mountain stream in the forest ("Komorebi Stream").
 - A clear shallow river flows diagonally from the top-right corner down to the bottom-left corner, about one sixth of the picture wide, with small rapids and wet stones.
 - A tall waterfall drops from a rock cliff in the top-right corner into a round plunge pool where the river starts.

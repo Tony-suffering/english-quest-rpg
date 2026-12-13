@@ -3,12 +3,18 @@
 // 数字と文は forest.ts。Quest.tsx からは <FishGame> <MineGame> <Talk> <Checker> を重ねるだけ。
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Shout from './Shout';
+import { lineOf } from './voice';
+import { SPELL_FIRST, spellImg, type Spell } from './forest';
 import { FISH, FOLK, RARE_NAME, SPOT_NAME, THINGS, biteWindow, dailyDone, dailyOf, drawFish, fishCm, fishImg, give, has, oreGain, saveBag, today, type Bag, type Fish, type Folk, type Step } from './forest';
 
 const GOLD = '#F6C85F', serif = '"Hiragino Mincho ProN", "Yu Mincho", serif';
 /** 地図の上の札(上の帯・下のボタン)より手前に出す。地図の箱の中に置くと、その下に潜るため */
 // 釣り・採掘・会話・チェッカーの動き。どの画面を先に開いても効くように、Layer がかならず置く
 const FP_CSS = `
+@keyframes fp-pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes fp-sway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes fp-flash { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }
 @keyframes fg-ring { 0% { transform: scale(.4); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes fg-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(5px) rotate(3deg); } }
 @keyframes fg-nib { 0% { transform: translateY(0); } 30% { transform: translateY(9px); } 100% { transform: translateY(0); } }
@@ -211,6 +217,64 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
 }
 
 // ── 採掘 ───────────────────────────────────────────────
+/**
+ * ことだま: こわれた物の前で、直すための英語を3つから選ぶ(日本語 → 英語)。
+ * 当てると 相棒がその言葉を叫び、白く光って 直った姿に変わる。外した言葉は 意味が出て消え、残りから選び直す。
+ */
+export type SpellWord = { id: string; word: string; ja: string };
+export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, say }: {
+    spell: Spell; right: SpellWord; wrongs: SpellWord[];
+    buddy: { id: string; img: string; name: string; color: string };
+    onDone: (misses: number) => void; onClose: () => void; sfx: (n: string) => void; say: (id: string) => void;
+}) {
+    const [opts] = useState(() => [right, ...wrongs].sort(() => Math.random() - .5));
+    const [out, setOut] = useState<string[]>([]), [ph, setPh] = useState<'ask' | 'cast' | 'flash' | 'done'>('ask');
+    const [line, setLine] = useState(''), [why, setWhy] = useState('');
+    const timers = useRef<number[]>([]); const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)); };
+    useEffect(() => { const t = timers.current; return () => t.forEach(x => window.clearTimeout(x)); }, []);
+    const pick = (o: SpellWord) => {
+        if (ph !== 'ask' || out.includes(o.id)) return;
+        if (o.id !== right.id) { sfx('die'); setOut(a => [...a, o.id]); setWhy(`${o.word} は「${o.ja}」。何も起きなかった`); setLine(lineOf(buddy.id, 'miss')); return; }
+        setWhy(''); setLine(lineOf(buddy.id, 'pick')); setPh('cast'); sfx('swing'); say(right.id);
+        later(() => { setPh('flash'); sfx('strike'); try { navigator.vibrate?.(60); } catch { /* 震えない端末 */ } }, 850);
+        later(() => { setPh('done'); sfx('win'); setLine(lineOf(buddy.id, 'hit')); onDone(out.length); }, 1250);
+    };
+    const fixed = ph === 'done';
+    return (
+        <Layer data-spell-game={ph} style={{ ...wrap, background: 'rgba(4,8,10,.9)', flexDirection: 'column' }}>
+            <div style={{ position: 'relative', width: 'min(400px, 100%)', textAlign: 'center', color: '#FFF8E2' }}>
+                <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 5, color: '#F6C85F' }}>ことだま</div>
+                <div style={{ fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", serif', fontSize: 24, fontWeight: 900, letterSpacing: 2, margin: '2px 0 0' }}>{fixed ? spell.after : spell.before}</div>
+                <div style={{ position: 'relative', width: 'min(250px, 34vh)', height: 'min(250px, 34vh)', margin: '6px auto 0' }}>
+                    <div style={{ position: 'absolute', inset: '12%', borderRadius: '50%', background: fixed ? 'radial-gradient(circle, rgba(246,200,95,.5), transparent 70%)' : 'radial-gradient(circle, rgba(120,140,160,.25), transparent 70%)', transition: 'background .6s' }} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img key={fixed ? 'b' : 'a'} data-spell-img={fixed ? 'b' : 'a'} src={spellImg(spell.id, fixed)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: fixed ? 'drop-shadow(0 0 18px rgba(246,200,95,.8))' : 'saturate(.7) drop-shadow(0 6px 8px rgba(0,0,0,.6))', animation: fixed ? 'fp-pop .6s cubic-bezier(.2,1.6,.4,1) both' : ph === 'ask' && out.length ? undefined : 'fp-sway 3s ease-in-out infinite' }} />
+                    {ph === 'flash' && <div style={{ position: 'absolute', inset: '-20%', borderRadius: '50%', background: 'radial-gradient(circle, #fff, rgba(255,246,200,.9) 40%, transparent 70%)', animation: 'fp-flash .45s ease-out both' }} />}
+                    {fixed && <Burst n={18} color="#F6C85F" size={8} far={130} />}
+                </div>
+                {line && <div key={line} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '4px auto 0', padding: '4px 12px 4px 4px', borderRadius: 99, border: `1.5px solid ${buddy.color}`, background: 'rgba(11,9,7,.92)', fontSize: 14, fontWeight: 900, animation: 'q-in .25s both' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={buddy.img} alt="" style={{ width: 30, height: 30, objectFit: 'contain' }} />{line}</div>}
+                <p data-spell-text style={{ minHeight: 44, margin: '8px 0 10px', fontSize: 15, fontWeight: 800, lineHeight: 1.5 }}>{fixed ? spell.done : spell.ask}</p>
+                {!fixed && <>
+                    <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 2, color: '#E8D9A8', marginBottom: 8 }}>どの英語を となえる？</div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                        {opts.map(o => { const dead = out.includes(o.id); return (
+                            <button key={o.id} data-spell-opt={process.env.NODE_ENV !== 'production' ? (o.id === right.id ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない */} disabled={dead || ph !== 'ask'} onClick={() => pick(o)} style={{ minHeight: 56, borderRadius: 15, border: `2px solid ${dead ? 'rgba(239,68,68,.5)' : 'rgba(246,200,95,.8)'}`, background: dead ? 'rgba(69,10,10,.6)' : 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))', color: dead ? '#FCA5A5' : '#FFFDF2', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontSize: 26, fontWeight: 900, letterSpacing: 1, cursor: dead ? 'default' : 'pointer', opacity: dead ? .6 : 1 }}>{o.word}{dead && <span style={{ display: 'block', fontFamily: 'sans-serif', fontSize: 12, fontWeight: 800 }}>{o.ja}</span>}</button>); })}
+                    </div>
+                    <div style={{ minHeight: 20, marginTop: 8, fontSize: 12.5, fontWeight: 800, color: '#FCA5A5' }}>{why}</div>
+                    <button data-spell-close onClick={onClose} style={{ marginTop: 2, minHeight: 40, padding: '0 20px', borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: '#C9BB94', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>あとにする</button>
+                </>}
+                {fixed && <div style={{ animation: 'q-in .4s .5s both' }}>
+                    <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 14, border: '1px solid rgba(246,200,95,.6)', background: 'rgba(11,9,7,.85)', fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}><b style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: '#F6C85F' }}>{right.word}</b> = {right.ja}<br />石 +{SPELL_FIRST} ・ あしたから 毎日 石をくれる</div>
+                    <button data-spell-ok onClick={onClose} style={{ display: 'block', width: '100%', minHeight: 56, marginTop: 12, border: 'none', borderRadius: 16, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 18, fontWeight: 900, letterSpacing: 3, cursor: 'pointer', boxShadow: '0 4px 0 #7A5A14' }}>もどる</button>
+                </div>}
+            </div>
+            {ph === 'cast' && <Shout id={buddy.id} img={buddy.img} word={right.word} color={buddy.color} />}
+        </Layer>
+    );
+}
+
 /** 行き来する印を、まんなかの帯で止める。3回 */
 export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (gain: number) => void; sfx: (n: string) => void }) {
     const [n, setN] = useState(0), [hits, setHits] = useState(0), [last, setLast] = useState<null | boolean>(null), [end, setEnd] = useState(false);

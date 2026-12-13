@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
 import DEX from '@/data/monster-dex-lite.json';
 import { tx } from './MonKit';
+import { SPELLS, spellImg, spellOf } from './forest';
 
 /**
  * 描いた一枚絵の上を歩く地図(はじまりの森)。本人(2026-12-08)「ブラウザのまま、見た目を青木さんの水準まで上げる」。
@@ -54,6 +55,45 @@ const ROWS_500 = [
     '...TT...............TTTT',
     '...TT...............TTTT',
 ];
+// ことのは町(507): 森のふもとの町。上に駅、左上に学校、右上に銀行と役場、まんなかに噴水、左下に市場とパン屋、右下に球場、下に町の門。野生は出ない(草むら無し)
+const ROWS_507 = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTT.TT............TTTTT',
+    '........................',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTT.TTTTT....T.TTTT.TTT',
+    '........................',
+    '...........TT...........',
+    'TTTTT.TTT..TT..TTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTT..............',
+    'TTTTTTTTTT....T.TT.TTTTT',
+    'TTTTTT.TTT....T.TTTTTTTT',
+    '..............T.......TT',
+    'TTTTTTTTTT....T.......TT',
+    'TTTTTTTTTT....T.......TT',
+    'TTTTTTTTTT....T.......TT',
+    'TTTTTTTTTT....T.......TT',
+    'TTTTTTTTTT....TTTTTTTTTT',
+    'TTTTTTTTTTT.........TTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+];
 type Pts = Record<'start' | Dest['at'], P>;
 type Zone = 'g' | 's' | 'r';
 /** 土地の中の場所どうしをつなぐ道(2026-12-13)。このマスに乗ると to の場所の at に出る。同じ道を2マスで書くときは、2つ目に hide */
@@ -61,7 +101,7 @@ export type Link = { x: number; y: number; to: number; at: P; label: string; hid
 /** 立て札など、読める物。乗ると文が出る */
 /** kind: pick = 毎日生える拾い物(その日に拾ったら消える) / rune = 言葉の水晶(w の英語が上に出る。順に触れる謎) / door = 謎で開く扉。無ければ読むだけ */
 /** fish = 釣り場(dx はウキを出す向き) / ore = 光る岩(毎日) / npc = 人(img・name。ぶつかると話す) */
-export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door' | 'fish' | 'ore' | 'npc'; w?: string; open?: string; stones?: number; img?: string; name?: string; dx?: number; dy?: number };
+export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door' | 'fish' | 'ore' | 'npc' | 'spell'; w?: string; open?: string; stones?: number; img?: string; name?: string; dx?: number; dy?: number };
 type MapDef = { /** その場所のぬし(色違い)。このマスに立ちはだかり、触れると勝負。仲間にするまで先へ通さない */ lord?: { x: number; y: number; k: string }; name?: string; links?: Link[]; finds?: Find[]; Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
 // 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
 // マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
@@ -506,6 +546,14 @@ const MAPS: Record<number, MapDef> = {
         glints: [[2, 15], [5, 16], [8, 17], [14, 15], [17, 16], [20, 15], [22, 14]],
         motes: [[4, 20], [7, 26], [2, 30], [13, 6], [9, 9], [17, 24], [20, 30], [12, 24]],
     },
+    507: {
+        name: 'ことのは町', art: '/duel/map/507.webp', G: ROWS_507.map(r => r.split('')), PTS: NO_PTS({ x: 22, y: 14 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 0, y: 5 }, { x: 21, y: 27 }, { x: 0, y: 23 }],
+        links: [{ x: 23, y: 14, to: 500, at: { x: 1, y: 33 }, label: '森の入口へ' }, { x: 23, y: 15, to: 500, at: { x: 1, y: 33 }, label: '', hide: true }],
+        finds: [],
+        glints: [[11.5, 15.6], [12, 16], [11.2, 16.2]],
+        motes: [[3, 9], [8, 12], [17, 12], [21, 18], [5, 21], [18, 25], [9, 27], [14, 31], [2, 30]],
+    },
     506: {
         lord: { x: 17, y: 14, k: 'm113' },
         name: '月見の花畑', art: '/duel/map/506.webp', G: ROWS_506.map(r => r.split('')), PTS: NO_PTS({ x: 1, y: 14 }), SPOTS: NO_SPOTS,
@@ -526,7 +574,7 @@ const MAPS: Record<number, MapDef> = {
     },
     500: {
         name: '森の入口',
-        links: [{ x: 23, y: 21, to: 501, at: { x: 1, y: 16 }, label: 'こもれび渓流へ' }, { x: 23, y: 22, to: 501, at: { x: 1, y: 16 }, label: '', hide: true }, { x: 1, y: 7, to: 502, at: { x: 1, y: 13 }, label: '大樹への抜け道', secret: true }],
+        links: [{ x: 23, y: 21, to: 501, at: { x: 1, y: 16 }, label: 'こもれび渓流へ' }, { x: 23, y: 22, to: 501, at: { x: 1, y: 16 }, label: '', hide: true }, { x: 1, y: 7, to: 502, at: { x: 1, y: 13 }, label: '大樹への抜け道', secret: true }, { x: 0, y: 33, to: 507, at: { x: 22, y: 14 }, label: 'ことのは町へ' }, { x: 0, y: 34, to: 507, at: { x: 22, y: 14 }, label: '', hide: true }],
         art: '/study-monster/map.webp', G: ROWS_500.map(r => r.split('')),
         PTS: { start: { x: 11, y: 33 }, gym: { x: 11, y: 3 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 3, y: 15 }, legend: { x: 21, y: 9 }, town: { x: 11, y: 35 } },
         SPOTS: { elder: { x: 13, y: 32 }, rival: { x: 13, y: 20 }, dan: { x: 5, y: 10 }, boss: { x: 12, y: 6 } },
@@ -609,7 +657,7 @@ const POS_KEY = 'duel:quest:ppos:v1';
 const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 
-export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
     fill?: { top: number; bottom: number };
     /** 場所をつなぐ道に乗った / 立て札を読んだ */
@@ -620,6 +668,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     lit?: string[];
     /** 人の頭に出す印(id → '!') / 水晶に浮かべる英語(id → かけら)。無ければ Find の w */
     marks?: Record<string, string>;
+    /** ことだまで もう直した物(forest.ts の SPELLS の id) */
+    fixed?: string[];
     words?: Record<string, string>;
     /** ぬしがまだいるとき、その子の絵と名前。触れたら onLord */
     lord?: { k: string; img: string; name: string; /** 札の頭の言葉(無ければ「ぬし」) */ tag?: string; /** 色違いの色にしない */ plain?: boolean; /** 立つ所(無ければ その場所の ぬしの所) */ at?: { x: number; y: number } } | null;
@@ -834,7 +884,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         if (!n || frozen.current || pausedRef.current) { walking.current = []; timer.current = null; setGoal(null); return; }
         const c = posRef.current;
         if (n.x !== c.x) setFace(n.x > c.x ? 1 : -1);
-        const who = finds.find(f => f.kind === 'npc' && f.x === n.x && f.y === n.y);
+        const who = finds.find(f => (f.kind === 'npc' || f.kind === 'spell') && f.x === n.x && f.y === n.y);
         if (who) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onFindRef.current?.(who), 160); return; }
         const ld = lordRef.current;
         if (ld && ld.x === n.x && ld.y === n.y) { stop(); sfxRef.current?.('swing'); window.setTimeout(() => onLordRef.current?.(lordK.current || ld.k), 200); return; }
@@ -1081,7 +1131,19 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             <div style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: '#FFF8E2', background: 'rgba(11,9,7,.85)', border: '1px solid rgba(246,200,95,.5)' }}>{f.name}</div>
                             {marks?.[f.id] && <div style={{ position: 'absolute', left: '50%', top: -24, marginLeft: -11, width: 22, height: 22, borderRadius: '50%', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', color: '#2A1F08', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14, lineHeight: '20px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1s ease-in-out infinite' }}>{marks[f.id]}</div>}
                         </div>
-                    ) : f.kind === 'fish' ? (
+                    ) : f.kind === 'spell' ? (() => {
+                        // ことだまの物: 直す前は 金の輪が脈を打つ。直した後は絵が変わり、きょうの石があれば光る
+                        const sid = f.id.slice(3), done = !!fixed?.includes(sid), gift = !!marks?.[f.id];
+                        return (
+                            <div key={f.id} data-find={f.id} data-spell={done ? 'fixed' : 'broken'} style={{ ...stand(f, TS * 3.6, TS * 3.6), zIndex: z(f.y) }}>
+                                {!done && <div style={{ position: 'absolute', left: '50%', bottom: -4, width: TS * 3.2, height: TS * 1.3, marginLeft: -TS * 1.6, borderRadius: '50%', border: '2px solid rgba(246,200,95,.9)', boxShadow: '0 0 14px rgba(246,200,95,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={spellImg(sid, done)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: done ? 'drop-shadow(0 3px 3px rgba(0,0,0,.5))' : 'drop-shadow(0 3px 3px rgba(0,0,0,.5)) saturate(.75)' }} />
+                                <div style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: done ? '#FFF8E2' : '#2A1F08', background: done ? 'rgba(11,9,7,.85)' : 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1px solid rgba(246,200,95,.7)' }}>{done ? spellOf(sid)?.after : f.name}</div>
+                                {(gift || !done) && <div style={{ position: 'absolute', left: '50%', top: -22, marginLeft: -11, width: 22, height: 22, borderRadius: '50%', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', color: '#2A1F08', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 13, lineHeight: '20px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.4s ease-in-out infinite' }}>{done ? '+' : 'A'}</div>}
+                            </div>
+                        );
+                    })() : f.kind === 'fish' ? (
                         // 釣り場: 水の上のウキと波紋、足もとに札
                         <div key={f.id} data-find={f.id} data-fishspot style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 410, pointerEvents: 'none' }}>
                             <div style={{ position: 'absolute', left: (f.dx ?? 1) * TS * 1.15 - TS * .5, top: (f.dy || 0) * TS * 1.15 - TS * .25, width: TS, height: TS * .5, borderRadius: '50%', border: '2px solid rgba(255,255,255,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
@@ -1184,6 +1246,26 @@ const CSS = `
 
 /** 場所の名前と、その土地の中の場所の一覧(番号の百の位が土地) */
 /** その場所のぬしの番号 */
+/** ことだまの物の置き場: 通り道をふさがない、まわり8マスが空いた1マス。入口から遠い所を選ぶ(遠くに見えて 行きたくなる)。MAPS の finds に足す */
+for (const sp of SPELLS) {
+    const m = MAPS[sp.area]; if (!m) continue;
+    if (sp.at) { m.finds = [...(m.finds || []), { x: sp.at.x, y: sp.at.y, id: `kd_${sp.id}`, t: sp.before, kind: 'spell', name: sp.before }]; continue; }
+    const starts = [m.PTS.start, ...Object.values(MAPS).flatMap(o => (o.links || []).filter(l => l.to === sp.area).map(l => l.at))];
+    const goals = [...(m.links || []), ...m.BOXES, ...(m.finds || []), ...(m.lord ? [m.lord] : []), ...starts], used = new Set(goals.map(q => `${q.x},${q.y}`));
+    const near = (x: number, y: number) => goals.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
+    const open = (x: number, y: number, bx: number, by: number) => !(x === bx && y === by) && walkable(m.G[y]?.[x]);
+    const safe = (bx: number, by: number) => starts.every(st => {
+        const ok = new Set([`${st.x},${st.y}`]), q = [st];
+        while (q.length) { const c = q.shift()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c.x + dx, y = c.y + dy, k = `${x},${y}`; if (!ok.has(k) && open(x, y, bx, by)) { ok.add(k); q.push({ x, y }); } } }
+        return goals.every(g => ok.has(`${g.x},${g.y}`));
+    });
+    const wide = (x: number, y: number) => [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => walkable(m.G[y + dy]?.[x + dx])));
+    const cand: { x: number; y: number; d: number }[] = [];
+    for (let y = 3; y < m.G.length - 3; y++) for (let x = 3; x < m.G[y].length - 3; x++) if (m.G[y][x] === '.' && !used.has(`${x},${y}`) && !near(x, y) && wide(x, y)) cand.push({ x, y, d: Math.abs(x - m.PTS.start.x) + Math.abs(y - m.PTS.start.y) });
+    cand.sort((a, b) => b.d - a.d);
+    const hit = cand.find(c => safe(c.x, c.y));
+    if (hit) m.finds = [...(m.finds || []), { x: hit.x, y: hit.y, id: `kd_${sp.id}`, t: sp.before, kind: 'spell', name: sp.before }];
+}
 export const lordOf = (id: number) => MAPS[id]?.lord?.k || '';
 export const areaName = (id: number) => MAPS[id]?.name || '';
 export const areasOf = (land: number) => Object.keys(MAPS).map(Number).filter(k => Math.floor(k / 100) * 100 === land).sort((a, b) => a - b);
@@ -1222,3 +1304,4 @@ export const bountySpot = (id: number) => {
 };
 /** その場所の読める物・拾い物・水晶 */
 export const MAP_FINDS = (id: number): Find[] => MAPS[id]?.finds || [];
+export const gridOf = (id: number): string[][] => MAPS[id]?.G || [];
