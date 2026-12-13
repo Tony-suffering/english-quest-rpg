@@ -10,7 +10,9 @@ const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party:
 const browser = await puppeteer.launch({ headless: 'shell', protocolTimeout: 240000, args: ['--mute-audio'] });
 let bad = 0; const say = (ok, t) => { if (!ok) bad++; console.log(ok ? 'ok ' : 'NG ', t); };
 // 1つの確かめ: 場所と立つマスを決めて開き、矢印を1回押す
+const ONLY = arg('--only', '').split(',').filter(Boolean);   // 本番で見るときは --only 500-to-501,501-to-503 のように絞る(__find を使う確かめは localhost だけ)
 const run = async (name, { area, pos, key, size = [390, 844], badges = [], been = [], shot = true, hold = 0, finds = [] }, check) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
     const ctx = await browser.createBrowserContext(), page = await ctx.newPage(), errs = [];
     page.on('pageerror', e => errs.push(e.message));
     await page.setViewport({ width: size[0], height: size[1], isMobile: size[0] < 768, hasTouch: size[0] < 768 });
