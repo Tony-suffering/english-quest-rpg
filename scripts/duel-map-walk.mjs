@@ -49,6 +49,8 @@ await run('502-lord', { area: 502, pos: { x: 12, y: 11 }, key: 'ArrowUp', been: 
 await run('502-lord-fight', { area: 502, pos: { x: 12, y: 10 }, key: 'ArrowUp', been: [501, 502], shot: false, hold: 4500 }, s => /色違いの/.test(s.text) && s.hunt);
 await run('503-lord', { area: 503, pos: { x: 19, y: 9 }, key: 'ArrowUp', been: [501, 503] }, s => s.lord === 'm117');
 await run('501-lord', { area: 501, pos: { x: 12, y: 11 }, key: 'ArrowUp', been: [501] }, s => s.lord === 'm116');
-await run('pc-500', { area: 500, pos: { x: 20, y: 21 }, size: [1366, 657], been: [501, 502] }, s => s.links.length === 2);
+await run('pc-500', { area: 500, pos: { x: 20, y: 21 }, size: [1366, 657], been: [501, 502] }, s => s.links.length === 3);   // 渓流・大樹の抜け道・ことのは町
+await run('500-to-507', { area: 500, pos: { x: 1, y: 33 }, key: 'ArrowLeft' }, s => /ことのは町/.test(s.card) && /はじめての場所/.test(s.card) && s.area === '507');
+await run('507-to-500', { area: 507, pos: { x: 22, y: 14 }, key: 'ArrowRight', been: [507] }, s => /森の入口/.test(s.card) && (s.area === null || s.area === '500'));
 for (const a of [501, 502, 503]) await run(`pc-${a}`, { area: a, pos: a === 501 ? { x: 14, y: 17 } : a === 502 ? { x: 11, y: 20 } : { x: 12, y: 18 }, size: [1366, 657], been: [501, 502, 503] }, s => s.hud.includes(a === 501 ? 'こもれび渓流' : a === 502 ? '大樹の根もと' : 'ほたるの洞窟'));
 await browser.close(); console.log('だめ', bad); process.exit(bad ? 1 : 0);
