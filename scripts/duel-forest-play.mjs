@@ -162,7 +162,8 @@ await run('mine-aim', { area: 503, pos: { x: 16, y: 10 }, bag: { pick: 1 } }, as
         requestAnimationFrame(tick); }; tick(); }));
     console.log('   打った数', hits, await T.attr('[data-mine]', 'data-mine'), await T.page.evaluate(() => new Promise(d => { const o = []; let i = 0; const f = () => { const b = document.querySelector('[data-mine-bar]'), m = document.querySelector('[data-mine-mark]'); if (b && m) { const br = b.getBoundingClientRect(), mr = m.getBoundingClientRect(); o.push(+((mr.left + mr.width / 2 - br.left) / br.width).toFixed(2)); } if (++i < 20) requestAnimationFrame(f); else d(o.join(' ')); }; f(); })));
     await wait(500); await T.shot('end'); const gain = Number(await T.attr('[data-mine-gain]', 'data-mine-gain')); await T.click('[data-mine-close]'); const b = await T.bag();
-    return hits === 3 && gain >= 3 && b.items.crystal === gain && `3回とも当たり かけら ${gain}`;
+    await wait(1300); const lamp = await T.attr('[data-round]', 'data-round'), toast = await T.has('[data-rd-toast]'); await T.shot('lamp');
+    return hits === 3 && gain >= 3 && b.items.crystal === gain && lamp === '1' && toast && `3回とも当たり かけら ${gain} ・ 灯り ${lamp} ・ 札が出た`;
 });
 // ひかり虫: 逃げるのを追って、息切れした所をつかまえる
 let bugOk = false; const bad0 = bad;   // 追う途中で野生に当たったら やり直す(6回まで)。つかまえたら それまでの空振りは数えない
