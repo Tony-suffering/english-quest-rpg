@@ -4,7 +4,7 @@ import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
-import PaintMap, { PAINTED } from './PaintMap';
+import PaintMap, { PAINTED, areaName, areasOf, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
@@ -69,6 +69,9 @@ type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean
 type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
 type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
 const PEND = 'duel:quest:pend:v1';
+const AREA_KEY = 'duel:quest:area:v1', BEEN_KEY = 'duel:quest:areas:v1', FOUND_KEY = 'duel:quest:finds:v1', PPOS_KEY = 'duel:quest:ppos:v1';
+/** 奥の場所に住む子の属性。その土地の最初の場所には ふつうの子だけが出て、少し珍しい子は奥にしかいない */
+const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'] };
 /** 野生の勝負を、前の3択(Skirmish)に戻しているか。メニューで切りかえる */
 const OLD_WILD = 'duel:quest:oldwild:v1';
 const oldWild = () => { try { return localStorage.getItem(OLD_WILD) === '1'; } catch { return false; } };
@@ -261,6 +264,7 @@ function LandFx({ land, front = false }: { land: number; front?: boolean }) {
 
 const CSS = `
 body > .particles-container, .particles-container { display: none !important; }
+@keyframes q-area { 0% { opacity: 0; transform: scale(1.12); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes q-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes q-drop { 0% { opacity: 0; transform: translateY(-90px) scale(1.25) rotate(-6deg); } 70% { opacity: 1; transform: translateY(6px) scale(1) rotate(1deg); } 100% { transform: none; } }
 @keyframes q-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
@@ -541,6 +545,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [landsOpen, setLandsOpen] = useState(false);
     /** 野原の引き出し(2026-12-09 本人「画面ごちゃごちゃしすぎ」): 地図を主役にして、ほかはボタンの奥へ */
     const [sheet, setSheet] = useState<null | 'team' | 'dex' | 'menu'>(null);
+    // 土地の中の場所(2026-12-13 森の奥)。area = いまいる場所(その土地の最初の場所なら null)。been = 着いたことのある場所、got = 読んでもらった物
+    const [area, setArea] = useState<number | null>(() => { try { return Number(localStorage.getItem(AREA_KEY)) || null; } catch { return null; } });
+    const [been, setBeen] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(BEEN_KEY) || '[]'); } catch { return []; } });
+    const [areaCard, setAreaCard] = useState<{ id: number; first: boolean; k: number } | null>(null);
+    useEffect(() => { if (!areaCard) return; const t = window.setTimeout(() => setAreaCard(null), 2600); return () => window.clearTimeout(t); }, [areaCard]);
     useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
     useEffect(() => { if (sheet !== 'team') setResPick(null); }, [sheet]);
     const [movie, setMovie] = useState(false);
@@ -1176,7 +1185,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** ことばの箱: その土地の帯の語を1つ見せて、相棒に経験。1つの土地に3つ、開けたら空 */
     const openBox = (land: number, i: number) => {
         if (!save || (save.box || []).includes(`${land}:${i}`)) return;
-        const pool = (wl || []).filter(x => x.b === wb(land));
+        const pool = (wl || []).filter(x => x.b === wb(Math.floor(land / 100) * 100));   // 奥の場所(501 など)の箱も、その土地の言葉
         const w = pool.length ? pool[Math.floor(Math.random() * pool.length)] : undefined;
         const nb = [...(save.box || []), `${land}:${i}`];
         const { n, g } = grow({ ...save, box: nb }, 20);
@@ -1724,7 +1733,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 // ジムに勝ったがバッジ試験にまだ受かっていない(試験を閉じた・落ちた・途中で閉じた)。ジム戦なしで試験から受け直す(quest-05.3)
                 const examNow = beaten(`gym${cur}`) && !gymDone;
                 const land = LANDS[BANDS.indexOf(cur)] || LANDS[0];
-                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
+                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); try { localStorage.removeItem(AREA_KEY); } catch { /* 同上 */ } show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
                 // 出る野生: まだ封じていない子を先に。草むらを探すと入れ替わる
                 const pool = poolOf(cur);
                 const r = rngOf(seed * 131 + cur);
@@ -1794,18 +1803,46 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                             ];
                             const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
+                            // 土地の中の場所。奥にいるときは、ジム・家・人は出さない(最初の場所にいる)
+                            const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
+                            const typeOf = (k: string) => MON[k]?.m.type || '';
+                            const poolA = (() => { if (places.length < 2) return pool; const a = deep ? pool.filter(k => (AREA_TYPES[mapId] || []).includes(typeOf(k))) : pool.filter(k => MON[k]?.m.rarity === 'common'); return a.length >= 2 ? a : pool; })();
+                            const onLink = (l: Link) => {
+                                try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
+                                const first = l.to !== cur && !been.includes(l.to);
+                                if (first) { const nb = [...been, l.to]; setBeen(nb); try { localStorage.setItem(BEEN_KEY, JSON.stringify(nb)); } catch { /* 同上 */ } qc(`q_area_${l.to}`); sx('win'); earnStones(10); }
+                                setArea(l.to === cur ? null : l.to); setAreaCard({ id: l.to, first, k: Date.now() });
+                            };
+                            const onFind = (f: Find) => {
+                                if (!f.need) { show(f.t); return; }
+                                let got: string[] = []; try { got = JSON.parse(localStorage.getItem(FOUND_KEY) || '[]'); } catch { /* 空 */ }
+                                if (!badges.includes(f.need)) show(`${f.t}。まんなかに、葉の形のくぼみがある`);
+                                else if (got.includes(f.id)) show('扉は少し開いている。中は、もう空だ');
+                                else { try { localStorage.setItem(FOUND_KEY, JSON.stringify([...got, f.id])); } catch { /* 同上 */ } earnStones(f.stones || 0); sx('win'); show(`${f.open} ・ 石 +${f.stones}`); }
+                            };
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${cur}`} paused={!!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={tgt.at} targetLabel={tgt.label} land={cur} walker={lead ? monImg(lead) : monImg(pool[0])} dests={dests} npcs={npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${cur}:${i}`))} onBox={i => openBox(cur, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={been} paused={!!areaCard?.first || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
-                                wilds={pool.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; if (w.k) meet(w.k, w.shy, cur); }} /></div>;
+                                wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
+                                onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) meet(wk, w.shy, cur); }} />
+                                {/* 場所の名前: 移るたびに大きく出す。はじめての場所は、見つけた数も */}
+                                {areaCard && (
+                                    <div key={areaCard.k} data-area-card={areaCard.id} style={{ position: 'fixed', left: 0, right: 0, top: '26%', zIndex: 60, pointerEvents: 'none', textAlign: 'center', animation: 'q-area 2.6s ease-out both' }}>
+                                        <div style={{ display: 'inline-block', minWidth: 240, padding: '14px 34px 16px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.88) 18%, rgba(11,9,7,.88) 82%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}` }}>
+                                            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 3, color: GOLD }}>{areaCard.first ? 'はじめての場所' : land.name}</div>
+                                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 27, letterSpacing: 4, color: '#FFF8E2', marginTop: 3, textShadow: '0 2px 10px #000' }}>{areaName(areaCard.id)}</div>
+                                            {areaCard.first && <div style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginTop: 5 }}>{land.name} {been.filter(b => places.includes(b)).length + 1}/{places.length} ・ 石 +10</div>}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>;
                         })()}
                         <div ref={fieldTop} data-field-top style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 20, padding: 'calc(8px + env(safe-area-inset-top)) 8px 0', pointerEvents: 'none', animation: 'q-fade .4s both' }}>
                             <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                             <div data-hud key={`hud${cur}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px 5px 8px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(11,9,7,.74), rgba(11,9,7,.5))', border: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(3px)', boxShadow: '0 4px 14px rgba(0,0,0,.3)', pointerEvents: 'auto' }}>
                                 <img src={`/duel/quest/badge-${cur}.webp`} alt="" width={30} height={30} style={{ width: 30, height: 30, objectFit: 'contain', flex: 'none', filter: badges.includes(cur) ? `drop-shadow(0 0 5px ${GOLD})` : 'grayscale(.85) brightness(.8)' }} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 1.5, lineHeight: 1.1, color: '#FFF8E2', whiteSpace: 'nowrap' }}>{land.name}</div>
+                                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 1.5, lineHeight: 1.1, color: '#FFF8E2', whiteSpace: 'nowrap' }}>{land.name}{area && Math.floor(area / 100) * 100 === cur && areaName(area) ? <span style={{ fontSize: 11.5, letterSpacing: .5, color: GOLD, marginLeft: 7 }}>{areaName(area)}</span> : null}</div>
                                     <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>{BANDS.map(b => <img key={b} data-badge={b} src={`/duel/quest/badge-${b}.webp`} alt="" width={13} height={13} title={BADGE_NAME[b]} style={{ width: 13, height: 13, objectFit: 'contain', opacity: badges.includes(b) ? 1 : .35, filter: badges.includes(b) ? `drop-shadow(0 0 3px ${GOLD})` : 'grayscale(1)' }} />)}</div>
                                 </div>
                                 <button data-wordcount onClick={openWords} title={`次の Lv まで ${wordLv(wordsGot.all) >= 100 ? 0 : 10 - (wordsGot.all % 10)}語`} style={{ flex: 'none', minHeight: 40, padding: '3px 9px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(30,22,6,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>

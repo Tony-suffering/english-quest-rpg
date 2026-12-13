@@ -1,0 +1,48 @@
+// 旅の「土地の中の場所」の一枚絵を作る(2026-12-13 本人「MAPの充実度がまったくたりない。冒険している感が全くない。すべてがはりぼて」)。
+// 5つの土地は、どれも同じ骨組みの絵1枚だけだった(duel-map-generate.mjs が骨組みを森にそろえている)。ここでは骨組みをわざと変え、絵の端の道で場所どうしをつなぐ。
+//   node scripts/duel-area-generate.mjs 501 2     渓流を2案(public/duel/map/501-a.webp ・ -b)
+// 鍵は .env.local の OPENAI_API_KEY。
+import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
+for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
+const area = Number(process.argv[2]), n = Number(process.argv[3] || 2);
+const BASE = `Top-down fantasy RPG field map, painted pixel-art style exactly like the reference image (same camera angle looking straight down with slight tilt, same brush, same level of detail, same scale of trees, rocks and paths). Portrait 2:3. This is a DIFFERENT place in the same forest, so the LAYOUT MUST BE DIFFERENT from the reference: do not copy the house, the pond or the grass patch positions. Walkable ground must be clearly readable and wide enough to walk (paths at least as wide as in the reference). Places where the map continues are sandy paths that run off the edge of the picture. All other edges are blocked by trees, cliffs or rocks. No people, no monsters, no text, no UI, no grid, no border.`;
+const AREA = {
+    501: `Place: a sunlit mountain stream in the forest ("Komorebi Stream").
+- A clear shallow river flows diagonally from the top-right corner down to the bottom-left corner, about one sixth of the picture wide, with small rapids and wet stones.
+- A tall waterfall drops from a rock cliff in the top-right corner into a round plunge pool where the river starts.
+- A sturdy wooden plank bridge crosses the river in the middle of the picture. A sandy path enters from the MIDDLE OF THE LEFT EDGE, runs to the bridge, crosses it, and then splits: one branch goes up and runs off the TOP EDGE at its center, the other goes to a dark cave mouth in a rock wall at the MIDDLE OF THE RIGHT EDGE (a clear black opening with a wooden lantern post beside it).
+- Lower-right quarter: a wide open area of flat grey rocks, pebbles and boulders beside the river (rocky ground you can walk on), with an old campfire ring and a fallen log seat.
+- Upper-left quarter: a meadow of tall reeds and tall grass by the river bank (dense tall blades, clearly a place where wild monsters hide), with a small wooden signpost at its edge.
+- A tiny wooden fishing platform sticks out into the river on the lower-left bank.
+- Bright midday light with sunbeams, fresh greens, turquoise water.`,
+    502: `Place: the deep old forest around a colossal ancient tree ("Roots of the Great Tree").
+- Upper-center: one enormous ancient tree, its trunk as wide as a third of the picture, with huge roots spreading outward like arches, and a dark hollow doorway at the base of the trunk facing down.
+- A sandy path enters from the CENTER OF THE BOTTOM EDGE and winds upward between the roots to the hollow doorway. A second narrower path branches to the left and runs off the MIDDLE OF THE LEFT EDGE.
+- Lower-left quarter: a small ruined stone shrine with mossy steps, two stone lanterns with soft glow, a cracked stone tablet and a ring of small standing stones.
+- Right side, middle: a big patch of very tall dark ferns and tall grass (dense, tall, clearly a place where wild monsters hide).
+- Lower-right: a still dark forest pond with glowing blue water lilies and a mossy bank you can walk on.
+- Everywhere: glowing blue and teal mushrooms, blue flowers, fireflies, thick moss, giant leaves. Dim, deep-green and blue light under a closed canopy, a few shafts of light, but everything must stay clearly readable (not black).`,
+    503: `Place: the inside of a cave behind the waterfall ("Firefly Cave"). Top-down view of a cave interior.
+- The whole picture is cave floor surrounded by thick dark rock walls on all four edges. The floor is brown-grey stone with a clearly readable winding walkable route.
+- Entrance: an opening with bright daylight spilling in at the CENTER OF THE BOTTOM EDGE, with a wooden lantern post.
+- Center-left: a large underground pool glowing teal, with stepping stones and a walkable rocky shore around it.
+- Right side: a wide open chamber of rubble, boulders and big glowing crystal clusters (blue and violet), rocky ground you can walk on, with old wooden mine supports and a broken mine cart.
+- Upper-left: a patch of tall pale cave moss and glowing cave grass (dense and tall, clearly a place where wild monsters hide).
+- Top-center: a wide stone stair leading up to a big sealed ancient stone door carved with rune-like shapes (no readable letters), flanked by two unlit stone braziers.
+- Small fireflies everywhere, stalagmites, a few puddles. Dark but with clear glow lighting: every walkable area must be easy to see.`,
+};
+if (!AREA[area]) { console.error('この場所の文がまだ無い:', area); process.exit(1); }
+const OUT = path.join('public', 'duel', 'map'); fs.mkdirSync(OUT, { recursive: true });
+const ref = await sharp('public/study-monster/map.webp').png().toBuffer();
+const one = async tag => {
+    const fd = new FormData();
+    fd.append('model', 'gpt-image-2'); fd.append('prompt', `${BASE}\n${AREA[area]}`); fd.append('size', '1024x1536'); fd.append('quality', 'high'); fd.append('n', '1');
+    fd.append('image[]', new Blob([ref], { type: 'image/png' }), 'reference.png');
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: fd });
+    const j = await r.json();
+    if (!r.ok || !j.data?.[0]?.b64_json) { console.error(tag, r.status, JSON.stringify(j).slice(0, 400)); return; }
+    const file = path.join(OUT, `${area}-${tag}.webp`);
+    await sharp(Buffer.from(j.data[0].b64_json, 'base64')).resize(1024, 1536, { fit: 'fill' }).webp({ quality: 86 }).toFile(file);
+    console.log('saved', file);
+};
+await Promise.all(['a', 'b', 'c'].slice(0, n).map(one));

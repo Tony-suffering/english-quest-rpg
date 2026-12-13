@@ -56,7 +56,11 @@ const ROWS_500 = [
 ];
 type Pts = Record<'start' | Dest['at'], P>;
 type Zone = 'g' | 's' | 'r';
-type MapDef = { Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
+/** 土地の中の場所どうしをつなぐ道(2026-12-13)。このマスに乗ると to の場所の at に出る。同じ道を2マスで書くときは、2つ目に hide */
+export type Link = { x: number; y: number; to: number; at: P; label: string; hide?: boolean; /** 行き先に一度着くまで出さない */ secret?: boolean };
+/** 立て札など、読める物。乗ると文が出る */
+export type Find = { x: number; y: number; id: string; t: string; /** この土地のバッジがあると open の文になり、石が1回だけもらえる */ need?: number; open?: string; stones?: number };
+type MapDef = { name?: string; links?: Link[]; finds?: Find[]; Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
 // 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
 // マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
 const ROWS_600 = [
@@ -214,8 +218,156 @@ const ROWS_900 = [
     'TTTTTTTTTTT...TTTTTTTTTT',
     'TTTTTTTTTTT...TTTTTTTTTT',
 ];
+// ── 森の奥(2026-12-13 本人「MAPの充実度がまったくたりない。冒険している感が全くない。すべてがはりぼて」) ──
+// 5つの土地は同じ骨組みの絵が1枚ずつだった。森に、骨組みの違う場所を3つ足し、絵の端の道でつなぐ: 森の入口(500) ─ こもれび渓流(501) ─ 大樹の根もと(502) / ほたるの洞窟(503)。
+// 絵は scripts/duel-area-generate.mjs で2案ずつ作って選んだ。マスは絵に 24×36 の線を重ねて手で書いた。番号の百の位が土地。
+const ROWS_501 = [
+    'TTTTTTTTTTTT.TTTTTTTTTTT',
+    'TTTTTTTTTTTT.TTTTTTTTTTT',
+    'TTTTTTTTTTTT.TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTgggg...TTTTTTTTTTT',
+    'TTTTTTggggg...TTTTTTTTTT',
+    'TTggggggggg..TTwwwwwwTTT',
+    'ggggggggggg...TwwwwwwTTT',
+    'ggggggggggg...TwwwwwTTTT',
+    'ggggggggggg....wwwwwTTTT',
+    'Tggggggggg....TwwwwTTTTT',
+    'ggggggggggT...TwwwTTTTTT',
+    '..gggggggg....TwwTTTTTTT',
+    '.....T........wwwTTTTTTT',
+    '............Twww.TTTTTTT',
+    '...........TTww.....T..T',
+    '............www.......TT',
+    '......................TT',
+    '....TT...ww...........TT',
+    '...TTT..TwwwwT.....TTTTT',
+    'TTTT.TT.wwwwT.....TTTTTT',
+    'TTTTTTTwwwwTTrrrrrrrTTTT',
+    'TTTTTTwwwwTrrrrrrrrrrrTT',
+    'TTTTTwwwwTrrrrrrrrrrrrTT',
+    'TTTTTTTwwrTTrrrrrTTrrrTT',
+    'TTTTTTTwrrrrrrrrTTrrrrTT',
+    'TTTwwwwTTrrrrrrrrrrrr.TT',
+    'TTTwwwwTrrrrrrrrrrrr..TT',
+    'TTTwwwT..TTrrrrrTTTT..TT',
+    'TTTwwwT...rrrrrrTTTT..TT',
+    'TTwwwTT........TTTTTTTTT',
+    'TwwwwTT.......TTTTTTTTTT',
+    'TwwwwT........TTTTTTTTTT',
+    'TwwwTT.......TTTTTTTTTTT',
+    'TwwwTT......TTTTTTTTTTTT',
+    'TwwTTT.....TTTTTTTTTTTTT',
+];
+const ROWS_502 = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTT.TTTTTTTTTTT',
+    'TT.TTTTTTTTT.TTTTTTTTTTT',
+    'TT.TTTTTTTTT.TTTTTTTTTTT',
+    'TT.TTTTTTTT..TTTgggggggT',
+    'TT.TTTTTTT.....ggggggggT',
+    '......TT....T.gggggggggg',
+    '.............ggggggggggg',
+    '.............ggggggggggg',
+    'TT...........ggggggggggg',
+    'TT..TT.......ggggggggggg',
+    '.T..TTT......ggggggggggg',
+    '.T..T..TT....ggggggggggg',
+    '....T..T.....ggggggggggg',
+    'T...TT..T....ggggggggggg',
+    '.T..T.T..T.....ggggggggg',
+    '....T..T.T..........TTTT',
+    'T..TT....T.........TTTTT',
+    '..TT....T.......TTTTTTTT',
+    '.....T..........TTwwwwww',
+    '.....T..........Twwwwwww',
+    '...T............wwwwwwww',
+    '...T............wwwwwwww',
+    'TT..............wwwwwwww',
+    'TT..............TTTTTTTT',
+    'TT....TT.......TTTTTTTTT',
+    'TT...TTT......TTTTTTTTTT',
+    'TTT..TTT......TTTTTTTTTT',
+    'TTTTTTTT......TTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+];
+const ROWS_503 = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTT.TTTTTTTTTTT',
+    'TTTTggggTTT..TTTTTTTTTTT',
+    'TTTgggggTTT..TTTTTTTTTTT',
+    'TTggggggT.......TTTTTTTT',
+    'TTggggggT.......TTTrrrTT',
+    'TTggggggT.......rTTrTrTT',
+    'TTgggggT........rrrrTrTT',
+    'TT..............TrrTTTTT',
+    'TTTwwwww........TrrTrTTT',
+    'TTwwwwwww.TT....rrTTrTTT',
+    'Twwwwwwww.......rrrTrTTT',
+    'TwwwwwwwwT......TrrrrTTT',
+    'TwwwwwwwTT......rrrrrTTT',
+    'Twwwwwww.......rrrrrrTTT',
+    'TTTwwwwww.....rrTrrrrrTT',
+    'TTTwwwwww.....rrTrrTTrTT',
+    'TTTTwwwwwT.....rrrrTTrTT',
+    'TTTTTwww.T.....rrrrTTrTT',
+    'TTTTTww........rrrrrrrTT',
+    'TTTTT..........rrrrrTrTT',
+    'TTTTTT........TTrTrrTrTT',
+    'TTTTTTT.......TrTTrrrrTT',
+    'TTTTTTT.......rrrTrrrrTT',
+    'TTTTTTT.......rrrrrTrrTT',
+    'TTTTTTTT......rrrTrTrTTT',
+    'TTTTTTTTTTT....rrTTTTTTT',
+    'TTTTTTTTT.....TTTTTTTTTT',
+    'TTTTTTTTT.....TTTTTTTTTT',
+    'TTTTTTTTT.....TTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTTTTT..TTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+];
+const NO: P = { x: -9, y: -9 };   // 奥の場所には、ジム・家・人を置かない
+const NO_PTS = (start: P): Pts => ({ start, gym: NO, house: NO, exit: NO, cry: NO, legend: NO, town: NO });
+const NO_SPOTS = { elder: NO, rival: NO, dan: NO, boss: NO };
 const MAPS: Record<number, MapDef> = {
+    501: {
+        name: 'こもれび渓流', art: '/duel/map/501.webp', G: ROWS_501.map(r => r.split('')), PTS: NO_PTS({ x: 1, y: 16 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 20, y: 28 }, { x: 8, y: 29 }, { x: 16, y: 14 }],
+        links: [{ x: 0, y: 16, to: 500, at: { x: 22, y: 21 }, label: '森の入口へ' }, { x: 0, y: 15, to: 500, at: { x: 22, y: 21 }, label: '', hide: true }, { x: 0, y: 17, to: 500, at: { x: 22, y: 21 }, label: '', hide: true },
+            { x: 12, y: 0, to: 502, at: { x: 11, y: 33 }, label: '大樹の根もとへ' }, { x: 22, y: 15, to: 503, at: { x: 11, y: 31 }, label: 'ほたるの洞窟へ' }],
+        finds: [{ x: 5, y: 14, id: '501sign', t: '立て札「北 大樹の根もと ・ 東 ほたるの洞窟」' }, { x: 15, y: 24, id: '501fire', t: 'たき火のあと。灰が まだ温かい。さっきまで、誰かがいた' }, { x: 9, y: 34, id: '501south', t: '立て札「この先 ことのは町。橋が落ちて、いまは通れない」' }],
+        glints: [[16, 7], [18, 8.4], [17, 10], [15.6, 12.4], [14.4, 14.6], [10, 19.4], [9, 21], [8, 22.6], [6.4, 24.6], [5, 26.4], [4, 28.6], [3, 31], [2.4, 33]], mist: { x: 18.2, y: 5.6 },
+        motes: [[3, 8], [8, 6], [10, 14], [18, 17], [14, 26], [20, 23], [9, 31], [2, 18], [16, 30]],
+    },
+    502: {
+        name: '大樹の根もと', art: '/duel/map/502.webp', G: ROWS_502.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 33 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 12, y: 7 }, { x: 2, y: 8 }, { x: 15, y: 28 }],
+        links: [{ x: 11, y: 35, to: 501, at: { x: 12, y: 1 }, label: 'こもれび渓流へ' }, { x: 10, y: 35, to: 501, at: { x: 12, y: 1 }, label: '', hide: true }, { x: 12, y: 35, to: 501, at: { x: 12, y: 1 }, label: '', hide: true },
+            { x: 0, y: 13, to: 500, at: { x: 2, y: 7 }, label: '森の入口への抜け道' }, { x: 0, y: 14, to: 500, at: { x: 2, y: 7 }, label: '', hide: true }],
+        finds: [{ x: 5, y: 21, id: '502shrine', t: '苔むした祠。石板の字は ほとんど消えて、読めない。灯ろうだけが、まだ ともっている' }],
+        glints: [[18, 26], [20, 27], [22, 25.6], [19, 28.4], [21.4, 29]],
+        motes: [[3, 3], [7, 5], [15, 4], [20, 6], [9, 9], [14, 9], [4, 15], [8, 19], [17, 13], [21, 17], [15, 21], [6, 27], [13, 30], [19, 23], [2, 24], [10, 23]],
+    },
+    503: {
+        name: 'ほたるの洞窟', art: '/duel/map/503.webp', G: ROWS_503.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 31 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 21, y: 10 }, { x: 6, y: 23 }, { x: 21, y: 21 }],
+        links: [{ x: 10, y: 34, to: 501, at: { x: 21, y: 15 }, label: '外へ' }, { x: 11, y: 34, to: 501, at: { x: 21, y: 15 }, label: '', hide: true }],
+        finds: [{ x: 12, y: 4, id: '503door', t: '古い石の扉。押しても動かない', need: 500, open: '森のバッジが光った。扉のすきまから、石がこぼれてきた', stones: 50 }],
+        glints: [[4, 13], [6, 14.4], [3, 16], [5, 18], [7, 19.4], [6, 21]],
+        motes: [[3, 6], [6, 8], [10, 9], [14, 7], [18, 9], [21, 13], [17, 16], [13, 19], [20, 24], [16, 27], [9, 24], [11, 28], [5, 12], [2, 17]],
+    },
     500: {
+        name: '森の入口',
+        links: [{ x: 23, y: 21, to: 501, at: { x: 1, y: 16 }, label: 'こもれび渓流へ' }, { x: 23, y: 22, to: 501, at: { x: 1, y: 16 }, label: '', hide: true }, { x: 1, y: 7, to: 502, at: { x: 1, y: 13 }, label: '大樹への抜け道', secret: true }],
         art: '/study-monster/map.webp', G: ROWS_500.map(r => r.split('')),
         PTS: { start: { x: 11, y: 33 }, gym: { x: 11, y: 3 }, house: { x: 6, y: 29 }, exit: { x: 0, y: 10 }, cry: { x: 3, y: 15 }, legend: { x: 21, y: 9 }, town: { x: 11, y: 35 } },
         SPOTS: { elder: { x: 13, y: 32 }, rival: { x: 13, y: 20 }, dan: { x: 5, y: 10 }, boss: { x: 12, y: 6 } },
@@ -295,11 +447,17 @@ function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
 }
 
 const POS_KEY = 'duel:quest:ppos:v1';
+const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 
-export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+export default function PaintMap({ onLink, onFind, seen, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
     fill?: { top: number; bottom: number };
+    /** 場所をつなぐ道に乗った / 立て札を読んだ */
+    onLink?: (l: Link) => void;
+    onFind?: (f: Find) => void;
+    /** 着いたことのある場所(抜け道を出すかどうか) */
+    seen?: number[];
     /** 相棒の頭に光る印を出し、押すとこれを呼ぶ(札を目覚めさせる等) */
     onBuddy?: () => void;
     buddyLabel?: string;
@@ -321,7 +479,8 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     hint?: string;
     title?: string;                                   // 土地の名前(左上の札)
 }) {
-    const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes } = MAPS[land] || MAPS[500];
+    const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes, links: links0 = NONE_L, finds = NONE_F } = MAPS[land] || MAPS[500];
+    const links = useMemo(() => links0.filter(l => !l.secret || (seen || []).includes(l.to)), [links0, seen]);
     const Z = (MAPS[land] || MAPS[500]).Z!;
     /** その子が出る場所。この土地に無い場所しか書いていなければ草むら */
     const homes = (k: string): Zone[] => { const h = (HOME[TYPE_OF[k]] || ['g']).filter(z => Z.some(r => r.includes(z))); return h.length ? h : ['g']; };
@@ -386,7 +545,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const encRef = useRef(onEncounter); encRef.current = onEncounter;
     const mounted = useRef(true); useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     // 人・箱・行き先・鳴き声のマス(野生をここに出さない。人のマスには粒も描かない)
-    const taken = useMemo(() => new Set([...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...Object.values(SPOTS).map(p => `${p.x},${p.y}`)]), [PTS, BOXES, SPOTS]);
+    const taken = useMemo(() => new Set([...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...Object.values(SPOTS).map(p => `${p.x},${p.y}`), ...links.map(p => `${p.x},${p.y}`), ...finds.map(p => `${p.x},${p.y}`)]), [PTS, BOXES, SPOTS, links, finds]);
     // 入口から歩いて行けるマス(行けないマスに粒が出て、拾えないまま残っていた)
     const reach = useMemo(() => {
         const ok = new Set<string>(), q: P[] = [PTS.start]; ok.add(`${PTS.start.x},${PTS.start.y}`);
@@ -437,7 +596,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     const chain = useRef({ n: 0, at: -99, step: 0 }); const gid = useRef(1);
     const onPickRef = useRef(onPick); onPickRef.current = onPick;
     const spawnGem = (c: P, taken: Gem[]): Gem | null => {
-        const busy = new Set([...taken.map(g => `${g.x},${g.y}`), ...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...(npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)]);
+        const busy = new Set([...taken.map(g => `${g.x},${g.y}`), ...Object.values(PTS).map(p => `${p.x},${p.y}`), ...BOXES.map(b => `${b.x},${b.y}`), ...links.map(b => `${b.x},${b.y}`), ...finds.map(b => `${b.x},${b.y}`), ...(npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)]);
         const opts: P[] = [];
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const d = Math.abs(x - c.x) + Math.abs(y - c.y); if (G[y][x] === '.' && !Z[y]?.[x] && d >= 2 && d <= 9 && reach.has(`${x},${y}`) && !busy.has(`${x},${y}`)) opts.push({ x, y }); }
         if (!opts.length) return null;
@@ -459,6 +618,7 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
     };
     useEffect(() => { if (!picked) return; const t = window.setTimeout(() => setPicked(null), 900); return () => window.clearTimeout(t); }, [picked]);
 
+    const onLinkRef = useRef(onLink); onLinkRef.current = onLink; const onFindRef = useRef(onFind); onFindRef.current = onFind;
     const boxRef = useRef(boxes); boxRef.current = boxes; const onBoxRef = useRef(onBox); onBoxRef.current = onBox;
     const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
     const tick = useCallback(() => {
@@ -473,6 +633,10 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
         if (!stepped.current) { stepped.current = true; onStepRef.current?.(); }
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfxRef.current?.('draw'); window.setTimeout(() => d.on(), 220); return; }
+        const lk = links.find(l => l.x === n.x && l.y === n.y);
+        if (lk && onLinkRef.current) { stop(); frozen.current = true; sfxRef.current?.('draw'); window.setTimeout(() => onLinkRef.current?.(lk), 240); return; }
+        const fd = finds.find(f => f.x === n.x && f.y === n.y);
+        if (fd) { stop(); sfxRef.current?.('click'); onFindRef.current?.(fd); return; }
         const bx = BOXES.findIndex(b => b.x === n.x && b.y === n.y);
         if (bx >= 0 && boxRef.current && !boxRef.current[bx]) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onBoxRef.current?.(bx), 200); return; }
         const wd = roamRef.current.find(r => r.x === n.x && r.y === n.y);
@@ -665,6 +829,16 @@ export default function PaintMap({ land, walker, dests, npcs, wilds, boxes, onBo
                     {/* 人の名札 */}
                     {(npcs || []).map(n => { const p = SPOTS[n.at]; return <div key={`l${n.id}`} style={{ ...tag, left: fitX(p.x * TS + TS / 2, p.y * TS + TS + 3, n.label, 10.5), top: p.y * TS + TS + 3, background: n.red ? 'rgba(127,29,29,.92)' : 'rgba(11,9,7,.82)', border: `1px solid ${n.red ? '#FCA5A5' : 'rgba(246,200,95,.7)'}`, fontSize: 10.5 }}>{n.label}</div>; })}
                     {/* 目的地の札 */}
+                    {/* 次の場所への道: 足もとの光と行き先の名前 */}
+                    {onLink && links.filter(l => !l.hide).map(l => (
+                        <div key={`lk${l.x},${l.y}`} data-link={l.to} style={{ position: 'absolute', left: l.x * TS + TS / 2, top: l.y * TS + TS / 2, width: 0, height: 0, zIndex: 420, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', left: -TS * .8, top: -TS * .45, width: TS * 1.6, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.9), rgba(246,200,95,.35) 55%, transparent 72%)', mixBlendMode: 'screen', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
+                            {/* 札は絵の端からはみ出さない所に置く。ゆれは内側の箱で(外側の横ずらしを消さないように) */}
+                            <div style={{ ...tag, position: 'absolute', left: Math.max(-l.x * TS - TS / 2 + 70, Math.min((W - l.x) * TS - TS / 2 - 70, 0)), top: l.y <= 1 ? TS * .7 : -TS * 1.25, padding: 0, boxShadow: 'none' }}><div style={{ padding: '4px 11px', borderRadius: 99, fontSize: 12, whiteSpace: 'nowrap', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', color: '#2A1F08', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.2s ease-in-out infinite' }}>{l.label}</div></div>
+                        </div>
+                    ))}
+                    {/* 読める物: 足もとの小さな光(札や祠は絵に描いてある) */}
+                    {finds.map(f => <div key={f.id} data-find={f.id} style={{ position: 'absolute', left: f.x * TS + TS * .5 - 5, top: f.y * TS + TS * .5 - 5, width: 10, height: 10, borderRadius: '50%', background: '#FFFDF2', boxShadow: '0 0 12px 4px rgba(255,246,200,.9)', zIndex: 6, pointerEvents: 'none', animation: 'pm-pulse 1.3s ease-in-out infinite' }} />)}
                     {signs.map(s => (
                         <div key={s.at} data-dest={s.at} style={{ ...tag, left: fitX(s.p.x * TS + TS / 2, s.p.y * TS, s.d.label + (s.d.sub ? ' ' + s.d.sub : ''), 11.5), top: Math.max(6, s.p.y * TS + (s.at === 'gym' ? -3.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS)), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
                             {s.d.label}{s.d.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d.sub}</span>}
@@ -732,3 +906,19 @@ const CSS = `
 @keyframes pm-dust { 0% { opacity: 0; transform: translateY(0) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px) scale(1.4); } }
 @keyframes pm-peek { 0%,60%,100% { transform: translateY(10px); opacity: 0; } 70%,90% { transform: translateY(0); opacity: 1; } }
 `;
+
+/** 場所の名前と、その土地の中の場所の一覧(番号の百の位が土地) */
+export const areaName = (id: number) => MAPS[id]?.name || '';
+export const areasOf = (land: number) => Object.keys(MAPS).map(Number).filter(k => Math.floor(k / 100) * 100 === land).sort((a, b) => a - b);
+/** 検査用: 入口から、道・箱・読める物の全部に歩いて行けるか */
+export const mapCheck = () => Object.entries(MAPS).flatMap(([id, m]) => {
+    const starts = [m.PTS.start, ...Object.values(MAPS).flatMap(o => (o.links || []).filter(l => l.to === Number(id)).map(l => l.at))], bad: string[] = [];
+    for (const st of starts) {
+        if (!walkable(m.G[st.y]?.[st.x])) { bad.push(`${id}: 出る所 ${st.x},${st.y} が歩けない`); continue; }
+        const ok = new Set([`${st.x},${st.y}`]), q = [st];
+        while (q.length) { const c = q.shift()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c.x + dx, y = c.y + dy, k = `${x},${y}`; if (!ok.has(k) && walkable(m.G[y]?.[x])) { ok.add(k); q.push({ x, y }); } } }
+        for (const [n, p] of [...(m.links || []).map(l => ['道', l] as const), ...m.BOXES.map(b => ['箱', b] as const), ...(m.finds || []).map(f => ['読める物', f] as const)]) if (!ok.has(`${p.x},${p.y}`)) bad.push(`${id}: ${st.x},${st.y} から ${n} ${p.x},${p.y} に行けない`);
+        if ((m.links || []).some(l => l.x === st.x && l.y === st.y)) bad.push(`${id}: 出る所 ${st.x},${st.y} が道の上`);
+    }
+    return bad;
+});
