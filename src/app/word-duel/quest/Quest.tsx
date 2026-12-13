@@ -4,7 +4,7 @@ import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
-import PaintMap, { PAINTED, areaName, areasOf, type Link, type Find } from './PaintMap';
+import PaintMap, { PAINTED, areaName, areasOf, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
@@ -69,6 +69,7 @@ type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean
 type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
 type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
 const PEND = 'duel:quest:pend:v1';
+const PICK_KEY = 'duel:quest:picks:v1';
 const AREA_KEY = 'duel:quest:area:v1', BEEN_KEY = 'duel:quest:areas:v1', FOUND_KEY = 'duel:quest:finds:v1', PPOS_KEY = 'duel:quest:ppos:v1';
 /** 奥の場所に住む子の属性。その土地の最初の場所には ふつうの子だけが出て、少し珍しい子は奥にしかいない */
 const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'] };
@@ -548,6 +549,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     // 土地の中の場所(2026-12-13 森の奥)。area = いまいる場所(その土地の最初の場所なら null)。been = 着いたことのある場所、got = 読んでもらった物
     const [area, setArea] = useState<number | null>(() => { try { return Number(localStorage.getItem(AREA_KEY)) || null; } catch { return null; } });
     const [been, setBeen] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(BEEN_KEY) || '[]'); } catch { return []; } });
+    // 森の奥の仕掛け: 今日拾ったきのこ(日が変わると生える)と、灯した水晶の順
+    const [picked, setPicked] = useState<string[]>(() => { try { const o = JSON.parse(localStorage.getItem(PICK_KEY) || '{}'); return o.day === today() ? o.ids || [] : []; } catch { return []; } });
+    const [runes, setRunes] = useState<string[]>([]);
     const [areaCard, setAreaCard] = useState<{ id: number; first: boolean; k: number } | null>(null);
     useEffect(() => { if (!areaCard) return; const t = window.setTimeout(() => setAreaCard(null), 2600); return () => window.clearTimeout(t); }, [areaCard]);
     useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
@@ -1807,6 +1811,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
                             const typeOf = (k: string) => MON[k]?.m.type || '';
                             const poolA = (() => { if (places.length < 2) return pool; const a = deep ? pool.filter(k => (AREA_TYPES[mapId] || []).includes(typeOf(k))) : pool.filter(k => MON[k]?.m.rarity === 'common'); return a.length >= 2 ? a : pool; })();
+                            // ぬし: 色違いを仲間にするまで、その場所に立っている
+                            const lk = lordOf(mapId), lordNow = lk && MON[lk] && !(save.shiny || []).some(x => MON[x]?.m.line === MON[lk]?.m.line) ? { k: lk, img: monImg(lk), name: MON[lk].n } : null;
                             const onLink = (l: Link) => {
                                 try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
                                 const first = l.to !== cur && !been.includes(l.to);
@@ -1814,14 +1820,32 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 setArea(l.to === cur ? null : l.to); setAreaCard({ id: l.to, first, k: Date.now() });
                             };
                             const onFind = (f: Find) => {
-                                if (!f.need) { show(f.t); return; }
                                 let got: string[] = []; try { got = JSON.parse(localStorage.getItem(FOUND_KEY) || '[]'); } catch { /* 空 */ }
-                                if (!badges.includes(f.need)) show(`${f.t}。まんなかに、葉の形のくぼみがある`);
-                                else if (got.includes(f.id)) show('扉は少し開いている。中は、もう空だ');
-                                else { try { localStorage.setItem(FOUND_KEY, JSON.stringify([...got, f.id])); } catch { /* 同上 */ } earnStones(f.stones || 0); sx('win'); show(`${f.open} ・ 石 +${f.stones}`); }
+                                const pre = f.id.replace(/(door|rune\d|kinoko\d)$/, ''), all = MAP_FINDS(mapId);
+                                if (f.kind === 'pick') {
+                                    // 毎日生える拾い物。1つで経験 +3、その日の分を全部拾うと石 +15
+                                    const ids = [...picked, f.id], set = all.filter(x => x.kind === 'pick'), done = set.every(x => ids.includes(x.id));
+                                    setPicked(ids); try { localStorage.setItem(PICK_KEY, JSON.stringify({ day: today(), ids })); } catch { /* 同上 */ }
+                                    const { n } = grow(save, 3); persist(n);
+                                    if (done) { earnStones(15); sx('win'); qc(`q_pick_${mapId}`); show(`${f.t}を ぜんぶ見つけた ・ 石 +15。あしたまた生える`); } else show(`${f.t} ${ids.filter(i => set.some(x => x.id === i)).length}/${set.length}`);
+                                } else if (f.kind === 'rune') {
+                                    // 言葉の水晶: 英語の順に触れる。まちがえたら全部消える
+                                    if (got.includes(`${pre}door`)) { show(`${f.w} の水晶。もう灯っている`); return; }
+                                    if (runes.includes(f.id)) return;
+                                    const order = all.filter(x => x.kind === 'rune').map(x => x.id).sort();
+                                    if (order[runes.length] !== f.id) { setRunes([]); sx('die'); show(runes.length ? '順がちがう。水晶の光が ぜんぶ消えた' : `「${f.w}」からは 始まらない`); return; }
+                                    const lit = [...runes, f.id]; setRunes(lit); sx('strike');
+                                    show(lit.length === order.length ? `${lit.map(i => all.find(x => x.id === i)?.w).join(' ')} ── 奥で、扉の動く音がした` : `${lit.map(i => all.find(x => x.id === i)?.w).join(' ')} …`);
+                                } else if (f.kind === 'door') {
+                                    const order = all.filter(x => x.kind === 'rune');
+                                    if (got.includes(f.id)) show('扉は開いている。中は、もう空だ');
+                                    else if (runes.length < order.length) show(f.t);
+                                    else { try { localStorage.setItem(FOUND_KEY, JSON.stringify([...got, f.id])); } catch { /* 同上 */ } earnStones(f.stones || 0); sx('win'); qc(`q_door_${mapId}`); window.setTimeout(() => confetti('light', 40), 80); show(`${f.open} ・ 石 +${f.stones}`); }
+                                } else show(f.t);
                             };
+                            if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); };   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={been} paused={!!areaCard?.first || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={been} gone={picked} lit={(() => { try { return JSON.parse(localStorage.getItem(FOUND_KEY) || '[]').includes('503door') ? MAP_FINDS(503).filter(x => x.kind === 'rune').map(x => x.id) : runes; } catch { return runes; } })()} lord={lordNow} onLord={k => { qc(`q_lord_${mapId}`); meet(k, true, cur); }} paused={!!areaCard?.first || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) meet(wk, w.shy, cur); }} />
