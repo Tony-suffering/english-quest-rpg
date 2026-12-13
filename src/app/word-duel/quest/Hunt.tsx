@@ -23,7 +23,9 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 
-export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
+export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0 }: {
+    /** 追い風の笛: 手数を足す */
+    plus?: number;
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean; trait?: string };
     team: HuntUnit[];
     hp0: number;
@@ -39,7 +41,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
     const limit = plays < 2 ? 20000 : 7000;
     const [seats, setSeats] = useState<Seat[]>(() => firstTiers(team.length).map(tier => ({ tier, q: draw(tier), down: false })));
     const [hp, setHp] = useState(hp0);
-    const [turns, setTurns] = useState(TURNS);
+    const [turns, setTurns] = useState(TURNS + plus);
     const [ask, setAsk] = useState<Ask | null>(null);
     const [pick, setPick] = useState<string | null | undefined>(undefined);   // undefined = まだ / null = 時間切れ
     const [phase, setPhase] = useState<'choose' | 'ask' | 'bet' | 'end'>('choose');
@@ -154,7 +156,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
                     <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
                     <div data-hunt-turns={turns} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 12px', borderRadius: 99, background: 'rgba(11,9,7,.7)' }}>
                         <span style={{ fontSize: 12, fontWeight: 800, color: turns === 1 ? '#FCA5A5' : '#E8D9A8' }}>あと{turns}手</span>
-                        {Array.from({ length: TURNS }, (_, k) => <span key={k} style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${turns === 1 ? '#EF4444' : GOLD}`, background: k < turns ? (turns === 1 ? '#EF4444' : GOLD) : 'transparent', transition: 'all .25s' }} />)}
+                        {Array.from({ length: TURNS + plus }, (_, k) => <span key={k} style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${turns === 1 ? '#EF4444' : GOLD}`, background: k < turns ? (turns === 1 ? '#EF4444' : GOLD) : 'transparent', transition: 'all .25s' }} />)}
                     </div>
                 </div>
 
@@ -176,7 +178,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
                 <div className="hu-low">
                     {/* 選ぶ: 3体が言葉を1枚ずつ持つ */}
                     {phase === 'choose' && <>
-                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : 'どの言葉で攻める？'}</div>
+                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : 'どの言葉で攻める？'}</div>
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                             {team.map((u, k) => {
                                 const s = seats[k], pw = damage(s.tier, u.edge, u.lv, mon.lv), kill = !s.down && pw >= hp;

@@ -60,7 +60,8 @@ type Zone = 'g' | 's' | 'r';
 export type Link = { x: number; y: number; to: number; at: P; label: string; hide?: boolean; /** 行き先に一度着くまで出さない */ secret?: boolean };
 /** 立て札など、読める物。乗ると文が出る */
 /** kind: pick = 毎日生える拾い物(その日に拾ったら消える) / rune = 言葉の水晶(w の英語が上に出る。順に触れる謎) / door = 謎で開く扉。無ければ読むだけ */
-export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door'; w?: string; open?: string; stones?: number };
+/** fish = 釣り場(dx はウキを出す向き) / ore = 光る岩(毎日) / npc = 人(img・name。ぶつかると話す) */
+export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door' | 'fish' | 'ore' | 'npc'; w?: string; open?: string; stones?: number; img?: string; name?: string; dx?: number };
 type MapDef = { /** その場所のぬし(色違い)。このマスに立ちはだかり、触れると勝負。仲間にするまで先へ通さない */ lord?: { x: number; y: number; k: string }; name?: string; links?: Link[]; finds?: Find[]; Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
 // 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
 // マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
@@ -243,12 +244,12 @@ const ROWS_501 = [
     '......................TT',
     '....TT...ww...........TT',
     '...TTT..TwwwwT.....TTTTT',
-    'TTTT.TT.wwwwT.....TTTTTT',
-    'TTTTTTTwwwwTTrrrrrrrTTTT',
-    'TTTTTTwwwwTrrrrrrrrrrrTT',
-    'TTTTTwwwwTrrrrrrrrrrrrTT',
-    'TTTTTTTwwrTTrrrrrTTrrrTT',
-    'TTTTTTTwrrrrrrrrTTrrrrTT',
+    'TT.T.TT.wwwwT.....TTTTTT',
+    'TT..TTTwwwwTTrrrrrrrTTTT',
+    'TTT.TTwwwwTrrrrrrrrrrrTT',
+    'TTT..wwwwTrrrrrrrrrrrrTT',
+    'TTTT...wwrTTrrrrrTTrrrTT',
+    'TTTTT..wrrrrrrrrTTrrrrTT',
     'TTTwwwwTTrrrrrrrrrrrr.TT',
     'TTTwwwwTrrrrrrrrrrrr..TT',
     'TTTwwwT..TTrrrrrTTTT..TT',
@@ -336,6 +337,45 @@ const ROWS_503 = [
     'TTTTTTTTTT..TTTTTTTTTTTT',
     'TTTTTTTTTTTTTTTTTTTTTTTT',
 ];
+// 大樹のうろ(504): 丸い広間。上に根の玉座と樹液の池、左に本棚と机、右にシダの茂みと小さな泉、下に出口
+const ROWS_504 = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTT....TTTggTTTTT',
+    'TTTTTTTT........TgggTTTT',
+    'TTTTTTT..........ggggTTT',
+    'TTTTTT...........ggggTTT',
+    'TTTTTT...........gggggTT',
+    'TTTTT............ggwwgTT',
+    'TTTTT............ggwwgTT',
+    'TTTTT............gggggTT',
+    'TTTTTT...........gggggTT',
+    'TTTTTT...........gggggTT',
+    'TTTTTT...........gggggTT',
+    'TTTTT............ggggTTT',
+    'TTTTT............ggggTTT',
+    'TTTTTT............TTTTTT',
+    'TTTTTT............TTTTTT',
+    'TTTTTTT..........TTTTTTT',
+    'TTTTTTTT........TTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+];
 const NO: P = { x: -9, y: -9 };   // 奥の場所には、ジム・家・人を置かない
 const NO_PTS = (start: P): Pts => ({ start, gym: NO, house: NO, exit: NO, cry: NO, legend: NO, town: NO });
 const NO_SPOTS = { elder: NO, rival: NO, dan: NO, boss: NO };
@@ -346,17 +386,20 @@ const MAPS: Record<number, MapDef> = {
         BOXES: [{ x: 20, y: 28 }, { x: 8, y: 29 }, { x: 16, y: 14 }],
         links: [{ x: 0, y: 16, to: 500, at: { x: 22, y: 21 }, label: '森の入口へ' }, { x: 0, y: 15, to: 500, at: { x: 22, y: 21 }, label: '', hide: true }, { x: 0, y: 17, to: 500, at: { x: 22, y: 21 }, label: '', hide: true },
             { x: 12, y: 0, to: 502, at: { x: 11, y: 33 }, label: '大樹の根もとへ' }, { x: 22, y: 15, to: 503, at: { x: 11, y: 31 }, label: 'ほたるの洞窟へ' }],
-        finds: [{ x: 5, y: 14, id: '501sign', t: '立て札「北 大樹の根もと ・ 東 ほたるの洞窟」' }, { x: 15, y: 24, id: '501fire', t: 'たき火のあと。灰が まだ温かい。さっきまで、誰かがいた' }, { x: 9, y: 34, id: '501south', t: '立て札「この先 ことのは町。橋が落ちて、いまは通れない」' }],
+        finds: [{ x: 5, y: 14, id: '501sign', t: '立て札「北 大樹の根もと ・ 東 ほたるの洞窟」' }, { x: 15, y: 24, id: '501fire', t: 'たき火のあと。灰が まだ温かい。さっきまで、誰かがいた' }, { x: 9, y: 34, id: '501south', t: '立て札「この先 ことのは町。橋が落ちて、いまは通れない」' },
+            { x: 5, y: 25, id: 'nagi', kind: 'npc', t: '', img: '/duel/forest/nagi.webp', name: 'ナギ' }, { x: 6, y: 24, id: '501fish', kind: 'fish', t: '', dx: 1 },
+            { x: 19, y: 22, id: '501ore1', kind: 'ore', t: '' }, { x: 12, y: 27, id: '501ore2', kind: 'ore', t: '' }],
         glints: [[16, 7], [18, 8.4], [17, 10], [15.6, 12.4], [14.4, 14.6], [10, 19.4], [9, 21], [8, 22.6], [6.4, 24.6], [5, 26.4], [4, 28.6], [3, 31], [2.4, 33]], mist: { x: 18.2, y: 5.6 },
         motes: [[3, 8], [8, 6], [10, 14], [18, 17], [14, 26], [20, 23], [9, 31], [2, 18], [16, 30]],
     },
     502: {
         lord: { x: 12, y: 9, k: 'm118' },
         name: '大樹の根もと', art: '/duel/map/502.webp', G: ROWS_502.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 33 }), SPOTS: NO_SPOTS,
-        BOXES: [{ x: 12, y: 7 }, { x: 2, y: 8 }, { x: 15, y: 28 }],
+        BOXES: [{ x: 11, y: 10 }, { x: 2, y: 8 }, { x: 15, y: 28 }],
         links: [{ x: 11, y: 35, to: 501, at: { x: 12, y: 1 }, label: 'こもれび渓流へ' }, { x: 10, y: 35, to: 501, at: { x: 12, y: 1 }, label: '', hide: true }, { x: 12, y: 35, to: 501, at: { x: 12, y: 1 }, label: '', hide: true },
+            { x: 12, y: 7, to: 504, at: { x: 11, y: 32 }, label: '大樹のうろへ', secret: true },
             { x: 0, y: 13, to: 500, at: { x: 2, y: 7 }, label: '森の入口への抜け道' }, { x: 0, y: 14, to: 500, at: { x: 2, y: 7 }, label: '', hide: true }],
-        finds: [...[[3, 19], [8, 23], [2, 26], [9, 30], [14, 23]].map(([x, y], i) => ({ x, y, id: `502kinoko${i}`, kind: 'pick' as const, t: 'ひかりきのこ' })), { x: 5, y: 21, id: '502shrine', t: '苔むした祠。石板の字は ほとんど消えて、読めない。灯ろうだけが、まだ ともっている' }],
+        finds: [...[[3, 19], [8, 23], [2, 26], [9, 30], [14, 23]].map(([x, y], i) => ({ x, y, id: `502kinoko${i}`, kind: 'pick' as const, t: 'ひかりきのこ' })), { x: 7, y: 24, id: 'tochi', kind: 'npc' as const, t: '', img: '/duel/forest/tochi.webp', name: 'トチばあ' }, { x: 15, y: 27, id: '502fish', kind: 'fish' as const, t: '', dx: 1 }, { x: 12, y: 7, id: '502roots', t: '太い根が からみあって、うろの口を ふさいでいる。森の3人が みんな認めた者にだけ 開く、と彫ってある' }, { x: 5, y: 21, id: '502shrine', t: '苔むした祠。石板の字は ほとんど消えて、読めない。灯ろうだけが、まだ ともっている' }],
         glints: [[18, 26], [20, 27], [22, 25.6], [19, 28.4], [21.4, 29]],
         motes: [[3, 3], [7, 5], [15, 4], [20, 6], [9, 9], [14, 9], [4, 15], [8, 19], [17, 13], [21, 17], [15, 21], [6, 27], [13, 30], [19, 23], [2, 24], [10, 23]],
     },
@@ -366,10 +409,20 @@ const MAPS: Record<number, MapDef> = {
         BOXES: [{ x: 21, y: 10 }, { x: 6, y: 23 }, { x: 21, y: 21 }],
         links: [{ x: 10, y: 34, to: 501, at: { x: 21, y: 15 }, label: '外へ' }, { x: 11, y: 34, to: 501, at: { x: 21, y: 15 }, label: '', hide: true }],
         // 謎: 扉の日本語を、英語の順に水晶へ触れて作る(触れる順 = id の末尾の数字)
-        finds: [{ x: 12, y: 4, id: '503door', kind: 'door', t: '古い石の扉。「光が 道を 示す」と彫ってある。洞窟の水晶を、英語の順に灯せ', open: '3つの水晶が灯った。扉が開いて、石がこぼれてきた', stones: 50 },
-            { x: 16, y: 26, id: '503rune1', kind: 'rune', w: 'Light', t: '' }, { x: 15, y: 8, id: '503rune2', kind: 'rune', w: 'will show', t: '' }, { x: 15, y: 18, id: '503rune3', kind: 'rune', w: 'the way.', t: '' }],
+        finds: [{ x: 12, y: 4, id: '503door', kind: 'door', t: '古い石の扉', open: '', stones: 50 },
+            { x: 16, y: 26, id: '503rune1', kind: 'rune', w: '', t: '' }, { x: 15, y: 8, id: '503rune2', kind: 'rune', w: '', t: '' }, { x: 15, y: 18, id: '503rune3', kind: 'rune', w: '', t: '' }, { x: 10, y: 22, id: '503rune4', kind: 'rune', w: '', t: '' },
+            { x: 11, y: 6, id: 'roku', kind: 'npc', t: '', img: '/duel/forest/roku.webp', name: 'ロク' }, { x: 9, y: 14, id: '503fish', kind: 'fish', t: '', dx: -1 },
+            { x: 16, y: 9, id: '503ore1', kind: 'ore', t: '' }, { x: 19, y: 10, id: '503ore2', kind: 'ore', t: '' }, { x: 17, y: 16, id: '503ore3', kind: 'ore', t: '' }, { x: 19, y: 24, id: '503ore4', kind: 'ore', t: '' }],
         glints: [[4, 13], [6, 14.4], [3, 16], [5, 18], [7, 19.4], [6, 21]],
         motes: [[3, 6], [6, 8], [10, 9], [14, 7], [18, 9], [21, 13], [17, 16], [13, 19], [20, 24], [16, 27], [9, 24], [11, 28], [5, 12], [2, 17]],
+    },
+    504: {
+        name: '大樹のうろ', art: '/duel/map/504.webp', G: ROWS_504.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 32 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 6, y: 15 }, { x: 8, y: 25 }, { x: 15, y: 25 }],
+        links: [{ x: 11, y: 35, to: 502, at: { x: 12, y: 8 }, label: '外へ' }, { x: 12, y: 35, to: 502, at: { x: 12, y: 8 }, label: '', hide: true }],
+        finds: [{ x: 11, y: 8, id: '504nest', t: '根で編まれた玉座。まんなかに、金色の樹液が たまっている' }, { x: 6, y: 20, id: '504desk', t: '古い机。開いたままの本に「言葉は、使った者のところへ帰ってくる」とある' }],
+        glints: [[11.5, 11.4], [12.2, 11.8], [19.6, 16.6], [20.2, 17.2]],
+        motes: [[6, 10], [9, 13], [14, 12], [17, 9], [5, 17], [10, 20], [15, 19], [8, 24], [13, 26], [18, 24], [11, 30], [20, 14]],
     },
     500: {
         name: '森の入口',
@@ -456,7 +509,7 @@ const POS_KEY = 'duel:quest:ppos:v1';
 const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 
-export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, words, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
     fill?: { top: number; bottom: number };
     /** 場所をつなぐ道に乗った / 立て札を読んだ */
@@ -465,6 +518,9 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     /** 今日もう拾った物 / 灯っている水晶(Find の id) */
     gone?: string[];
     lit?: string[];
+    /** 人の頭に出す印(id → '!') / 水晶に浮かべる英語(id → かけら)。無ければ Find の w */
+    marks?: Record<string, string>;
+    words?: Record<string, string>;
     /** ぬしがまだいるとき、その子の絵と名前。触れたら onLord */
     lord?: { k: string; img: string; name: string } | null;
     onLord?: (k: string) => void;
@@ -641,6 +697,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         if (!n || frozen.current || pausedRef.current) { walking.current = []; timer.current = null; setGoal(null); return; }
         const c = posRef.current;
         if (n.x !== c.x) setFace(n.x > c.x ? 1 : -1);
+        const who = finds.find(f => f.kind === 'npc' && f.x === n.x && f.y === n.y);
+        if (who) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onFindRef.current?.(who), 160); return; }
         const ld = lordRef.current;
         if (ld && ld.x === n.x && ld.y === n.y) { stop(); sfxRef.current?.('swing'); window.setTimeout(() => onLordRef.current?.(ld.k), 200); return; }
         const np = npcAt(n);
@@ -652,7 +710,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         if (d) { stop(); if (!d.locked) sfxRef.current?.('draw'); window.setTimeout(() => d.on(), 220); return; }
         const lk = links.find(l => l.x === n.x && l.y === n.y);
         if (lk && onLinkRef.current) { stop(); frozen.current = true; sfxRef.current?.('draw'); window.setTimeout(() => onLinkRef.current?.(lk), 240); return; }
-        const fd = finds.find(f => f.x === n.x && f.y === n.y && !(f.kind === 'pick' && goneRef.current?.includes(f.id)));
+        const fd = finds.find(f => f.x === n.x && f.y === n.y && !((f.kind === 'pick' || f.kind === 'ore') && goneRef.current?.includes(f.id)));
         if (fd && fd.kind === 'pick') { sfxRef.current?.('heal'); onFindRef.current?.(fd); }
         else if (fd) { stop(); sfxRef.current?.('click'); onFindRef.current?.(fd); return; }
         const bx = BOXES.findIndex(b => b.x === n.x && b.y === n.y);
@@ -865,7 +923,28 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         </div>
                     )}
                     {/* 読める物: 足もとの小さな光(札や祠は絵に描いてある) */}
-                    {finds.filter(f => !(f.kind === 'pick' && gone?.includes(f.id))).map(f => f.kind === 'pick' ? (
+                    {finds.filter(f => !((f.kind === 'pick' || f.kind === 'ore') && gone?.includes(f.id))).map(f => f.kind === 'npc' ? (
+                        // 人: 立ち絵と名前。頼みごとが進むときは頭に印
+                        <div key={f.id} data-find={f.id} data-npc={marks?.[f.id] || ''} style={{ ...stand(f, TS * 1.9, TS * 2.8), zIndex: z(f.y) }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={f.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.6s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: '#FFF8E2', background: 'rgba(11,9,7,.85)', border: '1px solid rgba(246,200,95,.5)' }}>{f.name}</div>
+                            {marks?.[f.id] && <div style={{ position: 'absolute', left: '50%', top: -24, marginLeft: -11, width: 22, height: 22, borderRadius: '50%', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', color: '#2A1F08', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14, lineHeight: '20px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1s ease-in-out infinite' }}>{marks[f.id]}</div>}
+                        </div>
+                    ) : f.kind === 'fish' ? (
+                        // 釣り場: 水の上のウキと波紋、足もとに札
+                        <div key={f.id} data-find={f.id} data-fishspot style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 410, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', left: (f.dx || 1) * TS * 1.15 - TS * .5, top: -TS * .25, width: TS, height: TS * .5, borderRadius: '50%', border: '2px solid rgba(255,255,255,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: (f.dx || 1) * TS * 1.15 - 4, top: -14, width: 8, height: 16, borderRadius: 4, background: 'linear-gradient(180deg, #EF4444 50%, #fff 50%)', border: '1px solid #fff', animation: 'pm-bob 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: 0, top: TS * .55, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: '#E0F2FE', background: 'rgba(8,30,50,.88)', border: '1px solid #7DD3FC' }}>釣り場</div>
+                        </div>
+                    ) : f.kind === 'ore' ? (
+                        // 光る岩: 紫の光が脈を打つ
+                        <div key={f.id} data-find={f.id} data-ore style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 6, pointerEvents: 'none' }}>
+                            <div style={{ position: 'absolute', left: -TS * .7, top: -TS * .7, width: TS * 1.4, height: TS * 1.4, borderRadius: '50%', background: 'radial-gradient(rgba(167,139,250,.95), rgba(99,102,241,.4) 45%, transparent 70%)', mixBlendMode: 'screen', animation: 'pm-pulse 1.1s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -6, top: -9, width: 12, height: 18, background: 'linear-gradient(160deg, #EDE9FE, #818CF8 55%, #4338CA)', clipPath: 'polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%)', filter: 'drop-shadow(0 0 4px #C4B5FD)' }} />
+                        </div>
+                    ) : f.kind === 'pick' ? (
                         // 拾い物: 光るきのこ(かさと柄)
                         <div key={f.id} data-find={f.id} data-pick style={{ position: 'absolute', left: f.x * TS + TS * .5 - 9, top: f.y * TS + TS * .5 - 12, width: 18, height: 20, zIndex: z(f.y) - 1, pointerEvents: 'none', animation: 'pm-gem 1.6s ease-in-out infinite' }}>
                             <div style={{ position: 'absolute', left: 6, top: 8, width: 6, height: 11, borderRadius: 3, background: '#E6FFFA' }} />
@@ -875,7 +954,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         // 言葉の水晶: 英語の札。灯ると金色
                         <div key={f.id} data-find={f.id} data-rune={lit?.includes(f.id) ? 'lit' : ''} style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS, width: 0, height: 0, zIndex: 410, pointerEvents: 'none' }}>
                             <div style={{ position: 'absolute', left: -TS * .6, top: TS * .1, width: TS * 1.2, height: TS * .8, borderRadius: '50%', background: `radial-gradient(ellipse, ${lit?.includes(f.id) ? 'rgba(246,200,95,.95)' : 'rgba(125,211,252,.75)'}, transparent 70%)`, mixBlendMode: 'screen', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: 0, top: -TS * .75, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 8, whiteSpace: 'nowrap', fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 900, color: lit?.includes(f.id) ? '#2A1F08' : '#E0F2FE', background: lit?.includes(f.id) ? 'linear-gradient(180deg, #FFF6C8, #F6C85F)' : 'rgba(8,20,40,.88)', border: `1.5px solid ${lit?.includes(f.id) ? '#FFFDF2' : '#7DD3FC'}`, boxShadow: '0 2px 6px rgba(0,0,0,.6)' }}>{f.w}</div>
+                            <div style={{ position: 'absolute', left: 0, top: -TS * .75, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 8, whiteSpace: 'nowrap', fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 900, color: lit?.includes(f.id) ? '#2A1F08' : '#E0F2FE', background: lit?.includes(f.id) ? 'linear-gradient(180deg, #FFF6C8, #F6C85F)' : 'rgba(8,20,40,.88)', border: `1.5px solid ${lit?.includes(f.id) ? '#FFFDF2' : '#7DD3FC'}`, boxShadow: '0 2px 6px rgba(0,0,0,.6)' }}>{words?.[f.id] || f.w}</div>
                         </div>
                     ) : <div key={f.id} data-find={f.id} style={{ position: 'absolute', left: f.x * TS + TS * .5 - 5, top: f.y * TS + TS * .5 - 5, width: 10, height: 10, borderRadius: '50%', background: '#FFFDF2', boxShadow: '0 0 12px 4px rgba(255,246,200,.9)', zIndex: 6, pointerEvents: 'none', animation: 'pm-pulse 1.3s ease-in-out infinite' }} />)}
                     {signs.map(s => (

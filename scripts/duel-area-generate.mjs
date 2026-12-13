@@ -5,7 +5,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
 for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
 const area = Number(process.argv[2]), n = Number(process.argv[3] || 2);
-const BASE = `Top-down fantasy RPG field map, painted pixel-art style exactly like the reference image (same camera angle looking straight down with slight tilt, same brush, same level of detail, same scale of trees, rocks and paths). Portrait 2:3. This is a DIFFERENT place in the same forest, so the LAYOUT MUST BE DIFFERENT from the reference: do not copy the house, the pond or the grass patch positions. Walkable ground must be clearly readable and wide enough to walk (paths at least as wide as in the reference). Places where the map continues are sandy paths that run off the edge of the picture. All other edges are blocked by trees, cliffs or rocks. No people, no monsters, no text, no UI, no grid, no border.`;
+const BASE = `Top-down fantasy RPG field map, painted pixel-art style exactly like the reference image (same camera angle looking straight down with slight tilt, same brush, same level of detail, same scale of trees, rocks and paths). Portrait 2:3. This is a DIFFERENT place in the same forest (or inside it), so the LAYOUT MUST BE DIFFERENT from the reference: do not copy the house, the pond or the grass patch positions. Walkable ground must be clearly readable and wide enough to walk (paths at least as wide as in the reference). Places where the map continues are sandy paths that run off the edge of the picture. All other edges are blocked by trees, cliffs or rocks. No people, no monsters, no text, no UI, no grid, no border.`;
 const AREA = {
     501: `Place: a sunlit mountain stream in the forest ("Komorebi Stream").
 - A clear shallow river flows diagonally from the top-right corner down to the bottom-left corner, about one sixth of the picture wide, with small rapids and wet stones.
@@ -30,6 +30,14 @@ const AREA = {
 - Upper-left: a patch of tall pale cave moss and glowing cave grass (dense and tall, clearly a place where wild monsters hide).
 - Top-center: a wide stone stair leading up to a big sealed ancient stone door carved with rune-like shapes (no readable letters), flanked by two unlit stone braziers.
 - Small fireflies everywhere, stalagmites, a few puddles. Dark but with clear glow lighting: every walkable area must be easy to see.`,
+    504: `Place: the inside of the hollow of the colossal ancient tree ("Hollow of the Great Tree"). Top-down view of one big round room inside a living tree.
+- The whole picture is a round wooden chamber: the walls on all four edges are thick living bark and roots, dark brown. The floor is smooth old wood rings like a giant tree stump, with soft moss carpets, clearly walkable everywhere in the middle.
+- Entrance: a bright doorway of daylight at the CENTER OF THE BOTTOM EDGE with roots framing it.
+- Center: a wide open round floor with a faint carved ring pattern (like growth rings), empty, like an arena.
+- Top-center: a raised root throne/nest woven of branches and glowing leaves, with a shallow pool of glowing golden sap in front of it.
+- Left side: shelves grown out of the wood holding old books, jars and scrolls, a small wooden desk and stool.
+- Right side: a patch of tall glowing ferns and flowers growing indoors (dense, tall, clearly a place where wild monsters hide), with a tiny spring of clear water.
+- Hanging lanterns of glowing mushrooms, fireflies, shafts of light from holes in the trunk above. Warm gold and green light, cozy but grand. Everything clearly readable.`,
 };
 if (!AREA[area]) { console.error('この場所の文がまだ無い:', area); process.exit(1); }
 const OUT = path.join('public', 'duel', 'map'); fs.mkdirSync(OUT, { recursive: true });

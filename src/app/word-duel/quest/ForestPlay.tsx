@@ -1,0 +1,362 @@
+'use client';
+// 森の遊びの画面(2026-12-13): 釣り / 採掘 / 奥の3人(頼みごと・作る) / 森のチェッカー(5×5 の表)。
+// 数字と文は forest.ts。Quest.tsx からは <FishGame> <MineGame> <Talk> <Checker> を重ねるだけ。
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { FISH, FOLK, RARE_NAME, SPOT_NAME, THINGS, biteWindow, drawFish, fishCm, fishImg, give, has, oreGain, saveBag, type Bag, type Fish, type Folk, type Step } from './forest';
+
+const GOLD = '#F6C85F', serif = '"Hiragino Mincho ProN", "Yu Mincho", serif';
+/** 地図の上の札(上の帯・下のボタン)より手前に出す。地図の箱の中に置くと、その下に潜るため */
+function Layer({ children, ...p }: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | number>) {
+    const [host, setHost] = useState<Element | null>(null);
+    useEffect(() => { setHost(document.querySelector('.q-map')?.parentElement || document.body); }, []);
+    return host ? createPortal(<div {...p}>{children}</div>, host) : null;
+}
+export type FQ = { id: string; word: string; ja: string; choices: string[] };
+const wrap: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 92, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(4,8,10,.82)', animation: 'q-fade .2s both', padding: 12, boxSizing: 'border-box' };
+const card: React.CSSProperties = { width: '100%', maxWidth: 420, maxHeight: '94vh', overflowY: 'auto', boxSizing: 'border-box', borderRadius: 20, border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, #1C160B, #0B0907)', color: '#FFF8E2', padding: '14px 14px 16px', boxShadow: '0 20px 50px rgba(0,0,0,.6)' };
+const big: React.CSSProperties = { width: '100%', minHeight: 54, border: 'none', borderRadius: 14, background: 'linear-gradient(180deg, #FFE9A0, #D9A93A)', color: '#2A1F08', fontSize: 17, fontWeight: 900, letterSpacing: 2, cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 4px 0 #8A6A1C' };
+const ghost: React.CSSProperties = { minHeight: 46, padding: '0 16px', border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' };
+const Img = ({ src, size, style }: { src: string; size: number; style?: React.CSSProperties }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: 'contain', flex: 'none', ...style }} />
+);
+export const Chip = ({ id, n, have, own }: { id: string; n: number; have?: number; own?: boolean }) => (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px 2px 4px', borderRadius: 99, background: 'rgba(255,255,255,.06)', border: `1px solid ${have === undefined || have >= n ? 'rgba(246,200,95,.5)' : 'rgba(248,113,113,.55)'}`, fontSize: 12, fontWeight: 800, color: have === undefined || have >= n ? '#FFF8E2' : '#FCA5A5', whiteSpace: 'nowrap' }}>
+        <Img src={THINGS[id]?.img || ''} size={20} />{THINGS[id]?.name || id} {have === undefined ? `+${n}` : own ? `${n}` : `${have}/${n}`}
+    </span>
+);
+
+// ── 釣り ───────────────────────────────────────────────
+type Phase = 'ready' | 'wait' | 'bite' | 'reel' | 'got' | 'miss';
+export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, bg, at, boost }: {
+    /** 水面に見せる所(絵の中の %)/ 魚の群れが来ている */
+    at: [number, number]; boost?: boolean;
+    spot: number; bag: Bag; onBag: (b: Bag) => void;
+    /** 次の言葉(3択)。作れなければ null */
+    draw: (rare: number) => FQ | null;
+    earn: (stones: number) => void;
+    /** 魚ではなく野生の子がかかった */
+    onWild?: () => void;
+    onClose: () => void; sfx: (n: string) => void; bg: string;
+}) {
+    const [ph, setPh] = useState<Phase>('ready');
+    const [fish, setFish] = useState<Fish | null>(null);
+    const [q, setQ] = useState<FQ | null>(null);
+    const [left, setLeft] = useState(1);            // あと何語で上がるか
+    const [pick, setPick] = useState<string | null>(null);
+    const [res, setRes] = useState<{ cm: number; first: boolean; record: boolean; stones: number; key?: boolean; scale?: boolean } | null>(null);
+    const [why, setWhy] = useState('');
+    const [nib, setNib] = useState(0);
+    const t = useRef<number[]>([]); const clear = () => { t.current.forEach(x => window.clearTimeout(x)); t.current = []; };
+    const later = (f: () => void, ms: number) => { t.current.push(window.setTimeout(f, ms)); };
+    useEffect(() => clear, []);
+    const bagRef = useRef(bag); bagRef.current = bag;
+    const total = Object.values(bag.fish).reduce((a, x) => a + x.n, 0);
+
+    const miss = (w: string) => { clear(); sfx('die'); setWhy(w); setPh('miss'); };
+    const cast = () => {
+        if (bag.bait <= 0) return;
+        clear(); const b = { ...bag, bait: bag.bait - 1 }; onBag(b); saveBag(b);
+        const f = drawFish(spot, bag.rod, has(bag, 'hook') > 0 || !!boost); setFish(f); setPick(null); setRes(null); setLeft(f.rare >= 3 ? 2 : 1);
+        sfx('swing'); setPh('wait');
+        const wait = 1500 + Math.random() * 2600;
+        // 食いつく前の、にせの当たり(0〜2回)
+        for (let i = 0, n = Math.floor(Math.random() * 3); i < n; i++) later(() => { setNib(x => x + 1); sfx('click'); }, 500 + Math.random() * (wait - 800));
+        later(() => {
+            if (onWild && total >= 2 && Math.random() < .07) { sfx('draw'); setWhy('魚じゃない。なにか 大きいのが かかった!'); setPh('miss'); later(() => onWild(), 1100); return; }
+            sfx('strike'); try { navigator.vibrate?.([30, 30, 60]); } catch { /* 震えない端末 */ }
+            setPh('bite'); later(() => miss('おそい。えさだけ取られた'), biteWindow(f, has(bagRef.current, 'float') > 0));
+        }, wait);
+    };
+    const pull = () => {
+        if (ph === 'wait') { miss('早すぎた。魚が逃げた'); return; }
+        if (ph !== 'bite') return;
+        clear(); const nq = draw(fish?.rare || 0);
+        if (!nq) { land(); return; }
+        setQ(nq); setPick(null); setPh('reel'); sfx('draw');
+        later(() => miss('糸が切れた。迷っている間に 逃げられた'), 8000);
+    };
+    const land = () => {
+        const f = fish!, b0 = bagRef.current;
+        // 渓流で3匹めは、魚のかわりに さびた鍵
+        if (spot === 501 && !b0.got.includes('key') && Object.values(b0.fish).reduce((a, x) => a + x.n, 0) >= 2) {
+            const b = give({ ...b0, got: [...b0.got, 'key'] }, { key: 1 }); onBag(b); saveBag(b); sfx('win'); setRes({ cm: 0, first: true, record: false, stones: 0, key: true }); setPh('got'); return;
+        }
+        const cm = fishCm(f), old = b0.fish[f.id], first = !old, record = !!old && cm > old.max, scale = f.rare >= 1 || Math.random() < .3;
+        const stones = f.stones + (first ? 5 : 0);
+        let b: Bag = { ...b0, fish: { ...b0.fish, [f.id]: { n: (old?.n || 0) + 1, max: Math.max(old?.max || 0, cm) } } };
+        if (scale) b = give(b, { scale: 1 });
+        onBag(b); saveBag(b); earn(stones); sfx('win'); try { navigator.vibrate?.([20, 40, 20, 40, 80]); } catch { /* 同上 */ }
+        setRes({ cm, first, record, stones, scale }); setPh('got');
+    };
+    const answer = (c: string) => {
+        if (pick || !q) return;
+        clear(); setPick(c);
+        if (c !== q.ja) { sfx('die'); later(() => { setWhy(`糸が切れた。${q.word} = ${q.ja}`); setPh('miss'); }, 900); return; }
+        sfx('strike');
+        if (left > 1) { later(() => { setLeft(left - 1); const nq = draw(fish?.rare || 0); if (!nq) { land(); return; } setQ(nq); setPick(null); later(() => miss('糸が切れた。迷っている間に 逃げられた'), 8000); }, 600); return; }
+        later(land, 600);
+    };
+
+    const water = ph === 'wait' || ph === 'bite' || ph === 'ready';
+    return (
+        <Layer data-fish={ph} style={wrap}>
+            <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
+                    <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 2 }}>{SPOT_NAME[spot]}{boost && <span data-boost style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 99, background: '#0E7490', fontFamily: 'inherit', fontSize: 11, letterSpacing: 0, color: '#E0F2FE' }}>魚が はねている</span>}</b>
+                    <span data-bait={bag.bait} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 900, color: bag.bait ? GOLD : '#FCA5A5' }}><Img src={THINGS.bait.img} size={22} />えさ {bag.bait}</span>
+                </div>
+                {/* 水面 */}
+                {(water || ph === 'reel') && (
+                    <div onPointerDown={() => { if (ph === 'wait' || ph === 'bite') pull(); }} style={{ position: 'relative', height: ph === 'reel' ? 120 : 250, backgroundImage: `linear-gradient(180deg, rgba(6,40,52,.25), rgba(4,22,34,.7)), url(${bg})`, backgroundSize: '520%', backgroundPosition: `${at[0]}% ${at[1]}%`, overflow: 'hidden', transition: 'height .25s', cursor: ph === 'wait' || ph === 'bite' ? 'pointer' : 'default' }}>
+                        {[0, 1, 2].map(i => <span key={i} style={{ position: 'absolute', left: '50%', top: '58%', width: 60, height: 22, marginLeft: -30, marginTop: -11, borderRadius: '50%', border: '2px solid rgba(255,255,255,.55)', animation: `fg-ring ${ph === 'bite' ? .5 : 2.4}s ${i * (ph === 'bite' ? .16 : .8)}s ease-out infinite`, opacity: 0 }} />)}
+                        {ph !== 'ready' && (
+                            <div key={`${ph}${nib}`} data-float style={{ position: 'absolute', left: '50%', top: '58%', width: 16, height: 34, marginLeft: -8, marginTop: -26, animation: ph === 'bite' ? 'fg-sink .35s ease-in both' : ph === 'reel' ? 'fg-fight .3s ease-in-out infinite' : nib ? 'fg-nib .5s ease-out both' : 'fg-bob 1.8s ease-in-out infinite' }}>
+                                <div style={{ width: 16, height: 16, borderRadius: '8px 8px 0 0', background: '#EF4444', border: '1.5px solid #fff', boxSizing: 'border-box' }} />
+                                <div style={{ width: 16, height: 16, borderRadius: '0 0 8px 8px', background: '#fff', border: '1.5px solid #fff', boxSizing: 'border-box' }} />
+                            </div>
+                        )}
+                        {ph === 'bite' && <div data-bite style={{ position: 'absolute', left: '50%', top: '18%', transform: 'translateX(-50%)', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 64, color: '#FDE047', textShadow: '0 0 18px #F59E0B, 0 4px 0 #7C2D12', animation: 'fg-pop .18s ease-out both' }}>!</div>}
+                        {ph === 'ready' && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 12, textAlign: 'center', fontSize: 12.5, fontWeight: 800, color: '#E0F2FE', textShadow: '0 1px 4px #000' }}>ウキが沈んだら 引く。早くても 遅くても 逃げる</div>}
+                        {ph === 'wait' && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 12, textAlign: 'center', fontSize: 12.5, fontWeight: 800, color: '#E0F2FE', textShadow: '0 1px 4px #000' }}>まだ……</div>}
+                    </div>
+                )}
+                <div style={{ padding: '12px 14px 16px' }}>
+                    {ph === 'ready' && (
+                        <>
+                            <button data-cast disabled={!bag.bait} onClick={cast} style={{ ...big, opacity: bag.bait ? 1 : .4 }}>{bag.bait ? 'なげる' : 'えさが無い'}</button>
+                            {!bag.bait && <div style={{ fontSize: 12, color: '#C9BB94', textAlign: 'center', marginTop: 8 }}>えさは 毎朝 5つに戻る。トチばあが きのこから団子を作ってくれる</div>}
+                            <button data-fish-close onClick={onClose} style={{ ...ghost, width: '100%', marginTop: 10 }}>やめる</button>
+                        </>
+                    )}
+                    {(ph === 'wait' || ph === 'bite') && <button data-pull onClick={pull} style={{ ...big, minHeight: 72, fontSize: 22, background: ph === 'bite' ? 'linear-gradient(180deg, #FDE047, #F59E0B)' : big.background }}>ひく</button>}
+                    {ph === 'reel' && q && (
+                        <div data-reel>
+                            <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 800, color: GOLD, letterSpacing: 2 }}>かかった! この言葉で 引き上げろ{left > 1 ? '(大物・あと2語)' : ''}</div>
+                            <div data-reel-word style={{ textAlign: 'center', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 32, margin: '6px 0 4px' }}>{q.word}</div>
+                            <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,.12)', overflow: 'hidden', marginBottom: 10 }}><div key={q.id} style={{ height: '100%', background: 'linear-gradient(90deg, #EF4444, #F6C85F)', animation: pick ? 'none' : 'fg-line 8s linear both' }} /></div>
+                            <div style={{ display: 'grid', gap: 8 }}>
+                                {q.choices.map(c => <button key={c} data-reel-choice={c === q.ja ? 'right' : 'wrong'} onClick={() => answer(c)} style={{ minHeight: 50, borderRadius: 12, border: `2px solid ${pick && c === q.ja ? '#4ADE80' : pick === c ? '#EF4444' : 'rgba(246,200,95,.45)'}`, background: pick && c === q.ja ? 'rgba(22,101,52,.6)' : pick === c ? 'rgba(127,29,29,.6)' : 'rgba(255,255,255,.06)', color: '#FFF8E2', fontSize: 15.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', padding: '6px 10px' }}>{c}</button>)}
+                            </div>
+                        </div>
+                    )}
+                    {ph === 'got' && res && fish && (
+                        <div data-fish-got={res.key ? 'key' : fish.id} style={{ textAlign: 'center', animation: 'q-in .3s both' }}>
+                            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{res.key ? '魚じゃない' : res.first ? 'はじめて釣った' : res.record ? '記録更新' : '釣れた'}</div>
+                            <div style={{ position: 'relative', height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <span style={{ position: 'absolute', width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.5), transparent 68%)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
+                                <Img src={res.key ? THINGS.key.img : fishImg(fish.id)} size={res.key ? 110 : 96 + fish.rare * 18} style={{ position: 'relative', animation: 'fg-jump .5s cubic-bezier(.2,1.5,.4,1) both', filter: 'drop-shadow(0 6px 8px rgba(0,0,0,.6))' }} />
+                            </div>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2 }}>{res.key ? 'さびた鍵' : fish.name}</div>
+                            {res.key ? <div style={{ fontSize: 13, color: '#E8D9A8', margin: '6px 0 12px', lineHeight: 1.6 }}>葉の形をした、古い鍵。<br />森のどこかに、合う錠がある。</div> : (
+                                <>
+                                    <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 26, color: GOLD, marginTop: 2 }}>{res.cm}<span style={{ fontSize: 13 }}> cm</span></div>
+                                    <div style={{ fontSize: 12, color: '#C9BB94', margin: '4px 0 8px' }}>{RARE_NAME[fish.rare]} ・ {fish.t}</div>
+                                    <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                                        <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{res.stones}</span>
+                                        {res.scale && <Chip id="scale" n={1} />}
+                                    </div>
+                                </>
+                            )}
+                            <button data-again onClick={() => setPh('ready')} style={big}>もう1回</button>
+                            <button data-fish-close onClick={onClose} style={{ ...ghost, width: '100%', marginTop: 10 }}>やめる</button>
+                        </div>
+                    )}
+                    {ph === 'miss' && (
+                        <div data-fish-miss style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: 15, fontWeight: 800, color: '#FCA5A5', margin: '14px 0 16px', lineHeight: 1.6 }}>{why}</div>
+                            <button data-again onClick={() => setPh('ready')} style={big}>もう1回</button>
+                            <button data-fish-close onClick={onClose} style={{ ...ghost, width: '100%', marginTop: 10 }}>やめる</button>
+                        </div>
+                    )}
+                </div>
+            </div>
+            <style>{`
+@keyframes fg-ring { 0% { transform: scale(.4); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes fg-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(5px) rotate(3deg); } }
+@keyframes fg-nib { 0% { transform: translateY(0); } 30% { transform: translateY(9px); } 100% { transform: translateY(0); } }
+@keyframes fg-sink { to { transform: translateY(30px); } }
+@keyframes fg-fight { 0%, 100% { transform: translate(-7px, 26px); } 50% { transform: translate(7px, 30px); } }
+@keyframes fg-pop { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
+@keyframes fg-line { from { width: 100%; } to { width: 0; } }
+@keyframes fg-jump { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mg-move { from { left: 0; } to { left: calc(100% - 10px); } }
+@keyframes mg-hit { 0% { transform: rotate(-50deg); } 50% { transform: rotate(18deg); } 100% { transform: rotate(-50deg); } }
+@keyframes mg-shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 75% { transform: translate(4px, -2px); } }
+`}</style>
+        </Layer>
+    );
+}
+
+// ── 採掘 ───────────────────────────────────────────────
+/** 行き来する印を、まんなかの帯で止める。3回 */
+export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (gain: number) => void; sfx: (n: string) => void }) {
+    const [n, setN] = useState(0), [hits, setHits] = useState(0), [last, setLast] = useState<null | boolean>(null), [end, setEnd] = useState(false);
+    const bar = useRef<HTMLDivElement>(null), mark = useRef<HTMLDivElement>(null);
+    const ZONE = [.4, .6];
+    const swing = () => {
+        if (end || !bar.current || !mark.current) return;
+        const b = bar.current.getBoundingClientRect(), m = mark.current.getBoundingClientRect(), at = (m.left + m.width / 2 - b.left) / b.width;
+        const ok = at >= ZONE[0] && at <= ZONE[1], h = hits + (ok ? 1 : 0);
+        sfx(ok ? 'strike' : 'click'); try { navigator.vibrate?.(ok ? 40 : 10); } catch { /* 震えない端末 */ }
+        setLast(ok); setHits(h); setN(n + 1);
+        if (n + 1 >= 3) { setEnd(true); window.setTimeout(() => { if (h) sfx('win'); }, 250); }
+    };
+    const gain = oreGain(hits, lantern);
+    return (
+        <Layer data-mine={end ? 'end' : n} style={wrap}>
+            <div style={{ ...card, textAlign: 'center' }}>
+                <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 2 }}>光る岩</b>
+                <div key={n} style={{ height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, animation: last ? 'mg-shake .25s both' : 'none' }}>
+                    <Img src={THINGS.crystal.img} size={104} style={{ filter: `drop-shadow(0 0 ${8 + hits * 8}px #818CF8)` }} />
+                    <Img src={THINGS.pick.img} size={70} style={{ transformOrigin: '20% 80%', animation: n ? 'mg-hit .25s ease-out both' : 'none', transform: 'rotate(-50deg)' }} />
+                </div>
+                {!end ? (
+                    <>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8', marginBottom: 8 }}>金色の帯で止めて打つ ・ {n + 1}/3{last !== null && <span style={{ color: last ? '#86EFAC' : '#FCA5A5' }}> ・ {last ? 'カン!' : 'すかっ'}</span>}</div>
+                        <div ref={bar} style={{ position: 'relative', height: 26, borderRadius: 13, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginBottom: 12 }}>
+                            <div style={{ position: 'absolute', left: `${ZONE[0] * 100}%`, width: `${(ZONE[1] - ZONE[0]) * 100}%`, top: 0, bottom: 0, background: 'linear-gradient(180deg, #FFE9A0, #D9A93A)' }} />
+                            <div ref={mark} key={`m${n}`} style={{ position: 'absolute', top: 0, bottom: 0, width: 10, borderRadius: 5, background: '#fff', boxShadow: '0 0 8px #fff', animation: `mg-move ${[.9, .7, .52][n] || .5}s linear infinite alternate` }} />
+                        </div>
+                        <button data-swing onPointerDown={swing} style={{ ...big, minHeight: 72, fontSize: 22 }}>打つ</button>
+                    </>
+                ) : (
+                    <div data-mine-gain={gain} style={{ animation: 'q-in .3s both' }}>
+                        <div style={{ fontSize: 15, fontWeight: 900, margin: '4px 0 10px' }}>{gain ? '水晶のかけらを 掘り出した' : '岩は びくともしない。あした また光る'}</div>
+                        {gain > 0 && <div style={{ marginBottom: 12 }}><Chip id="crystal" n={gain} /></div>}
+                        <button data-mine-close onClick={() => onDone(gain)} style={big}>しまう</button>
+                    </div>
+                )}
+            </div>
+        </Layer>
+    );
+}
+
+// ── 奥の3人 ────────────────────────────────────────────
+export type Checks = { fish501: boolean; f3: boolean; door: boolean; proof: boolean };
+const ready = (b: Bag, s: Step, c: Checks) => Object.entries(s.need || {}).every(([k, n]) => has(b, k) >= n) && (!s.check || c[s.check]);
+export const folkMark = (b: Bag, id: string, c: Checks) => { const f = FOLK[id], i = b.q[id] || 0, s = f.steps[i]; return !s ? '' : !s.ask || ready(b, s, c) ? '!' : i === 0 ? '!' : ''; };
+export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: Folk; bag: Bag; checks: Checks; onBag: (b: Bag) => void; earn: (n: number) => void; onClose: () => void; sfx: (n: string) => void }) {
+    const i = bag.q[folk.id] || 0, s = folk.steps[i];
+    const [fin, setFin] = useState<Step | null>(null);   // いま終わった頼みごと(お礼の言葉を出す)
+    const [made, setMade] = useState('');
+    const ok = !!s && ready(bag, s, checks);
+    const finish = () => {
+        if (!s) return;
+        let b: Bag = { ...bag, q: { ...bag.q, [folk.id]: i + 1 } };
+        if (s.take) b = give(b, Object.fromEntries(Object.entries(s.take).map(([k, n]) => [k, -n])));
+        if (s.gift) b = give(b, s.gift);
+        if (s.tool === 'rod1') b = { ...b, rod: Math.max(b.rod, 1) };
+        if (s.tool === 'rod2') b = { ...b, rod: 2 };
+        if (s.tool === 'pick') b = { ...b, pick: 1 };
+        onBag(b); saveBag(b); if (s.stones) earn(s.stones); sfx('win'); setFin(s);
+    };
+    const make = (id: string) => {
+        const r = folk.recipes.find(x => x.id === id); if (!r) return;
+        if (!Object.entries(r.cost).every(([k, n]) => has(bag, k) >= n)) return;
+        const b = give(give(bag, Object.fromEntries(Object.entries(r.cost).map(([k, n]) => [k, -n]))), r.out);
+        onBag(b); saveBag(b); sfx('heal'); setMade(r.name);
+    };
+    const text = fin ? fin.done : s ? s.say : folk.after;
+    return (
+        <Layer data-talk={folk.id} data-talk-step={i} style={{ ...wrap, alignItems: 'flex-end', padding: 0 }} onClick={onClose}>
+            <div onClick={e => e.stopPropagation()} style={{ ...card, maxWidth: 560, borderRadius: '20px 20px 0 0', borderBottom: 'none', animation: 'q-in .25s both' }}>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={folk.img} alt="" style={{ height: 124, width: 'auto', flex: 'none', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.6))' }} />
+                    <div style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 800, color: GOLD, letterSpacing: 2 }}>{folk.role}</div>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2 }}>{folk.name}</div>
+                    </div>
+                    <button data-talk-close onClick={onClose} style={{ ...ghost, minHeight: 40, alignSelf: 'flex-start' }}>とじる</button>
+                </div>
+                <div data-talk-text style={{ margin: '10px 0 12px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,246,200,.18)', fontSize: 14.5, lineHeight: 1.75 }}>{text}</div>
+                {fin ? (
+                    <>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                            {fin.tool && <Chip id={fin.tool === 'pick' ? 'pick' : 'rod'} n={1} />}
+                            {Object.entries(fin.gift || {}).map(([k, n]) => <Chip key={k} id={k} n={n} />)}
+                            {!!fin.stones && <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{fin.stones}</span>}
+                        </div>
+                        <button data-talk-next onClick={() => setFin(null)} style={big}>つづき</button>
+                    </>
+                ) : s ? (
+                    <>
+                        {s.ask && (
+                            <div data-ask style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12, padding: '8px 10px', borderRadius: 12, background: 'rgba(246,200,95,.1)', border: `1px solid ${ok ? '#4ADE80' : 'rgba(246,200,95,.45)'}` }}>
+                                <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: ok ? '#4ADE80' : GOLD, borderRadius: 6, padding: '1px 7px' }}>{ok ? 'そろった' : '頼みごと'}</span>
+                                <b style={{ fontSize: 13.5 }}>{s.ask}</b>
+                                {Object.entries(s.need || {}).map(([k, n]) => <Chip key={k} id={k} n={n} have={has(bag, k)} />)}
+                            </div>
+                        )}
+                        {!s.ask ? <button data-talk-do onClick={finish} style={big}>うけとる</button> : ok ? <button data-talk-do onClick={finish} style={big}>{s.take ? 'わたす' : '見せる'}</button> : <button data-talk-ok onClick={onClose} style={{ ...ghost, width: '100%' }}>わかった</button>}
+                    </>
+                ) : null}
+                {/* 作ってもらう: 最初の頼みごとが済んでから */}
+                {!fin && i >= 1 && folk.recipes.length > 0 && (
+                    <div style={{ marginTop: 14 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 2, color: GOLD, marginBottom: 6 }}>作ってもらう{made && <span style={{ color: '#86EFAC', letterSpacing: 0 }}> ・ {made} ができた</span>}</div>
+                        {folk.recipes.map(r => {
+                            const own = r.once && Object.keys(r.out).every(k => has(bag, k) > 0), can = !own && Object.entries(r.cost).every(([k, n]) => has(bag, k) >= n);
+                            return (
+                                <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid rgba(255,246,200,.12)' }}>
+                                    <Img src={THINGS[Object.keys(r.out)[0]]?.img || ''} size={38} />
+                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ fontSize: 14, fontWeight: 900 }}>{r.name}</div>
+                                        <div style={{ fontSize: 11, color: '#C9BB94', margin: '1px 0 4px' }}>{THINGS[Object.keys(r.out)[0]]?.t}</div>
+                                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{Object.entries(r.cost).map(([k, n]) => <Chip key={k} id={k} n={n} have={has(bag, k)} />)}</div>
+                                    </div>
+                                    <button data-make={r.id} disabled={!can} onClick={() => make(r.id)} style={{ ...ghost, minWidth: 64, borderColor: can ? GOLD : 'rgba(255,246,200,.2)', color: can ? GOLD : '#7A7055', opacity: can ? 1 : .6 }}>{own ? '持ってる' : '作る'}</button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </Layer>
+    );
+}
+
+// ── 森のチェッカー ─────────────────────────────────────
+export type Cell = { id: string; t: string; ok: boolean; now?: string };
+export function Checker({ cells, bag, lines, onClose }: { cells: Cell[]; bag: Bag; lines: number; onClose: () => void }) {
+    const [sel, setSel] = useState<Cell | null>(null);
+    const done = cells.filter(c => c.ok).length, pct = Math.round(done / cells.length * 100);
+    return (
+        <Layer data-sheet="checker" style={{ ...wrap, alignItems: 'flex-end', padding: 0 }} onClick={onClose}>
+            <div onClick={e => e.stopPropagation()} style={{ ...card, maxWidth: 560, maxHeight: '90vh', borderRadius: '20px 20px 0 0', borderBottom: 'none', animation: 'q-in .25s both' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>森のチェッカー <span data-checker-pct={pct} style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{pct}%</span></b>
+                    <button data-sheet-close onClick={onClose} style={{ ...ghost, minHeight: 44 }}>とじる</button>
+                </div>
+                <div style={{ fontSize: 12, color: '#C9BB94', marginBottom: 8 }}>マスを開けるたび 石 +10。たて・よこ・ななめが そろうと 石 +50({lines}/12 列)。半分で +100、ぜんぶで +300</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5 }}>
+                    {cells.map((c, i) => (
+                        <button key={c.id} data-cell={c.id} data-cell-ok={c.ok ? 1 : 0} onClick={() => setSel(c)} style={{ aspectRatio: '1', borderRadius: 10, border: `1.5px solid ${sel?.id === c.id ? '#fff' : c.ok ? GOLD : 'rgba(255,246,200,.2)'}`, background: c.ok ? 'linear-gradient(135deg, #FFE9A0, #C8962E)' : 'rgba(255,255,255,.04)', color: c.ok ? '#2A1F08' : '#8E8363', fontSize: 10.5, fontWeight: 800, lineHeight: 1.25, padding: 3, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', animation: c.ok ? `q-in .3s ${i * 12}ms both` : 'none' }}>{c.t}</button>
+                    ))}
+                </div>
+                <div data-cell-info style={{ minHeight: 40, margin: '8px 0 12px', padding: '8px 12px', borderRadius: 12, background: 'rgba(255,255,255,.05)', fontSize: 13, fontWeight: 800 }}>{sel ? <>{sel.t}{sel.now && <span style={{ color: GOLD }}> ・ いま {sel.now}</span>}<span style={{ color: sel.ok ? '#86EFAC' : '#C9BB94' }}> ・ {sel.ok ? '開いた' : 'まだ'}</span></> : <span style={{ color: '#C9BB94' }}>マスを押すと、中身が見える</span>}</div>
+
+                <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 2, color: GOLD, margin: '4px 0 6px' }}>釣った魚 {FISH.filter(f => bag.fish[f.id]).length}/{FISH.length}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                    {FISH.map(f => { const g = bag.fish[f.id]; return (
+                        <div key={f.id} data-dex-fish={f.id} style={{ padding: '6px 4px', borderRadius: 12, border: `1px solid ${g ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.14)'}`, background: 'rgba(255,255,255,.04)', textAlign: 'center' }}>
+                            <Img src={fishImg(f.id)} size={54} style={{ margin: '0 auto', filter: g ? 'none' : 'brightness(0) opacity(.45)' }} />
+                            <div style={{ fontSize: 12, fontWeight: 900 }}>{g ? f.name : '？？？'}</div>
+                            <div style={{ fontSize: 10.5, color: '#C9BB94' }}>{g ? `${g.max} cm ・ ${g.n}匹` : `${SPOT_NAME[f.spot]}`}</div>
+                        </div>
+                    ); })}
+                </div>
+                <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 2, color: GOLD, margin: '14px 0 6px' }}>もちもの</div>
+                <div data-bag style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <Chip id="bait" n={bag.bait} have={bag.bait} own />
+                    {bag.rod > 0 && <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 9px', borderRadius: 99, border: '1px solid rgba(246,200,95,.5)' }}>{bag.rod >= 2 ? '大物ざお' : '釣りざお'}</span>}
+                    {bag.pick > 0 && <span style={{ fontSize: 12, fontWeight: 800, padding: '3px 9px', borderRadius: 99, border: '1px solid rgba(246,200,95,.5)' }}>つるはし</span>}
+                    {Object.entries(bag.items).filter(([, n]) => n > 0).map(([k, n]) => <Chip key={k} id={k} n={n} have={n} own />)}
+                    {!bag.rod && !bag.pick && !Object.values(bag.items).some(n => n > 0) && <span style={{ fontSize: 12, color: '#C9BB94' }}>まだ何も無い。森の奥に、道具をくれる人がいる</span>}
+                </div>
+            </div>
+        </Layer>
+    );
+}

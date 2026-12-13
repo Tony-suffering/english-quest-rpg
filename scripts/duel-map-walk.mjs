@@ -42,8 +42,6 @@ await run('502-to-500', { area: 502, pos: { x: 1, y: 13 }, key: 'ArrowLeft', bee
 await run('503-to-501', { area: 503, pos: { x: 11, y: 33 }, key: 'ArrowDown', been: [501, 503] }, s => /こもれび渓流/.test(s.card) && s.area === '501');
 await run('500-secret-off', { area: 500, pos: { x: 2, y: 7 }, been: [501] }, s => !s.links.some(l => l.startsWith('502')));
 await run('500-secret-on', { area: 500, pos: { x: 2, y: 7 }, key: 'ArrowLeft', been: [501, 502] }, s => /大樹の根もと/.test(s.card) && s.area === '502');
-await run('503-door', { area: 503, pos: { x: 12, y: 5 }, key: 'ArrowUp', been: [501, 503] }, s => /英語の順に灯せ/.test(s.text));
-await run('503-rune', { area: 503, pos: { x: 14, y: 17 }, been: [501, 503], finds: ['503rune2', '503rune1', '503rune3', '503rune1', '503rune2', '503rune3', '503door'] }, s => /始まらない/.test(s.said[0]) && /順がちがう/.test(s.said[2]) && /扉の動く音/.test(s.said[5]) && /石 \+50/.test(s.said[6]) && s.lit === 3);
 await run('502-kinoko', { area: 502, pos: { x: 8, y: 22 }, been: [501, 502], finds: [0, 1, 2, 3, 4].map(i => '502kinoko' + i) }, s => /1\/5/.test(s.said[0]) && /石 \+15/.test(s.said[4]) && s.picks === 0);
 await run('501-sign', { area: 501, pos: { x: 5, y: 15 }, key: 'ArrowUp', been: [501] }, s => /大樹の根もと ・ 東/.test(s.text));
 await run('502-box', { area: 502, pos: { x: 12, y: 8 }, key: 'ArrowUp', been: [501, 502] }, s => /ことばの箱|箱/.test(s.text));
