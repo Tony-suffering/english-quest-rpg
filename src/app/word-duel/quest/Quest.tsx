@@ -6,6 +6,8 @@ import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
 import PaintMap, { PAINTED } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
+import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
+import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
@@ -65,6 +67,9 @@ type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean
 type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
 type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
 const PEND = 'duel:quest:pend:v1';
+/** 野生の勝負を、前の3択(Skirmish)に戻しているか。メニューで切りかえる */
+const OLD_WILD = 'duel:quest:oldwild:v1';
+const oldWild = () => { try { return localStorage.getItem(OLD_WILD) === '1'; } catch { return false; } };
 type Caught = { key: string; win: boolean; at: number };
 
 const KEY = 'duel:quest:v1';
@@ -434,10 +439,12 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 
 /** あそびかた。野原の NEXT を押すと開く */
 const HOW: { t: string; d: string }[] = [
-    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むら・水辺・岩場では、そこに住む野生が飛び出す。英語を1つずつ投げてくるので、3つの意味から選ぶ。先に2問当てれば勝ち(もう仲間にした子は1問)。' },
+    { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むら・水辺・岩場では、そこに住む野生が飛び出す。' },
+    { t: '野生を追いつめる', d: '隊の3体が英単語を1枚ずつ持つ。数字が攻めの強さで、大きいほど難しい言葉。1枚選んで意味を当てると決まる。3手で倒せないと逃げられる。外した子は、その勝負では倒れる。' },
+    { t: '賭ける', d: '手を余らせて倒すと、仲間にするか、もう1語に賭けるかを選べる。当てれば石が増え、色違いに変わることもある。外すと逃げられる。' },
     { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出る。当てると技が決まり、外すと不発。相手の一撃が重くなる。強い技ほど問いも難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },
     { t: '技を覚える', d: 'Lv 3 で変化技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 でさらに強い技を覚える。戦いに出た子にも経験が入る。' },
-    { t: '勝ったら仲間にする', d: '勝ったら隊の子を引っぱって弾く。当てるほど目盛りがたまって、絵がそろうと経験の大当たり。図鑑が1つ埋まる。' },
+    { t: '勝ったら仲間にする', d: '追いつめた子は、白い札で仲間になる。図鑑が1つ埋まる。' },
     { t: '鳴き声を聞く', d: '草むらの影の子は、英語の音声を聞いて正しい答えを選ぶと、戦わずに仲間にできる(Part 1・2 の形)。' },
     { t: '手紙を読む', d: '戦うたびに住人から手紙が1通届く。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
     { t: '相棒を育てる', d: '勝つと戦いに出た子みんなに経験が入る(控えは半分)。道に落ちている ことばの粒 を拾っても少し入る。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力も増える。' },
@@ -508,7 +515,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldTop = useCallback((el: HTMLDivElement | null) => { obs.current.t?.disconnect(); if (!el) return; const ro = new ResizeObserver(() => setPadT(Math.round(el.getBoundingClientRect().bottom))); ro.observe(el); obs.current.t = ro; }, []);
     const fieldBot = useCallback((el: HTMLDivElement | null) => { obs.current.b?.disconnect(); if (!el) return; const ro = new ResizeObserver(() => setPadB(Math.round(window.innerHeight - el.getBoundingClientRect().top))); ro.observe(el); obs.current.b = ro; }, []);
     const [daily, setDaily] = useState(false);   // 今日の依頼と宝箱   // 単語帳の周回を開いている章
-    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean } | null>(null);   // 一騎(野生との短い勝負)
+    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean; hunt?: { draw: (t: Tier) => SkQ; team: HuntUnit[]; hp: number } } | null>(null);   // 一騎(野生との短い勝負)
     // 入口が出て少ししたら、「はじめる」の先(祭壇とスロット)の部品を裏で読んでおく。押した瞬間に待たせない
     useEffect(() => {
         const go = () => { void loadTour(); void loadSlot(); };
@@ -994,6 +1001,27 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             return { id, word: x.w, ja: x.j, choices: sh([x.j, ...others]), line: x.l, lineJa: x.lj, fresh: !known(id) };
         });
     };
+    /** 駆け引き(Hunt.tsx)で配る言葉。段 0 = 知ってる語 / 1 = この土地の新しい語・前に外した語 / 2 = 1つ上の帯。同じ勝負の中では同じ語を出さない */
+    const huntDraw = (land: number): ((t: Tier) => SkQ) | null => {
+        const words = wl || []; if (words.length < 60 || !save) return null;
+        let pw: Record<string, { ok?: string[]; last?: number }> = {};
+        try { pw = JSON.parse(localStorage.getItem(PROG) || '{}')?.words || {}; } catch { /* 読めなければ空 */ }
+        const known = (id: string) => save.ok.includes(id) || (pw[id]?.ok || []).length > 0, missed = (id: string) => pw[id]?.last === 0;
+        const b = wb(land), up = BANDS[Math.min(BANDS.length - 1, BANDS.indexOf(b) + 1)];
+        const all = mix(words), ok = all.filter(x => known(x.i) && !missed(x.i)), band = all.filter(x => x.b === b && !known(x.i));
+        // 知ってる語がまだ少ないうちは、この土地と500の帯の語で埋める
+        const pools: Record<Tier, typeof words> = {
+            0: [...ok, ...all.filter(x => x.b === 500), ...band],
+            1: [...mix([...all.filter(x => missed(x.i) && x.b <= b).slice(0, 4), ...band.slice(0, 8)]), ...band, ...all.filter(x => x.b === b)],
+            2: [...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
+        };
+        const out = new Set<string>();
+        return t => {
+            const x = pools[t].find(y => !out.has(y.i)) || all.find(y => !out.has(y.i)) || all[0]; out.add(x.i);
+            const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j), same = pool.filter(y => y.p === x.p);
+            return { id: x.i, word: x.w, ja: x.j, choices: mix([x.j, ...mix(same.length >= 2 ? same : pool).slice(0, 2).map(y => y.j)]), line: x.l, lineJa: x.lj, fresh: !known(x.i) };
+        };
+    };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
     const meet = (k: string, shy: boolean, land: number) => {
         if (enc || sk || bt) return;
@@ -1006,13 +1034,19 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             // 名無しの子(2026-12-09): 森で、まだ封じていない子との2回目の勝負から。名前を呼べるまで出る
             let nl = false;
             if (land === 500 && !had) { try { const o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); if (!o.done && (o.n || 0) >= 1) nl = true; else if (!o.done) localStorage.setItem(NL_KEY, JSON.stringify({ n: (o.n || 0) + 1 })); } catch { /* 書けなくても続く */ } }
+            // 駆け引き(2026-12-12)。名無しの子と、メニューで前の3択を選んだ人は前の一騎のまま
+            const draw = nl || oldWild() ? null : huntDraw(land);
+            if (draw && save) {
+                const team = (save.party || []).slice(0, 3).map(x => ({ id: x, name: MON[x]?.n || '', img: monImg(x), el: MON[x]?.el || '', color: MON[x]?.c || GOLD, lv: lvOf(xpIn(save, x)), edge: edgeOf(x, k), shiny: (save.shiny || []).includes(x) }));
+                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, hp: huntPlays() < 2 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
+            }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
             if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
         }, unseen ? 1900 : 1300);
     };
-    const skDone = (win: boolean, right: string[], wrong: string[]) => {
-        const cur = sk; if (!cur || !save) return;
+    const skDone = (win: boolean, right: string[], wrong: string[], qs?: SkQ[], extra?: HuntExtra) => {
+        const cur = sk && qs ? { ...sk, qs, shy: !!extra?.shiny } : sk; if (!cur || !save) return;
         { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { id: lq.id, w: lq.word, j: lq.ja } : null; }
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
@@ -1023,7 +1057,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
-        earnStones(new Set(right).size);   // 当てた語1つで石1つ
+        earnStones(new Set(right).size + (extra?.stones || 0));   // 当てた語1つで石1つ + 賭けに勝った分
+        if (extra?.stones) qc('q_bet_win');
         if (cur.nl && win) { try { localStorage.setItem(NL_KEY, JSON.stringify({ done: 1 })); } catch { /* 同上 */ } qc('q_nameless_win'); }
         setSk(null); setEnc(null);
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', cur.qs.filter(q => q.fresh && right.includes(q.id)).length)], 3200);
@@ -1340,7 +1375,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <p style={{ fontFamily: serif, fontSize: 16, fontWeight: 800, lineHeight: 1.6, margin: '10px 0 0', textShadow: '0 2px 8px #000, 0 0 2px #000', animation: 'q-in .6s 1.2s both' }}>英単語を当てるたび、相棒が強くなる。<br /><span style={{ color: GOLD }}>151体を集めて、5つの土地を越えろ。</span></p>
                         {/* これは何: 3つだけ */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, width: '100%', marginTop: 14, animation: 'q-in .6s 1.4s both' }}>
-                            {[['戦う', '単語の意味を当てて攻撃'], ['集める', 'はじいて仲間に。図鑑151体'], ['覚える', '990語が単語帳に残る']].map(([h, t]) => (
+                            {[['戦う', '単語の意味を当てて攻撃'], ['集める', '追いつめて仲間に。図鑑151体'], ['覚える', '990語が単語帳に残る']].map(([h, t]) => (
                                 <div key={h} style={{ padding: '8px 4px', borderRadius: 12, background: 'rgba(0,0,0,.62)', border: '1px solid rgba(246,200,95,.35)' }}>
                                     <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, color: GOLD }}>{h}</div>
                                     <div style={{ fontSize: 10.5, lineHeight: 1.45, color: '#E8D9A8', fontWeight: 700, marginTop: 2 }}>{t}</div>
@@ -1665,7 +1700,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
-            {sk && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
+            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
+            {sk && !sk.hunt && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
@@ -1967,6 +2003,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '4px 18px', marginTop: 16 }}>
                             {([['あそびかた', () => { qc('q_how'); setHow(true); }], ['Xに書く', shareX]] as [string, () => void][]).map(([t, f]) => <button key={t} onClick={f} style={{ minHeight: 36, background: 'none', border: 'none', color: '#8F8366', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>)}
                             <FeedbackButton area="quest" label="感想を送る" style={{ display: 'inline-block', width: 'auto', minHeight: 36, padding: 0, border: 'none', background: 'none', color: '#8F8366', fontSize: 12, fontWeight: 400 }} />
+                            <button data-old-wild onClick={() => { const o = oldWild(); try { if (o) localStorage.removeItem(OLD_WILD); else localStorage.setItem(OLD_WILD, '1'); } catch { /* 書けなくても続く */ } setSheet(null); show(o ? '野生の勝負: 3体で選んで攻める' : '野生の勝負: 前の3択'); }} style={{ minHeight: 36, background: 'none', border: 'none', color: '#8F8366', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{oldWild() ? '野生の勝負を 新しい方に' : '野生の勝負を 前の3択に'}</button>
                             <button data-again onClick={again} style={{ minHeight: 36, background: 'none', border: 'none', color: againArm ? '#FCA5A5' : '#8F8366', fontSize: 12, fontWeight: againArm ? 800 : 400, cursor: 'pointer', fontFamily: 'inherit' }}>{againArm ? '記録が全部消える。もう一度押すと消す' : 'やり直し'}</button>
                         </div>
                         {party.length >= 3 && <Ask at="1体仲間にしたあと" />}

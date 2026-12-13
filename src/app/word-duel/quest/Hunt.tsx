@@ -1,0 +1,268 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { strike, burst, confetti, fxEl, rim, shake, levelFx } from './Fx';
+import type { SkQ } from './Skirmish';
+import { BETS, PLAYS_KEY, TURNS, huntPlays, damage, firstTiers, nextTier, type Tier } from './huntRules';
+
+/**
+ * 駆け引き: 野生との勝負(2026-12-12 本人「なんかつまんないんだよなあ まだまだ」)。
+ * 前の一騎(Skirmish.tsx)は、出された単語の意味を3択で2問当てるだけで、決めることも失うものも無かった。仲間を集めても戦いに出なかった。
+ *   1. 隊の3体が言葉を1枚ずつ持つ。難しい言葉ほど威力が大きい。どれで攻めるかを選ぶ
+ *   2. 3手で倒せないと逃げられる。外した子はこの勝負では倒れる
+ *   3. 手を余らせて倒すと、仲間にするか、もう1語に賭けるかを選べる。当てれば石と色違いの抽選、外すと逃げられる
+ * 前の一騎は消していない(名無しの子と、メニューの切りかえで使う)。数字は huntRules.ts。
+ */
+export type HuntUnit = { id: string; name: string; img: string; el: string; color: string; lv: number; edge: number; shiny?: boolean };
+export type HuntExtra = { stones: number; shiny: boolean };
+type Seat = { tier: Tier; q: SkQ; down: boolean };
+type Ask = { seat: number | null; q: SkQ; pw: number };   // seat が null = 賭けの1語
+
+const GOLD = '#F6C85F';
+const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
+const num = '"Arial Black", Arial, sans-serif';
+const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
+
+export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx }: {
+    mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean; trait?: string };
+    team: HuntUnit[];
+    hp0: number;
+    draw: (tier: Tier) => SkQ;
+    bg: string;
+    onDone: (win: boolean, qs: SkQ[], right: string[], wrong: string[], extra: HuntExtra) => void;
+    say: (id: string) => void;
+    sfx: (n: string) => void;
+}) {
+    // はじめの2回は20秒。何をする画面か分かる前に時間切れにしない
+    const [plays] = useState(huntPlays);
+    useEffect(() => { try { localStorage.setItem(PLAYS_KEY, String(plays + 1)); } catch { /* 書けなくても続く */ } }, [plays]);
+    const limit = plays < 2 ? 20000 : 7000;
+    const [seats, setSeats] = useState<Seat[]>(() => firstTiers(team.length).map(tier => ({ tier, q: draw(tier), down: false })));
+    const [hp, setHp] = useState(hp0);
+    const [turns, setTurns] = useState(TURNS);
+    const [ask, setAsk] = useState<Ask | null>(null);
+    const [pick, setPick] = useState<string | null | undefined>(undefined);   // undefined = まだ / null = 時間切れ
+    const [phase, setPhase] = useState<'choose' | 'ask' | 'bet' | 'end'>('choose');
+    const [bet, setBet] = useState(0);           // 当てた賭けの数
+    const [stones, setStones] = useState(0);
+    const [shiny, setShiny] = useState(!!mon.shiny);
+    const [end, setEnd] = useState<{ win: boolean; t: string; s: string } | null>(null);
+    const used = useRef<SkQ[]>([]), right = useRef<string[]>([]), wrong = useRef<string[]>([]);
+    const done = useRef(false), locked = useRef(false), timers = useRef<number[]>([]), clock = useRef<number | null>(null);
+    const monRef = useRef<HTMLImageElement | null>(null), meRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
+    const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)); };
+    useEffect(() => { const t = timers.current; return () => { t.forEach(x => window.clearTimeout(x)); if (clock.current) window.clearTimeout(clock.current); }; }, []);
+
+    const finish = (win: boolean, t: string, s: string, extra: HuntExtra, ms: number) => {
+        if (done.current) return; done.current = true;
+        setPhase('end'); setEnd({ win, t, s });
+        sfx(win ? 'win' : 'end');
+        later(() => onDone(win, used.current, right.current, wrong.current, extra), ms);
+    };
+    const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); };
+    const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv) }); };
+    const gamble = () => { if (phase !== 'bet') return; sfx('ward'); open({ seat: null, q: draw(2), pw: BETS[bet].stones }); };
+    const take = () => {
+        if (phase !== 'bet') return;
+        const m = monRef.current; if (m) burst(m, fxEl(team[0].el), 3);
+        finish(true, '勝利', stones ? `石 +${stones} を持ち帰る` : mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones, shiny }, 900);
+    };
+
+    const answer = (c: string | null) => {
+        if (!ask || pick !== undefined || done.current) return;
+        if (clock.current) { window.clearTimeout(clock.current); clock.current = null; }
+        setPick(c);
+        const ok = c === ask.q.ja;
+        (ok ? right : wrong).current.push(ask.q.id);
+        const unit = team[ask.seat ?? 0], root = rootRef.current;
+
+        // ── 賭けの1語 ──
+        if (ask.seat === null) {
+            const b = BETS[bet];
+            if (!ok) {
+                sfx('die'); rim('#EF4444', 700); shake(root, 2);
+                later(() => finish(false, '逃げられた', stones ? `石 ${stones}個も いっしょに消えた` : `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 1500), 1700);
+                return;
+            }
+            const st = stones + b.stones, hit = !shiny && Math.random() < b.shiny, left = turns - 1;
+            sfx('strike'); setStones(st); setTurns(left); setBet(bet + 1);
+            if (monRef.current) burst(monRef.current, 'light', 3, `石 +${b.stones}`);
+            if (hit) later(() => { setShiny(true); sfx('win'); if (monRef.current) { levelFx(monRef.current); burst(monRef.current, 'spirit', 3, '色が変わった'); } confetti('spirit', 40); }, 900);
+            later(() => {
+                locked.current = false;
+                if (left > 0 && bet + 1 < BETS.length) { setAsk(null); setPhase('bet'); }
+                else finish(true, '賭けに勝った', `石 +${st}${hit || (shiny && !mon.shiny) ? ' ・ 色違い' : ''}`, { stones: st, shiny: shiny || hit }, 1200);
+            }, hit ? 2500 : 1300);
+            return;
+        }
+
+        // ── ふつうの攻め ──
+        const seat = ask.seat, left = turns - 1;
+        setTurns(left);
+        if (ok) {
+            const now = Math.max(0, hp - ask.pw);
+            sfx('strike');
+            strike(meRef.current, monRef.current, fxEl(unit.el), { power: ask.pw >= 75 ? 3 : ask.pw >= 50 ? 2 : 1, text: String(ask.pw), root });
+            later(() => setHp(now), 420);
+            later(() => {
+                locked.current = false;
+                if (now <= 0) {
+                    if (left > 0) { setAsk(null); setPhase('bet'); return; }
+                    if (monRef.current) burst(monRef.current, fxEl(unit.el), 3);
+                    finish(true, '勝利', mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones: 0, shiny }, 900);
+                    return;
+                }
+                if (left <= 0) { finish(false, now <= 25 ? '惜しい' : '逃げられた', `体力 のこり ${now}。${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 1400); return; }
+                setSeats(a => a.map((s, k) => { if (k !== seat) return s; const tier = nextTier(a.filter((x, j) => j !== seat && !x.down).map(x => x.tier)); return { tier, q: draw(tier), down: false }; }));
+                setAsk(null); setPhase('choose');
+            }, 1250);
+        } else {
+            sfx('die');
+            strike(monRef.current, meRef.current, fxEl(mon.el), { power: 2, text: c === null ? '時間切れ' : 'ちがう', hurt: true, root });
+            const alive = seats.filter((s, k) => k !== seat && !s.down).length;
+            setSeats(a => a.map((s, k) => (k === seat ? { ...s, down: true } : s)));
+            later(() => {
+                locked.current = false;
+                if (left <= 0 || alive === 0) { finish(false, hp <= 25 ? '惜しい' : '逃げられた', `体力 のこり ${hp}。${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 1400); return; }
+                setAsk(null); setPhase('choose');
+            }, 2100);
+        }
+    };
+    // 言葉を選んだら声と時間。画面を離れている間は時間切れにしない
+    const answerRef = useRef(answer); answerRef.current = answer;
+    useEffect(() => {
+        if (!ask) return;
+        const v = window.setTimeout(() => say(ask.q.id), 200);
+        const tmo = () => { if (document.hidden) { clock.current = window.setTimeout(tmo, limit); return; } answerRef.current(null); };
+        clock.current = window.setTimeout(tmo, limit + 250);
+        return () => { window.clearTimeout(v); if (clock.current) window.clearTimeout(clock.current); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ask]);
+
+    const answered = pick !== undefined, ok = answered && pick === ask?.q.ja;
+    const q = ask?.q, me = team[ask?.seat ?? Math.max(0, seats.findIndex(s => !s.down))], isBet = !!ask && ask.seat === null;
+    const monF = `${shiny ? SHINY + ' ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))`;
+    return (
+        <div data-skirmish data-hunt={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'hu-in .25s ease-out both' }}>
+            <style>{CSS}</style>
+            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
+            {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 22%, rgba(70,6,10,.78) 85%)', animation: 'hu-in .5s both' }} />}
+
+            <div ref={rootRef} className="hu-root">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}>
+                    <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
+                    <div data-hunt-turns={turns} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 12px', borderRadius: 99, background: 'rgba(11,9,7,.7)' }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: turns === 1 ? '#FCA5A5' : '#E8D9A8' }}>あと{turns}手</span>
+                        {Array.from({ length: TURNS }, (_, k) => <span key={k} style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${turns === 1 ? '#EF4444' : GOLD}`, background: k < turns ? (turns === 1 ? '#EF4444' : GOLD) : 'transparent', transition: 'all .25s' }} />)}
+                    </div>
+                </div>
+
+                {/* 野生 */}
+                <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ animation: end ? (end.win ? 'hu-down .8s ease-in both' : 'hu-away .9s ease-in both') : phase === 'bet' ? 'hu-dizzy 1.4s ease-in-out infinite' : 'hu-float 3s ease-in-out infinite' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img ref={monRef} src={mon.img} alt="" style={{ display: 'block', width: 'min(230px, 26vh)', height: 'min(230px, 26vh)', objectFit: 'contain', filter: monF, transition: 'filter .7s' }} />
+                    </div>
+                    <div style={{ width: 'min(300px, 80%)', marginTop: 6, padding: '6px 12px 8px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: `1px solid ${mon.color}` }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 13, fontWeight: 800 }}>
+                            <span>{shiny ? <span style={{ color: GOLD }}>色違いの</span> : null}{mon.name}</span><span style={{ color: mon.color }}>{mon.el}</span><span style={{ fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
+                            <span data-hunt-hp={hp} style={{ marginLeft: 'auto', fontFamily: num, fontSize: 17 }}>{hp}</span>
+                        </div>
+                        <div style={{ height: 9, marginTop: 4, borderRadius: 9, background: 'rgba(255,255,255,.16)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${hp / hp0 * 100}%`, borderRadius: 9, background: hp / hp0 > .5 ? '#4ADE80' : hp / hp0 > .25 ? GOLD : '#EF4444', transition: 'width .45s cubic-bezier(.2,.8,.2,1), background .3s' }} /></div>
+                    </div>
+                </div>
+
+                <div className="hu-low">
+                    {/* 選ぶ: 3体が言葉を1枚ずつ持つ */}
+                    {phase === 'choose' && <>
+                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : 'どの言葉で攻める？'}</div>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                            {team.map((u, k) => {
+                                const s = seats[k], pw = damage(s.tier, u.edge, u.lv, mon.lv), kill = !s.down && pw >= hp;
+                                return (
+                                    <button key={u.id} data-hunt-seat={k} data-tier={s.tier} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : undefined, animationDelay: `${k * .06}s` }}>
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} />
+                                        <span key={s.q.id} className="hu-word" style={{ fontSize: s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18 }}>{s.q.word}</span>
+                                        <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><b style={{ fontFamily: num, fontSize: 25, lineHeight: 1, color: s.tier === 2 ? '#FCA5A5' : s.tier === 1 ? GOLD : '#FFF8E2' }}>{pw}</b></span>
+                                        <span style={{ fontSize: 11, fontWeight: 800, minHeight: 16, color: s.down ? '#FCA5A5' : u.edge > 0 ? '#86EFAC' : u.edge < 0 ? '#FCA5A5' : '#C9BB94' }}>{s.down ? '倒れた' : kill ? <span style={{ color: '#FFF6C8' }}>とどめ</span> : u.edge > 0 ? '有利' : u.edge < 0 ? '不利' : u.name}</span>
+                                    </button>);
+                            })}
+                            {team.length < 3 && Array.from({ length: 3 - team.length }, (_, k) => <div key={`e${k}`} className="hu-card hu-empty"><span>次の仲間の席</span></div>)}
+                        </div>
+                    </>}
+
+                    {/* 答える */}
+                    {phase === 'ask' && q && (
+                        <div style={{ animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
+                            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}` }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img ref={meRef} src={me.img} alt="" style={{ width: 62, height: 62, objectFit: 'contain', transform: 'scaleX(-1)', flex: 'none', filter: me.shiny ? SHINY : undefined }} />
+                                <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
+                                    <button data-sk-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.word.length > 14 ? 24 : q.word.length > 10 ? 29 : 35, cursor: 'pointer', padding: 0 }}>{q.word}</button>
+                                    {answered && <div style={{ fontSize: 13.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? q.ja : `${pick === null ? '時間切れ' : 'ちがう'} ・ ${q.ja}`}</div>}
+                                    {answered && !ok && q.line && <div style={{ fontSize: 12, lineHeight: 1.45, color: '#E8D9A8' }}>{q.line}</div>}
+                                </div>
+                                <div style={{ flex: 'none', minWidth: 46, textAlign: 'center', fontFamily: num, fontSize: isBet ? 15 : 25, color: isBet ? '#FCA5A5' : GOLD }}>{isBet ? `石+${ask.pw}` : ask.pw}</div>
+                                <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 4, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>{!answered && <div style={{ height: '100%', background: isBet ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `hu-time ${limit}ms linear .25s both` }} />}</div>
+                            </div>
+                            <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
+                                {q.choices.map(c => {
+                                    const isRight = c === q.ja, mine = pick === c;
+                                    const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
+                                        : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
+                                            : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
+                                    return <button key={c} data-sk-choice={process.env.NODE_ENV !== 'production' ? (isRight ? 'right' : 'wrong') : undefined /* 正解の印は検査用。本番では出さない */} disabled={answered} onClick={() => answer(c)} style={{ border: '2px solid', borderRadius: 13, minHeight: 46, padding: '6px 12px', color: '#fff', fontSize: 15.5, fontWeight: 800, lineHeight: 1.3, cursor: answered ? 'default' : 'pointer', fontFamily: 'inherit', ...st }}>{c}</button>;
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 手を余らせて倒した: 仲間にするか、賭けるか */}
+                    {phase === 'bet' && (
+                        <div data-hunt-bet={bet} style={{ textAlign: 'center', animation: 'hu-word .35s cubic-bezier(.2,1.3,.4,1) both' }}>
+                            <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, textShadow: '0 2px 8px #000' }}>{bet ? 'もう1語 いくか？' : '追いつめた。ここで やめるか？'}</div>
+                            {stones > 0 && <div style={{ marginTop: 2, fontSize: 14, fontWeight: 900, color: GOLD }}>いま 石 +{stones}</div>}
+                            <button data-hunt-gamble onClick={gamble} className="hu-bet">
+                                <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: 2 }}>難しい1語に 賭ける</span>
+                                <span style={{ fontSize: 13, fontWeight: 800 }}>当てる: 石 +{BETS[bet].stones}{shiny ? '' : ` ・ 色違い ${Math.round(BETS[bet].shiny * 100)}%`}</span>
+                                <span style={{ fontSize: 13, fontWeight: 800, color: '#FECACA' }}>外す: {mon.had ? '石も経験も消える' : `${mon.name}に 逃げられる`}</span>
+                            </button>
+                            <button data-hunt-take onClick={take} className="hu-take">{mon.had ? 'ここで勝つ' : '仲間にする'}</button>
+                        </div>
+                    )}
+
+                    {phase === 'end' && end && (
+                        <div style={{ textAlign: 'center', paddingTop: 26, animation: 'hu-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
+                            <div data-hunt-end={end.win ? 'win' : 'lose'} style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 5, color: end.win ? '#FFF6C8' : '#E8D9A8', textShadow: end.win ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end.t}</div>
+                            <div style={{ marginTop: 6, fontSize: 14, fontWeight: 800, color: '#E8D9A8' }}>{end.s}</div>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const CSS = `
+.hu-root { position: relative; max-width: 460px; height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden }
+.hu-low { flex: none; height: 268px }
+.hu-card { flex: 1 1 0; min-width: 0; max-width: 144px; height: 226px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 5px 8px; border: 2px solid var(--c); border-radius: 14px; color: #FFF8E2; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 48%, #14100a), #14100a 62%); cursor: pointer; font-family: inherit; text-align: center; animation: hu-word .3s cubic-bezier(.2,1.3,.4,1) both; transition: translate .15s }
+.hu-card:hover:not(:disabled) { translate: 0 -5px }
+.hu-card:active:not(:disabled) { translate: 0 2px }
+.hu-card:disabled { filter: grayscale(1) brightness(.55); cursor: default }
+.hu-card.hu-empty { --c: rgba(255,246,200,.3); border-style: dashed; background: rgba(11,9,7,.45); justify-content: center; font-size: 12px; font-weight: 800; color: #C9BB94; cursor: default }
+.hu-word { font-family: Georgia, serif; font-weight: 900; line-height: 1.15; min-height: 38px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; animation: hu-word .3s both }
+.hu-bet { display: grid; gap: 3px; width: 100%; margin-top: 10px; padding: 12px; border-radius: 16px; border: 2px solid #FCA5A5; color: #fff; background: linear-gradient(180deg, #B91C1C, #5F0F14); cursor: pointer; font-family: inherit; animation: hu-pulse 1.3s ease-in-out infinite }
+.hu-take { width: 100%; min-height: 54px; margin-top: 10px; border-radius: 16px; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #FFE9A8, ${GOLD}); color: #2A1A02; font-weight: 900; font-size: 18px; letter-spacing: 3px; cursor: pointer; font-family: inherit }
+@media (max-height: 640px) { .hu-low { height: 250px } .hu-card { height: 208px } }
+@keyframes hu-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes hu-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+@keyframes hu-dizzy { 0%,100% { transform: rotate(-4deg) translateY(4px) } 50% { transform: rotate(4deg) translateY(4px) } }
+@keyframes hu-down { to { transform: translateY(20px) scale(.84); opacity: .5 } }
+@keyframes hu-away { to { transform: translate(150px, -40px) scale(.45); opacity: 0 } }
+@keyframes hu-word { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes hu-time { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+@keyframes hu-pulse { 0%,100% { box-shadow: 0 0 10px rgba(239,68,68,.4) } 50% { box-shadow: 0 0 28px rgba(239,68,68,.95) } }
+`;

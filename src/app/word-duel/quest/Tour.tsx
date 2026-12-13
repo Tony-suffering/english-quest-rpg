@@ -48,7 +48,7 @@ const GUIDES: Record<'gacha' | 'slot' | 'pool', Guide> = {
         todo: '5回くらい回したら、上の「次へ」で進む', go: 'スロットへ' },
     pool: { no: 3, name: 'はじく', catch: '相棒で、伝説を撃ち抜く', pic: '/duel/flick/gem.webp',
         what: '相棒3体を引っぱって離すと、はじかれて飛ぶ。敵や光る玉に当てるほど上の目盛りがたまる',
-        why: '野原で野生のモンスターを仲間にする時は、この遊び。目盛りが高いほど、最後の3つの絵がそろいやすい',
+        why: '野原の単語帳で大当たりすると、この遊びが始まる。うまく当てるほど、もらえる石が増える',
         todo: '3回撃てる。相棒を後ろへ引いて、敵に向けて離す', go: 'はじめる' },
 };
 function StepGuide({ g, onGo, onSkip }: { g: Guide; onGo: () => void; onSkip: () => void }) {
@@ -172,7 +172,7 @@ function TourEnd({ met, words, res, total, onGo }: { met: DM[]; words: { seen: n
     const next = [
         ['相棒が育つ', '単語を当てるたびに経験。Lv が上がると姿が変わる'],
         ['5つの土地とジム', 'TOEIC 500 から 900 まで。ジムを破るとバッジ'],
-        [`図鑑 ${total} 体`, '野原で出会って、はじいて仲間に'],
+        [`図鑑 ${total} 体`, '野原で出会って、追いつめて仲間に'],
         ['990語が残る', '知らなかった単語は単語帳で何度でも'],
     ];
     const show = met.slice(0, 10);
