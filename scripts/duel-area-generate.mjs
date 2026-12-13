@@ -30,6 +30,22 @@ const AREA = {
 - Upper-left: a patch of tall pale cave moss and glowing cave grass (dense and tall, clearly a place where wild monsters hide).
 - Top-center: a wide stone stair leading up to a big sealed ancient stone door carved with rune-like shapes (no readable letters), flanked by two unlit stone braziers.
 - Small fireflies everywhere, stalagmites, a few puddles. Dark but with clear glow lighting: every walkable area must be easy to see.`,
+    505: `Place: a deep gorge south of the stream where an old bridge fell ("Fallen Bridge Gorge").
+- A sandy path enters from the CENTER OF THE TOP EDGE and winds down the picture.
+- A deep rocky gorge with a rushing river far below cuts across the picture horizontally a little above the middle. A long rope-and-plank suspension bridge crosses it in the center (clearly walkable, wide planks). Broken stone pillars of the old fallen bridge stand beside it.
+- Upper-left: a ruined round stone watchtower on a cliff ledge with a wooden lookout platform and a tattered flag, reachable by a short path.
+- Lower-right quarter: wide rocky terraces of flat grey stone with veins of glowing purple crystal ore in the boulders (rocky ground you can walk on).
+- Lower-left quarter: a windy slope of tall golden grass (dense tall blades, clearly a place where wild monsters hide).
+- The path continues after the bridge down to the lower middle, then runs off the MIDDLE OF THE RIGHT EDGE.
+- Late afternoon warm light, long shadows, a few birds far below in the gorge.`,
+    506: `Place: a high plateau of flowers under the moon ("Moon-Viewing Flower Field"). Night scene, but bright with moonlight and glowing flowers so everything is clearly readable.
+- A sandy path enters from the MIDDLE OF THE LEFT EDGE and leads to the center.
+- Center: an ancient stone circle of seven standing stones around one tall carved monolith (rune-like shapes, no readable letters), on a round paved floor.
+- Everywhere around: a wide field of softly glowing white and pale-blue moonflowers, with narrow walkable dirt trails between the flower beds.
+- Top-center: a small perfectly round pond reflecting a big full moon, with a tiny wooden jetty.
+- Right side: a wide patch of tall silver pampas grass swaying (dense and tall, clearly a place where wild monsters hide).
+- Bottom edge: a cliff edge with a low wooden fence, looking down on the dark forest canopy far below; one big old tree with a rope swing near the lower-left.
+- Fireflies, a few shooting-star streaks reflected in the pond, cool blue and silver light with warm yellow glow from two stone lanterns. No exits other than the left edge.`,
     504: `Place: the inside of the hollow of the colossal ancient tree ("Hollow of the Great Tree"). Top-down view of one big round room inside a living tree.
 - The whole picture is a round wooden chamber: the walls on all four edges are thick living bark and roots, dark brown. The floor is smooth old wood rings like a giant tree stump, with soft moss carpets, clearly walkable everywhere in the middle.
 - Entrance: a bright doorway of daylight at the CENTER OF THE BOTTOM EDGE with roots framing it.

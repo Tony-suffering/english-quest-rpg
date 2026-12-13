@@ -61,7 +61,7 @@ export type Link = { x: number; y: number; to: number; at: P; label: string; hid
 /** 立て札など、読める物。乗ると文が出る */
 /** kind: pick = 毎日生える拾い物(その日に拾ったら消える) / rune = 言葉の水晶(w の英語が上に出る。順に触れる謎) / door = 謎で開く扉。無ければ読むだけ */
 /** fish = 釣り場(dx はウキを出す向き) / ore = 光る岩(毎日) / npc = 人(img・name。ぶつかると話す) */
-export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door' | 'fish' | 'ore' | 'npc'; w?: string; open?: string; stones?: number; img?: string; name?: string; dx?: number };
+export type Find = { x: number; y: number; id: string; t: string; kind?: 'pick' | 'rune' | 'door' | 'fish' | 'ore' | 'npc'; w?: string; open?: string; stones?: number; img?: string; name?: string; dx?: number; dy?: number };
 type MapDef = { /** その場所のぬし(色違い)。このマスに立ちはだかり、触れると勝負。仲間にするまで先へ通さない */ lord?: { x: number; y: number; k: string }; name?: string; links?: Link[]; finds?: Find[]; Z?: (Zone | null)[][]; art: string; G: string[][]; PTS: Pts; SPOTS: Record<Npc['at'], P>; BOXES: P[]; glints: number[][]; mist?: P; motes: number[][] };
 // 港町(2026-12-09)。絵は scripts/duel-map-generate.mjs 600 で3案作って B を採用(森の絵を手本に渡し、骨組みを森にそろえた)。
 // マスは絵に 24×36 の線を重ねて手で書いた。右は海、中ほどの桟橋は歩ける、上の灯台の館がジム
@@ -376,6 +376,84 @@ const ROWS_504 = [
     'TTTTTTTTTTT..TTTTTTTTTTT',
     'TTTTTTTTTTT..TTTTTTTTTTT',
 ];
+// 落ち橋の谷(505): 上から道、左上に見張り塔、まんなかを谷が横切り つり橋、左下に金色の草むら、右下に鉱石の岩場、右はしへ道
+const ROWS_505 = [
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTTTTT...TTTTTTTTTTT',
+    'TTTTTTTT........TTTTTTTT',
+    'TTTTTTTT........TTTTTTTT',
+    'TTTT............TTTTTTTT',
+    'TTTT............TTTTTTTT',
+    'TTTTT...........TTTTTTTT',
+    'TTTTTTTT........TTTTTTTT',
+    'TTTTTTTT........TTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'TTTTTTTTTTT..TTTTTTTTTTT',
+    'gggggggggTT.TTTTTTT.....',
+    'ggggggggg......TTTT.....',
+    'ggggggggg......T.......T',
+    'ggggggggg..............T',
+    'gggggggggT....TTrrrrrrTT',
+    'gggggggggg....rrrrrrTTTT',
+    'gggggggggg....rrrrrrTTrT',
+    'gggggggggg....rrTTrrrrrT',
+    'gggggggggg....rrrrrrrrrT',
+    'gggggggggg....rrrrrrrrrT',
+    'gggggggggg......rrrrrrrT',
+    'ggggggggggTT....rrrrrrrT',
+    'ggggggggggTT....rrTTrrrT',
+    'gggggggggTTT....rrrrrrrT',
+    'gggggggggTTT....rrrrrTTT',
+    'gggggggggTTT....rrrrrrrT',
+    'TTTTTTTTTTTT....TTTTTTTT',
+    'TTTTTTTTTTTT....TTTTTTTT',
+];
+// 月見の花畑(506): 夜の高台。まんなかに石の輪と石碑、上に月の池、右にすすきの茂み、左下に大きな木、下は崖
+const ROWS_506 = [
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTwwwwwwTTTTTTTTT',
+    'TTTTTTTTTwwwwwwTTTTTTTTT',
+    'TTTTTTTTTwwwwwwTTTTTTTTT',
+    'TTTTTTTTTwwwwwwTTTTTTTTT',
+    'TTTTTTTTT......TTTTTTTTT',
+    'TTTTTTT..........TTTTTTT',
+    'TTTTTT...........gTTTTTT',
+    'TTTTT............gggTTTT',
+    'TTTT.............ggggTTT',
+    'TTT..............gggggTT',
+    'TTT..............gggggTT',
+    'TT..........TT...ggggggT',
+    'TT..........TT...ggggggT',
+    '.................ggggggT',
+    '.................ggggggT',
+    'TT...............ggggggT',
+    'TT...............ggggggT',
+    'TT...............ggggggT',
+    'TTTTTT...........gggggTT',
+    'TTTTTT...........gggggTT',
+    'TTTTTT...........ggggTTT',
+    'TTTTTT...........ggg.TTT',
+    'TTTTTT..............TTTT',
+    'TTTTTT.............TTTTT',
+    'TTTTTT............TTTTTT',
+    'TTTTTTT..........TTTTTTT',
+    'TTTTTTTTT......TTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+    'TTTTTTTTTTTTTTTTTTTTTTTT',
+];
 const NO: P = { x: -9, y: -9 };   // 奥の場所には、ジム・家・人を置かない
 const NO_PTS = (start: P): Pts => ({ start, gym: NO, house: NO, exit: NO, cry: NO, legend: NO, town: NO });
 const NO_SPOTS = { elder: NO, rival: NO, dan: NO, boss: NO };
@@ -385,7 +463,7 @@ const MAPS: Record<number, MapDef> = {
         name: 'こもれび渓流', art: '/duel/map/501.webp', G: ROWS_501.map(r => r.split('')), PTS: NO_PTS({ x: 1, y: 16 }), SPOTS: NO_SPOTS,
         BOXES: [{ x: 20, y: 28 }, { x: 8, y: 29 }, { x: 16, y: 14 }],
         links: [{ x: 0, y: 16, to: 500, at: { x: 22, y: 21 }, label: '森の入口へ' }, { x: 0, y: 15, to: 500, at: { x: 22, y: 21 }, label: '', hide: true }, { x: 0, y: 17, to: 500, at: { x: 22, y: 21 }, label: '', hide: true },
-            { x: 12, y: 0, to: 502, at: { x: 11, y: 33 }, label: '大樹の根もとへ' }, { x: 22, y: 15, to: 503, at: { x: 11, y: 31 }, label: 'ほたるの洞窟へ' }],
+            { x: 12, y: 0, to: 502, at: { x: 11, y: 33 }, label: '大樹の根もとへ' }, { x: 8, y: 35, to: 505, at: { x: 11, y: 1 }, label: '落ち橋の谷へ', secret: true }, { x: 7, y: 35, to: 505, at: { x: 11, y: 1 }, label: '', hide: true, secret: true }, { x: 9, y: 35, to: 505, at: { x: 11, y: 1 }, label: '', hide: true, secret: true }, { x: 22, y: 15, to: 503, at: { x: 11, y: 31 }, label: 'ほたるの洞窟へ' }],
         finds: [{ x: 5, y: 14, id: '501sign', t: '立て札「北 大樹の根もと ・ 東 ほたるの洞窟」' }, { x: 15, y: 24, id: '501fire', t: 'たき火のあと。灰が まだ温かい。さっきまで、誰かがいた' }, { x: 9, y: 34, id: '501south', t: '立て札「この先 ことのは町。橋が落ちて、いまは通れない」' },
             { x: 5, y: 25, id: 'nagi', kind: 'npc', t: '', img: '/duel/forest/nagi.webp', name: 'ナギ' }, { x: 6, y: 24, id: '501fish', kind: 'fish', t: '', dx: 1 },
             { x: 19, y: 22, id: '501ore1', kind: 'ore', t: '' }, { x: 12, y: 27, id: '501ore2', kind: 'ore', t: '' }],
@@ -415,6 +493,28 @@ const MAPS: Record<number, MapDef> = {
             { x: 16, y: 9, id: '503ore1', kind: 'ore', t: '' }, { x: 19, y: 10, id: '503ore2', kind: 'ore', t: '' }, { x: 17, y: 16, id: '503ore3', kind: 'ore', t: '' }, { x: 19, y: 24, id: '503ore4', kind: 'ore', t: '' }],
         glints: [[4, 13], [6, 14.4], [3, 16], [5, 18], [7, 19.4], [6, 21]],
         motes: [[3, 6], [6, 8], [10, 9], [14, 7], [18, 9], [21, 13], [17, 16], [13, 19], [20, 24], [16, 27], [9, 24], [11, 28], [5, 12], [2, 17]],
+    },
+    505: {
+        lord: { x: 11, y: 18, k: 'm114' },
+        name: '落ち橋の谷', art: '/duel/map/505.webp', G: ROWS_505.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 1 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 6, y: 7 }, { x: 20, y: 27 }, { x: 5, y: 30 }],
+        links: [{ x: 11, y: 0, to: 501, at: { x: 8, y: 34 }, label: 'こもれび渓流へ' }, { x: 10, y: 0, to: 501, at: { x: 8, y: 34 }, label: '', hide: true }, { x: 12, y: 0, to: 501, at: { x: 8, y: 34 }, label: '', hide: true },
+            { x: 23, y: 18, to: 506, at: { x: 1, y: 14 }, label: '月見の花畑へ' }, { x: 23, y: 19, to: 506, at: { x: 1, y: 14 }, label: '', hide: true }],
+        finds: [{ x: 4, y: 6, id: '505tower', t: '見張り塔。上まで登ると、森がぜんぶ見えた。渓流、大樹、その向こうに 白い花の高台' },
+            { x: 19, y: 25, id: '505ore1', kind: 'ore', t: '' }, { x: 16, y: 27, id: '505ore2', kind: 'ore', t: '' }, { x: 18, y: 31, id: '505ore3', kind: 'ore', t: '' },
+            { x: 14, y: 34, id: '505south', t: '立て札「この先 ことのは町」。道は 土砂で埋まっている' }],
+        glints: [[2, 15], [5, 16], [8, 17], [14, 15], [17, 16], [20, 15], [22, 14]],
+        motes: [[4, 20], [7, 26], [2, 30], [13, 6], [9, 9], [17, 24], [20, 30], [12, 24]],
+    },
+    506: {
+        lord: { x: 17, y: 14, k: 'm113' },
+        name: '月見の花畑', art: '/duel/map/506.webp', G: ROWS_506.map(r => r.split('')), PTS: NO_PTS({ x: 1, y: 14 }), SPOTS: NO_SPOTS,
+        BOXES: [{ x: 6, y: 7 }, { x: 16, y: 24 }, { x: 9, y: 27 }],
+        links: [{ x: 0, y: 14, to: 505, at: { x: 22, y: 19 }, label: '落ち橋の谷へ' }, { x: 0, y: 15, to: 505, at: { x: 22, y: 19 }, label: '', hide: true }],
+        finds: [...[[4, 10], [7, 19], [14, 22], [9, 25], [15, 8]].map(([x, y], i) => ({ x, y, id: `506hana${i}`, kind: 'pick' as const, t: 'つきみ草' })),
+            { x: 12, y: 14, id: '506stone', t: '' }, { x: 11, y: 5, id: '506fish', kind: 'fish' as const, t: '', dx: 0, dy: -1 }],
+        glints: [[10, 2], [12, 3], [13, 2], [11, 3.6]],
+        motes: [[3, 8], [6, 12], [9, 7], [15, 6], [19, 10], [5, 18], [9, 21], [14, 19], [18, 22], [12, 25], [7, 24], [20, 16], [16, 11], [3, 13]],
     },
     504: {
         name: '大樹のうろ', art: '/duel/map/504.webp', G: ROWS_504.map(r => r.split('')), PTS: NO_PTS({ x: 11, y: 32 }), SPOTS: NO_SPOTS,
@@ -934,8 +1034,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     ) : f.kind === 'fish' ? (
                         // 釣り場: 水の上のウキと波紋、足もとに札
                         <div key={f.id} data-find={f.id} data-fishspot style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 410, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', left: (f.dx || 1) * TS * 1.15 - TS * .5, top: -TS * .25, width: TS, height: TS * .5, borderRadius: '50%', border: '2px solid rgba(255,255,255,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: (f.dx || 1) * TS * 1.15 - 4, top: -14, width: 8, height: 16, borderRadius: 4, background: 'linear-gradient(180deg, #EF4444 50%, #fff 50%)', border: '1px solid #fff', animation: 'pm-bob 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: (f.dx ?? 1) * TS * 1.15 - TS * .5, top: (f.dy || 0) * TS * 1.15 - TS * .25, width: TS, height: TS * .5, borderRadius: '50%', border: '2px solid rgba(255,255,255,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: (f.dx ?? 1) * TS * 1.15 - 4, top: (f.dy || 0) * TS * 1.15 - 14, width: 8, height: 16, borderRadius: 4, background: 'linear-gradient(180deg, #EF4444 50%, #fff 50%)', border: '1px solid #fff', animation: 'pm-bob 1.4s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: 0, top: TS * .55, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: '#E0F2FE', background: 'rgba(8,30,50,.88)', border: '1px solid #7DD3FC' }}>釣り場</div>
                         </div>
                     ) : f.kind === 'ore' ? (
@@ -943,6 +1043,12 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         <div key={f.id} data-find={f.id} data-ore style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 6, pointerEvents: 'none' }}>
                             <div style={{ position: 'absolute', left: -TS * .7, top: -TS * .7, width: TS * 1.4, height: TS * 1.4, borderRadius: '50%', background: 'radial-gradient(rgba(167,139,250,.95), rgba(99,102,241,.4) 45%, transparent 70%)', mixBlendMode: 'screen', animation: 'pm-pulse 1.1s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: -6, top: -9, width: 12, height: 18, background: 'linear-gradient(160deg, #EDE9FE, #818CF8 55%, #4338CA)', clipPath: 'polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%)', filter: 'drop-shadow(0 0 4px #C4B5FD)' }} />
+                        </div>
+                    ) : f.kind === 'pick' && f.t === 'つきみ草' ? (
+                        // 拾い物: 白く光る花
+                        <div key={f.id} data-find={f.id} data-pick style={{ position: 'absolute', left: f.x * TS + TS * .5 - 9, top: f.y * TS + TS * .5 - 9, width: 18, height: 18, zIndex: z(f.y) - 1, pointerEvents: 'none', animation: 'pm-gem 1.6s ease-in-out infinite' }}>
+                            {[0, 72, 144, 216, 288].map(a => <span key={a} style={{ position: 'absolute', left: 6, top: 0, width: 6, height: 10, borderRadius: '50%', background: '#F0F9FF', transformOrigin: '50% 9px', transform: `rotate(${a}deg)`, boxShadow: '0 0 8px 2px rgba(186,230,253,.9)' }} />)}
+                            <span style={{ position: 'absolute', left: 6, top: 6, width: 6, height: 6, borderRadius: '50%', background: '#FDE047' }} />
                         </div>
                     ) : f.kind === 'pick' ? (
                         // 拾い物: 光るきのこ(かさと柄)

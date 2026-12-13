@@ -25,6 +25,8 @@ export type Bag = {
     /** 水晶の扉を最後に開けた日 / 開けた回数 */
     door: number;
     doors: number;
+    /** 月見の石碑に 最後に願った日 */
+    wish?: number;
     /** 1回きりのごほうびを、もう受け取った印 */
     got: string[];
 };
@@ -53,6 +55,9 @@ export const THINGS: Record<string, Thing> = {
     scale: { id: 'scale', name: 'きらめくうろこ', img: im('m_scale'), t: '水や氷の子に勝つと落とす。魚からも取れる' },
     fur: { id: 'fur', name: 'やわらかい毛', img: im('m_fur'), t: '草や空の子に勝つと落とす' },
     claw: { id: 'claw', name: 'かたい爪', img: im('m_claw'), t: '地・火・雷の子に勝つと落とす' },
+    hana: { id: 'hana', name: 'つきみ草', img: im('m_hana'), t: '月見の花畑に毎晩咲く' },
+    rope: { id: 'rope', name: 'なわばしご', img: im('rope'), t: '渓流の南、落ちた橋の先へ降りられる' },
+    sachet: { id: 'sachet', name: 'かおり袋', img: im('sachet'), t: '次に奥の場所へ入ったとき、色の違う子が寄ってくる' },
     proof: { id: 'proof', name: 'ぬしの証', img: im('m_proof'), t: '色違いの子を仲間にした印' },
     bait: { id: 'bait', name: 'えさ', img: im('bait'), t: '釣り1回に1つ。毎朝 5 つまで戻る' },
     float: { id: 'float', name: 'いいウキ', img: im('rod'), t: '魚が食いついてから、引くまでの間が長くなる' },
@@ -79,6 +84,9 @@ export const FISH: Fish[] = [
     { id: 'f8', name: 'スイショウエビ', spot: 503, rare: 0, cm: [6, 12], stones: 2, t: '体が水晶でできている。食べられない' },
     { id: 'f7', name: 'ホタルウナギ', spot: 503, rare: 1, cm: [45, 80], stones: 5, t: '横腹に蛍の光が並ぶ' },
     { id: 'f9', name: 'メナシドジョウ', spot: 503, rare: 2, cm: [14, 26], stones: 12, t: '目が無い。洞窟のいちばん深い所にいる' },
+    { id: 'f10', name: 'ホシクズメダカ', spot: 506, rare: 0, cm: [2, 5], stones: 3, t: '体の中に 星くずが入っている' },
+    { id: 'f11', name: 'ツキウオ', spot: 506, rare: 1, cm: [28, 46], stones: 6, t: '満月の形。月の出ている夜にだけ 浮いてくる' },
+    { id: 'f12', name: 'ナガレボシ', spot: 506, rare: 2, cm: [50, 88], stones: 15, t: '池に落ちた流れ星が 魚になった、と言われている' },
 ];
 export const fishImg = (id: string) => im(id);
 export const RARE_NAME = ['よく釣れる', 'ときどき', '珍しい', '大物'];
@@ -90,7 +98,7 @@ export const drawFish = (spot: number, rod: number, hook: boolean, r = Math.rand
     return here[0];
 };
 export const fishCm = (f: Fish, r = Math.random()) => Math.round((f.cm[0] + (f.cm[1] - f.cm[0]) * r * r) * 10) / 10;   // 大きいのは出にくい
-export const SPOT_NAME: Record<number, string> = { 501: '渓流の釣り台', 502: '大樹の池', 503: '地底の池' };
+export const SPOT_NAME: Record<number, string> = { 501: '渓流の釣り台', 502: '大樹の池', 503: '地底の池', 506: '月の池' };
 /** 食いついてから引くまでの間(ミリ秒)。短いほど難しい */
 export const biteWindow = (f: Fish, float: boolean) => [900, 780, 640, 560][f.rare] + (float ? 320 : 0);
 
@@ -138,6 +146,7 @@ export const FOLK: Record<string, Folk> = {
         recipes: [
             { id: 'dango', name: 'きのこ団子(えさ 3つ)', out: { bait: 3 }, cost: { kinoko: 2 } },
             { id: 'whistle', name: '追い風の笛', out: { whistle: 1 }, cost: { kinoko: 3, fur: 2, claw: 1 } },
+            { id: 'sachet', name: 'かおり袋', out: { sachet: 1 }, cost: { hana: 3, kinoko: 2 } },
         ],
     },
     roku: {
@@ -147,8 +156,8 @@ export const FOLK: Record<string, Folk> = {
             { say: '水晶のかけらを 3つ。光ってる岩は 洞窟と、渓流の岩場にある。次の日には また光るよ。', ask: '水晶のかけらを 3つ', need: { crystal: 3 }, take: { crystal: 3 }, done: 'これこれ! 助かった。これでランタンが作れる。きみにも1つ。', stones: 20, gift: { lantern: 1 } },
             { say: '扉の字は 毎朝変わる。日本語の文が出て、洞窟の水晶に 英語のかけらが浮かぶ。英語の順に触れば開くはずなんだ。ぼくは英語が苦手で……。', ask: '水晶の扉を 開ける', check: 'door', done: '開いた!! 2年かかったのに! ……きみ、すごいな。これは お礼。', stones: 50 },
         ],
-        after: '扉は 毎朝 閉じて、ちがう文になる。毎日 開けに来てよ。中の石は きみのものだ。',
-        recipes: [{ id: 'hook', name: 'かがやく針', out: { hook: 1 }, cost: { crystal: 4, scale: 2 }, once: true }],
+        after: '扉は 毎朝 閉じて、ちがう文になる。毎日 開けに来てよ。渓流の南の谷に降りたいなら、なわばしごを作るよ。毛と爪を持ってきて。',
+        recipes: [{ id: 'rope', name: 'なわばしご', out: { rope: 1 }, cost: { fur: 3, claw: 2 }, once: true }, { id: 'hook', name: 'かがやく針', out: { hook: 1 }, cost: { crystal: 4, scale: 2 }, once: true }],
     },
 };
 export const folkDone = (b: Bag, id: string) => (b.q[id] || 0) >= FOLK[id].steps.length;
@@ -184,3 +193,7 @@ export const DOOR_STONES = { first: 50, daily: 15 };
 
 // ── 探検手帳 ───────────────────────────────────────────
 export const LOG_REWARD = [{ at: 50, stones: 100, id: 'log50' }, { at: 100, stones: 300, id: 'log100' }];
+/** 月見の石碑: 1日1回の おくりもの */
+export const WISHES: { t: string; gift?: Record<string, number>; stones?: number }[] = [
+    { t: 'えさ', gift: { bait: 3 } }, { t: '追い風の笛', gift: { whistle: 1 } }, { t: '石 20', stones: 20 }, { t: '水晶のかけら', gift: { crystal: 2 } },
+];

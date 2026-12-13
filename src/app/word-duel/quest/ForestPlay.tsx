@@ -12,6 +12,12 @@ function Layer({ children, ...p }: React.HTMLAttributes<HTMLDivElement> & Record
     useEffect(() => { setHost(document.querySelector('.q-map')?.parentElement || document.body); }, []);
     return host ? createPortal(<div {...p}>{children}</div>, host) : null;
 }
+/** 飛び散るしぶき・火花。まんなかから n 個が四方へ */
+const Burst = ({ n = 12, color, size = 7, far = 90 }: { n?: number; color: string; size?: number; far?: number }) => (
+    <span aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, pointerEvents: 'none' }}>
+        {Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + (i % 2) * .3, d = far * (.55 + ((i * 37) % 10) / 20); return <span key={i} style={{ position: 'absolute', left: -size / 2, top: -size / 2, width: size, height: size * (i % 3 === 0 ? 1.8 : 1), borderRadius: '50%', background: color, boxShadow: `0 0 6px ${color}`, ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d - 20}px`, animation: `fx-fly ${.5 + (i % 4) * .08}s cubic-bezier(.15,.7,.3,1) both` }} />; })}
+    </span>
+);
 export type FQ = { id: string; word: string; ja: string; choices: string[] };
 const wrap: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 92, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(4,8,10,.82)', animation: 'q-fade .2s both', padding: 12, boxSizing: 'border-box' };
 const card: React.CSSProperties = { width: '100%', maxWidth: 420, maxHeight: '94vh', overflowY: 'auto', boxSizing: 'border-box', borderRadius: 20, border: `2px solid ${GOLD}`, background: 'linear-gradient(180deg, #1C160B, #0B0907)', color: '#FFF8E2', padding: '14px 14px 16px', boxShadow: '0 20px 50px rgba(0,0,0,.6)' };
@@ -111,6 +117,9 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
                 {(water || ph === 'reel') && (
                     <div onPointerDown={() => { if (ph === 'wait' || ph === 'bite') pull(); }} style={{ position: 'relative', height: ph === 'reel' ? 120 : 250, backgroundImage: `linear-gradient(180deg, rgba(6,40,52,.25), rgba(4,22,34,.7)), url(${bg})`, backgroundSize: '520%', backgroundPosition: `${at[0]}% ${at[1]}%`, overflow: 'hidden', transition: 'height .25s', cursor: ph === 'wait' || ph === 'bite' ? 'pointer' : 'default' }}>
                         {[0, 1, 2].map(i => <span key={i} style={{ position: 'absolute', left: '50%', top: '58%', width: 60, height: 22, marginLeft: -30, marginTop: -11, borderRadius: '50%', border: '2px solid rgba(255,255,255,.55)', animation: `fg-ring ${ph === 'bite' ? .5 : 2.4}s ${i * (ph === 'bite' ? .16 : .8)}s ease-out infinite`, opacity: 0 }} />)}
+                        {(ph === 'wait' || ph === 'bite' || ph === 'reel') && fish && <span data-shadow style={{ position: 'absolute', left: '50%', top: '58%', width: 46 + fish.rare * 22, height: 16 + fish.rare * 6, marginLeft: -(23 + fish.rare * 11), marginTop: 4, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(2,10,16,.75), rgba(2,10,16,.35) 60%, transparent 72%)', animation: ph === 'wait' ? 'fg-swim 3.2s ease-in-out infinite alternate' : ph === 'reel' ? 'fg-thrash .28s ease-in-out infinite' : 'none', transition: 'transform .2s' }} />}
+                        {ph === 'bite' && <Burst key="b" n={10} color="#E0F2FE" size={5} far={46} />}
+                        {ph === 'reel' && <span style={{ position: 'absolute', left: '50%', top: '58%' }}><Burst key={`r${q?.id}${pick || ''}`} n={pick && pick === q?.ja ? 16 : 8} color="#BAE6FD" size={5} far={pick && pick === q?.ja ? 80 : 40} /></span>}
                         {ph !== 'ready' && (
                             <div key={`${ph}${nib}`} data-float style={{ position: 'absolute', left: '50%', top: '58%', width: 16, height: 34, marginLeft: -8, marginTop: -26, animation: ph === 'bite' ? 'fg-sink .35s ease-in both' : ph === 'reel' ? 'fg-fight .3s ease-in-out infinite' : nib ? 'fg-nib .5s ease-out both' : 'fg-bob 1.8s ease-in-out infinite' }}>
                                 <div style={{ width: 16, height: 16, borderRadius: '8px 8px 0 0', background: '#EF4444', border: '1.5px solid #fff', boxSizing: 'border-box' }} />
@@ -145,7 +154,10 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
                         <div data-fish-got={res.key ? 'key' : fish.id} style={{ textAlign: 'center', animation: 'q-in .3s both' }}>
                             <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{res.key ? '魚じゃない' : res.first ? 'はじめて釣った' : res.record ? '記録更新' : '釣れた'}</div>
                             <div style={{ position: 'relative', height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {(res.key || fish.rare >= 2) && <span style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: 'repeating-conic-gradient(rgba(246,200,95,.34) 0 10deg, transparent 10deg 24deg)', WebkitMaskImage: 'radial-gradient(#000 20%, transparent 68%)', maskImage: 'radial-gradient(#000 20%, transparent 68%)', animation: 'fx-spin 9s linear infinite' }} />}
                                 <span style={{ position: 'absolute', width: 170, height: 170, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.5), transparent 68%)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />
+                                <Burst n={18} color="#BAE6FD" far={120} />
+                                <span style={{ position: 'absolute', inset: -40, background: '#fff', animation: 'fx-flash .45s ease-out both', pointerEvents: 'none' }} />
                                 <Img src={res.key ? THINGS.key.img : fishImg(fish.id)} size={res.key ? 110 : 96 + fish.rare * 18} style={{ position: 'relative', animation: 'fg-jump .5s cubic-bezier(.2,1.5,.4,1) both', filter: 'drop-shadow(0 6px 8px rgba(0,0,0,.6))' }} />
                             </div>
                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2 }}>{res.key ? 'さびた鍵' : fish.name}</div>
@@ -181,6 +193,12 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
 @keyframes fg-pop { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
 @keyframes fg-line { from { width: 100%; } to { width: 0; } }
 @keyframes fg-jump { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fg-swim { 0% { transform: translate(-90px, 34px) scaleX(-1); } 45% { transform: translate(70px, 50px); } 100% { transform: translate(-30px, 12px) scaleX(-1); } }
+@keyframes fg-thrash { 0%, 100% { transform: translate(-12px, 6px) rotate(-14deg); } 50% { transform: translate(12px, 10px) rotate(14deg); } }
+@keyframes fx-fly { from { transform: none; opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+@keyframes fx-flash { from { opacity: .85; } to { opacity: 0; } }
+@keyframes fx-word { 0% { transform: translate(-50%, 0) scale(.4) rotate(-12deg); opacity: 0; } 25% { transform: translate(-50%, -18px) scale(1.25) rotate(-6deg); opacity: 1; } 100% { transform: translate(-50%, -46px) scale(1) rotate(-6deg); opacity: 0; } }
 @keyframes mg-move { from { left: 0; } to { left: calc(100% - 10px); } }
 @keyframes mg-hit { 0% { transform: rotate(-50deg); } 50% { transform: rotate(18deg); } 100% { transform: rotate(-50deg); } }
 @keyframes mg-shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 75% { transform: translate(4px, -2px); } }
@@ -209,7 +227,12 @@ export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (
             <div style={{ ...card, textAlign: 'center' }}>
                 <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 2 }}>光る岩</b>
                 <div key={n} style={{ height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, animation: last ? 'mg-shake .25s both' : 'none' }}>
-                    <Img src={THINGS.crystal.img} size={104} style={{ filter: `drop-shadow(0 0 ${8 + hits * 8}px #818CF8)` }} />
+                    <span style={{ position: 'relative', display: 'inline-flex' }}>
+                        <Img src={THINGS.crystal.img} size={104} style={{ filter: `drop-shadow(0 0 ${8 + hits * 8}px #818CF8)` }} />
+                        {n > 0 && last && <Burst key={`s${n}`} n={14} color="#C4B5FD" far={100} />}
+                        {n > 0 && !last && <Burst key={`m${n}`} n={5} color="#9CA3AF" size={4} far={36} />}
+                        {n > 0 && <span key={`w${n}`} style={{ position: 'absolute', left: '50%', top: 10, fontFamily: 'Arial Black, Arial, sans-serif', fontSize: last ? 34 : 20, color: last ? '#FDE047' : '#9CA3AF', textShadow: '0 2px 0 #1E1B4B, 0 0 12px rgba(253,224,71,.6)', whiteSpace: 'nowrap', animation: 'fx-word .7s ease-out both', pointerEvents: 'none' }}>{last ? 'カン!' : 'すかっ'}</span>}
+                    </span>
                     <Img src={THINGS.pick.img} size={70} style={{ transformOrigin: '20% 80%', animation: n ? 'mg-hit .25s ease-out both' : 'none', transform: 'rotate(-50deg)' }} />
                 </div>
                 {!end ? (

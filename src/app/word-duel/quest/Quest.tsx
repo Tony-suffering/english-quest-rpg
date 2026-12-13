@@ -5,7 +5,7 @@ import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
 import { FishGame, MineGame, Talk as FolkTalk, Checker, folkMark, type Cell } from './ForestPlay';
-import { FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
+import { FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
 import PaintMap, { PAINTED, areaName, areasOf, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
@@ -74,7 +74,7 @@ const PEND = 'duel:quest:pend:v1';
 const PICK_KEY = 'duel:quest:picks:v1';
 const AREA_KEY = 'duel:quest:area:v1', BEEN_KEY = 'duel:quest:areas:v1', FOUND_KEY = 'duel:quest:finds:v1', PPOS_KEY = 'duel:quest:ppos:v1';
 /** 奥の場所に住む子の属性。その土地の最初の場所には ふつうの子だけが出て、少し珍しい子は奥にしかいない */
-const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'] };
+const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'], 505: ['sky', 'earth', 'fire', 'thunder'], 506: ['dark', 'sky', 'water', 'grass'] };
 /** 野生の勝負を、前の3択(Skirmish)に戻しているか。メニューで切りかえる */
 const OLD_WILD = 'duel:quest:oldwild:v1';
 const oldWild = () => { try { return localStorage.getItem(OLD_WILD) === '1'; } catch { return false; } };
@@ -1337,14 +1337,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 森のチェッカー(5×5)。マスの中身と、いま開いているか */
     const forestCells = (): Cell[] => {
         const boxes = (save?.box || []).filter(x => x.startsWith('50')).length, kinds = FISH.filter(f => kit.fish[f.id]).length;
-        const lords = [501, 502, 503].filter(a => (save?.shiny || []).some(x => MON[x]?.m.line === MON[lordOf(a)]?.m.line)).length, kids = caughtIn(500), allKids = poolOf(500).length;
+        const lords = [501, 502, 503, 505, 506].filter(a => (save?.shiny || []).some(x => MON[x]?.m.line === MON[lordOf(a)]?.m.line)).length, kids = caughtIn(500), allKids = poolOf(500).length;
         const g = (id: string) => kit.got.includes(id);
         return [
             { id: 'a501', t: '渓流に着く', ok: been.includes(501) }, { id: 'fish1', t: '魚を1匹釣る', ok: kinds >= 1 }, { id: 'box3', t: '箱を3つ開ける', ok: boxes >= 3, now: `${boxes}` }, { id: 'nagi', t: 'ナギの頼みを全部', ok: folkDone(kit, 'nagi'), now: `${kit.q.nagi || 0}/3` }, { id: 'kids10', t: '森の子を10種', ok: kids >= 10, now: `${kids}` },
             { id: 'a502', t: '大樹に着く', ok: been.includes(502) }, { id: 'kinoko', t: 'きのこを1日で全部', ok: g('kinoko5') }, { id: 'lord1', t: 'ぬしを1体 仲間に', ok: lords >= 1 }, { id: 'tochi', t: 'トチばあの頼みを全部', ok: folkDone(kit, 'tochi'), now: `${kit.q.tochi || 0}/2` }, { id: 'fish5', t: '魚を5種', ok: kinds >= 5, now: `${kinds}` },
             { id: 'a503', t: '洞窟に着く', ok: been.includes(503) }, { id: 'mine', t: '水晶を掘る', ok: g('mined') }, { id: 'door1', t: '水晶の扉を開ける', ok: kit.doors >= 1 }, { id: 'roku', t: 'ロクの頼みを全部', ok: folkDone(kit, 'roku'), now: `${kit.q.roku || 0}/3` }, { id: 'box8', t: '箱を8つ', ok: boxes >= 8, now: `${boxes}` },
-            { id: 'f3', t: 'ニジノボリを釣る', ok: !!kit.fish.f3 }, { id: 'shrine', t: '祠の錠を開ける', ok: g('shrine') }, { id: 'door5', t: '扉を5日 開ける', ok: kit.doors >= 5, now: `${kit.doors}` }, { id: 'lord3', t: 'ぬしを3体とも', ok: lords >= 3, now: `${lords}` }, { id: 'a504', t: '大樹のうろに入る', ok: been.includes(504) },
-            { id: 'f6', t: 'ヌマノヌシを釣る', ok: !!kit.fish.f6 }, { id: 'fish9', t: '魚を9種ぜんぶ', ok: kinds >= FISH.length, now: `${kinds}` }, { id: 'box15', t: '箱を15ぜんぶ', ok: boxes >= 15, now: `${boxes}` }, { id: 'kidsAll', t: '森の子をぜんぶ', ok: allKids > 0 && kids >= allKids, now: `${kids}/${allKids}` }, { id: 'nest', t: '玉座の樹液に触れる', ok: g('nest') },
+            { id: 'f3', t: 'ニジノボリを釣る', ok: !!kit.fish.f3 }, { id: 'shrine', t: '祠の錠を開ける', ok: g('shrine') }, { id: 'door5', t: '扉を5日 開ける', ok: kit.doors >= 5, now: `${kit.doors}` }, { id: 'lord3', t: 'ぬしを3体', ok: lords >= 3, now: `${lords}/5` }, { id: 'a504', t: '森の7つの場所ぜんぶ', ok: [501, 502, 503, 504, 505, 506].every(a => been.includes(a)), now: `${1 + [501, 502, 503, 504, 505, 506].filter(a => been.includes(a)).length}/7` },
+            { id: 'f6', t: 'ヌマノヌシを釣る', ok: !!kit.fish.f6 }, { id: 'fish9', t: '魚をぜんぶ', ok: kinds >= FISH.length, now: `${kinds}` }, { id: 'box15', t: '箱を15こ', ok: boxes >= 15, now: `${boxes}` }, { id: 'kidsAll', t: '森の子をぜんぶ', ok: allKids > 0 && kids >= allKids, now: `${kids}/${allKids}` }, { id: 'nest', t: '玉座の樹液に触れる', ok: g('nest') },
         ];
     };
     const CK_LINES = [...[0, 1, 2, 3, 4].map(r => [0, 1, 2, 3, 4].map(c => r * 5 + c)), ...[0, 1, 2, 3, 4].map(c => [0, 1, 2, 3, 4].map(r => r * 5 + c)), [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]];
@@ -1865,7 +1865,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 setArea(l.to === cur ? null : l.to); setAreaCard({ id: l.to, first, k: Date.now() });
                                 // 出来事: はじめてではない場所に入ったとき、3回に1回
                                 setEvt(null);
-                                if (!first && l.to !== cur && l.to !== 504 && Math.random() < .34) {
+                                if (l.to !== cur && has(kit, 'sachet') > 0) {
+                                    upBag(give(kit, { sachet: -1 }));
+                                    window.setTimeout(() => { setEvt({ k: 'shiny', area: l.to }); sx('heal'); show('かおり袋の においが 広がった。色の違う子の気配がする'); }, 2900);
+                                } else if (!first && l.to !== cur && l.to !== 504 && Math.random() < .34) {
                                     const ks = (['shiny', kit.rod ? 'school' : '', (l.to === 502 && picked.length) || (l.to !== 502 && kit.pick && kit.nodes.some(n => n.startsWith(String(l.to)))) ? 'regrow' : ''] as const).filter(Boolean) as ('school' | 'shiny' | 'regrow')[];
                                     const k = ks[Math.floor(Math.random() * ks.length)];
                                     window.setTimeout(() => {
@@ -1890,8 +1893,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     const ids = [...picked, f.id], set = all.filter(x => x.kind === 'pick'), done = set.every(x => ids.includes(x.id));
                                     setPicked(ids); try { localStorage.setItem(PICK_KEY, JSON.stringify({ day: today(), ids })); } catch { /* 同上 */ }
                                     const { n } = grow(save, 3); persist(n);
-                                    upBag({ ...give(kit, { kinoko: 1 }), got: done && !kit.got.includes('kinoko5') ? [...kit.got, 'kinoko5'] : kit.got });
-                                    if (done) { earnStones(15); sx('win'); qc(`q_pick_${mapId}`); show(`${f.t}を ぜんぶ見つけた ・ 石 +15。あしたまた生える`); } else show(`${f.t} ${ids.filter(i => set.some(x => x.id === i)).length}/${set.length}`);
+                                    { const mat = mapId === 506 ? 'hana' : 'kinoko', flag = `${mat}5`; upBag({ ...give(kit, { [mat]: 1 }), got: done && !kit.got.includes(flag) ? [...kit.got, flag] : kit.got }); }
+                                    if (done) { earnStones(15); sx('win'); qc(`q_pick_${mapId}`); show(`${f.t}を ぜんぶ見つけた ・ 石 +15。あした また${mapId === 506 ? '咲く' : '生える'}`); } else show(`${f.t} ${ids.filter(i => set.some(x => x.id === i)).length}/${set.length}`);
                                 } else if (f.kind === 'rune') {
                                     // 言葉の水晶: 今日の文の かけらが浮かぶ。英語の順に触れる。まちがえたら全部消える
                                     const at = runeIds.indexOf(f.id), w = rt.en[rt.at[at]];
@@ -1908,11 +1911,21 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     upBag({ ...kit, got: [...kit.got, 'shrine'] }); earnStones(80); sx('win'); window.setTimeout(() => confetti('light', 30), 80); show('さびた鍵が 祠の錠に合った。中の石板に「うろの王は 3人の友を待つ」 ・ 石 +80');
                                 } else if (f.id === '504nest' && !kit.got.includes('nest')) {
                                     upBag({ ...kit, got: [...kit.got, 'nest'] }); earnStones(100); sx('win'); window.setTimeout(() => confetti('light', 50), 80); show('金色の樹液に触れた。森じゅうの言葉が、いちどに聞こえた気がした ・ 石 +100');
+                                } else if (f.id === '501south' && !has(kit, 'rope')) {
+                                    show('立て札「この先 落ち橋の谷」。橋が落ちて、崖になっている。はしごがあれば 降りられそうだ。洞窟のロクが 作れるらしい');
+                                } else if (f.id === '505tower' && !kit.got.includes('tower')) {
+                                    upBag({ ...kit, got: [...kit.got, 'tower'] }); earnStones(30); sx('win'); show(`${f.t} ・ 石 +30`);
+                                } else if (f.id === '506stone') {
+                                    // 月見の石碑: 1日1回の おくりもの
+                                    if (kit.wish === today()) { show('石碑は 静かに光っている。願いは 1日に1つ'); return; }
+                                    const w = WISHES[Math.floor(Math.random() * WISHES.length)];
+                                    upBag({ ...(w.gift ? give(kit, w.gift) : kit), wish: today() }); if (w.stones) earnStones(w.stones); sx('win'); qc('q_wish'); window.setTimeout(() => confetti('light', 30), 80);
+                                    show(`石碑に手を当てた。月の光が 手のひらに集まる ・ ${w.t} をもらった`);
                                 } else show(f.t);
                             };
                             if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={allFolkDone(kit) ? [...been, 504] : been} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)]))} lord={lordNow} onLord={k => { qc(`q_lord_${mapId}`); meet(k, true, cur); }} paused={!!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)]))} lord={lordNow} onLord={k => { qc(`q_lord_${mapId}`); meet(k, true, cur); }} paused={!!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />

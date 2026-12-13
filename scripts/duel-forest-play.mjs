@@ -130,6 +130,25 @@ await run('hollow', { area: 502, pos: { x: 12, y: 8 }, seed: { shiny: ['m118'] }
     await T.find('504nest'); await wait(500); await T.shot('nest'); const t = await T.text();
     return /大樹のうろ/.test(hud) && /石 \+100/.test(t) && 'うろに入れた';
 });
+// 落ち橋の谷: はしごが無いと立て札だけ → ロクに作ってもらう → 降りる → 橋の番人
+await run('norope', { area: 501, pos: { x: 9, y: 33 } }, async T => { await T.key('ArrowDown'); const t = await T.text(); return /はしごがあれば/.test(t) && !await T.has('[data-link="505"]'); });
+await run('rope', { area: 503, pos: { x: 12, y: 6 }, bag: { pick: 1, q: { roku: 3 }, items: { fur: 3, claw: 2 } } }, async T => { await T.key('ArrowLeft'); await T.shot('craft'); await T.click('[data-make=rope]'); const b = await T.bag(); return b.items.rope === 1 && !b.items.fur && 'なわばしご'; });
+await run('gorge', { area: 501, pos: { x: 8, y: 34 }, bag: { items: { rope: 1 } } }, async T => {
+    await T.shot('before'); await T.key('ArrowDown'); await wait(3200); await T.shot('in'); const hud = await T.page.evaluate(() => document.querySelector('[data-hud]')?.textContent || '');
+    return /落ち橋の谷/.test(hud) && '谷に降りた';
+});
+await run('bridge', { area: 505, pos: { x: 11, y: 16 }, been: [501, 502, 503, 505], bag: { items: { rope: 1 } } }, async T => { await T.shot('bridge'); await T.key('ArrowDown'); await T.key('ArrowDown'); await wait(4200); await T.shot('lord'); return await T.has('[data-hunt]') && /色違いの/.test(await T.text()) && '橋の番人'; });
+await run('gorge-low', { area: 505, pos: { x: 12, y: 24 }, been: [501, 502, 503, 505], bag: { pick: 1, items: { rope: 1 } }, seed: { shiny: ['m114'] } }, async T => { await T.shot('low'); await T.find('505tower'); const t = await T.text(); return /石 \+30/.test(t) && !await T.has('[data-lord]'); });
+// 月見の花畑: 入る → 石碑 → 花 → 釣り
+await run('moon', { area: 505, pos: { x: 22, y: 19 }, been: [501, 502, 503, 505], bag: { rod: 1, bait: 6, items: { rope: 1 } } }, async T => {
+    await T.key('ArrowRight'); await wait(3200); await T.shot('in'); const hud = await T.page.evaluate(() => document.querySelector('[data-hud]')?.textContent || '');
+    await T.find('506stone'); await wait(500); await T.shot('wish'); const w = await T.text(); await T.find('506stone'); const w2 = await T.text();
+    for (let i = 0; i < 5; i++) await T.find('506hana' + i);
+    await T.find('506fish'); await T.shot('fish'); await T.fish('right'); await wait(900); await T.shot('got'); const g = await T.attr('[data-fish-got]', 'data-fish-got');
+    const b = await T.bag();
+    return /月見の花畑/.test(hud) && /をもらった/.test(w) && /1日に1つ/.test(w2) && b.items.hana === 5 && b.wish > 0 && `願い ok / 花 5 / 魚 ${g}`;
+});
+await run('moon-pc', { area: 506, pos: { x: 8, y: 15 }, been: [501, 502, 503, 505, 506], size: [1366, 657], bag: { items: { rope: 1 } } }, async T => { await T.shot('map'); return true; });
 // チェッカー
 await run('checker', { area: 500, pos: { x: 11, y: 30 }, been: [501, 502, 503], bag: { rod: 1, pick: 1, bait: 4, items: { kinoko: 3, crystal: 2, scale: 1 }, fish: { f1: { n: 3, max: 31.2 }, f4: { n: 1, max: 44 } }, q: { nagi: 3 }, doors: 1, got: ['mined'] } }, async T => {
     await wait(200); const banner = await T.has('[data-ck-toast]') ? 'チェッカー' : ''; await T.shot('banner'); await T.click('[data-checker-open]'); await T.shot('sheet');
