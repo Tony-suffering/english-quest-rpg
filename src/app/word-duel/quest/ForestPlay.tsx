@@ -3,14 +3,34 @@
 // 数字と文は forest.ts。Quest.tsx からは <FishGame> <MineGame> <Talk> <Checker> を重ねるだけ。
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FISH, FOLK, RARE_NAME, SPOT_NAME, THINGS, biteWindow, drawFish, fishCm, fishImg, give, has, oreGain, saveBag, type Bag, type Fish, type Folk, type Step } from './forest';
+import { FISH, FOLK, RARE_NAME, SPOT_NAME, THINGS, biteWindow, dailyDone, dailyOf, drawFish, fishCm, fishImg, give, has, oreGain, saveBag, today, type Bag, type Fish, type Folk, type Step } from './forest';
 
 const GOLD = '#F6C85F', serif = '"Hiragino Mincho ProN", "Yu Mincho", serif';
 /** 地図の上の札(上の帯・下のボタン)より手前に出す。地図の箱の中に置くと、その下に潜るため */
+// 釣り・採掘・会話・チェッカーの動き。どの画面を先に開いても効くように、Layer がかならず置く
+const FP_CSS = `
+@keyframes fg-ring { 0% { transform: scale(.4); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes fg-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(5px) rotate(3deg); } }
+@keyframes fg-nib { 0% { transform: translateY(0); } 30% { transform: translateY(9px); } 100% { transform: translateY(0); } }
+@keyframes fg-sink { to { transform: translateY(30px); } }
+@keyframes fg-fight { 0%, 100% { transform: translate(-7px, 26px); } 50% { transform: translate(7px, 30px); } }
+@keyframes fg-pop { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
+@keyframes fg-line { from { width: 100%; } to { width: 0; } }
+@keyframes fg-jump { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fg-swim { 0% { transform: translate(-90px, 34px) scaleX(-1); } 45% { transform: translate(70px, 50px); } 100% { transform: translate(-30px, 12px) scaleX(-1); } }
+@keyframes fg-thrash { 0%, 100% { transform: translate(-12px, 6px) rotate(-14deg); } 50% { transform: translate(12px, 10px) rotate(14deg); } }
+@keyframes fx-fly { from { transform: none; opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+@keyframes fx-flash { from { opacity: .85; } to { opacity: 0; } }
+@keyframes fx-word { 0% { transform: translate(-50%, 0) scale(.4) rotate(-12deg); opacity: 0; } 25% { transform: translate(-50%, -18px) scale(1.25) rotate(-6deg); opacity: 1; } 100% { transform: translate(-50%, -46px) scale(1) rotate(-6deg); opacity: 0; } }
+@keyframes mg-move { from { left: 0; } to { left: calc(100% - 10px); } }
+@keyframes mg-hit { 0% { transform: rotate(-50deg); } 50% { transform: rotate(18deg); } 100% { transform: rotate(-50deg); } }
+@keyframes mg-shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 75% { transform: translate(4px, -2px); } }
+`;
 function Layer({ children, ...p }: React.HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | number>) {
     const [host, setHost] = useState<Element | null>(null);
     useEffect(() => { setHost(document.querySelector('.q-map')?.parentElement || document.body); }, []);
-    return host ? createPortal(<div {...p}>{children}</div>, host) : null;
+    return host ? createPortal(<div {...p}>{children}<style>{FP_CSS}</style></div>, host) : null;
 }
 /** 飛び散るしぶき・火花。まんなかから n 個が四方へ */
 const Burst = ({ n = 12, color, size = 7, far = 90 }: { n?: number; color: string; size?: number; far?: number }) => (
@@ -35,9 +55,11 @@ export const Chip = ({ id, n, have, own }: { id: string; n: number; have?: numbe
 
 // ── 釣り ───────────────────────────────────────────────
 type Phase = 'ready' | 'wait' | 'bite' | 'reel' | 'got' | 'miss';
-export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, bg, at, boost }: {
+export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, bg, at, boost, onWord }: {
     /** 水面に見せる所(絵の中の %)/ 魚の群れが来ている */
     at: [number, number]; boost?: boolean;
+    /** 出た言葉を当てた / 外した(単語の記録に入れる) */
+    onWord?: (id: string, ok: boolean) => void;
     spot: number; bag: Bag; onBag: (b: Bag) => void;
     /** 次の言葉(3択)。作れなければ null */
     draw: (rare: number) => FQ | null;
@@ -91,14 +113,14 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
         }
         const cm = fishCm(f), old = b0.fish[f.id], first = !old, record = !!old && cm > old.max, scale = f.rare >= 1 || Math.random() < .3;
         const stones = f.stones + (first ? 5 : 0);
-        let b: Bag = { ...b0, fish: { ...b0.fish, [f.id]: { n: (old?.n || 0) + 1, max: Math.max(old?.max || 0, cm) } } };
+        let b: Bag = { ...b0, caught: (b0.caught || 0) + 1, fish: { ...b0.fish, [f.id]: { n: (old?.n || 0) + 1, max: Math.max(old?.max || 0, cm) } } };
         if (scale) b = give(b, { scale: 1 });
         onBag(b); saveBag(b); earn(stones); sfx('win'); try { navigator.vibrate?.([20, 40, 20, 40, 80]); } catch { /* 同上 */ }
         setRes({ cm, first, record, stones, scale }); setPh('got');
     };
     const answer = (c: string) => {
         if (pick || !q) return;
-        clear(); setPick(c);
+        clear(); setPick(c); onWord?.(q.id, c === q.ja);
         if (c !== q.ja) { sfx('die'); later(() => { setWhy(`糸が切れた。${q.word} = ${q.ja}`); setPh('miss'); }, 900); return; }
         sfx('strike');
         if (left > 1) { later(() => { setLeft(left - 1); const nq = draw(fish?.rare || 0); if (!nq) { land(); return; } setQ(nq); setPick(null); later(() => miss('糸が切れた。迷っている間に 逃げられた'), 8000); }, 600); return; }
@@ -184,25 +206,6 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
                     )}
                 </div>
             </div>
-            <style>{`
-@keyframes fg-ring { 0% { transform: scale(.4); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
-@keyframes fg-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(5px) rotate(3deg); } }
-@keyframes fg-nib { 0% { transform: translateY(0); } 30% { transform: translateY(9px); } 100% { transform: translateY(0); } }
-@keyframes fg-sink { to { transform: translateY(30px); } }
-@keyframes fg-fight { 0%, 100% { transform: translate(-7px, 26px); } 50% { transform: translate(7px, 30px); } }
-@keyframes fg-pop { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
-@keyframes fg-line { from { width: 100%; } to { width: 0; } }
-@keyframes fg-jump { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes fg-swim { 0% { transform: translate(-90px, 34px) scaleX(-1); } 45% { transform: translate(70px, 50px); } 100% { transform: translate(-30px, 12px) scaleX(-1); } }
-@keyframes fg-thrash { 0%, 100% { transform: translate(-12px, 6px) rotate(-14deg); } 50% { transform: translate(12px, 10px) rotate(14deg); } }
-@keyframes fx-fly { from { transform: none; opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
-@keyframes fx-spin { to { transform: rotate(360deg); } }
-@keyframes fx-flash { from { opacity: .85; } to { opacity: 0; } }
-@keyframes fx-word { 0% { transform: translate(-50%, 0) scale(.4) rotate(-12deg); opacity: 0; } 25% { transform: translate(-50%, -18px) scale(1.25) rotate(-6deg); opacity: 1; } 100% { transform: translate(-50%, -46px) scale(1) rotate(-6deg); opacity: 0; } }
-@keyframes mg-move { from { left: 0; } to { left: calc(100% - 10px); } }
-@keyframes mg-hit { 0% { transform: rotate(-50deg); } 50% { transform: rotate(18deg); } 100% { transform: rotate(-50deg); } }
-@keyframes mg-shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 75% { transform: translate(4px, -2px); } }
-`}</style>
         </Layer>
     );
 }
@@ -238,9 +241,9 @@ export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (
                 {!end ? (
                     <>
                         <div style={{ fontSize: 12.5, fontWeight: 800, color: '#E8D9A8', marginBottom: 8 }}>金色の帯で止めて打つ ・ {n + 1}/3{last !== null && <span style={{ color: last ? '#86EFAC' : '#FCA5A5' }}> ・ {last ? 'カン!' : 'すかっ'}</span>}</div>
-                        <div ref={bar} style={{ position: 'relative', height: 26, borderRadius: 13, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginBottom: 12 }}>
+                        <div ref={bar} data-mine-bar style={{ position: 'relative', height: 26, borderRadius: 13, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginBottom: 12 }}>
                             <div style={{ position: 'absolute', left: `${ZONE[0] * 100}%`, width: `${(ZONE[1] - ZONE[0]) * 100}%`, top: 0, bottom: 0, background: 'linear-gradient(180deg, #FFE9A0, #D9A93A)' }} />
-                            <div ref={mark} key={`m${n}`} style={{ position: 'absolute', top: 0, bottom: 0, width: 10, borderRadius: 5, background: '#fff', boxShadow: '0 0 8px #fff', animation: `mg-move ${[.9, .7, .52][n] || .5}s linear infinite alternate` }} />
+                            <div ref={mark} data-mine-mark key={`m${n}`} style={{ position: 'absolute', top: 0, bottom: 0, width: 10, borderRadius: 5, background: '#fff', boxShadow: '0 0 8px #fff', animation: `mg-move ${[.9, .7, .52][n] || .5}s linear infinite alternate` }} />
                         </div>
                         <button data-swing onPointerDown={swing} style={{ ...big, minHeight: 72, fontSize: 22 }}>打つ</button>
                     </>
@@ -257,17 +260,17 @@ export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (
 }
 
 // ── 奥の3人 ────────────────────────────────────────────
-export type Checks = { fish501: boolean; f3: boolean; door: boolean; proof: boolean };
+export type Checks = { fish501: boolean; f3: boolean; door: boolean; proof: boolean; caught3: boolean; doorToday: boolean };
 const ready = (b: Bag, s: Step, c: Checks) => Object.entries(s.need || {}).every(([k, n]) => has(b, k) >= n) && (!s.check || c[s.check]);
-export const folkMark = (b: Bag, id: string, c: Checks) => { const f = FOLK[id], i = b.q[id] || 0, s = f.steps[i]; return !s ? '' : !s.ask || ready(b, s, c) ? '!' : i === 0 ? '!' : ''; };
+export const folkMark = (b: Bag, id: string, c: Checks) => { const f = FOLK[id], i = b.q[id] || 0, s = f.steps[i]; if (!s) return !dailyDone(b, id) && ready(b, dailyOf(id), c) ? '!' : ''; return !s.ask || ready(b, s, c) ? '!' : i === 0 ? '!' : ''; };
 export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: Folk; bag: Bag; checks: Checks; onBag: (b: Bag) => void; earn: (n: number) => void; onClose: () => void; sfx: (n: string) => void }) {
-    const i = bag.q[folk.id] || 0, s = folk.steps[i];
+    const i = bag.q[folk.id] || 0, chain = folk.steps[i], daily = !chain && !dailyDone(bag, folk.id), s: Step | undefined = chain || (daily ? dailyOf(folk.id) : undefined);
     const [fin, setFin] = useState<Step | null>(null);   // いま終わった頼みごと(お礼の言葉を出す)
     const [made, setMade] = useState('');
     const ok = !!s && ready(bag, s, checks);
     const finish = () => {
         if (!s) return;
-        let b: Bag = { ...bag, q: { ...bag.q, [folk.id]: i + 1 } };
+        let b: Bag = chain ? { ...bag, q: { ...bag.q, [folk.id]: i + 1 } } : { ...bag, daily: { day: today(), done: [...(bag.daily?.day === today() ? bag.daily.done : []), folk.id] } };
         if (s.take) b = give(b, Object.fromEntries(Object.entries(s.take).map(([k, n]) => [k, -n])));
         if (s.gift) b = give(b, s.gift);
         if (s.tool === 'rod1') b = { ...b, rod: Math.max(b.rod, 1) };
@@ -281,7 +284,7 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
         const b = give(give(bag, Object.fromEntries(Object.entries(r.cost).map(([k, n]) => [k, -n]))), r.out);
         onBag(b); saveBag(b); sfx('heal'); setMade(r.name);
     };
-    const text = fin ? fin.done : s ? s.say : folk.after;
+    const text = fin ? fin.done : s ? s.say : `${folk.after} ……今日の頼みは もう済んだ。また あした。`;
     return (
         <Layer data-talk={folk.id} data-talk-step={i} style={{ ...wrap, alignItems: 'flex-end', padding: 0 }} onClick={onClose}>
             <div onClick={e => e.stopPropagation()} style={{ ...card, maxWidth: 560, borderRadius: '20px 20px 0 0', borderBottom: 'none', animation: 'q-in .25s both' }}>
@@ -308,12 +311,12 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
                     <>
                         {s.ask && (
                             <div data-ask style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12, padding: '8px 10px', borderRadius: 12, background: 'rgba(246,200,95,.1)', border: `1px solid ${ok ? '#4ADE80' : 'rgba(246,200,95,.45)'}` }}>
-                                <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: ok ? '#4ADE80' : GOLD, borderRadius: 6, padding: '1px 7px' }}>{ok ? 'そろった' : '頼みごと'}</span>
+                                <span style={{ fontSize: 11, fontWeight: 900, color: '#2A1F08', background: ok ? '#4ADE80' : GOLD, borderRadius: 6, padding: '1px 7px' }}>{ok ? 'そろった' : chain ? '頼みごと' : '今日の頼み'}</span>
                                 <b style={{ fontSize: 13.5 }}>{s.ask}</b>
                                 {Object.entries(s.need || {}).map(([k, n]) => <Chip key={k} id={k} n={n} have={has(bag, k)} />)}
                             </div>
                         )}
-                        {!s.ask ? <button data-talk-do onClick={finish} style={big}>うけとる</button> : ok ? <button data-talk-do onClick={finish} style={big}>{s.take ? 'わたす' : '見せる'}</button> : <button data-talk-ok onClick={onClose} style={{ ...ghost, width: '100%' }}>わかった</button>}
+                        {!s.ask ? <button data-talk-do onClick={finish} style={big}>うけとる</button> : ok ? <button data-talk-do onClick={finish} style={big}>{s.take ? 'わたす' : s.check === 'caught3' || s.check === 'doorToday' ? '報告する' : '見せる'}</button> : <button data-talk-ok onClick={onClose} style={{ ...ghost, width: '100%' }}>わかった</button>}
                     </>
                 ) : null}
                 {/* 作ってもらう: 最初の頼みごとが済んでから */}
@@ -342,8 +345,8 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
 }
 
 // ── 森のチェッカー ─────────────────────────────────────
-export type Cell = { id: string; t: string; ok: boolean; now?: string };
-export function Checker({ cells, bag, lines, onClose }: { cells: Cell[]; bag: Bag; lines: number; onClose: () => void }) {
+export type Cell = { id: string; t: string; ok: boolean; now?: string; hint?: string };
+export function Checker({ cells, bag, lines, onClose, next, bounty }: { cells: Cell[]; bag: Bag; lines: number; onClose: () => void; next?: Cell; bounty?: { where: string; name: string; img: string; done: boolean } | null }) {
     const [sel, setSel] = useState<Cell | null>(null);
     const done = cells.filter(c => c.ok).length, pct = Math.round(done / cells.length * 100);
     return (
@@ -353,13 +356,24 @@ export function Checker({ cells, bag, lines, onClose }: { cells: Cell[]; bag: Ba
                     <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>森のチェッカー <span data-checker-pct={pct} style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{pct}%</span></b>
                     <button data-sheet-close onClick={onClose} style={{ ...ghost, minHeight: 44 }}>とじる</button>
                 </div>
+                {bounty && (
+                    <div data-bounty={bounty.done ? 'done' : 'on'} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 8, borderRadius: 12, border: `1.5px solid ${bounty.done ? 'rgba(134,239,172,.6)' : '#F87171'}`, background: bounty.done ? 'rgba(20,83,45,.35)' : 'rgba(127,29,29,.35)' }}>
+                        <Img src={bounty.img} size={46} style={{ filter: bounty.done ? 'grayscale(1) opacity(.6)' : 'drop-shadow(0 0 6px #F87171)' }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: bounty.done ? '#86EFAC' : '#FCA5A5' }}>今日の おたずね者{bounty.done ? ' ・ 倒した' : ''}</div>
+                            <div style={{ fontSize: 14, fontWeight: 900 }}>{bounty.name} <span style={{ fontSize: 12, color: '#E8D9A8' }}>── {bounty.where}</span></div>
+                            {!bounty.done && <div style={{ fontSize: 11, color: '#C9BB94' }}>ふつうより手ごわい。倒すと 石 +25 と素材 3つ。あしたは 別の子が 別の場所に出る</div>}
+                        </div>
+                    </div>
+                )}
+                {next && <div data-next style={{ padding: '7px 10px', marginBottom: 8, borderRadius: 12, background: 'rgba(246,200,95,.12)', border: '1px solid rgba(246,200,95,.45)', fontSize: 12.5, fontWeight: 800 }}><span style={{ color: GOLD }}>つぎの おすすめ</span> ・ {next.t}{next.hint && <span style={{ color: '#E8D9A8', fontWeight: 700 }}> ── {next.hint}</span>}</div>}
                 <div style={{ fontSize: 12, color: '#C9BB94', marginBottom: 8 }}>マスを開けるたび 石 +10。たて・よこ・ななめが そろうと 石 +50({lines}/12 列)。半分で +100、ぜんぶで +300</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5 }}>
                     {cells.map((c, i) => (
                         <button key={c.id} data-cell={c.id} data-cell-ok={c.ok ? 1 : 0} onClick={() => setSel(c)} style={{ aspectRatio: '1', borderRadius: 10, border: `1.5px solid ${sel?.id === c.id ? '#fff' : c.ok ? GOLD : 'rgba(255,246,200,.2)'}`, background: c.ok ? 'linear-gradient(135deg, #FFE9A0, #C8962E)' : 'rgba(255,255,255,.04)', color: c.ok ? '#2A1F08' : '#8E8363', fontSize: 10.5, fontWeight: 800, lineHeight: 1.25, padding: 3, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', animation: c.ok ? `q-in .3s ${i * 12}ms both` : 'none' }}>{c.t}</button>
                     ))}
                 </div>
-                <div data-cell-info style={{ minHeight: 40, margin: '8px 0 12px', padding: '8px 12px', borderRadius: 12, background: 'rgba(255,255,255,.05)', fontSize: 13, fontWeight: 800 }}>{sel ? <>{sel.t}{sel.now && <span style={{ color: GOLD }}> ・ いま {sel.now}</span>}<span style={{ color: sel.ok ? '#86EFAC' : '#C9BB94' }}> ・ {sel.ok ? '開いた' : 'まだ'}</span></> : <span style={{ color: '#C9BB94' }}>マスを押すと、中身が見える</span>}</div>
+                <div data-cell-info style={{ minHeight: 40, margin: '8px 0 12px', padding: '8px 12px', borderRadius: 12, background: 'rgba(255,255,255,.05)', fontSize: 13, fontWeight: 800 }}>{sel ? <>{sel.t}{sel.hint && !sel.ok && <span style={{ color: '#E8D9A8', fontWeight: 700 }}> ── {sel.hint}</span>}{sel.now && <span style={{ color: GOLD }}> ・ いま {sel.now}</span>}<span style={{ color: sel.ok ? '#86EFAC' : '#C9BB94' }}> ・ {sel.ok ? '開いた' : 'まだ'}</span></> : <span style={{ color: '#C9BB94' }}>マスを押すと、中身が見える</span>}</div>
 
                 <div style={{ fontSize: 11.5, fontWeight: 900, letterSpacing: 2, color: GOLD, margin: '4px 0 6px' }}>釣った魚 {FISH.filter(f => bag.fish[f.id]).length}/{FISH.length}</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>

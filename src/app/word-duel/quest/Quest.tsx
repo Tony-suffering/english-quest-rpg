@@ -5,8 +5,8 @@ import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
 import { FishGame, MineGame, Talk as FolkTalk, Checker, folkMark, type Cell } from './ForestPlay';
-import { FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
-import PaintMap, { PAINTED, areaName, areasOf, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
+import { BOUNTY, FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
+import PaintMap, { PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
@@ -557,6 +557,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [runes, setRunes] = useState<string[]>([]);
     // 森の遊び(forest.ts): もちもの・釣果・頼みごと。play = いま開いている遊び
     const [kit, setKit] = useState<Bag>(() => loadBag());
+    const bountyRef = useRef('');   // いま戦っている おたずね者
     const [play, setPlay] = useState<null | { k: 'fish'; spot: number; d: ((t: Tier) => SkQ) | null } | { k: 'mine'; id: string } | { k: 'talk'; id: string }>(null);
     // 歩いていると起きる出来事(場所に入ったとき、ときどき)。school 魚の群れ / shiny 色違いの気配 / regrow きのこ・岩がもう一度
     const [evt, setEvt] = useState<null | { k: 'school' | 'shiny' | 'regrow'; area: number }>(null);
@@ -1054,7 +1055,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         };
     };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
-    const meet = (k: string, shy: boolean, land: number) => {
+    const meet = (k: string, shy: boolean, land: number, tough = false) => {
         if (enc || sk || bt) return;
         qc('q_meet'); setFled(null); cWord.current = null;
         const had = (save?.party || []).includes(k);
@@ -1070,17 +1071,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             if (draw && save) {
                 const team = (save.party || []).slice(0, 3).map(x => ({ id: x, name: MON[x]?.n || '', img: monImg(x), el: MON[x]?.el || '', color: MON[x]?.c || GOLD, lv: lvOf(xpIn(save, x)), edge: edgeOf(x, k), shiny: (save.shiny || []).includes(x) }));
                 let plus = 0;
-                if (team.length && land === 500 && (shy || MON[k]?.m.rarity !== 'common')) { const b = loadBag(); if (has(b, 'whistle') > 0) { plus = 1; const nb = give(b, { whistle: -1 }); setKit(nb); saveBag(nb); } }   // 追い風の笛: 手ごわい相手にだけ吹く
-                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hp: huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
+                if (team.length && land === 500 && (shy || tough || MON[k]?.m.rarity !== 'common')) { const b = loadBag(); if (has(b, 'whistle') > 0) { plus = 1; const nb = give(b, { whistle: -1 }); setKit(nb); saveBag(nb); } }   // 追い風の笛: 手ごわい相手にだけ吹く
+                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hp: tough ? BOUNTY.hp : huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
             }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
             if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
             else fight(k, 'wild', land, shy);
         }, unseen ? 1900 : 1300);
     };
-    const skDone = (win: boolean, right: string[], wrong: string[], qs?: SkQ[], extra?: HuntExtra) => {
-        const cur = sk && qs ? { ...sk, qs, shy: !!extra?.shiny } : sk; if (!cur || !save) return;
-        { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { id: lq.id, w: lq.word, j: lq.ja } : null; }
+    /** 当てた語・外した語を、単語の記録に入れる(野生の勝負と釣りで使う) */
+    const markWords = (right: string[], wrong: string[]) => {
         try {
             const p = JSON.parse(localStorage.getItem(PROG) || 'null');
             if (p) {
@@ -1090,8 +1090,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 localStorage.setItem(PROG, JSON.stringify(p));
             }
         } catch { /* 書けなくても続く */ }
+    };
+    const skDone = (win: boolean, right: string[], wrong: string[], qs?: SkQ[], extra?: HuntExtra) => {
+        const cur = sk && qs ? { ...sk, qs, shy: !!extra?.shiny } : sk; if (!cur || !save) return;
+        { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { id: lq.id, w: lq.word, j: lq.ja } : null; }
+        markWords(right, wrong);
         earnStones(new Set(right).size + (extra?.stones || 0));   // 当てた語1つで石1つ + 賭けに勝った分
         if (extra?.stones) qc('q_bet_win');
+        if (bountyRef.current && bountyRef.current === cur.k) {   // 今日のおたずね者
+            if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ 石 +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 3600); }
+            bountyRef.current = '';
+        } else
         if (win && cur.land === 500) {   // 森: 勝つと素材を落とす。色違いは ぬしの証
             const d = dropOf(MON[cur.k]?.m.type || ''); let nb = give(loadBag(), { [d]: 1 }); if (cur.shy) nb = give(nb, { proof: 1 });
             setKit(nb); saveBag(nb); window.setTimeout(() => show(`${THINGS[d].name}${cur.shy ? ' と ぬしの証' : ''} を手に入れた`), 3600);
@@ -1339,13 +1348,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const boxes = (save?.box || []).filter(x => x.startsWith('50')).length, kinds = FISH.filter(f => kit.fish[f.id]).length;
         const lords = [501, 502, 503, 505, 506].filter(a => (save?.shiny || []).some(x => MON[x]?.m.line === MON[lordOf(a)]?.m.line)).length, kids = caughtIn(500), allKids = poolOf(500).length;
         const g = (id: string) => kit.got.includes(id);
-        return [
+        const HINT: Record<string, string> = { a501: '森の入口の 右はしの道', fish1: '渓流の釣り台。ナギが ざおをくれる', a503: '渓流の 東の穴', mine: '洞窟のロクが つるはしをくれる。紫に光る岩で', a502: '渓流の 北の道', kinoko: '大樹の根もとに 5本', door1: '洞窟の奥。4つの水晶を 英語の順に', box3: '場所ごとに 3つある', lord1: '奥の場所に立っている 色のちがう子', nagi: '渓流の釣り台', tochi: '大樹の祠の横', roku: '洞窟の扉の前', f3: '渓流。珍しい', f6: '大樹の池。ナギの大物ざおが要る', shrine: '渓流で3匹めに釣れる鍵を、大樹の祠へ', a504: 'うろは 3人の頼みごとの後。谷は ロクの なわばしご', nest: '大樹のうろの いちばん奥', lord3: '渓流・大樹・洞窟・橋・花畑に 1体ずつ' };
+        return ([
             { id: 'a501', t: '渓流に着く', ok: been.includes(501) }, { id: 'fish1', t: '魚を1匹釣る', ok: kinds >= 1 }, { id: 'box3', t: '箱を3つ開ける', ok: boxes >= 3, now: `${boxes}` }, { id: 'nagi', t: 'ナギの頼みを全部', ok: folkDone(kit, 'nagi'), now: `${kit.q.nagi || 0}/3` }, { id: 'kids10', t: '森の子を10種', ok: kids >= 10, now: `${kids}` },
             { id: 'a502', t: '大樹に着く', ok: been.includes(502) }, { id: 'kinoko', t: 'きのこを1日で全部', ok: g('kinoko5') }, { id: 'lord1', t: 'ぬしを1体 仲間に', ok: lords >= 1 }, { id: 'tochi', t: 'トチばあの頼みを全部', ok: folkDone(kit, 'tochi'), now: `${kit.q.tochi || 0}/2` }, { id: 'fish5', t: '魚を5種', ok: kinds >= 5, now: `${kinds}` },
             { id: 'a503', t: '洞窟に着く', ok: been.includes(503) }, { id: 'mine', t: '水晶を掘る', ok: g('mined') }, { id: 'door1', t: '水晶の扉を開ける', ok: kit.doors >= 1 }, { id: 'roku', t: 'ロクの頼みを全部', ok: folkDone(kit, 'roku'), now: `${kit.q.roku || 0}/3` }, { id: 'box8', t: '箱を8つ', ok: boxes >= 8, now: `${boxes}` },
             { id: 'f3', t: 'ニジノボリを釣る', ok: !!kit.fish.f3 }, { id: 'shrine', t: '祠の錠を開ける', ok: g('shrine') }, { id: 'door5', t: '扉を5日 開ける', ok: kit.doors >= 5, now: `${kit.doors}` }, { id: 'lord3', t: 'ぬしを3体', ok: lords >= 3, now: `${lords}/5` }, { id: 'a504', t: '森の7つの場所ぜんぶ', ok: [501, 502, 503, 504, 505, 506].every(a => been.includes(a)), now: `${1 + [501, 502, 503, 504, 505, 506].filter(a => been.includes(a)).length}/7` },
             { id: 'f6', t: 'ヌマノヌシを釣る', ok: !!kit.fish.f6 }, { id: 'fish9', t: '魚をぜんぶ', ok: kinds >= FISH.length, now: `${kinds}` }, { id: 'box15', t: '箱を15こ', ok: boxes >= 15, now: `${boxes}` }, { id: 'kidsAll', t: '森の子をぜんぶ', ok: allKids > 0 && kids >= allKids, now: `${kids}/${allKids}` }, { id: 'nest', t: '玉座の樹液に触れる', ok: g('nest') },
-        ];
+        ] as Cell[]).map(x => ({ ...x, hint: HINT[x.id] }));
     };
     const CK_LINES = [...[0, 1, 2, 3, 4].map(r => [0, 1, 2, 3, 4].map(c => r * 5 + c)), ...[0, 1, 2, 3, 4].map(c => [0, 1, 2, 3, 4].map(r => r * 5 + c)), [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]];
     const ckLines = (cells: Cell[]) => CK_LINES.filter(l => l.every(i => cells[i].ok)).length;
@@ -1857,12 +1867,17 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             const typeOf = (k: string) => MON[k]?.m.type || '';
                             const poolA = (() => { if (places.length < 2) return pool; const a = mapId === 504 ? pool.filter(k => MON[k]?.m.rarity !== 'common') : deep ? pool.filter(k => (AREA_TYPES[mapId] || []).includes(typeOf(k))) : pool.filter(k => MON[k]?.m.rarity === 'common'); return a.length >= 2 ? a : pool; })();
                             // ぬし: 色違いを仲間にするまで、その場所に立っている
-                            const lk = lordOf(mapId), lordNow = lk && MON[lk] && !(save.shiny || []).some(x => MON[x]?.m.line === MON[lk]?.m.line) ? { k: lk, img: monImg(lk), name: MON[lk].n } : null;
+                            const lk = lordOf(mapId), lordFree = (a: number) => (save.shiny || []).some(x => MON[x]?.m.line === MON[lordOf(a)]?.m.line);
+                            // 今日のおたずね者: ぬしがいなくなった場所のどこかに、日替わりで1体。その日に倒すまで立っている
+                            const bAreas = [501, 502, 503, 505, 506].filter(a => !!bountySpot(a)).filter(a => been.includes(a) && lordFree(a)), bPool = pool.filter(k => MON[k] && MON[k].m.rarity !== 'common' && MON[k].m.rarity !== 'partner');
+                            const bounty = cur === 500 && bAreas.length && bPool.length ? { area: bAreas[today() % bAreas.length], k: bPool[(today() * 7) % bPool.length], done: kit.bountyDay === today() } : null;
+                            const lordNow = lk && MON[lk] && !lordFree(mapId) ? { k: lk, img: monImg(lk), name: MON[lk].n } : bounty && !bounty.done && bounty.area === mapId ? { k: bounty.k, img: monImg(bounty.k), name: MON[bounty.k].n, tag: 'おたずね者', plain: true, at: bountySpot(mapId) || undefined } : null;
                             const onLink = (l: Link) => {
                                 try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
                                 const first = l.to !== cur && !been.includes(l.to);
                                 if (first) { const nb = [...been, l.to]; setBeen(nb); try { localStorage.setItem(BEEN_KEY, JSON.stringify(nb)); } catch { /* 同上 */ } qc(`q_area_${l.to}`); sx('win'); earnStones(10); }
                                 setArea(l.to === cur ? null : l.to); setAreaCard({ id: l.to, first, k: Date.now() });
+                                if (bounty && !bounty.done) { let said = 0; try { said = Number(localStorage.getItem('duel:quest:bountysaid:v1')) || 0; } catch { /* 無い */ } if (said !== today()) { try { localStorage.setItem('duel:quest:bountysaid:v1', String(today())); } catch { /* 同上 */ } window.setTimeout(() => { sx('strike'); show(`今日の おたずね者: ${areaName(bounty.area)} に ${MON[bounty.k].n} が出た。倒すと 石 +${BOUNTY.stones}`); }, 5600); } }
                                 // 出来事: はじめてではない場所に入ったとき、3回に1回
                                 setEvt(null);
                                 if (l.to !== cur && has(kit, 'sachet') > 0) {
@@ -1881,7 +1896,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             };
                             // 森の仕掛け(forest.ts)。水晶の文は毎朝変わる
                             const rt = runeToday(), runeIds = MAP_FINDS(503).filter(x => x.kind === 'rune').map(x => x.id), doorOpen = kit.door === today();
-                            const checks = { fish501: FISH.some(x => x.spot === 501 && kit.fish[x.id]), f3: !!kit.fish.f3, door: kit.doors > 0, proof: has(kit, 'proof') > 0 };
+                            const checks = { fish501: FISH.some(x => x.spot === 501 && kit.fish[x.id]), f3: !!kit.fish.f3, door: kit.doors > 0, proof: has(kit, 'proof') > 0, caught3: (kit.caught || 0) >= 3, doorToday: kit.door === today() };
                             const upBag = (b: Bag) => { setKit(b); saveBag(b); };
                             const onFind = (f: Find) => {
                                 const all = MAP_FINDS(mapId);
@@ -1923,16 +1938,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     show(`石碑に手を当てた。月の光が 手のひらに集まる ・ ${w.t} をもらった`);
                                 } else show(f.t);
                             };
-                            if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
+                            if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __bounty?: unknown }).__bounty = bounty; (window as unknown as { __evt?: (k: 'school' | 'shiny' | 'regrow') => void }).__evt = k => setEvt({ k, area: mapId }); (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)]))} lord={lordNow} onLord={k => { qc(`q_lord_${mapId}`); meet(k, true, cur); }} paused={!!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)]))} lord={lordNow} onLord={k => { if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={!!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
-                                {play?.k === 'fish' && <FishGame spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
+                                {play?.k === 'fish' && <FishGame onWord={(id, ok) => markWords(ok ? [id] : [], ok ? [] : [id])} spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
                                 {play?.k === 'mine' && <MineGame lantern={has(kit, 'lantern') > 0} sfx={sx} onDone={gain => { const id = play.id; upBag({ ...give(kit, { crystal: gain }), nodes: [...kit.nodes, id], got: gain && !kit.got.includes('mined') ? [...kit.got, 'mined'] : kit.got }); setPlay(null); }} />}
                                 {play?.k === 'talk' && FOLK[play.id] && <FolkTalk folk={FOLK[play.id]} bag={kit} checks={checks} onBag={setKit} earn={earnStones} sfx={sx} onClose={() => setPlay(null)} />}
-                                {sheet === 'checker' && (() => { const cells = forestCells(); return <Checker cells={cells} bag={kit} lines={ckLines(cells)} onClose={() => setSheet(null)} />; })()}
+                                {sheet === 'checker' && (() => { const cells = forestCells(); const order = ['a501', 'fish1', 'a503', 'mine', 'a502', 'kinoko', 'door1', 'box3', 'lord1', 'nagi', 'roku', 'tochi']; const nx = [...order.map(id => cells.find(x => x.id === id)!), ...cells].find(x => x && !x.ok); return <Checker cells={cells} next={nx} bounty={bounty ? { where: areaName(bounty.area), name: MON[bounty.k].n, img: monImg(bounty.k), done: bounty.done } : null} bag={kit} lines={ckLines(cells)} onClose={() => setSheet(null)} />; })()}
                                 {ckToast && !play && (
                                     <button key={ckToast.k} data-ck-toast onClick={() => { setCkToast(null); setSheet('checker'); }} style={{ position: 'fixed', left: '50%', bottom: 'calc(150px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 62, display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px 7px 8px', borderRadius: 99, border: '1.5px solid #86EFAC', background: 'linear-gradient(180deg, rgba(20,83,45,.96), rgba(6,24,12,.97))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.5)', animation: 'q-ck 3.6s ease-out both', whiteSpace: 'nowrap' }}>
                                         <span style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(135deg, #FFE9A0, #C8962E)', flex: 'none' }} />

@@ -609,7 +609,7 @@ const POS_KEY = 'duel:quest:ppos:v1';
 const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 
-export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, words, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
     fill?: { top: number; bottom: number };
     /** 場所をつなぐ道に乗った / 立て札を読んだ */
@@ -622,7 +622,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     marks?: Record<string, string>;
     words?: Record<string, string>;
     /** ぬしがまだいるとき、その子の絵と名前。触れたら onLord */
-    lord?: { k: string; img: string; name: string } | null;
+    lord?: { k: string; img: string; name: string; /** 札の頭の言葉(無ければ「ぬし」) */ tag?: string; /** 色違いの色にしない */ plain?: boolean; /** 立つ所(無ければ その場所の ぬしの所) */ at?: { x: number; y: number } } | null;
+    /** 道にいる ひかり虫の数。近づくと逃げ、6歩逃げると息切れする。つかまえたら onBug */
+    bugs?: number;
+    onBug?: () => void;
     onLord?: (k: string) => void;
     /** 着いたことのある場所(抜け道を出すかどうか) */
     seen?: number[];
@@ -648,8 +651,9 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     title?: string;                                   // 土地の名前(左上の札)
 }) {
     const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes, links: links0 = NONE_L, finds = NONE_F, lord: lord0 } = MAPS[land] || MAPS[500];
-    const lordAt = lord && lord0 && lord.k === lord0.k ? lord0 : null;
-    const lordRef = useRef(lordAt); lordRef.current = lordAt; const onLordRef = useRef(onLord); onLordRef.current = onLord;
+    const lordAtX = lord?.at?.x, lordAtY = lord?.at?.y;
+    const lordAt = useMemo(() => !lord ? null : lordAtX != null && lordAtY != null ? { x: lordAtX, y: lordAtY, k: lord.k } : lord0 || null, [lord?.k, lordAtX, lordAtY, lord0]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const lordRef = useRef(lordAt); lordRef.current = lordAt; const onLordRef = useRef(onLord); onLordRef.current = onLord; const lordK = useRef(''); lordK.current = lord?.k || '';
     const links = useMemo(() => links0.filter(l => !l.secret || (seen || []).includes(l.to)), [links0, seen]);
     const Z = (MAPS[land] || MAPS[500]).Z!;
     /** その子が出る場所。この土地に無い場所しか書いていなければ草むら */
@@ -708,6 +712,36 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const stop = () => { walking.current = []; if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } setGoal(null); };
 
     // 草むらに姿が見える野生(3体まで)。ときどき隣の草むらへ動く。触れると、その子との出会い
+    // ひかり虫: 道('.')にいて、3マス以内に寄ると1歩ずつ逃げる。6歩逃げると 4歩ぶん息切れする。そこを踏むとつかまる
+    type Bug = { id: number; x: number; y: number; run: number; tired: number };
+    const [bugList, setBugList] = useState<Bug[]>([]); const bugRef = useRef<Bug[]>([]); bugRef.current = bugList;
+    const bugWait = useRef(0), bugN = useRef(bugs || 0); bugN.current = bugs || 0; const onBugRef = useRef(onBug); onBugRef.current = onBug;
+    const [bugFx, setBugFx] = useState<{ x: number; y: number; k: number } | null>(null);
+    const spawnBug = (): Bug | null => {
+        const c = posRef.current, cand: P[] = [];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === '.' && !taken.has(`${x},${y}`) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 6 && !bugRef.current.some(b => b.x === x && b.y === y)) cand.push({ x, y });
+        if (!cand.length) return null;
+        return { id: Date.now() + Math.random(), ...cand[Math.floor(Math.random() * cand.length)], run: 0, tired: 0 };
+    };
+    useEffect(() => { const out: Bug[] = []; bugRef.current = out; for (let i = 0; i < (bugs || 0); i++) { const b = spawnBug(); if (b) { out.push(b); bugRef.current = out; } } setBugList(out);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [land, bugs]);
+    const stepBugs = (n: P) => {
+        let bs = bugRef.current; const got = bs.find(b => b.x === n.x && b.y === n.y);
+        if (got) { bs = bs.filter(b => b !== got); sfxRef.current?.('heal'); try { navigator.vibrate?.([15, 30, 40]); } catch { /* 震えない端末 */ } setBugFx({ x: n.x, y: n.y, k: Date.now() }); onBugRef.current?.(); bugWait.current = 0; }
+        const dist = (a: P) => Math.abs(a.x - n.x) + Math.abs(a.y - n.y);
+        bs = bs.map(b => {
+            if (b.tired > 0) return { ...b, tired: b.tired - 1 };
+            const d = dist(b); if (d > 3) return b.run ? { ...b, run: 0 } : b;
+            const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: b.x + dx, y: b.y + dy })).filter(p => G[p.y]?.[p.x] === '.' && !taken.has(`${p.x},${p.y}`) && dist(p) > d && !bs.some(o => o !== b && o.x === p.x && o.y === p.y));
+            if (!opts.length) return b;   // 追いつめた
+            const to = opts[Math.floor(Math.random() * opts.length)], run = b.run + 1;
+            return run >= 6 ? { ...b, ...to, run: 0, tired: 4 } : { ...b, ...to, run };
+        });
+        if (bs.length < bugN.current && ++bugWait.current >= 40) { bugRef.current = bs; const nb = spawnBug(); if (nb) bs = [...bs, nb]; bugWait.current = 0; }
+        bugRef.current = bs; setBugList(bs);
+    };
+    useEffect(() => { if (!bugFx) return; const t = window.setTimeout(() => setBugFx(null), 700); return () => window.clearTimeout(t); }, [bugFx]);
     const [roam, setRoam] = useState<Roam[]>([]);
     const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
     const wildsRef = useRef(wilds); wildsRef.current = wilds;
@@ -800,10 +834,11 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         const who = finds.find(f => f.kind === 'npc' && f.x === n.x && f.y === n.y);
         if (who) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => onFindRef.current?.(who), 160); return; }
         const ld = lordRef.current;
-        if (ld && ld.x === n.x && ld.y === n.y) { stop(); sfxRef.current?.('swing'); window.setTimeout(() => onLordRef.current?.(ld.k), 200); return; }
+        if (ld && ld.x === n.x && ld.y === n.y) { stop(); sfxRef.current?.('swing'); window.setTimeout(() => onLordRef.current?.(lordK.current || ld.k), 200); return; }
         const np = npcAt(n);
         if (np) { stop(); sfxRef.current?.('draw'); window.setTimeout(() => np.on(), 160); return; }
         setTail(c); setPos(n); posRef.current = n; setStepN(s => s + 1);
+        if (bugRef.current.length || bugN.current) stepBugs(n);
         chain.current.step += 1; { const gm = gemsRef.current.find(g => g.x === n.x && g.y === n.y); if (gm) pickGem(gm); }
         if (!stepped.current) { stepped.current = true; onStepRef.current?.(); }
         const d = destAt(n);
@@ -1013,19 +1048,31 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             <div style={{ ...tag, position: 'absolute', left: Math.max(-l.x * TS - TS / 2 + 70, Math.min((W - l.x) * TS - TS / 2 - 70, 0)), top: l.y <= 1 ? TS * .7 : -TS * 1.25, padding: 0, boxShadow: 'none' }}><div style={{ padding: '4px 11px', borderRadius: 99, fontSize: 12, whiteSpace: 'nowrap', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', color: '#2A1F08', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.2s ease-in-out infinite' }}>{l.label}</div></div>
                         </div>
                     ))}
+                    {/* ひかり虫 */}
+                    {bugList.map(b => (
+                        <div key={b.id} data-bug={b.tired ? 'tired' : 'run'} data-bug-at={`${b.x},${b.y}`} style={{ position: 'absolute', left: b.x * TS + TS / 2, top: b.y * TS + TS / 2, width: 0, height: 0, zIndex: z(b.y) + 1, pointerEvents: 'none', transition: 'left .14s linear, top .14s linear' }}>
+                            <span style={{ position: 'absolute', left: -TS * .55, top: -TS * .55, width: TS * 1.1, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${b.tired ? 'rgba(253,186,116,.75)' : 'rgba(217,249,157,.95)'}, transparent 68%)`, mixBlendMode: 'screen', animation: 'pm-pulse .8s ease-in-out infinite' }} />
+                            <span style={{ position: 'absolute', left: -5, top: b.tired ? -3 : -12, width: 10, height: 10, borderRadius: '50%', background: b.tired ? '#FDBA74' : '#ECFCCB', boxShadow: `0 0 10px 3px ${b.tired ? '#FB923C' : '#BEF264'}`, animation: b.tired ? 'none' : 'pm-bob .5s ease-in-out infinite', transition: 'top .2s' }} />
+                            {!b.tired && [-1, 1].map(d => <span key={d} style={{ position: 'absolute', left: d < 0 ? -11 : 3, top: -15, width: 8, height: 5, borderRadius: '50%', background: 'rgba(255,255,255,.75)', animation: 'pm-pulse .18s linear infinite' }} />)}
+                            {b.tired > 0 && <span style={{ position: 'absolute', left: -10, top: -24, width: 20, textAlign: 'center', fontSize: 11, fontWeight: 900, color: '#FED7AA', textShadow: '0 1px 2px #000' }}>…</span>}
+                        </div>
+                    ))}
+                    {bugFx && <div key={bugFx.k} style={{ position: 'absolute', left: bugFx.x * TS + TS / 2, top: bugFx.y * TS + TS / 2, width: 0, height: 0, zIndex: 420, pointerEvents: 'none' }}>
+                        {Array.from({ length: 10 }, (_, i) => <span key={i} style={{ position: 'absolute', left: -3, top: -3, width: 6, height: 6, borderRadius: '50%', background: '#ECFCCB', boxShadow: '0 0 8px #BEF264', transform: `rotate(${i * 36}deg) translateY(-${TS * 1.3}px)`, opacity: 0, animation: 'pm-bugfx .6s ease-out both' }} />)}
+                    </div>}
                     {/* ぬし: 色違いの大きな姿で道をふさぐ */}
                     {lordAt && lord && (
                         <div data-lord={lord.k} style={{ ...stand(lordAt, TS * 2.5, TS * 2.5), zIndex: z(lordAt.y) + 1 }}>
                             <div style={{ position: 'absolute', left: '-12%', right: '-12%', bottom: -TS * .25, height: TS * 1.2, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.7), transparent 68%)', animation: 'pm-pulse 1.5s ease-in-out infinite' }} />
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={lord.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'hue-rotate(150deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 8px #F6C85F) drop-shadow(0 4px 4px rgba(0,0,0,.6))', animation: 'pm-breath 2.2s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)' }}>ぬし {lord.name}</div>
+                            <img src={lord.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: lord.plain ? 'drop-shadow(0 0 8px #F87171) drop-shadow(0 4px 4px rgba(0,0,0,.6))' : 'hue-rotate(150deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 8px #F6C85F) drop-shadow(0 4px 4px rgba(0,0,0,.6))', animation: 'pm-breath 2.2s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', ...(lord.plain ? { background: 'linear-gradient(180deg, #FECACA, #EF4444)', color: '#fff' } : {}) }}>{lord.tag || 'ぬし'} {lord.name}</div>
                         </div>
                     )}
                     {/* 読める物: 足もとの小さな光(札や祠は絵に描いてある) */}
                     {finds.filter(f => !((f.kind === 'pick' || f.kind === 'ore') && gone?.includes(f.id))).map(f => f.kind === 'npc' ? (
                         // 人: 立ち絵と名前。頼みごとが進むときは頭に印
-                        <div key={f.id} data-find={f.id} data-npc={marks?.[f.id] || ''} style={{ ...stand(f, TS * 1.9, TS * 2.8), zIndex: z(f.y) }}>
+                        <div key={f.id} data-find={f.id} data-npc={marks?.[f.id] || ''} style={{ ...stand(f, TS * 2.5, TS * 1.7), zIndex: z(f.y) }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={f.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.6s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', padding: '1px 8px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 800, color: '#FFF8E2', background: 'rgba(11,9,7,.85)', border: '1px solid rgba(246,200,95,.5)' }}>{f.name}</div>
@@ -1107,6 +1154,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
 const tag: React.CSSProperties = { position: 'absolute', transform: 'translateX(-50%)', zIndex: 390, pointerEvents: 'none', whiteSpace: 'nowrap', padding: '1px 7px', borderRadius: 99, color: '#FFF8E2', fontWeight: 900, boxShadow: '0 2px 6px rgba(0,0,0,.5)' };
 
 const CSS = `
+@keyframes pm-bugfx { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -10px; } }
 @keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.4); } }
 @keyframes pm-pick { 0% { opacity: 0; translate: -50% 10px; scale: .5; } 20% { opacity: 1; translate: -50% -4px; scale: 1.25; } 40% { scale: 1; } 100% { opacity: 0; translate: -50% -30px; } }
@@ -1148,5 +1196,26 @@ export const mapCheck = () => Object.entries(MAPS).flatMap(([id, m]) => {
     }
     return bad;
 });
+/** おたずね者の立つ所: 道の上で、そこをふさいでも どの道・箱・読める物にも行ける所。ぬしがいた所に いちばん近い1つ */
+const spotMemo: Record<number, { x: number; y: number } | null> = {};
+export const bountySpot = (id: number) => {
+    if (id in spotMemo) return spotMemo[id];
+    const m = MAPS[id]; if (!m) return (spotMemo[id] = null);
+    const starts = [m.PTS.start, ...Object.values(MAPS).flatMap(o => (o.links || []).filter(l => l.to === id).map(l => l.at))];
+    const goals = [...(m.links || []), ...m.BOXES, ...(m.finds || []), ...starts], used = new Set(goals.map(p => `${p.x},${p.y}`));
+    const near = (x: number, y: number) => goals.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) <= 1);
+    const open = (x: number, y: number, bx: number, by: number) => !(x === bx && y === by) && walkable(m.G[y]?.[x]);
+    const safe = (bx: number, by: number) => starts.every(st => {
+        const ok = new Set([`${st.x},${st.y}`]), q = [st];
+        while (q.length) { const c = q.shift()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c.x + dx, y = c.y + dy, k = `${x},${y}`; if (!ok.has(k) && open(x, y, bx, by)) { ok.add(k); q.push({ x, y }); } } }
+        return goals.every(p => ok.has(`${p.x},${p.y}`));
+    });
+    const from = m.lord || m.PTS.start, cand: { x: number; y: number; d: number }[] = [];
+    for (let y = 2; y < m.G.length - 2; y++) for (let x = 2; x < m.G[y].length - 2; x++) if (m.G[y][x] === '.' && !used.has(`${x},${y}`) && !near(x, y)) cand.push({ x, y, d: Math.abs(x - from.x) + Math.abs(y - from.y) });
+    cand.sort((a, b) => a.d - b.d);
+    const wide = (x: number, y: number) => [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => walkable(m.G[y + dy]?.[x + dx])));   // まわり8マスが空いている = わきを通れる
+    const hit = cand.find(p => p.d >= 2 && wide(p.x, p.y) && safe(p.x, p.y)) || cand.find(p => p.d >= 2 && safe(p.x, p.y));
+    return (spotMemo[id] = hit ? { x: hit.x, y: hit.y } : null);
+};
 /** その場所の読める物・拾い物・水晶 */
 export const MAP_FINDS = (id: number): Find[] => MAPS[id]?.finds || [];

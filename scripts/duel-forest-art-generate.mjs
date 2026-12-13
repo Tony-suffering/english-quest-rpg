@@ -25,6 +25,8 @@ const A = {
     f10: { p: `${ICON} A tiny translucent minnow filled with sparkling stardust, glittering like the night sky.` },
     f11: { p: `${ICON} A round silver-white fish shaped like a full moon, softly glowing, with a calm face and long trailing fins.` },
     f12: { p: `${ICON} A sleek golden fish shaped like a shooting star, with a long comet tail of light, very rare and fast.` },
+    m_mushi: { p: `${ICON} A small cute firefly-like light bug with a glowing yellow-green round body and tiny translucent wings.` },
+    wanted: { p: `${ICON} A weathered wanted-poster notice board sign: a parchment with a big red X-shaped claw mark and a wax seal, nailed to a small wooden board, no letters.` },
     m_hana: { p: `${ICON} A small bunch of glowing white-blue moonflowers tied with a ribbon.` },
     rope: { p: `${ICON} A coiled rope ladder with wooden rungs.` },
     sachet: { p: `${ICON} A small cloth scent pouch tied with a blue cord, with a moonflower embroidered on it, faint sparkles.` },
