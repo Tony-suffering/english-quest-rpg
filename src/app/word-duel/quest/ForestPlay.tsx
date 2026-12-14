@@ -324,7 +324,7 @@ export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (
 }
 
 // ── 奥の3人 ────────────────────────────────────────────
-export type Checks = { fish501: boolean; f3: boolean; door: boolean; proof: boolean; caught3: boolean; doorToday: boolean };
+export type Checks = Record<NonNullable<Step['check']>, boolean>;
 const ready = (b: Bag, s: Step, c: Checks) => Object.entries(s.need || {}).every(([k, n]) => has(b, k) >= n) && (!s.check || c[s.check]);
 export const folkMark = (b: Bag, id: string, c: Checks) => { const f = FOLK[id], i = b.q[id] || 0, s = f.steps[i]; if (!s) return !dailyDone(b, id) && ready(b, dailyOf(id), c) ? '!' : ''; return !s.ask || ready(b, s, c) ? '!' : i === 0 ? '!' : ''; };
 export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: Folk; bag: Bag; checks: Checks; onBag: (b: Bag) => void; earn: (n: number) => void; onClose: () => void; sfx: (n: string) => void }) {
@@ -380,7 +380,7 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
                                 {Object.entries(s.need || {}).map(([k, n]) => <Chip key={k} id={k} n={n} have={has(bag, k)} />)}
                             </div>
                         )}
-                        {!s.ask ? <button data-talk-do onClick={finish} style={big}>うけとる</button> : ok ? <button data-talk-do onClick={finish} style={big}>{s.take ? 'わたす' : s.check === 'caught3' || s.check === 'doorToday' ? '報告する' : '見せる'}</button> : <button data-talk-ok onClick={onClose} style={{ ...ghost, width: '100%' }}>わかった</button>}
+                        {!s.ask ? <button data-talk-do onClick={finish} style={big}>{s.tool || s.gift || s.stones ? 'うけとる' : 'つづきを聞く'}</button> : ok ? <button data-talk-do onClick={finish} style={big}>{s.take ? 'わたす' : s.check === 'caught3' || s.check === 'doorToday' ? '報告する' : s.check?.startsWith('kd_') ? '知らせる' : '見せる'}</button> : <button data-talk-ok onClick={onClose} style={{ ...ghost, width: '100%' }}>わかった</button>}
                     </>
                 ) : null}
                 {/* 作ってもらう: 最初の頼みごとが済んでから */}

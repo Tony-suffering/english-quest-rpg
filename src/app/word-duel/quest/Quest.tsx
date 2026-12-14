@@ -1941,7 +1941,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             };
                             // 森の仕掛け(forest.ts)。水晶の文は毎朝変わる
                             const rt = runeToday(), runeIds = MAP_FINDS(503).filter(x => x.kind === 'rune').map(x => x.id), doorOpen = kit.door === today();
-                            const checks = { fish501: FISH.some(x => x.spot === 501 && kit.fish[x.id]), f3: !!kit.fish.f3, door: kit.doors > 0, proof: has(kit, 'proof') > 0, caught3: (kit.caught || 0) >= 3, doorToday: kit.door === today() };
+                            const checks = { fish501: FISH.some(x => x.spot === 501 && kit.fish[x.id]), f3: !!kit.fish.f3, door: kit.doors > 0, proof: has(kit, 'proof') > 0, caught3: (kit.caught || 0) >= 3, doorToday: kit.door === today(), kd_train: !!kit.spells?.includes('train'), kd_bench: !!kit.spells?.includes('bench'), kd_school: !!kit.spells?.includes('school'), kd_ball: !!kit.spells?.includes('ball'), kd_vault: !!kit.spells?.includes('vault'), kd_bakery: !!kit.spells?.includes('bakery') };
                             const upBag = (b: Bag) => { setKit(b); saveBag(b); };
                             const onFind = (f: Find) => {
                                 const all = MAP_FINDS(mapId);

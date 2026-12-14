@@ -123,7 +123,7 @@ export type Step = {
     ask?: string;
     /** そろっているか(素材は need、ほかは check の名前を Quest.tsx が見る) */
     need?: Record<string, number>;
-    check?: 'fish501' | 'f3' | 'door' | 'proof' | 'caught3' | 'doorToday';
+    check?: 'fish501' | 'f3' | 'door' | 'proof' | 'caught3' | 'doorToday' | 'kd_train' | 'kd_bench' | 'kd_school' | 'kd_ball' | 'kd_vault' | 'kd_bakery';
     /** 渡すと減る素材 */
     take?: Record<string, number>;
     /** 終わったときの言葉と、もらえる物 */
@@ -168,6 +168,44 @@ export const FOLK: Record<string, Folk> = {
         after: '扉は 毎朝 閉じて、ちがう文になる。毎日 開けに来てよ。渓流の南の谷に降りたいなら、なわばしごを作るよ。毛と爪を持ってきて。',
         recipes: [{ id: 'rope', name: 'なわばしご', out: { rope: 1 }, cost: { fur: 3, claw: 2 }, once: true }, { id: 'hook', name: 'かがやく針', out: { hook: 1 }, cost: { crystal: 4, scale: 2 }, once: true }],
     },
+    // ── ことのは町の4人。頼みごとは ことだまで かなえる(町の物を直すと 話が進む)
+    gen: {
+        id: 'gen', name: 'ゲン', role: '駅の車掌', img: im('gen'),
+        steps: [
+            { say: '四十年、この線で 笛を吹いてきた。ところが けさ、出発の言葉が 口から出てこんのだ。乗客は もう乗っとる。……あんた、言葉を知っとる顔だな。', ask: '止まった汽車を 出発させる', check: 'kd_train', done: '走った。あの音だ。……礼を言う。これは 切符がわりだ。', stones: 30 },
+            { say: 'ホームのベンチに、わしの かばんと時計が 置いてある。四十年ぶん 重い。降ろしていいのか、自分では 決められんのだ。', ask: '車掌のベンチに 言葉をとなえる', check: 'kd_bench', done: '……そうか。もう いいのか。あんたに言われると、すっと 肩が軽くなった。この笛は あんたが持て。', stones: 30, gift: { whistle: 1 } },
+        ],
+        after: '汽車は 森の向こうの町まで行く。線路が直ったら、あんたを 乗せてやりたいもんだ。',
+        recipes: [],
+    },
+    mio: {
+        id: 'mio', name: 'ミオ', role: '学校の先生', img: im('mio'),
+        steps: [
+            { say: 'こんにちは! わたし、ここの小さい子の組の先生なの。でも 門が開かなくて、だれも入れないの。春なのに。', ask: '校門に 言葉をとなえて 子どもたちを入学させる', check: 'kd_school', done: '開いた! ほら、帽子が並んだでしょ。あしたから にぎやかになるよ。ありがとう。', stones: 30 },
+            { say: '入学のお祝いに、みんなに 花かんむりを 作ってあげたいの。森の奥の花畑に つきみ草が咲くって聞いたんだけど……。', ask: 'つきみ草を 3本', need: { hana: 3 }, take: { hana: 3 }, done: 'きれい! 子どもたち、きっと喜ぶ。これ、お昼寝のときに使う かおり袋。1つ あげるね。', stones: 20, gift: { sachet: 1 } },
+        ],
+        after: '子どもって、言葉を覚えるのが ほんとに早いの。きのう言えなかったことが、きょうは言える。あなたの相棒と 同じだね。',
+        recipes: [],
+    },
+    tatsu: {
+        id: 'tatsu', name: 'タツ', role: '草野球の監督', img: im('tatsu'),
+        steps: [
+            { say: 'おう! 試合は きょうだ! なのに ベンチに だれもおらん! 町の連中に 声をかけたいが、わしは 口下手でな!', ask: 'ベンチに 言葉をとなえて みんなを試合に参加させる', check: 'kd_ball', done: '9人 そろった!! よし、プレイボールだ! あんたは 名誉監督だ!', stones: 30 },
+            { say: 'グローブの革が やぶれとる。森の やわらかい毛を 2つ 持ってきてくれんか。つくろうんだ。', ask: 'やわらかい毛を 2つ', need: { fur: 2 }, take: { fur: 2 }, done: 'これで また捕れる! 礼だ、持ってけ!', stones: 25 },
+        ],
+        after: '野球は 9人いないと 始まらん。言葉も同じだ。1つ覚えただけでは 文にならん。だが 1つ目が いちばん えらい!',
+        recipes: [],
+    },
+    sora: {
+        id: 'sora', name: 'ソラ', role: '橋の下の人', img: im('sora'),
+        steps: [
+            { say: '……家は 無いよ。橋の下が 寝床だ。でも 言葉は まだ持ってる。むかしは あそこの銀行で 鍵を預かっていた。', done: 'ソラは 川を見たまま、少しだけ笑った' },
+            { say: '金庫を閉めたのは おれだ。開ける言葉を 忘れた日に、仕事も 家も なくした。町のみんなの金が、まだ あの中にある。', ask: '銀行の金庫を 開ける', check: 'kd_vault', done: '……開いたのか。そうか。あの言葉だったな。これで みんな、金を出せる。おれの分は いい。', stones: 30 },
+            { say: 'パン屋のおやじが、人手が足りないと言っていた。おれは 頼みに行く言葉を 持っていない。', ask: 'パン屋に 働く人を雇う', check: 'kd_bakery', done: '……雇われたのは おれだ。あしたから かまどの前に立つ。エプロンが 3枚あったろう。1枚は おれのだ。', stones: 40, gift: { bait: 5 } },
+        ],
+        after: 'パンは 朝の4時から焼く。橋の下より あったかい。……言葉を1つ 思い出すと、暮らしが1つ 戻ってくるんだな。',
+        recipes: [],
+    },
 };
 /** 頼みごとを全部すませた後の、毎日の頼み(日替わり)。1人につき 1日1つ */
 export const DAILY: Record<string, Step[]> = {
@@ -186,6 +224,10 @@ export const DAILY: Record<string, Step[]> = {
         { say: '水晶のかけらを 4つ。ランタンの芯を替えたい。', ask: '水晶のかけらを 4つ', need: { crystal: 4 }, take: { crystal: 4 }, done: '明るくなった! お礼だよ。', stones: 25 },
         { say: 'ひかり虫を 2匹。あの光り方を 調べたいんだ。', ask: 'ひかり虫を 2匹', need: { mushi: 2 }, take: { mushi: 2 }, done: 'すごい、ちゃんと光ってる。', stones: 15, gift: { crystal: 1 } },
     ],
+    gen: [{ say: 'ホームの明かりが 暗くてな。水晶のかけらを 1つ もらえんか。', ask: '水晶のかけらを 1つ', need: { crystal: 1 }, take: { crystal: 1 }, done: 'これで 夜の汽車も 迎えられる。', stones: 15 }],
+    mio: [{ say: 'きょうは 工作の日なの。つきみ草を 2本 もらえる?', ask: 'つきみ草を 2本', need: { hana: 2 }, take: { hana: 2 }, done: 'ありがとう! みんなで 押し花にするね。', stones: 15 }],
+    tatsu: [{ say: 'ボールの縫い目が ほつれた! かたい爪を 1つ くれ! 針にする!', ask: 'かたい爪を 1つ', need: { claw: 1 }, take: { claw: 1 }, done: 'よし! きょうも プレイボールだ!', stones: 15 }],
+    sora: [{ say: 'きのこのパンを 焼いてみたい。ひかりきのこを 2本 持ってきてくれるか。', ask: 'ひかりきのこを 2本', need: { kinoko: 2 }, take: { kinoko: 2 }, done: '焼けたら 1つ やるよ。えさにもなる。', stones: 10, gift: { bait: 3 } }],
 };
 export const dailyOf = (id: string, day = today()) => DAILY[id][(day + id.length) % DAILY[id].length];
 export const dailyDone = (b: Bag, id: string) => b.daily?.day === today() && b.daily.done.includes(id);
