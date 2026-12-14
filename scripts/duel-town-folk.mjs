@@ -30,7 +30,7 @@ for (const [n, c] of CASES.entries()) {
     }, SEED, day, c);
     try {
         await p.goto(`${BASE}/word-duel/quest`, { waitUntil: 'networkidle2', timeout: 120000 }); await wait(2500);
-        const seen = await p.evaluate(id => !!document.querySelector(`img[src*="/duel/forest/${id}.webp"]`), c.id);
+        const seen = await p.evaluate(id => !!document.querySelector(`img[src*="/duel/forest/${id}"]`), c.id);
         await p.keyboard.press(c.key); await wait(1300);
         const text = await p.evaluate(() => document.body.innerText);
         if (OUT) await p.screenshot({ path: `${OUT}/folk-${n}-${c.id}.jpg`, type: 'jpeg', quality: 72 });

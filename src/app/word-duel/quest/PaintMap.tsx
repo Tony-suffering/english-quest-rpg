@@ -550,7 +550,7 @@ const MAPS: Record<number, MapDef> = {
         name: 'ことのは町', art: '/duel/map/507.webp', G: ROWS_507.map(r => r.split('')), PTS: NO_PTS({ x: 22, y: 14 }), SPOTS: NO_SPOTS,
         BOXES: [{ x: 0, y: 5 }, { x: 21, y: 27 }, { x: 0, y: 23 }],
         links: [{ x: 23, y: 14, to: 500, at: { x: 1, y: 33 }, label: '森の入口へ' }, { x: 23, y: 15, to: 500, at: { x: 1, y: 33 }, label: '', hide: true }],
-        finds: [{ x: 9, y: 4, id: 'gen', kind: 'npc', t: '', img: '/duel/forest/gen.webp', name: 'ゲン' }, { x: 7, y: 13, id: 'mio', kind: 'npc', t: '', img: '/duel/forest/mio.webp', name: 'ミオ' }, { x: 16, y: 23, id: 'tatsu', kind: 'npc', t: '', img: '/duel/forest/tatsu.webp', name: 'タツ' }, { x: 3, y: 24, id: 'sora', kind: 'npc', t: '', img: '/duel/forest/sora.webp', name: 'ソラ' }],
+        finds: [{ x: 9, y: 4, id: 'gen', kind: 'npc', t: '', img: '/duel/forest/gen-1.webp', name: 'ゲン' }, { x: 7, y: 13, id: 'mio', kind: 'npc', t: '', img: '/duel/forest/mio.webp', name: 'ミオ' }, { x: 16, y: 23, id: 'tatsu', kind: 'npc', t: '', img: '/duel/forest/tatsu.webp', name: 'タツ' }, { x: 3, y: 24, id: 'sora', kind: 'npc', t: '', img: '/duel/forest/sora.webp', name: 'ソラ' }],
         glints: [[11.5, 15.6], [12, 16], [11.2, 16.2]],
         motes: [[3, 9], [8, 12], [17, 12], [21, 18], [5, 21], [18, 25], [9, 27], [14, 31], [2, 30]],
     },
