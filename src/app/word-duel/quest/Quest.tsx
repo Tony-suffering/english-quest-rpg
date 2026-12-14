@@ -7,7 +7,7 @@ import WalkMap, { type Dest, type Npc } from './WalkMap';
 import { FishGame, MineGame, SpellGame, Talk as FolkTalk, Checker, folkMark, type Cell } from './ForestPlay';
 import { SPELLS, SPELL_FIRST, SPELL_DAILY, spellOf, spellFixed, spellGiftReady } from './forest';
 import { BOUNTY, DEEDS, ROUND_FULL, loadRound, saveRound, type Deed, type Round, FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
-import PaintMap, { PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
+import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
@@ -568,6 +568,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [ckToast, setCkToast] = useState<null | { t: string; more: number; st: number; k: number }>(null);   // チェッカーの知らせ(ほかの知らせを消さないよう、別の札)
     useEffect(() => { if (!ckToast) return; const t = window.setTimeout(() => setCkToast(null), 3600); return () => window.clearTimeout(t); }, [ckToast]);
     const [areaCard, setAreaCard] = useState<{ id: number; first: boolean; k: number } | null>(null);
+    /** 行き先の板(どこに何があるか。行ける所へは ここから飛べる) */
+    const [goBoard, setGoBoard] = useState(false);
     useEffect(() => { if (!areaCard) return; const t = window.setTimeout(() => setAreaCard(null), 2600); return () => window.clearTimeout(t); }, [areaCard]);
     useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
     useEffect(() => { if (sheet !== 'team') setResPick(null); }, [sheet]);
@@ -640,8 +642,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { want.current = mute || listening ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
-        window.addEventListener('pointerdown', on);
-        return () => { window.removeEventListener('pointerdown', on); setBgm(null); };
+        window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);   // 矢印キーだけで歩く人にも 曲が鳴るように
+        return () => { window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setBgm(null); };
     }, []);
     const started = useRef(0);
     const forceShiny = useRef(false);   // 確認用: ?shiny で野原の1体を必ず色違いに
@@ -2024,6 +2026,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </button>
                                 )}
                                 {/* 場所の名前: 移るたびに大きく出す。はじめての場所は、見つけた数も */}
+                                {places.length > 1 && !play && <button data-go-open onClick={() => { sx('tap'); setGoBoard(true); }} style={{ position: 'fixed', left: 10, top: padT + 6, zIndex: 40, padding: '7px 14px', borderRadius: 999, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontWeight: 900, fontSize: 12.5, letterSpacing: 1, cursor: 'pointer', boxShadow: '0 3px 10px rgba(0,0,0,.5)' }}>行き先</button>}
+                                {goBoard && (() => {
+                                    const WHAT: Record<number, string> = { 500: '野生のいる草むら・ジム・こわれた荷車', 501: '釣り(ナギが ざおをくれる)・光る岩・水車', 502: 'きのこ摘み・大樹の池・祠', 503: '採掘・水晶の扉・地底の池', 504: '森の3人に認められると開く', 505: '落ち橋の番人(はしごが要る)', 506: 'つきみ草・月の池・花壇', 507: '駅と汽車・学校・銀行・役場・市場・パン屋・球場' };
+                                    const HOW: Record<number, string> = { 502: '渓流の奥から', 503: '渓流の 東の穴から', 504: '大樹の根もとから', 505: '渓流の南。なわばしごで降りる', 506: '大樹の奥から' };
+                                    return <div data-go-board onClick={() => setGoBoard(false)} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
+                                        <div onClick={e => e.stopPropagation()} style={{ width: 'min(430px, 100%)', maxHeight: '86vh', overflowY: 'auto', borderRadius: 16, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, #1c140a, #0b0907)', padding: '14px 14px 12px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 3, color: '#FFF8E2' }}>行き先</div><button data-go-close onClick={() => setGoBoard(false)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid #6b5a33', background: 'transparent', color: '#E8D9A8', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>とじる</button></div>
+                                            {places.map(id => { const here = id === mapId, can = id === cur || id === 501 || id === 507 || been.includes(id); return (
+                                                <div key={id} data-go-row={id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 2px', borderTop: '1px solid rgba(246,200,95,.18)' }}>
+                                                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 14.5, color: here ? GOLD : '#FFF8E2' }}>{areaName(id) || land.name}{here ? ' ・ いまここ' : ''}</div><div style={{ fontSize: 11.5, fontWeight: 700, color: '#CDBE95', marginTop: 2, lineHeight: 1.5 }}>{WHAT[id] || ''}{!can && HOW[id] ? ` ・ ${HOW[id]}` : ''}</div></div>
+                                                    {!here && can && <button data-go={id} onClick={() => { setGoBoard(false); onLink({ x: 0, y: 0, to: id, at: entryOf(id), label: '' }); }} style={{ flex: 'none', padding: '9px 14px', borderRadius: 10, border: 'none', background: 'linear-gradient(180deg, #F6C85F, #C9962C)', color: '#1a1206', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>行く</button>}
+                                                    {!here && !can && <span style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: '#8d7f5d' }}>歩いて見つける</span>}
+                                                </div>); })}
+                                        </div>
+                                    </div>;
+                                })()}
                                 {areaCard && (
                                     <div key={areaCard.k} data-area-card={areaCard.id} style={{ position: 'fixed', left: 0, right: 0, top: '26%', zIndex: 60, pointerEvents: 'none', textAlign: 'center', animation: 'q-area 2.6s ease-out both' }}>
                                         <div style={{ display: 'inline-block', minWidth: 240, padding: '14px 34px 16px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.88) 18%, rgba(11,9,7,.88) 82%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}` }}>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/duel-track';
-import { playSfx, loadSfx } from '@/app/english/duel/DuelGame';
+import { playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import { strike, confetti, shake, rim, victory, fxEl } from '../quest/Fx';
 import { markStar } from '../quest/wordStars';
 
@@ -38,7 +38,8 @@ const EASY = new Set('submit confirm deadline available schedule deliver purchas
 const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const muted = () => { try { return localStorage.getItem(MUTE) === '1'; } catch { return false; } };
 const sfx = (n: string) => { if (!muted()) playSfx(n); };
-const say = (id: string) => { if (muted()) return; try { const a = new Audio(`/duel/voice/${id}.mp3`); a.play().catch(() => { /* 鳴らせなくても文字はある */ }); } catch { /* 同上 */ } };
+let voiceEl: HTMLAudioElement | null = null;   // 声は1本だけ。前の声が残っていたら止めてから鳴らす(問題の声と 当てた声が 重なって聞こえていた)
+const say = (id: string) => { if (muted()) return; try { voiceEl?.pause(); const a = new Audio(`/duel/voice/${id}.mp3`); voiceEl = a; a.play().catch(() => { /* 鳴らせなくても文字はある */ }); } catch { /* 同上 */ } };
 const fc = (step: string) => { try { track('quest', step); } catch { /* 送れなくても遊べる */ } };
 
 export default function First() {
@@ -63,6 +64,16 @@ export default function First() {
         (Object.keys(PARTNER) as El[]).forEach(e => { const i = new Image(); i.src = PARTNER[e].cut; });
     }, []);
     const P = el ? PARTNER[el] : null;
+    // 音: 開いてすぐは鳴らせないので、最初にさわった(押した)ときに 効果音を読みこみ、曲を流す。選ぶ画面は静かな曲、勝負は勝負の曲、勝ったら勝ちの曲
+    const tune = phase === 'win' ? 'victory' : el ? 'battle' : 'home';
+    useEffect(() => { if (!muted()) setBgm(tune); }, [tune]);
+    useEffect(() => {
+        loadSfx();
+        const on = () => { loadSfx(); if (!muted()) setBgm(tuneRef.current); };
+        window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);
+        return () => { window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setBgm(null); };
+    }, []);
+    const tuneRef = useRef(tune); tuneRef.current = tune;
 
     /** 次の1語。外した言葉は、1語あけて もう一度出す(覚えたかを その場で確かめる) */
     const next = (n: number) => {

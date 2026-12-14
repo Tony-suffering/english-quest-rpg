@@ -1050,10 +1050,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {/* 行き先の光: 足もとの輪と細い光の筋(12/9 四角い板に見えていた。着いたら消す) */}
                     {tp && target !== 'grass' && Math.abs(pos.x - tp.x) + Math.abs(pos.y - tp.y) > 1 && (
                         <div aria-hidden style={{ position: 'absolute', left: tp.x * TS + TS / 2, top: tp.y * TS + TS * .75, width: 0, height: 0, zIndex: 4, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', left: -TS * .22, bottom: 0, width: TS * .44, height: TS * 4.2, background: 'linear-gradient(0deg, rgba(255,246,200,.85), rgba(246,200,95,.35) 40%, transparent)', filter: 'blur(3px)', mixBlendMode: 'screen', borderRadius: 99, animation: 'pm-ray 2.2s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: -TS * .05, bottom: 0, width: TS * .1, height: TS * 3.2, background: 'linear-gradient(0deg, #FFFFFF, rgba(255,246,200,0))', mixBlendMode: 'screen', borderRadius: 99 }} />
+                            <div style={{ position: 'absolute', left: -TS * .22, bottom: 0, width: TS * .44, height: TS * 4.2, background: 'linear-gradient(0deg, rgba(255,246,200,.85), rgba(246,200,95,.35) 40%, transparent)', filter: 'blur(3px)', borderRadius: 99, animation: 'pm-ray 2.2s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .05, bottom: 0, width: TS * .1, height: TS * 3.2, background: 'linear-gradient(0deg, #FFFFFF, rgba(255,246,200,0))', borderRadius: 99 }} />
                             <div style={{ position: 'absolute', left: -TS * .75, top: -TS * .28, width: TS * 1.5, height: TS * .56, borderRadius: '50%', border: '2px solid rgba(255,246,200,.95)', boxShadow: '0 0 10px #F6C85F, inset 0 0 8px #F6C85F', animation: 'pm-ring 1.6s ease-out infinite' }} />
-                            <div style={{ position: 'absolute', left: -TS * .5, top: -TS * .18, width: TS, height: TS * .36, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.75), transparent 70%)', mixBlendMode: 'screen' }} />
+                            <div style={{ position: 'absolute', left: -TS * .5, top: -TS * .18, width: TS, height: TS * .36, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.75), transparent 70%)' }} />
                         </div>
                     )}
                     {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
@@ -1096,7 +1096,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {/* 次の場所への道: 足もとの光と行き先の名前 */}
                     {onLink && links.filter(l => !l.hide).map(l => (
                         <div key={`lk${l.x},${l.y}`} data-link={l.to} style={{ position: 'absolute', left: l.x * TS + TS / 2, top: l.y * TS + TS / 2, width: 0, height: 0, zIndex: 420, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', left: -TS * .8, top: -TS * .45, width: TS * 1.6, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.9), rgba(246,200,95,.35) 55%, transparent 72%)', mixBlendMode: 'screen', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .8, top: -TS * .45, width: TS * 1.6, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.9), rgba(246,200,95,.35) 55%, transparent 72%)', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
                             {/* 札は絵の端からはみ出さない所に置く。ゆれは内側の箱で(外側の横ずらしを消さないように) */}
                             <div style={{ ...tag, position: 'absolute', left: Math.max(-l.x * TS - TS / 2 + 70, Math.min((W - l.x) * TS - TS / 2 - 70, 0)), top: l.y <= 1 ? TS * .7 : -TS * 1.25, padding: 0, boxShadow: 'none' }}><div style={{ padding: '4px 11px', borderRadius: 99, fontSize: 12, whiteSpace: 'nowrap', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', color: '#2A1F08', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.2s ease-in-out infinite' }}>{l.label}</div></div>
                         </div>
@@ -1104,7 +1104,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {/* ひかり虫 */}
                     {bugList.map(b => (
                         <div key={b.id} data-bug={b.tired ? 'tired' : 'run'} data-bug-at={`${b.x},${b.y}`} style={{ position: 'absolute', left: b.x * TS + TS / 2, top: b.y * TS + TS / 2, width: 0, height: 0, zIndex: z(b.y) + 1, pointerEvents: 'none', transition: 'left .14s linear, top .14s linear' }}>
-                            <span style={{ position: 'absolute', left: -TS * .55, top: -TS * .55, width: TS * 1.1, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${b.tired ? 'rgba(253,186,116,.75)' : 'rgba(217,249,157,.95)'}, transparent 68%)`, mixBlendMode: 'screen', animation: 'pm-pulse .8s ease-in-out infinite' }} />
+                            <span style={{ position: 'absolute', left: -TS * .55, top: -TS * .55, width: TS * 1.1, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${b.tired ? 'rgba(253,186,116,.75)' : 'rgba(217,249,157,.95)'}, transparent 68%)`, animation: 'pm-pulse .8s ease-in-out infinite' }} />
                             <span style={{ position: 'absolute', left: -5, top: b.tired ? -3 : -12, width: 10, height: 10, borderRadius: '50%', background: b.tired ? '#FDBA74' : '#ECFCCB', boxShadow: `0 0 10px 3px ${b.tired ? '#FB923C' : '#BEF264'}`, animation: b.tired ? 'none' : 'pm-bob .5s ease-in-out infinite', transition: 'top .2s' }} />
                             {!b.tired && [-1, 1].map(d => <span key={d} style={{ position: 'absolute', left: d < 0 ? -11 : 3, top: -15, width: 8, height: 5, borderRadius: '50%', background: 'rgba(255,255,255,.75)', animation: 'pm-pulse .18s linear infinite' }} />)}
                             {b.tired > 0 && <span style={{ position: 'absolute', left: -10, top: -24, width: 20, textAlign: 'center', fontSize: 11, fontWeight: 900, color: '#FED7AA', textShadow: '0 1px 2px #000' }}>…</span>}
@@ -1135,7 +1135,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         // ことだまの物: 直す前は 金の輪が脈を打つ。直した後は絵が変わり、きょうの石があれば光る
                         const sid = f.id.slice(3), done = !!fixed?.includes(sid), gift = !!marks?.[f.id];
                         return (
-                            <div key={f.id} data-find={f.id} data-spell={done ? 'fixed' : 'broken'} style={{ ...stand(f, TS * 3.6, TS * 3.6), zIndex: z(f.y) }}>
+                            <div key={f.id} data-find={f.id} data-spell={done ? 'fixed' : 'broken'} style={{ ...stand(f, TS * (land === 507 ? 2.2 : 2.8), TS * (land === 507 ? 2.2 : 2.8)), zIndex: z(f.y) }}>
                                 {!done && <div style={{ position: 'absolute', left: '50%', bottom: -4, width: TS * 3.2, height: TS * 1.3, marginLeft: -TS * 1.6, borderRadius: '50%', border: '2px solid rgba(246,200,95,.9)', boxShadow: '0 0 14px rgba(246,200,95,.7)', animation: 'pm-pulse 1.6s ease-in-out infinite' }} />}
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={spellImg(sid, done)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: done ? 'drop-shadow(0 3px 3px rgba(0,0,0,.5))' : 'drop-shadow(0 3px 3px rgba(0,0,0,.5)) saturate(.75)' }} />
@@ -1153,7 +1153,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     ) : f.kind === 'ore' ? (
                         // 光る岩: 紫の光が脈を打つ
                         <div key={f.id} data-find={f.id} data-ore style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS + TS / 2, width: 0, height: 0, zIndex: 6, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', left: -TS * .7, top: -TS * .7, width: TS * 1.4, height: TS * 1.4, borderRadius: '50%', background: 'radial-gradient(rgba(167,139,250,.95), rgba(99,102,241,.4) 45%, transparent 70%)', mixBlendMode: 'screen', animation: 'pm-pulse 1.1s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .7, top: -TS * .7, width: TS * 1.4, height: TS * 1.4, borderRadius: '50%', background: 'radial-gradient(rgba(167,139,250,.95), rgba(99,102,241,.4) 45%, transparent 70%)', animation: 'pm-pulse 1.1s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: -6, top: -9, width: 12, height: 18, background: 'linear-gradient(160deg, #EDE9FE, #818CF8 55%, #4338CA)', clipPath: 'polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%)', filter: 'drop-shadow(0 0 4px #C4B5FD)' }} />
                         </div>
                     ) : f.kind === 'pick' && f.t === 'つきみ草' ? (
@@ -1171,7 +1171,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     ) : f.kind === 'rune' ? (
                         // 言葉の水晶: 英語の札。灯ると金色
                         <div key={f.id} data-find={f.id} data-rune={lit?.includes(f.id) ? 'lit' : ''} style={{ position: 'absolute', left: f.x * TS + TS / 2, top: f.y * TS, width: 0, height: 0, zIndex: 410, pointerEvents: 'none' }}>
-                            <div style={{ position: 'absolute', left: -TS * .6, top: TS * .1, width: TS * 1.2, height: TS * .8, borderRadius: '50%', background: `radial-gradient(ellipse, ${lit?.includes(f.id) ? 'rgba(246,200,95,.95)' : 'rgba(125,211,252,.75)'}, transparent 70%)`, mixBlendMode: 'screen', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: -TS * .6, top: TS * .1, width: TS * 1.2, height: TS * .8, borderRadius: '50%', background: `radial-gradient(ellipse, ${lit?.includes(f.id) ? 'rgba(246,200,95,.95)' : 'rgba(125,211,252,.75)'}, transparent 70%)`, animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
                             <div style={{ position: 'absolute', left: 0, top: -TS * .75, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 8, whiteSpace: 'nowrap', fontFamily: 'Georgia, serif', fontSize: 14, fontWeight: 900, color: lit?.includes(f.id) ? '#2A1F08' : '#E0F2FE', background: lit?.includes(f.id) ? 'linear-gradient(180deg, #FFF6C8, #F6C85F)' : 'rgba(8,20,40,.88)', border: `1.5px solid ${lit?.includes(f.id) ? '#FFFDF2' : '#7DD3FC'}`, boxShadow: '0 2px 6px rgba(0,0,0,.6)' }}>{words?.[f.id] || f.w}</div>
                         </div>
                     ) : <div key={f.id} data-find={f.id} style={{ position: 'absolute', left: f.x * TS + TS * .5 - 5, top: f.y * TS + TS * .5 - 5, width: 10, height: 10, borderRadius: '50%', background: '#FFFDF2', boxShadow: '0 0 12px 4px rgba(255,246,200,.9)', zIndex: 6, pointerEvents: 'none', animation: 'pm-pulse 1.3s ease-in-out infinite' }} />)}
@@ -1251,8 +1251,8 @@ for (const sp of SPELLS) {
     const m = MAPS[sp.area]; if (!m) continue;
     if (sp.at) { m.finds = [...(m.finds || []), { x: sp.at.x, y: sp.at.y, id: `kd_${sp.id}`, t: sp.before, kind: 'spell', name: sp.before }]; continue; }
     const starts = [m.PTS.start, ...Object.values(MAPS).flatMap(o => (o.links || []).filter(l => l.to === sp.area).map(l => l.at))];
-    const goals = [...(m.links || []), ...m.BOXES, ...(m.finds || []), ...(m.lord ? [m.lord] : []), ...starts], used = new Set(goals.map(q => `${q.x},${q.y}`));
-    const near = (x: number, y: number) => goals.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
+    const goals = [...(m.links || []), ...m.BOXES, ...(m.finds || []), ...(m.lord ? [m.lord] : []), ...starts, ...Object.values(m.PTS), ...Object.values(m.SPOTS)].filter(q => q && walkable(m.G[q.y]?.[q.x])), used = new Set(goals.map(q => `${q.x},${q.y}`));
+    const near = (x: number, y: number) => goals.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 4);
     const open = (x: number, y: number, bx: number, by: number) => !(x === bx && y === by) && walkable(m.G[y]?.[x]);
     const safe = (bx: number, by: number) => starts.every(st => {
         const ok = new Set([`${st.x},${st.y}`]), q = [st];
@@ -1305,3 +1305,5 @@ export const bountySpot = (id: number) => {
 /** その場所の読める物・拾い物・水晶 */
 export const MAP_FINDS = (id: number): Find[] => MAPS[id]?.finds || [];
 export const gridOf = (id: number): string[][] => MAPS[id]?.G || [];
+/** その場所に 外から入ったときに立つマス(行き先の板から飛ぶときに使う) */
+export const entryOf = (id: number): { x: number; y: number } => Object.values(MAPS).flatMap(m => m.links || []).find(l => l.to === id)?.at || MAPS[id]?.PTS.start || { x: 11, y: 33 };
