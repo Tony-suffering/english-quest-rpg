@@ -22,6 +22,7 @@ for (const sp of SPOTS) {
             if (sp.area !== 500) localStorage.setItem('duel:quest:area:v1', String(sp.area));
             localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ [sp.area]: sp.from }));
             localStorage.setItem('duel:quest:areas:v1', JSON.stringify([500, 501, 502, 503, 504, 505, 506]));
+            localStorage.setItem('duel:quest:stars:v1', JSON.stringify({ [sp.w]: [d - 1] }));   // 直す言葉は きのう 野生から取り戻してある
             localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d));
         }
         localStorage.setItem('duel:quest:mute:v1', '1');

@@ -12,6 +12,7 @@ const hook = p => { const got = []; p.on('request', r => { const u = r.url(); if
     await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
     await p.goto(`${BASE}/word-duel/first`, { waitUntil: 'networkidle2', timeout: 120000 }); await wait(1500);
     say(got.some(u => u.startsWith('sfx/')), `最初の1分: 開いた時点で 効果音を読みこむ (${got.filter(u => u.startsWith('sfx/')).length}本)`);
+    for (let i = 0; i < 6 && await p.$('[data-first-tale]'); i++) { await p.click('[data-first-tale]'); await wait(350); }
     await p.click('[data-first-pick=water]'); await wait(3500);
     say(got.some(u => u.startsWith('bgm/')), `最初の1分: さわると 曲が流れる (${got.filter(u => u.startsWith('bgm/')).join(', ')})`);
     say(got.some(u => u.startsWith('voice/')), `最初の1分: 言葉の声を読みこむ (${got.filter(u => u.startsWith('voice/')).join(', ')})`);

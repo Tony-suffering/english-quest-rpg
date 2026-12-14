@@ -11,7 +11,7 @@ import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_
 import Skirmish, { type SkQ } from './Skirmish';
 import wordClash from '@/data/duel-word-clash.json';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
-import { loadStars, starsIn, markStar, growable, greetOnce } from './wordStars';
+import { loadStars, starsIn, starCount, markStar, growable, greetOnce } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
@@ -74,6 +74,7 @@ type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   /
 type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
 const PEND = 'duel:quest:pend:v1';
 const PICK_KEY = 'duel:quest:picks:v1';
+const SEEK_KEY = 'duel:quest:seek:v1';
 const AREA_KEY = 'duel:quest:area:v1', BEEN_KEY = 'duel:quest:areas:v1', FOUND_KEY = 'duel:quest:finds:v1', PPOS_KEY = 'duel:quest:ppos:v1';
 /** 奥の場所に住む子の属性。その土地の最初の場所には ふつうの子だけが出て、少し珍しい子は奥にしかいない */
 const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'], 505: ['sky', 'earth', 'fire', 'thunder'], 506: ['dark', 'sky', 'water', 'grass'] };
@@ -570,6 +571,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [areaCard, setAreaCard] = useState<{ id: number; first: boolean; k: number } | null>(null);
     /** 行き先の板(どこに何があるか。行ける所へは ここから飛べる) */
     const [goBoard, setGoBoard] = useState(false);
+    /** さがしている言葉(2026-12-14 物語: 言葉は野生が抱えている)。こわれた物にさわったとき その言葉をまだ持っていなければ ここに入り、次の野生が その言葉を抱えて出てくる */
+    const [seek, setSeek] = useState<string | null>(null);
+    useEffect(() => { try { setSeek(localStorage.getItem(SEEK_KEY) || null); } catch { /* 無い */ } }, []);
+    const seekSet = (id: string | null) => { setSeek(id); try { if (id) localStorage.setItem(SEEK_KEY, id); else localStorage.removeItem(SEEK_KEY); } catch { /* 同上 */ } };
     useEffect(() => { if (!areaCard) return; const t = window.setTimeout(() => setAreaCard(null), 2600); return () => window.clearTimeout(t); }, [areaCard]);
     useEffect(() => { if (view !== 'field') setSheet(null); }, [view]);
     useEffect(() => { if (sheet !== 'team') setResPick(null); }, [sheet]);
@@ -1052,10 +1057,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         // 知ってる語がまだ少ないうちは、この土地と500の帯の語で埋める
         // 星つきの言葉(自分の武器)を 先に配る。育て中の言葉と 極めた言葉を 混ぜて出す(極めた言葉は 使えるのがごほうび)
         const st = loadStars(), mine = all.filter(x => starsIn(st, x.i) > 0);
+        const want = seek && starsIn(st, seek) === 0 ? all.filter(x => x.i === seek) : [];   // さがしている言葉は どの手でも 最初に出る
         const pools: Record<Tier, typeof words> = {
-            0: [...mine, ...ok, ...all.filter(x => x.b === 500), ...band],
-            1: [...mix([...all.filter(x => missed(x.i) && x.b <= b).slice(0, 4), ...band.slice(0, 8)]), ...band, ...all.filter(x => x.b === b)],
-            2: [...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
+            0: [...want, ...mine, ...ok, ...all.filter(x => x.b === 500), ...band],
+            1: [...want, ...mix([...all.filter(x => missed(x.i) && x.b <= b).slice(0, 4), ...band.slice(0, 8)]), ...band, ...all.filter(x => x.b === b)],
+            2: [...want, ...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
         };
         const out = new Set<string>();
         return t => {
@@ -1067,6 +1073,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const meet = (k: string, shy: boolean, land: number, tough = false) => {
         if (enc || sk || bt) return;
         qc('q_meet'); setFled(null); cWord.current = null;
+        if (seek && starsIn(loadStars(), seek) === 0) { const sp = SPELLS.find(x => x.w === seek); if (sp) window.setTimeout(() => show(`この野生が 「${sp.before}」を動かす言葉を 抱えている`), 300); }
         const had = (save?.party || []).includes(k);
         const unseen = !(save?.party || []).some(p => MON[p]?.m.line === MON[k]?.m.line);   // 系統ごと図鑑にまだいない
         sx('strike'); if (unseen) window.setTimeout(() => sx('win'), 450); setEnc({ k, shy });
@@ -1120,6 +1127,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const cur = sk && qs ? { ...sk, qs, shy: !!extra?.shiny } : sk; if (!cur || !save) return;
         { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { id: lq.id, w: lq.word, j: lq.ja } : null; }
         markWords(right, wrong);
+        if (seek && right.includes(seek)) { const sp = SPELLS.find(x => x.w === seek && !spellFixed(kit, x.id)), w = cur.qs.find(x => x.id === seek)?.word || ''; seekSet(null); qc('q_seek_got'); window.setTimeout(() => show(`「${w}」を 取り戻した${sp ? `。${sp.before}を 直しに行ける` : ''}`), 5200); }
         earnStones(new Set(right).size + (extra?.stones || 0));   // 当てた語1つで石1つ + 賭けに勝った分
         if (extra?.stones) qc('q_bet_win');
         if (bountyRef.current && bountyRef.current === cur.k) {   // 今日のおたずね者
@@ -1827,7 +1835,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
-            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
+            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
             {sk && !sk.hunt && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
@@ -1950,7 +1958,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 if (f.kind === 'spell') {
                                     // ことだま: まだなら となえる。直した物は 1日1回 石をくれる
                                     const sid = f.id.slice(3), sp = spellOf(sid); if (!sp) return;
-                                    if (!spellFixed(kit, sid)) { qc(`q_spell_open_${sid}`); setPlay({ k: 'spell', id: sid }); }
+                                    if (!spellFixed(kit, sid) && starsIn(loadStars(), sp.w) === 0) { qc(`q_spell_need_${sid}`); seekSet(sp.w); sx('die'); show(`${sp.before}。動かす言葉を まだ持っていない。その言葉は 野生が抱えている。草むらで 次に出会う野生から 取り戻そう`); }
+                                    else if (!spellFixed(kit, sid)) { qc(`q_spell_open_${sid}`); setPlay({ k: 'spell', id: sid }); }
                                     else if (spellGiftReady(kit, sid)) { upBag({ ...kit, spellGift: { ...(kit.spellGift || {}), [sid]: today() } }); earnStones(SPELL_DAILY); sx('heal'); qc('q_spell_gift'); show(`${sp.gift} ・ 石 +${SPELL_DAILY}`); }
                                     else show(`${sp.after}。きょうの石は もう受け取った`);
                                 }
@@ -2026,7 +2035,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </button>
                                 )}
                                 {/* 場所の名前: 移るたびに大きく出す。はじめての場所は、見つけた数も */}
-                                {places.length > 1 && !play && <button data-go-open onClick={() => { sx('tap'); setGoBoard(true); }} style={{ position: 'fixed', left: 10, top: padT + 6, zIndex: 40, padding: '7px 14px', borderRadius: 999, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontWeight: 900, fontSize: 12.5, letterSpacing: 1, cursor: 'pointer', boxShadow: '0 3px 10px rgba(0,0,0,.5)' }}>行き先</button>}
+                                {places.length > 1 && !play && <button data-go-open onClick={() => { sx('click'); setGoBoard(true); }} style={{ position: 'fixed', left: 10, top: padT + 6, zIndex: 40, padding: '7px 14px', borderRadius: 999, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontWeight: 900, fontSize: 12.5, letterSpacing: 1, cursor: 'pointer', boxShadow: '0 3px 10px rgba(0,0,0,.5)' }}>行き先</button>}
                                 {goBoard && (() => {
                                     const WHAT: Record<number, string> = { 500: '野生のいる草むら・ジム・こわれた荷車', 501: '釣り(ナギが ざおをくれる)・光る岩・水車', 502: 'きのこ摘み・大樹の池・祠', 503: '採掘・水晶の扉・地底の池', 504: '森の3人に認められると開く', 505: '落ち橋の番人(はしごが要る)', 506: 'つきみ草・月の池・花壇', 507: '駅と汽車・学校・銀行・役場・市場・パン屋・球場' };
                                     const HOW: Record<number, string> = { 502: '渓流の奥から', 503: '渓流の 東の穴から', 504: '大樹の根もとから', 505: '渓流の南。なわばしごで降りる', 506: '大樹の奥から' };
@@ -2061,9 +2070,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 1.5, lineHeight: 1.1, color: '#FFF8E2', whiteSpace: 'nowrap' }}>{land.name}{area && Math.floor(area / 100) * 100 === cur && areaName(area) ? <span style={{ fontSize: 11.5, letterSpacing: .5, color: GOLD, marginLeft: 7 }}>{areaName(area)}</span> : null}</div>
                                     <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>{BANDS.map(b => <img key={b} data-badge={b} src={`/duel/quest/badge-${b}.webp`} alt="" width={13} height={13} title={BADGE_NAME[b]} style={{ width: 13, height: 13, objectFit: 'contain', opacity: badges.includes(b) ? 1 : .35, filter: badges.includes(b) ? `drop-shadow(0 0 3px ${GOLD})` : 'grayscale(1)' }} />)}</div>
                                 </div>
-                                {cur === 500 && (() => { const cs = forestCells(), pc = Math.round(cs.filter(x => x.ok).length / cs.length * 100); return (
-                                    <button data-checker-open onClick={() => { qc('q_checker_open'); setSheet('checker'); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: '1.5px solid #86EFAC', background: 'linear-gradient(180deg, rgba(20,83,45,.92), rgba(6,24,12,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
-                                        <span style={{ display: 'block', fontSize: 9, fontWeight: 900, color: '#86EFAC' }}>探検</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14 }}>{pc}%</span>
+                                {(() => { const sc = starCount(); return (
+                                    <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
+                                        <span style={{ display: 'block', fontSize: 9, fontWeight: 900, color: GOLD }}>言葉</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14 }}>{sc.full}<span style={{ fontSize: 9.5, color: '#CDBE95' }}> / 990</span></span>
                                         <span data-round={round.lit.length} style={{ display: 'flex', gap: 2, justifyContent: 'center', marginTop: 2 }}>{DEEDS.map(d => <span key={d.id} style={{ width: 4, height: 4, borderRadius: '50%', background: round.lit.includes(d.id) ? '#FDE047' : 'rgba(255,255,255,.22)', boxShadow: round.lit.includes(d.id) ? '0 0 4px #FDE047' : 'none' }} />)}</span>
                                     </button>
                                 ); })()}

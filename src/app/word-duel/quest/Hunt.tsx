@@ -26,7 +26,9 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 
-export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0 }: {
+export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek }: {
+    /** さがしている言葉(止まった物を動かす言葉)。手に出たら 印をつける */
+    seek?: string;
     /** 追い風の笛: 手数を足す */
     plus?: number;
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean; trait?: string };
@@ -198,7 +200,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                             {team.map((u, k) => {
                                 const s = seats[k], sn = starsIn(stars, s.q.id), pw = damage(s.tier, u.edge, u.lv, mon.lv, sn), kill = !s.down && pw >= hp;
                                 return (
-                                    <button key={u.id} data-hunt-seat={k} data-tier={s.tier} data-word={s.q.id} data-stars={sn} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill || sn >= STAR_MAX ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : sn >= STAR_MAX ? `0 0 16px ${GOLD}, inset 0 0 18px rgba(246,200,95,.35)` : undefined, animationDelay: `${k * .06}s` }}>
+                                    <button key={u.id} data-hunt-seat={k} data-tier={s.tier} data-word={s.q.id} data-stars={sn} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill || sn >= STAR_MAX ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : sn >= STAR_MAX ? `0 0 16px ${GOLD}, inset 0 0 18px rgba(246,200,95,.35)` : undefined, animationDelay: `${k * .06}s`, position: 'relative' }}>
+                                        {seek === s.q.id && <span data-hunt-seek style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%)', whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 99, background: GOLD, color: '#1a1206', fontSize: 10, fontWeight: 900, letterSpacing: .5, boxShadow: `0 0 10px ${GOLD}` }}>さがしている言葉</span>}
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} />
                                         <span key={s.q.id} className="hu-word" style={{ fontSize: s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18, color: sn >= STAR_MAX ? '#FFF6C8' : undefined, textShadow: sn >= STAR_MAX ? `0 0 10px ${GOLD}` : undefined }}>{s.q.word}</span>

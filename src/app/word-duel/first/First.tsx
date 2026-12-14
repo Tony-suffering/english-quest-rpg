@@ -22,6 +22,8 @@ const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const impact = '"Arial Black", Impact, Arial, sans-serif';
 const KEY = 'duel:quest:v1', MUTE = 'duel:quest:mute:v1';
+/** はじまりの語り(2026-12-14 本人と決めた物語: 世界から言葉が消えた。990の言葉を取り戻す) */
+const TALE = ['世界から、言葉が消えた。', '言葉を失った物は 止まる。汽車も、門も、金庫も。', '消えた言葉は 990。野生のモンスターが 1つずつ 抱えている。', '取り戻そう。990の言葉を。'];
 const PARTNER: Record<El, { id: string; name: string; img: string; cut: string; color: string; deep: string; kind: string;
     pick: string; ask: string[]; hit: string[]; miss: string; last: string; win: string }> = {
     fire: { id: 'm001', name: 'ヒノル', img: '/study-monster/fire-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎',
@@ -45,7 +47,9 @@ const fc = (step: string) => { try { track('quest', step); } catch { /* 送れ�
 export default function First() {
     const [el, setEl] = useState<El | null>(null);
     const [words, setWords] = useState<Word[] | null>(null);
-    const [phase, setPhase] = useState<'pick' | 'enter' | 'ask' | 'cut' | 'miss' | 'win'>('pick');
+    const [phase, setPhase] = useState<'tale' | 'pick' | 'enter' | 'ask' | 'cut' | 'miss' | 'win'>('tale');
+    /** はじまりの語り: 1回さわるごとに 1行。全部出たら 相棒を選ぶ */
+    const [tale, setTale] = useState(0);
     const [q, setQ] = useState<Q | null>(null);
     const [pick, setPick] = useState<string | null>(null);
     const [hits, setHits] = useState<Word[]>([]);
@@ -134,12 +138,21 @@ export default function First() {
             <style>{CSS}</style>
 
             {/* ── 相棒を1体さわる ── */}
+            {phase === 'tale' && (
+                <button data-first-tale={tale} onClick={() => { sfx('click'); if (tale >= TALE.length - 1) { fc('f_tale_done'); setPhase('pick'); } else setTale(tale + 1); }} style={{ position: 'absolute', inset: 0, border: 'none', padding: 0, margin: 0, cursor: 'pointer', color: '#FFF8E2', fontFamily: 'inherit', background: 'radial-gradient(90% 60% at 50% 40%, rgba(40,30,70,.35), transparent 70%), linear-gradient(180deg, rgba(7,5,12,.9), rgba(7,5,12,.82) 50%, #07050C 96%), center 30% / cover url(/study-monster/battle.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: GOLD, marginBottom: 26 }}>WORD MONSTERS</div>
+                    <div style={{ display: 'grid', gap: 18, padding: '0 26px', maxWidth: 520 }}>
+                        {TALE.slice(0, tale + 1).map((t, i) => <div key={i} style={{ fontFamily: serif, fontWeight: 900, fontSize: i === TALE.length - 1 ? 'min(7vw, 32px)' : 'min(5.4vw, 23px)', lineHeight: 1.6, letterSpacing: 1.5, color: i === TALE.length - 1 ? '#FFF6C8' : i === tale ? '#FFF8E2' : 'rgba(255,248,226,.5)', textShadow: '0 3px 16px #000', animation: 'f-up .55s ease-out both' }}>{t}</div>)}
+                    </div>
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 26px)', textAlign: 'center', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', animation: 'f-blink 1.4s .8s ease-in-out infinite both' }}>{tale >= TALE.length - 1 ? 'さわって 相棒を選ぶ' : 'さわって 進む'}</div>
+                </button>
+            )}
             {phase === 'pick' && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(120% 70% at 50% 30%, rgba(246,200,95,.16), transparent 60%), linear-gradient(180deg, rgba(7,5,12,.72), rgba(7,5,12,.3) 40%, #07050C 94%), center 30% / cover url(/study-monster/battle.webp)' }} />
                     <div style={{ position: 'relative', flex: 'none', textAlign: 'center', padding: 'calc(env(safe-area-inset-top) + 48px) 16px 0', animation: 'f-up .6s ease-out both' }}>
-                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: GOLD }}>WORD MONSTERS</div>
-                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(8.4vw, 40px)', letterSpacing: 2, lineHeight: 1.25, margin: '10px 0 0', textShadow: '0 3px 18px #000' }}>覚えた英語が、<br />この子の技になる。</h1>
+                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 4, color: GOLD }}>990の言葉を 取り戻す旅</div>
+                        <h1 style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(8.4vw, 40px)', letterSpacing: 2, lineHeight: 1.25, margin: '10px 0 0', textShadow: '0 3px 18px #000' }}>取り戻した言葉が、<br />この子の技になる。</h1>
                     </div>
                     <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(2.4vw, 16px)', padding: '0 min(3vw, 20px) calc(env(safe-area-inset-bottom) + 22px)' }}>
                         {(Object.keys(PARTNER) as El[]).map((e, k) => { const p = PARTNER[e]; return (
@@ -167,7 +180,7 @@ export default function First() {
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img ref={foeRef} src={WILD.img} alt="" style={{ width: 'min(210px, 24vh)', height: 'min(210px, 24vh)', objectFit: 'contain', animation: phase === 'win' ? 'f-join 1.6s ease-in-out both, f-float 3s 1.6s ease-in-out infinite' : 'f-float 3s ease-in-out infinite' }} />
                             <div data-first-hp={hp} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(234,179,8,.6)' }}>
-                                <span data-first-join={phase === 'win' ? 1 : undefined} style={{ fontSize: 13, fontWeight: 900, color: phase === 'win' ? GOLD : undefined }}>{phase === 'win' ? `${WILD.name}が 仲間になった` : `野生の ${WILD.name}`}</span>
+                                <span data-first-join={phase === 'win' ? 1 : undefined} style={{ fontSize: 13, fontWeight: 900, color: phase === 'win' ? GOLD : undefined }}>{phase === 'win' ? `${WILD.name}が 仲間になった` : `言葉を抱えた ${WILD.name}`}</span>
                                 {phase !== 'win' && Array.from({ length: NEED }, (_, i) => <i key={i} style={{ width: 22, height: 9, borderRadius: 5, background: i < hp ? '#4ADE80' : 'rgba(255,255,255,.16)', transition: 'background .3s .4s' }} />)}
                             </div>
                         </div>
@@ -194,9 +207,9 @@ export default function First() {
                                 <div data-first-win style={{ textAlign: 'center', animation: 'f-in .5s .5s cubic-bezier(.2,1.3,.4,1) both' }}>
                                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 6, color: '#FFF6C8', textShadow: `0 0 24px ${GOLD}` }}>勝利</div>
                                     <div style={{ display: 'inline-grid', gap: 5, margin: '10px 0 12px', padding: '10px 16px', borderRadius: 14, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.5)', textAlign: 'left' }}>
-                                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD }}>君の言葉になった</div>
+                                        <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: GOLD }}>取り戻した言葉 {hits.length} / 990</div>
                                         {hits.map(h => <div key={h.i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><i style={{ width: 9, height: 9, transform: 'rotate(45deg)', borderRadius: 1.5, background: GOLD, boxShadow: `0 0 6px ${GOLD}` }} /><span style={{ fontFamily: serif, fontSize: 18, fontWeight: 900 }}>{h.w}</span><span style={{ fontSize: 12, color: '#C9BB94' }}>{h.j}</span></div>)}
-                                        <div style={{ fontSize: 11.5, color: '#E8D9A8' }}>あした もう一度当てると 星が増えて、一撃が強くなる</div>
+                                        <div style={{ fontSize: 11.5, color: '#E8D9A8' }}>日をまたいで 3回当てると、自分の言葉になる</div>
                                     </div>
                                     <button data-first-go onClick={go} className="f-cta">{P.name}と 旅に出る</button>
                                     <button data-first-share onClick={share} className="f-ghost">この勝ちを 見せる</button>
