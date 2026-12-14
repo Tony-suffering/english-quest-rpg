@@ -246,7 +246,9 @@ export const saveRound = (r: Round) => { try { localStorage.setItem(ROUND_KEY, J
 /** 今日のおたずね者: 日替わりの手ごわい1体。倒すと石と素材 */
 export const BOUNTY = { stones: 25, hp: 200, drops: 3 };   // ふつうは 100〜120。3つの席を全部当てて やっと届く
 export const folkDone = (b: Bag, id: string) => (b.q[id] || 0) >= FOLK[id].steps.length;
-export const allFolkDone = (b: Bag) => Object.keys(FOLK).every(id => folkDone(b, id));
+/** 大樹のうろを開けるのは 森の3人。町の人は数えない */
+export const FOREST_FOLK = ['nagi', 'tochi', 'roku'];
+export const allFolkDone = (b: Bag) => FOREST_FOLK.every(id => folkDone(b, id));
 
 // ── 水晶の扉: 毎朝ちがう文 ─────────────────────────────
 /** 英語は4つのかけら。大文字と句点は付けない(順の手がかりになるので) */
