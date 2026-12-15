@@ -18,8 +18,13 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react';
+import './toeic-hand.css';
 import type { Passage } from '@/data/english/toeic-types';
 import { PAPER_FONT, PAPER_INK as INK } from './ToeicPaper';
+
+/** カードの手書き部分。印刷の言葉 (店・会社) と書いた人の言葉を見分けるのも問題のうちなので、字の形を分ける */
+// とにおラボ版: next/font/google がビルドで落ちるので CSS で読み込む (src/app/mine/fonts.ts と同じ理由)
+const hand = { className: 'toeic-hand' };
 
 const SERIF = '"Times New Roman", Times, "Hiragino Mincho ProN", "Yu Mincho", serif';
 const MONO = '"Courier New", ui-monospace, Consolas, monospace';
@@ -41,7 +46,7 @@ export function docKind(type?: string): DocKind {
     // 公式の装い: 招待状 = 二重の飾り枠と四隅の菱形 / 広告・チラシ = 単線の箱 / コメントカード = 押しピン2本と巻いた角
     if (t.includes('invitation')) return 'invitation';
     if (t.includes('advertisement') || t.includes('flyer') || t.includes('brochure')) return 'flyer';
-    if (/(comment|response|feedback|post)s*card|^card$/.test(t)) return 'card';
+    if (/(comment|response|feedback|post)\s*card|^card$/.test(t)) return 'card';
     if (t.includes('form') || t.includes('receipt') || t.includes('invoice') || t.includes('survey') || t.includes('card') || t.includes('coupon')) return 'form';
     if (t.includes('sign') || t.includes('notice') || t.includes('flyer') || t.includes('advertisement') || t.includes('invitation') || t.includes('announcement')) return 'notice';
     if (t.includes('letter')) return 'letter';
@@ -259,10 +264,13 @@ function WebDoc({ p }: { p: Passage }) {
         else heading = hm[2] || undefined;
     }
     const rest: string[] = [];
-    for (const line of p.body.split('\n')) {
+    const lines = p.body.split('\n');
+    // 「|」で始まる行が2行以上続くのは本文の表。1行目の見出しをタブに取り違えない
+    const isRow = (l?: string) => !!l && l.trim().startsWith('|');
+    for (const [li, line] of lines.entries()) {
         const t = line.trim();
         if (!url && /^(https?:\/\/|www\.)\S+$/.test(t)) { url = t; continue; }
-        if (tabs.length === 0 && (/^\[ .+ \]/.test(t) || (t.includes('|') && t.length < 90 && !/\d{1,2}:\d{2}/.test(t) && !/\d/.test(t) && t.split('|').length >= 3))) {
+        if (tabs.length === 0 && !(isRow(line) && (isRow(lines[li + 1]) || isRow(lines[li - 1]))) && (/^\[ .+ \]/.test(t) || (t.includes('|') && t.length < 90 && !/\d{1,2}:\d{2}/.test(t) && !/\d/.test(t) && t.split('|').length >= 3))) {
             tabs = t.includes('[') ? (t.match(/\[\s*([^\]]+?)\s*\]/g) || []).map(s => s.replace(/[\[\]]/g, '').trim()) : t.split('|').map(s => s.trim()).filter(Boolean);
             continue;
         }
@@ -438,8 +446,20 @@ function CardDoc({ p }: { p: Passage }) {
     return (
         <div style={{ position: 'relative', margin: '0.6em 0.2em 0.2em' }}>
             <div style={{ border: `1px solid ${INK}`, background: '#fff', padding: '1.1em 1.2em 1.3em', clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%)', overflowWrap: 'anywhere', ...EXACT }}>
-                <Title text={p.heading} font={PAPER_FONT} />
-                <Body text={p.body} font={PAPER_FONT} />
+                <Title text={p.heading} font={PAPER_FONT} align="left" />
+                {p.body.split(/\n\s*\n/).map((block, bi) => (
+                    <div key={bi} style={{ marginTop: bi === 0 ? 0 : '0.7em', lineHeight: 1.4, color: INK }}>
+                        {block.split('\n').map((line, li) => {
+                            const m = bi === 0 ? line.match(/^([A-Z][A-Za-z ]{1,20}:)\s*(.*)$/) : null;
+                            return (
+                                <div key={li}>
+                                    {m && <span style={{ fontFamily: PAPER_FONT, fontWeight: 700 }}>{m[1]} </span>}
+                                    <span className={hand.className} style={{ fontSize: '1.12em' }}>{m ? m[2] : line}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ))}
             </div>
             {/* 巻いた角 */}
             <svg viewBox="0 0 22 22" width="22" height="22" style={{ position: 'absolute', right: 0, bottom: 0 }}>
