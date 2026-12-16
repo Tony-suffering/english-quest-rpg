@@ -821,6 +821,7 @@ function buildBlocks(t: ToeicTest, o: BuildOpts): { blocks: Block[]; groups: Map
 // ---- テストデータの取得 (?test=02 / 03) ----
 const TEST_LOADERS: Record<string, () => Promise<{ default: ToeicTest }>> = {
     '10': () => import('@/data/english/toeic-test-10'),
+    '11': () => import('@/data/english/toeic-test-11'),
 };
 
 function normalizeTestParam(raw: string | null): string {

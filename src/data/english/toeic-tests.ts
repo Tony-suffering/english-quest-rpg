@@ -11,4 +11,5 @@ export interface ToeicTestEntry {
 
 export const TOEIC_TESTS: ToeicTestEntry[] = [
     { id: 'toeic-test-10', n: '10', href: '/english/scorepass/10', reading: false },
+    { id: 'toeic-test-11', n: '11', href: '/english/scorepass/11', reading: true },
 ];
