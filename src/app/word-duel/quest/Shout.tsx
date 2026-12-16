@@ -7,19 +7,20 @@
 const CUT: Record<string, string> = { m001: 'fire', m004: 'water', m007: 'grass', m002: 'm002', m003: 'm003', m005: 'm005', m006: 'm006', m008: 'm008', m009: 'm009' };
 export const cutOf = (id: string) => (CUT[id] ? `/duel/first/cut-${CUT[id]}.webp` : null);
 
-export default function Shout({ id, img, word, color, stars = 0 }: { id: string; img: string; word: string; color: string; stars?: number }) {
+/** low = 帯を画面の下半分に出す。野生の勝負では 当たる相手が上にいるので、帯で相手を隠さない(2026-12-16 通しで遊んで、当たる瞬間が帯の裏に隠れていた) */
+export default function Shout({ id, img, word, color, stars = 0, low = false }: { id: string; img: string; word: string; color: string; stars?: number; low?: boolean }) {
     const cut = cutOf(id), n = Math.max(5, word.length);
     return (
         <div data-shout={word} style={{ position: 'absolute', inset: 0, zIndex: 40, pointerEvents: 'none' }}>
             <style>{CSS}</style>
-            <div className="sh-band" style={{ background: `linear-gradient(90deg, #0B0907, ${color})` }}>
+            <div className="sh-band" style={{ ...(low ? { top: '47%', height: '25%' } : null), background: `linear-gradient(90deg, #0B0907, ${color})` }}>
                 {cut
                     ? <div style={{ position: 'absolute', inset: 0, background: `center 38% / cover url(${cut})`, animation: 'sh-pan .8s ease-out both' }} />
                     // eslint-disable-next-line @next/next/no-img-element
                     : <img src={img} alt="" style={{ position: 'absolute', left: '50%', top: '50%', height: '150%', transform: 'translate(-50%, -46%)', filter: `drop-shadow(0 0 24px ${color})`, animation: 'sh-pan .8s ease-out both' }} />}
                 <div style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(100deg, transparent 0 22px, rgba(255,255,255,.08) 22px 24px)', animation: 'sh-lines .25s linear infinite' }} />
             </div>
-            <div className="sh-word" style={{ fontSize: `min(${Math.min(17, 104 / n)}vw, ${Math.min(96, 520 / n)}px)`, textShadow: `0 4px 0 #1A1206, 0 0 26px ${stars >= 3 ? '#F6C85F' : color}` }}>{word.toUpperCase()}</div>
+            <div className="sh-word" style={{ ...(low ? { top: '68%' } : null), fontSize: `min(${Math.min(17, 104 / n)}vw, ${Math.min(96, 520 / n)}px)`, textShadow: `0 4px 0 #1A1206, 0 0 26px ${stars >= 3 ? '#F6C85F' : color}` }}>{word.toUpperCase()}</div>
         </div>
     );
 }

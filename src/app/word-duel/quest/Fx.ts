@@ -271,8 +271,8 @@ function ghosts(from: Element, dx: number, dy: number, color: string) {
     const l = layer(); if (!l || still()) return; const r = from.getBoundingClientRect(), src = (from as HTMLImageElement).src; if (!src) return;
     const flip = getComputedStyle(from).transform.startsWith('matrix(-1') ? 'scaleX(-1)' : '';
     [.18, .36, .54, .7].forEach((t, i) => {
-        const im = document.createElement('img'); im.src = src; im.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;object-fit:contain;pointer-events:none;filter:brightness(1.6) drop-shadow(0 0 10px ${color});transform:translate(${dx * t}px,${dy * t}px) ${flip}`;
-        l.appendChild(im); const a = im.animate([{ opacity: 0 }, { opacity: .55, offset: .2 }, { opacity: 0 }], { duration: 300, delay: 170 + i * 45, fill: 'both' }); a.onfinish = () => im.remove(); later(900, () => im.remove());
+        const im = document.createElement('img'); im.src = src; im.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;object-fit:contain;pointer-events:none;filter:brightness(1.2) drop-shadow(0 0 8px ${color});transform:translate(${dx * t}px,${dy * t}px) ${flip}`;
+        l.appendChild(im); const a = im.animate([{ opacity: 0 }, { opacity: .4, offset: .2 }, { opacity: 0 }], { duration: 300, delay: 170 + i * 45, fill: 'both' }); a.onfinish = () => im.remove(); later(900, () => im.remove());
     });
 }
 type CastO = { /** 図鑑の番号(m001…)。その子だけの技の型になる */ mon?: string; /** 技の育ち 1〜3(無ければ power) */ tier?: number; power?: number; text?: string; root?: Element | null; hurt?: boolean; name?: string; img?: string; /** 1 よく効いた / -1 効きがうすい */ eff?: number; crit?: boolean; /** この一撃で倒れる */ kill?: boolean };

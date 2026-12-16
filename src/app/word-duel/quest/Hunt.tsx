@@ -163,7 +163,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     return (
         <div data-skirmish data-hunt={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'hu-in .25s ease-out both' }}>
             <style>{CSS}</style>
-            {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} />}
+            {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} low />}
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
             {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 22%, rgba(70,6,10,.78) 85%)', animation: 'hu-in .5s both' }} />}

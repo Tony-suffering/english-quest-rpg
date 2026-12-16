@@ -5,6 +5,7 @@ import { track } from '@/lib/duel-track';
 import { playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import { strike, confetti, shake, rim, victory, fxEl } from '../quest/Fx';
 import { markStar } from '../quest/wordStars';
+import { farFrom } from '../quest/wordNear';
 
 /**
  * 最初の1分(2026-12-13)。
@@ -23,7 +24,8 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const impact = '"Arial Black", Impact, Arial, sans-serif';
 const KEY = 'duel:quest:v1', MUTE = 'duel:quest:mute:v1';
 /** はじまりの語り(2026-12-14 本人と決めた物語: 世界から言葉が消えた。990の言葉を取り戻す) */
-const TALE = ['世界から、言葉が消えた。', '言葉を失った物は 止まる。汽車も、門も、金庫も。', '消えた言葉は 990。野生のモンスターが 1つずつ 抱えている。', '取り戻そう。990の言葉を。'];
+// 行の折れ目は ここで決める(画面の幅まかせだと「門 / も、」「1 / つずつ」で折れていた)
+const TALE = ['世界から、言葉が消えた。', '言葉を失った物は、止まる。\n汽車も、門も、金庫も。', '消えた言葉は、990。\n野生のモンスターが 1つずつ抱えている。', '取り戻そう。990の言葉を。'];
 const PARTNER: Record<El, { id: string; name: string; img: string; cut: string; color: string; deep: string; kind: string;
     pick: string; ask: string[]; hit: string[]; miss: string; last: string; win: string }> = {
     fire: { id: 'm001', name: 'ヒノル', img: '/study-monster/fire-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎',
@@ -86,8 +88,8 @@ export default function First() {
         const pool = words.filter(x => x.b === 500 && !used.current.has(x.i) && x.w.length <= 10 && !x.w.includes(' '));
         const soft = n === 0 ? pool.filter(y => EASY.has(y.w)) : [];
         const x = back || mix(soft.length ? soft : pool)[0] || words[0]; used.current.add(x.i);
-        const same = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && (!x.p || y.p === x.p));
-        setQ({ x, choices: mix([x.j, ...mix(same).slice(0, 2).map(y => y.j)]) }); setPick(null); setLine(n >= NEED - 1 ? P.ask[2] : P.ask[Math.min(n, 1)]);
+        const same = words.filter(y => y.b === x.b && (!x.p || y.p === x.p));
+        setQ({ x, choices: mix([x.j, ...farFrom(x, mix(same), 2).map(y => y.j)]) }); setPick(null); setLine(n >= NEED - 1 ? P.ask[2] : P.ask[Math.min(n, 1)]);
         setPhase('ask'); lock.current = false; later(() => say(x.i), 250);
     };
     const choose = (e: El) => {
@@ -142,7 +144,7 @@ export default function First() {
                 <button data-first-tale={tale} onClick={() => { sfx('click'); if (tale >= TALE.length - 1) { fc('f_tale_done'); setPhase('pick'); } else setTale(tale + 1); }} style={{ position: 'absolute', inset: 0, border: 'none', padding: 0, margin: 0, cursor: 'pointer', color: '#FFF8E2', fontFamily: 'inherit', background: 'radial-gradient(90% 60% at 50% 40%, rgba(40,30,70,.35), transparent 70%), linear-gradient(180deg, rgba(7,5,12,.9), rgba(7,5,12,.82) 50%, #07050C 96%), center 30% / cover url(/study-monster/battle.webp)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 6, color: GOLD, marginBottom: 26 }}>WORD MONSTERS</div>
                     <div style={{ display: 'grid', gap: 18, padding: '0 26px', maxWidth: 520 }}>
-                        {TALE.slice(0, tale + 1).map((t, i) => <div key={i} style={{ fontFamily: serif, fontWeight: 900, fontSize: i === TALE.length - 1 ? 'min(7vw, 32px)' : 'min(5.4vw, 23px)', lineHeight: 1.6, letterSpacing: 1.5, color: i === TALE.length - 1 ? '#FFF6C8' : i === tale ? '#FFF8E2' : 'rgba(255,248,226,.5)', textShadow: '0 3px 16px #000', animation: 'f-up .55s ease-out both' }}>{t}</div>)}
+                        {TALE.slice(0, tale + 1).map((t, i) => <div key={i} style={{ fontFamily: serif, fontWeight: 900, fontSize: i === TALE.length - 1 ? 'min(7vw, 32px)' : 'min(5.4vw, 23px)', lineHeight: 1.6, letterSpacing: 1.5, whiteSpace: 'pre-line', wordBreak: 'keep-all', overflowWrap: 'anywhere', color: i === TALE.length - 1 ? '#FFF6C8' : i === tale ? '#FFF8E2' : 'rgba(255,248,226,.5)', textShadow: '0 3px 16px #000', animation: 'f-up .55s ease-out both' }}>{t}</div>)}
                     </div>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 26px)', textAlign: 'center', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', animation: 'f-blink 1.4s .8s ease-in-out infinite both' }}>{tale >= TALE.length - 1 ? 'さわって 相棒を選ぶ' : 'さわって 進む'}</div>
                 </button>

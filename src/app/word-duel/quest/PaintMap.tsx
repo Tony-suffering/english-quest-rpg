@@ -1025,10 +1025,11 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     ); })}
                     {/* 鳴き声のする草むら */}
                     {dests.cry && (
-                        <div style={{ ...stand(PTS.cry, TS * 1.2, TS * 1.2), clipPath: 'inset(0 0 22% 0)' }}>
-                            <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', boxShadow: '0 0 22px 4px rgba(134,239,172,.85)', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />
+                        <div style={stand(PTS.cry, TS * 1.2, TS * 1.2)}>
+                            {/* 光は丸のまま。前は入れ物ごと下を切っていて、光が四角い枠に切られて見えた(2026-12-16)。下を切るのは 草から のぞく影だけ */}
+                            <div style={{ position: 'absolute', inset: '12% 12% 30%', borderRadius: '50%', background: 'radial-gradient(rgba(134,239,172,.55), rgba(134,239,172,0) 70%)', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {dests.cry.img && <img src={dests.cry.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'brightness(0) drop-shadow(0 0 6px rgba(134,239,172,.95))', animation: 'pm-peek 2.4s ease-in-out infinite' }} />}
+                            {dests.cry.img && <div style={{ position: 'absolute', inset: 0, clipPath: 'inset(-40% -40% 22% -40%)' }}><img src={dests.cry.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', filter: 'brightness(0) drop-shadow(0 0 6px rgba(134,239,172,.95))', animation: 'pm-peek 2.4s ease-in-out infinite' }} /></div>}
                         </div>
                     )}
                     {/* 伝説 */}

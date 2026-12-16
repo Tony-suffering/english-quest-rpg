@@ -9,7 +9,7 @@ import { SPELLS, SPELL_FIRST, SPELL_DAILY, spellOf, spellFixed, spellGiftReady }
 import { BOUNTY, DEEDS, ROUND_FULL, loadRound, saveRound, type Deed, type Round, FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
 import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
-import wordClash from '@/data/duel-word-clash.json';
+import { farFrom } from './wordNear';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
 import { loadStars, starsIn, starCount, markStar, growable, greetOnce } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
@@ -82,13 +82,10 @@ const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 't
 const OLD_WILD = 'duel:quest:oldwild:v1';
 const oldWild = () => { try { return localStorage.getItem(OLD_WILD) === '1'; } catch { return false; } };
 /** 3択のはずれ2つ。同じ帯・同じ品詞から。正解と似た意味の語(duel-word-clash.json)と、はずれ同士で同じ・似た意味は出さない */
-const CLASH = wordClash as Record<string, string[]>;
 type WordRow = { i: string; j: string; b: number; p: string };
 const wrongJa = (words: WordRow[], x: WordRow): string[] => {
-    const near = (a: WordRow, b: WordRow) => a.i === b.i || a.j === b.j || !!CLASH[a.i]?.includes(b.i);
-    const pool = words.filter(y => y.b === x.b && !near(x, y)), same = pool.filter(y => y.p === x.p), out: WordRow[] = [];
-    for (const y of [...mix(same), ...mix(pool)]) { if (out.length >= 2) break; if (!out.some(o => near(o, y))) out.push(y); }
-    return out.map(y => y.j);
+    const pool = words.filter(y => y.b === x.b), same = pool.filter(y => y.p === x.p);
+    return farFrom(x, [...mix(same), ...mix(pool)], 2).map(y => y.j);
 };
 type Caught = { key: string; win: boolean; at: number };
 
@@ -894,8 +891,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         return (hard, wordId) => {
             const x = (wordId && by.get(wordId)) || by.get(next())!;
             recent.push(x.i); if (recent.length > 8) recent.shift();
-            const pool = words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && y.w !== x.w), same = pool.filter(y => y.p === x.p);
-            const others = sh(same.length >= 3 ? same : pool).slice(0, hard === 0 ? 2 : 3);
+            const pool = words.filter(y => y.b === x.b && y.i !== x.i), same = pool.filter(y => y.p === x.p);
+            const others = farFrom(x, [...sh(same), ...sh(pool)], hard === 0 ? 2 : 3);
             const fr = !known(x.i), again = retry.includes(x.i);
             if (hard === 2) return { id: x.i, prompt: x.j, tag: again ? 'もう一度 ・ 英語では？' : fr ? 'NEW ・ 英語では？' : '英語では？', choices: sh([x.w, ...others.map(y => y.w)]), answer: x.w, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, rev: true, fresh: fr };
             return { id: x.i, prompt: x.w, tag: again ? 'もう一度 ・ 意味は？' : fr ? 'NEW ・ 意味は？' : '意味は？', choices: sh([x.j, ...others.map(y => y.j)]), answer: x.j, word: x.w, ja: x.j, line: x.l, lineJa: x.lj, fresh: fr };
@@ -2071,8 +2068,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>{BANDS.map(b => <img key={b} data-badge={b} src={`/duel/quest/badge-${b}.webp`} alt="" width={13} height={13} title={BADGE_NAME[b]} style={{ width: 13, height: 13, objectFit: 'contain', opacity: badges.includes(b) ? 1 : .35, filter: badges.includes(b) ? `drop-shadow(0 0 3px ${GOLD})` : 'grayscale(1)' }} />)}</div>
                                 </div>
                                 {(() => { const sc = starCount(); return (
-                                    <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
-                                        <span style={{ display: 'block', fontSize: 9, fontWeight: 900, color: GOLD }}>言葉</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14 }}>{sc.full}<span style={{ fontSize: 9.5, color: '#CDBE95' }}> / 990</span></span>
+                                    <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any} ・ 自分の言葉(星3つ) ${sc.full}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
+                                        {/* 最初の勝負の「取り戻した言葉 3 / 990」と同じ数を出す(自分の言葉=星3つ の数で出すと、森に入ったとたん 0 に戻って見えた) */}
+                                        <span style={{ display: 'block', fontSize: 9, fontWeight: 900, color: GOLD }}>言葉</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14 }}>{sc.any}<span style={{ fontSize: 9.5, color: '#CDBE95' }}> / 990</span></span>
                                         <span data-round={round.lit.length} style={{ display: 'flex', gap: 2, justifyContent: 'center', marginTop: 2 }}>{DEEDS.map(d => <span key={d.id} style={{ width: 4, height: 4, borderRadius: '50%', background: round.lit.includes(d.id) ? '#FDE047' : 'rgba(255,255,255,.22)', boxShadow: round.lit.includes(d.id) ? '0 0 4px #FDE047' : 'none' }} />)}</span>
                                     </button>
                                 ); })()}
