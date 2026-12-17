@@ -300,6 +300,7 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <p className="wm-lead">口にした言葉が、そのまま生き物になる島。<br />英語の意味が分かれば、名前を呼べる。名前を呼べたら、仲間になる。</p>
                     <div className="wm-hero-cta">
                         <a className="wm-cta wm-cta-lg" href={G.play}>無料で旅に出る</a>
+                        <a className="wm-ghost" data-dig-link href="/word-monsters/dig">1分で遊ぶ: 叫んで掘れ</a>
                         <span className="wm-hero-note">登録なし ・ インストールなし ・ スマホでもPCでも</span>
                     </div>
                 </div>
@@ -377,6 +378,16 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <div className="wm-road"><span>はじまりの森</span><span>王城の大試験</span></div>
                 </div>
             </section>
+
+            {/* 叫んで掘れ: 単体で遊べる縦穴 */}
+            <a href="/word-monsters/dig" data-dig-banner style={{ position: 'relative', display: 'block', overflow: 'hidden', minHeight: 'min(62vw, 440px)', background: '#140C08 url(/duel/dig/wide.webp) 50% 42% / cover', color: '#FFF8E2', textDecoration: 'none' }}>
+                <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(10,6,3,.86), rgba(10,6,3,.25) 70%)' }} />
+                <span style={{ position: 'absolute', left: 'max(22px, calc(50vw - 540px))', top: '50%', transform: 'translateY(-50%)', display: 'grid', gap: 10, justifyItems: 'start', maxWidth: '80vw' }}>
+                    <b style={{ fontSize: 'min(13vw, 84px)', fontStyle: 'italic', fontWeight: 900, lineHeight: 1, letterSpacing: -2, textShadow: '0 5px 0 #1A1206' }}>叫んで<span style={{ color: '#F6C85F' }}>掘れ</span></b>
+                    <span style={{ fontSize: 'min(4.2vw, 19px)', fontWeight: 800 }}>英語を叫ぶと、地面が抜ける。</span>
+                    <span className="wm-cta">飛びこむ</span>
+                </span>
+            </a>
 
             {/* 遊びかた */}
             <section className="wm-sec" id="play">

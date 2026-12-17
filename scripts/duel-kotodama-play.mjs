@@ -39,7 +39,8 @@ for (const sp of SPOTS) {
         ok(await p.$('[data-spell-game=ask]'), `${sp.id}: 歩いてぶつかると 開く`); await wait(400); await shot('2ask');
         await p.click('[data-spell-opt=wrong]'); await wait(500);
         ok(await p.$('[data-spell-game=ask]') && await p.$('[data-spell-opt=wrong][disabled]'), `${sp.id}: 外すと 意味が出て その言葉が消える`); await shot('3miss');
-        await p.click('[data-spell-opt=right]'); await wait(450); ok(await p.$('[data-shout]'), `${sp.id}: 相棒が叫ぶ`); await shot('4cast');
+        await p.click('[data-spell-opt=right]'); await wait(450); ok(await p.$('[data-smash=charge]'), `${sp.id}: 唱える岩が出る`); await shot('4cast');
+        { const r = await (await p.$('[data-smash-hold]')).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await wait(980); await p.mouse.up(); await wait(350); await shot('4boom'); ok(Number(await p.evaluate(() => document.querySelector('[data-smash]')?.dataset.smashK)) >= .9, `${sp.id}: ためて離すと 岩が割れる`); }
         await p.waitForSelector('[data-spell-game=done]', { timeout: 6000 }); await wait(900); await shot('5done');
         ok(await p.$('[data-spell-img=b]'), `${sp.id}: 直った絵に変わる`);
         const g = await bag(); ok((g.spells || []).includes(sp.id), `${sp.id}: 記録に残る`);

@@ -1125,7 +1125,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         { const lq = cur.qs.find(q => q.id === right[right.length - 1]); cWord.current = win && lq ? { id: lq.id, w: lq.word, j: lq.ja } : null; }
         markWords(right, wrong);
         if (seek && right.includes(seek)) { const sp = SPELLS.find(x => x.w === seek && !spellFixed(kit, x.id)), w = cur.qs.find(x => x.id === seek)?.word || ''; seekSet(null); qc('q_seek_got'); window.setTimeout(() => show(`「${w}」を 取り戻した${sp ? `。${sp.before}を 直しに行ける` : ''}`), 5200); }
-        earnStones(new Set(right).size + (extra?.stones || 0));   // 当てた語1つで石1つ + 賭けに勝った分
+        earnStones(new Set(right).size + (extra?.stones || 0) + (extra?.dug || 0));   // 当てた語1つで石1つ + 賭けに勝った分
         if (extra?.stones) qc('q_bet_win');
         if (bountyRef.current && bountyRef.current === cur.k) {   // 今日のおたずね者
             if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); deed('bounty'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ 石 +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 3600); }
@@ -2005,7 +2005,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
                                 {play?.k === 'fish' && <FishGame onWord={(id, ok) => { markWords(ok ? [id] : [], ok ? [] : [id]); markStar(id, ok); }} spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
-                                {play?.k === 'mine' && <MineGame lantern={has(kit, 'lantern') > 0} sfx={sx} onDone={gain => { const id = play.id; upBag({ ...give(kit, { crystal: gain }), nodes: [...kit.nodes, id], got: gain && !kit.got.includes('mined') ? [...kit.got, 'mined'] : kit.got }); if (gain) deed('mine'); setPlay(null); }} />}
+                                {play?.k === 'mine' && <MineGame lantern={has(kit, 'lantern') > 0} sfx={sx} onDone={(gain, dive) => { const id = play.id; upBag({ ...give(kit, { crystal: gain }), nodes: [...kit.nodes, id], got: gain && !kit.got.includes('mined') ? [...kit.got, 'mined'] : kit.got }); if (gain) deed('mine'); setPlay(null); if (dive) { qc('q_dive'); window.location.href = '/word-monsters/dig'; } }} />}
                                 {play?.k === 'spell' && (() => {
                                     const sp = spellOf(play.id), ws = wl || [], wd = (id: string) => { const x = ws.find(y => y.i === id); return x ? { id, word: x.w, ja: x.j } : null; };
                                     const right = sp && wd(sp.w), wrongs = sp ? sp.wrong.map(wd).filter((x): x is { id: string; word: string; ja: string } => !!x) : [];
@@ -2256,6 +2256,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </div>
                             );
                         })()}
+                        {/* 叫んで掘れ: 地の底に沈んだ言葉を 声で掘り出す(2026-12-17)。記録・星・石は旅と同じ物 */}
+                        <a href="/word-monsters/dig" data-menu-dig style={{ position: 'relative', display: 'block', height: 132, marginTop: 14, borderRadius: 16, overflow: 'hidden', border: `2px solid ${GOLD}`, background: 'url(/duel/dig/wide.webp) 50% 42% / cover', textDecoration: 'none', color: '#FFF8E2' }}>
+                            <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(11,9,7,.88), transparent 78%)' }} />
+                            <span style={{ position: 'absolute', left: 14, bottom: 12 }}><b style={{ display: 'block', fontSize: 27, fontStyle: 'italic', fontWeight: 900, letterSpacing: -1 }}>叫んで<span style={{ color: GOLD }}>掘れ</span></b><span style={{ fontSize: 12, fontWeight: 800 }}>英語を叫ぶと、地面が抜ける <b style={{ color: GOLD }}>潜る</b></span></span>
+                        </a>
                         {/* 森と塔: 絵の札を2枚 */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
                             {([['/word-duel/forest', 'data-menu-forest', '/quest/haru.webp', '50% 12%', 'はじまりの森', '毎回ちがう道', '入る'], ['/word-duel/run', 'data-menu-tower', '/duel/tower/title.webp', '50% 30%', '言葉の塔', '札で役を作る', '登る']] as const).map(([href, dk, img, pos, t, d, go]) => (

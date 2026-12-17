@@ -26,6 +26,7 @@ export const PLACES: { group: string; lead: string; rows: Place[] }[] = [
         lead: '中身のある遊びは4つ。幹は本編と旅。塔は旅の奥。',
         rows: [
             { name: '本編(カードで戦う)= WORD DUEL', path: '/english/duel', what: '自分の英語カードで戦うカードゲーム。990語の札。はじめての人も旅へ送らず、ここで始まる(12/11 分けた)。', from: '売り場の「無料ではじめる」', state: 'live' },
+            { name: '叫んで掘れ', path: '/word-monsters/dig', what: '英語を叫ぶと地面が抜ける縦穴。静けさから逃げながら、意味の合う英語の結晶を砕いて潜る。100mごとに TOEIC 500→900。記録・星・石は旅と同じ。', from: 'WORD MONSTERS の公式、旅のメニュー、森の採掘', state: 'live', note: '12/17 に足した' },
             { name: '旅 = WORD MONSTERS(別のゲーム)', path: '/word-duel/quest', what: '相棒を選び、5つの土地でジムのバッジを集める。野生は はじいて当てる戦い、ジムは技の戦い。物語は「名送り」。', from: 'WORD MONSTERS の公式 /word-monsters、とにおラボのトップ、本編のメニュー', state: 'live', note: '12/11 に WORD DUEL から分けた。名前は src/lib/monster-game.ts' },
             { name: 'はじまりの森(1ラン)', path: '/word-duel/forest', what: '根本の設計の最初の形。分かれ道の地図をジムまで登る。勝つと加護・仲間・回復から1つ。倒れたらホサクの家に戻り、会話が1つ進む。灯で恒久の強化', from: '旅のメニュー(言葉の塔の上)', state: 'proto', note: '本人が遊んで、楽しいか判定する' },
             { name: '言葉の塔', path: '/word-duel/run', what: '単語の札で役を作る ローグライク。8階×3戦、店、出来事、主の掟。', from: '旅のメニューの中だけ', state: 'side', note: '表からの入口が無い' },

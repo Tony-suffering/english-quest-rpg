@@ -3,8 +3,9 @@
 // 数字と文は forest.ts。Quest.tsx からは <FishGame> <MineGame> <Talk> <Checker> を重ねるだけ。
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Shout from './Shout';
+import Smash from './Smash';
 import { lineOf } from './voice';
+import { micClose } from './voiceMic';
 import { SPELL_FIRST, spellImg, type Spell } from './forest';
 import { FISH, FOLK, RARE_NAME, SPOT_NAME, THINGS, biteWindow, dailyDone, dailyOf, drawFish, fishCm, fishImg, give, has, oreGain, saveBag, today, type Bag, type Fish, type Folk, type Step } from './forest';
 
@@ -236,9 +237,10 @@ export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, s
         if (ph !== 'ask' || out.includes(o.id)) return;
         if (o.id !== right.id) { sfx('die'); setOut(a => [...a, o.id]); setWhy(`${o.word} は「${o.ja}」。何も起きなかった`); setLine(lineOf(buddy.id, 'miss')); return; }
         setWhy(''); setLine(lineOf(buddy.id, 'pick')); setPh('cast'); sfx('swing'); say(right.id);
-        later(() => { setPh('flash'); sfx('strike'); try { navigator.vibrate?.(60); } catch { /* 震えない端末 */ } }, 850);
-        later(() => { setPh('done'); sfx('win'); setLine(lineOf(buddy.id, 'hit')); onDone(out.length); }, 1250);
     };
+    // 唱える: 自分の声(か長押し)で 封じている岩を割ると、中から 直った物が出てくる(Smash.tsx)
+    const broke = () => { setPh('done'); sfx('win'); setLine(lineOf(buddy.id, 'hit')); onDone(out.length); };
+    useEffect(() => () => micClose(), []);
     const fixed = ph === 'done';
     return (
         <Layer data-spell-game={ph} style={{ ...wrap, background: 'rgba(4,8,10,.9)', flexDirection: 'column' }}>
@@ -270,13 +272,13 @@ export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, s
                     <button data-spell-ok onClick={onClose} style={{ display: 'block', width: '100%', minHeight: 56, marginTop: 12, border: 'none', borderRadius: 16, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 18, fontWeight: 900, letterSpacing: 3, cursor: 'pointer', boxShadow: '0 4px 0 #7A5A14' }}>もどる</button>
                 </div>}
             </div>
-            {ph === 'cast' && <Shout id={buddy.id} img={buddy.img} word={right.word} color={buddy.color} />}
+            {ph === 'cast' && <Smash word={right.word} color={buddy.color} foe={spellImg(spell.id, true)} gems={0} tone={spell.area === 503 ? 'cave' : 'default'} sfx={sfx} onDone={broke} />}
         </Layer>
     );
 }
 
 /** 行き来する印を、まんなかの帯で止める。3回 */
-export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (gain: number) => void; sfx: (n: string) => void }) {
+export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (gain: number, dive?: boolean) => void; sfx: (n: string) => void }) {
     const [n, setN] = useState(0), [hits, setHits] = useState(0), [last, setLast] = useState<null | boolean>(null), [end, setEnd] = useState(false);
     const bar = useRef<HTMLDivElement>(null), mark = useRef<HTMLDivElement>(null);
     const ZONE = [.4, .6];
@@ -316,6 +318,7 @@ export function MineGame({ lantern, onDone, sfx }: { lantern: boolean; onDone: (
                         <div style={{ fontSize: 15, fontWeight: 900, margin: '4px 0 10px' }}>{gain ? '水晶のかけらを 掘り出した' : '岩は びくともしない。あした また光る'}</div>
                         {gain > 0 && <div style={{ marginBottom: 12 }}><Chip id="crystal" n={gain} /></div>}
                         <button data-mine-close onClick={() => onDone(gain)} style={big}>しまう</button>
+                        <button data-mine-dive onClick={() => onDone(gain, true)} style={{ width: '100%', minHeight: 48, marginTop: 10, borderRadius: 14, border: `1px solid ${GOLD}`, background: 'none', color: '#FFF6C8', fontFamily: 'inherit', fontSize: 14, fontWeight: 900, cursor: 'pointer' }}>岩の奥に 深い縦穴。飛びこむ</button>
                     </div>
                 )}
             </div>
