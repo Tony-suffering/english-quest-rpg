@@ -231,8 +231,6 @@ export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, s
     const [opts] = useState(() => [right, ...wrongs].sort(() => Math.random() - .5));
     const [out, setOut] = useState<string[]>([]), [ph, setPh] = useState<'ask' | 'cast' | 'flash' | 'done'>('ask');
     const [line, setLine] = useState(''), [why, setWhy] = useState('');
-    const timers = useRef<number[]>([]); const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)); };
-    useEffect(() => { const t = timers.current; return () => t.forEach(x => window.clearTimeout(x)); }, []);
     const pick = (o: SpellWord) => {
         if (ph !== 'ask' || out.includes(o.id)) return;
         if (o.id !== right.id) { sfx('die'); setOut(a => [...a, o.id]); setWhy(`${o.word} は「${o.ja}」。何も起きなかった`); setLine(lineOf(buddy.id, 'miss')); return; }

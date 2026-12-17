@@ -125,7 +125,8 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const dust: { x: number; y: number; vx: number; vy: number; r: number; l: number; c: string }[] = [];
         const fly: { x: number; y: number; t: number; x0: number; y0: number }[] = [];
-        let raf = 0, last = performance.now(), t0 = last, boom = 0, stop = 0, shake = 0, lastCrack = 0, ended = false, R = 0, dug = 0, full0 = false, lastK = 0;
+        const t0 = performance.now();
+        let raf = 0, last = t0, boom = 0, stop = 0, shake = 0, lastCrack = 0, ended = false, R = 0, dug = 0, full0 = false, lastK = 0;
         const draw = (now: number) => {
             let dt = Math.min(.034, (now - last) / 1000); last = now;
             if (stop > 0) { stop -= dt; dt = 0; }
