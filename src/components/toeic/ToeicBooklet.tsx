@@ -11,6 +11,7 @@ import ToeicGraphic from './ToeicGraphic';
 import ToeicDoc, { inferDocTypes } from './ToeicDocs';
 import ToeicExplainView, { BridgeBox, EX_BLUE, NoteBox, QView } from './ToeicExplainView';
 import ToeicWeakness from './ToeicWeakness';
+import { convertListening, convertReading, saveFormResult } from './toeicIrt';
 import {
     PAPER_FONT, PAPER_LINE_HEIGHT, PaperChoices, PaperP6Passage, PaperPartBox, PaperQ, PaperSetIntro, paperStem,
 } from './ToeicPaper';
@@ -202,6 +203,14 @@ export default function ToeicBooklet({ test, explain, glossary, bridge, fixedTop
         });
         return { l, r, total: l + r };
     }, [answers, t]);
+
+    // 採点したら、Reading の答えを1問ずつ端末に残す (旅と同じ実力の目盛り θ の材料になる)
+    useEffect(() => {
+        if (!graded) return;
+        const ok: Record<number, boolean> = {};
+        t.answerKey.forEach(k => { if (k.no >= 101) ok[k.no] = answers[k.no] === k.answer; });
+        if (Object.keys(ok).length) saveFormResult(test.id, ok);
+    }, [graded, answers, t, test.id]);
 
     const reset = () => {
         setAnswers({});
@@ -668,13 +677,15 @@ export default function ToeicBooklet({ test, explain, glossary, bridge, fixedTop
 
             {/* ===== SCORE BAR (after grading) ===== */}
             {graded && (() => {
+                const estL = convertListening(score.l);
+                const estR = convertReading(test.id, score.r) ?? convertListening(score.r);
                 const cards = hasListening
                     ? [
-                        { label: 'Listening', v: score.l, max: 100 },
-                        { label: 'Reading', v: score.r, max: 100 },
-                        { label: '合計', v: score.total, max: 200 },
+                        { label: 'Listening', v: score.l, max: 100, est: estL, estMax: 495 },
+                        { label: 'Reading', v: score.r, max: 100, est: estR, estMax: 495 },
+                        { label: '合計', v: score.total, max: 200, est: { mid: estL.mid + estR.mid, low: estL.low + estR.low, high: estL.high + estR.high }, estMax: 990 },
                     ]
-                    : [{ label: 'Reading', v: score.r, max: 100 }];
+                    : [{ label: 'Reading', v: score.r, max: 100, est: estR, estMax: 495 }];
                 const denom = hasListening ? 200 : 100;
                 return (
                     <div className="no-print" style={{ background: '#fff', borderBottom: `1px solid ${LINE}` }}>
@@ -683,10 +694,15 @@ export default function ToeicBooklet({ test, explain, glossary, bridge, fixedTop
                                 <div key={s.label} style={{ flex: 1, minWidth: '96px', textAlign: 'center', border: `1px solid ${LINE}`, borderRadius: '10px', padding: '10px 6px' }}>
                                     <div style={{ fontSize: '22px', fontWeight: 900, color: INK }}>{s.v}<span style={{ fontSize: '12px', color: SUB, fontWeight: 700 }}> / {s.max}</span></div>
                                     <div style={{ fontSize: '10px', color: SUB, letterSpacing: '1px' }}>{s.label} 正答</div>
+                                    <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: `1px dashed ${LINE}` }}>
+                                        <div style={{ fontSize: '10px', color: SUB }}>換算スコア</div>
+                                        <div style={{ fontSize: '18px', fontWeight: 900, color: DEEPGREEN }}>{s.est.mid}<span style={{ fontSize: '11px', color: SUB, fontWeight: 700 }}> / {s.estMax}</span></div>
+                                        <div style={{ fontSize: '10px', color: SUB }}>{s.est.low}〜{s.est.high}</div>
+                                    </div>
                                 </div>
                             ))}
                             <div style={{ fontSize: '11px', color: SUB, flexBasis: '100%', textAlign: 'center' }}>
-                                正答率 {Math.round((score.total / denom) * 100)}%。緑=正解 / 赤=あなたの誤答。「解答解説」で各問の解説が出ます。
+                                正答率 {Math.round((score.total / denom) * 100)}%。換算スコアは、この回の1問ずつの難しさから出した本番の点 (難しい回は同じ正答数でも高く出る)。下の小さい数字は誤差の幅。緑=正解 / 赤=あなたの誤答。
                             </div>
                             <a href="#weak" style={{ flexBasis: '100%', textAlign: 'center', fontSize: '12px', fontWeight: 800, color: INK, background: GOLD, textDecoration: 'none', borderRadius: '8px', padding: '10px 14px' }}>
                                 弱点レポートを見る -- 落とした型と単語
@@ -891,7 +907,7 @@ export default function ToeicBooklet({ test, explain, glossary, bridge, fixedTop
                 <div style={{ marginTop: '30px', background: '#FAF8F2', border: `1px solid ${LINE}`, borderRadius: '10px', padding: '14px 16px' }}>
                     <div style={{ fontSize: '10px', fontWeight: 800, color: SUB, letterSpacing: '1px', marginBottom: '6px' }}>ご利用にあたって</div>
                     <p style={{ margin: 0, fontSize: '10.5px', lineHeight: 1.85, color: SUB }}>
-                        本テストは英語学習者向けの非公式・自主制作のオリジナル模試です。TOEIC&reg; の実施団体 Educational Testing Service (ETS) および国際ビジネスコミュニケーション協会 (IIBC) とは一切関係がなく、これらの団体が監修・公認・推奨するものではありません。掲載している問題文・本文・リスニング台本・図はすべて当サービスが独自に作成したオリジナルであり、実際の試験問題(いわゆる過去問)を転載・複製したものではありません。TOEIC は ETS の登録商標です。スコアはあくまで自己採点の正答数であり、公式スコアの換算・保証をするものではありません。
+                        本テストは英語学習者向けの非公式・自主制作のオリジナル模試です。TOEIC&reg; の実施団体 Educational Testing Service (ETS) および国際ビジネスコミュニケーション協会 (IIBC) とは一切関係がなく、これらの団体が監修・公認・推奨するものではありません。掲載している問題文・本文・リスニング台本・図はすべて当サービスが独自に作成したオリジナルであり、実際の試験問題(いわゆる過去問)を転載・複製したものではありません。TOEIC は ETS の登録商標です。換算スコアは当サービス独自の換算表によるものです。
                     </p>
                 </div>
             </div>

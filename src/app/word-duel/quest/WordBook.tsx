@@ -15,6 +15,7 @@
  * 本の状態は BOOK_KEY。ことばLv(覚えた語)は戦いで当てた語だけを数えるので、ここでは増えない
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ForecastCard from './ForecastCard';
 
 export type BookWord = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
 export type BookState = { m: Record<string, 0 | 1>; lap: Record<string, number>; done: Record<string, string[]>; s: Record<string, number>; t: Record<string, number> };
@@ -260,6 +261,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
             {/* 目次: 章 → 区切り → やり方 */}
             {screen === 'menu' && (
                 <div data-book-toc style={{ ...W, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                    <ForecastCard words={words} onStudy={list => startFlash(list)} />
                     {(() => {
                         const due = dueIds(bk).map(id => byId.get(id)).filter((w): w is BookWord => !!w);
                         // 知らない語を先に、そのあと間隔が来た語。1回20語まで

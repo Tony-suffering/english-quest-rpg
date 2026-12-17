@@ -17,6 +17,7 @@ const save = (s: Stars) => { try { localStorage.setItem(KEY, JSON.stringify(s));
 export const starsIn = (s: Stars, id: string) => Math.min(STAR_MAX, (s[id] || []).length);
 /** 当てた / 外した を記録して、星がどう変わったかを返す */
 export const markStar = (id: string, ok: boolean): { from: number; to: number } => {
+    logResp(id, ok);
     const s = loadStars(), d = s[id] || [], from = Math.min(STAR_MAX, d.length);
     if (ok) { if (d.length < STAR_MAX && d[d.length - 1] !== today()) s[id] = [...d, today()]; else return { from, to: from }; }
     else { if (!d.length) return { from, to: from }; s[id] = d.slice(0, -1); if (!s[id].length) delete s[id]; }
@@ -29,3 +30,13 @@ export const starCount = (s: Stars = loadStars()) => { const v = Object.values(s
 export const growable = (s: Stars = loadStars()) => Object.values(s).filter(d => d.length > 0 && d.length < STAR_MAX && d[d.length - 1] !== today()).length;
 /** 声かけは 1日1回 */
 export const greetOnce = (): boolean => { try { const K = 'duel:quest:stargreet:v1', t = String(today()); if (localStorage.getItem(K) === t) return false; localStorage.setItem(K, t); return true; } catch { return false; } };
+
+/** 戦いの1問ずつの結果 (当てた数・外した数)。TOEIC の予想スコア (forecast.ts) の材料 */
+const RESP_KEY = 'duel:quest:resp:v1';
+type Log = Record<string, [ok: number, miss: number]>;
+export const loadResp = (): Log => { try { const v = JSON.parse(localStorage.getItem(RESP_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+
+export const logResp = (id: string, ok: boolean) => {
+    try { const l = loadResp(), r = l[id] || [0, 0]; r[ok ? 0 : 1] = Math.min(9, r[ok ? 0 : 1] + 1); l[id] = r; localStorage.setItem(RESP_KEY, JSON.stringify(l)); } catch { /* 書けなくても遊べる */ }
+};
+
