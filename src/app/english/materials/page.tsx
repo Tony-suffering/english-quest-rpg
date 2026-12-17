@@ -18,6 +18,7 @@ import { PageShell, Kicker, H1, H2, Card, Button, LinkRow, Footnote, Skeleton, C
 const EXAM = [
     { href: '/english/scorepass/10', title: 'SCOREPASS 模試(TOEIC L&R 形式・200問)', desc: '本番の形式どおりの紙面・音声・白黒写真で、200問を通しで解く非公式のオリジナル模試。リスニングは約43分の通し再生、全問の解説、A4で印刷できる。' },
     { href: '/english/scorepass/11', title: 'SCOREPASS 模試 11(TOEIC Reading 形式・100問・重い回)', desc: '公式問題集の難しいほうの回に重さを合わせた Reading 100問。人物を問う設問、話し手が混ざる文書、日付と人数の計算。全問の解説つき。' },
+    { href: '/english/scorepass/12', title: 'SCOREPASS 模試 12-23(TOEIC Reading 形式・100問 x 12回)', desc: '11と同じ重さの Reading 模試を12回分。回ごとに場面と人物が別で、全問に全訳と解説つき。上の番号で回を切り替える。' },
     { href: '/english/toeic', title: '居酒屋TOEIC', desc: '30日の物語を読みながらTOEICの語彙と文法を入れる。300例文と310単語。' },
     { href: '/english/writepass', title: 'ライトパス(英検1級 英作文)', desc: '意見論述と要約の模範解答を1日1本写す30日。全文を型に分解した表つき。' },
     { href: '/english/write', title: '英作文の型', desc: '意見の論点10個と要約の型5つ。埋めるのは名詞と動詞だけ。' },

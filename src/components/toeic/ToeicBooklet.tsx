@@ -607,15 +607,19 @@ export default function ToeicBooklet({ test, explain, glossary, bridge, fixedTop
                 <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                         <span style={{ fontFamily: 'Georgia, serif', fontSize: isMobile ? '14px' : '16px', fontWeight: 900, color: GOLD, letterSpacing: '1px' }}>SCORE<span style={{ color: INK }}>PASS</span></span>
-                        <span className="hscroll" style={{ display: 'flex', gap: '2px', overflowX: 'auto', maxWidth: isMobile ? '120px' : 'none' }}>
+                        {/* 回が増えても右のボタンを押し出さないよう、PC 幅では2段に折り返す。スマホは横に流す */}
+                        <span className="hscroll" style={{ display: 'flex', gap: '2px', overflowX: isMobile ? 'auto' : 'visible', flexWrap: isMobile ? 'nowrap' : 'wrap', rowGap: '3px', maxWidth: isMobile ? '120px' : '420px' }}>
                             {TOEIC_TESTS.map(x => {
                                 const active = t.id === x.id;
                                 return (
-                                    <a key={x.n} href={x.href} title={x.reading ? 'Reading' : 'Full'} style={{ flexShrink: 0, fontSize: '10px', fontWeight: 800, textDecoration: 'none', borderRadius: '5px', padding: '3px 7px', color: active ? INK : SUB, background: active ? GOLD : 'transparent', border: `1px solid ${active ? GOLD : '#D6D3D1'}` }}>{x.n}</a>
+                                    <a key={x.n} href={x.href} title={x.reading ? 'Reading' : 'Full'}
+                                        // スマホは横に流すので、開いている回の番号が見える位置まで送る
+                                        ref={active ? (el) => { const p = el?.parentElement; if (el && p) p.scrollLeft = el.offsetLeft - p.offsetLeft - 40; } : undefined}
+                                        style={{ flexShrink: 0, fontSize: '10px', fontWeight: 800, textDecoration: 'none', borderRadius: '5px', padding: '3px 7px', color: active ? INK : SUB, background: active ? GOLD : 'transparent', border: `1px solid ${active ? GOLD : '#D6D3D1'}` }}>{x.n}</a>
                                 );
                             })}
                         </span>
-                        {!isMobile && <span style={{ fontSize: '10px', color: SUB }}>{hasListening ? 'TOEIC L&R 形式 フル模試' : 'TOEIC L&R 形式 リーディング模試'}</span>}
+                        {!isMobile && TOEIC_TESTS.length <= 12 && <span style={{ fontSize: '10px', color: SUB }}>{hasListening ? 'TOEIC L&R 形式 フル模試' : 'TOEIC L&R 形式 リーディング模試'}</span>}
                     </div>
                     {/* minWidth:0 が無いと、flex アイテムが中身の幅より縮めず overflowX が効かない
                         (ボタンが1つ増えるたびにページ全体が横に伸びる) */}

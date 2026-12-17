@@ -822,6 +822,18 @@ function buildBlocks(t: ToeicTest, o: BuildOpts): { blocks: Block[]; groups: Map
 const TEST_LOADERS: Record<string, () => Promise<{ default: ToeicTest }>> = {
     '10': () => import('@/data/english/toeic-test-10'),
     '11': () => import('@/data/english/toeic-test-11'),
+    '12': () => import('@/data/english/toeic-test-12'),
+    '13': () => import('@/data/english/toeic-test-13'),
+    '14': () => import('@/data/english/toeic-test-14'),
+    '15': () => import('@/data/english/toeic-test-15'),
+    '16': () => import('@/data/english/toeic-test-16'),
+    '17': () => import('@/data/english/toeic-test-17'),
+    '18': () => import('@/data/english/toeic-test-18'),
+    '19': () => import('@/data/english/toeic-test-19'),
+    '20': () => import('@/data/english/toeic-test-20'),
+    '21': () => import('@/data/english/toeic-test-21'),
+    '22': () => import('@/data/english/toeic-test-22'),
+    '23': () => import('@/data/english/toeic-test-23'),
 };
 
 function normalizeTestParam(raw: string | null): string {
