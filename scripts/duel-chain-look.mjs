@@ -44,6 +44,13 @@ try {
     await page.evaluate(() => window.__meet('m030')); await until(x => x?.phase === 'choose'); await wait(400);
     await pickCard(); await until(x => x?.phase === 'ask'); await wait(500); await page.click('[data-sk-choice=wrong]'); await wait(450); await shot('6-break');
     s = await st(); say(s.chain === 0 && /切れた/.test(s.flash), `外すと 連が切れる (${s.chain} / ${s.flash})`);
+    // 連の熱: 連が8つある時は 言葉が2つ上の帯から出る
+    await page.evaluate(() => localStorage.setItem('duel:quest:chain:v1', '{"n":8,"best":8}'));
+    await page.reload({ waitUntil: 'networkidle2' }); await wait(3000);
+    await page.evaluate(() => { [...document.querySelectorAll('button')].find(x => /野原へ出る|つづきから/.test(x.textContent || ''))?.click(); }); await wait(1500);
+    await page.evaluate(() => window.__meet('m030')); await until(x => x?.phase === 'choose'); await wait(500); await shot('7-hot');
+    const hot = await page.evaluate(() => ({ band: document.querySelector('[data-hunt-hot]')?.dataset.huntHot || '', words: [...document.querySelectorAll('[data-hunt-seat] .hu-word')].map(x => x.textContent).join(' / ') }));
+    say(hot.band === '800', `連8で 言葉が 800点級に上がる (${hot.band} : ${hot.words})`);
     say(errs.length === 0, `画面のエラー ${errs.length} ${errs.join(' | ')}`);
 } catch (e) { say(false, String(e).slice(0, 220)); await shot('err'); }
 await b.close(); console.log(bad ? `だめ ${bad}` : 'ぜんぶ通った'); process.exit(bad ? 1 : 0);

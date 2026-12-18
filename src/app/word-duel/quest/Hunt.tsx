@@ -34,7 +34,9 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 
-export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek }: {
+export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek, hot }: {
+    /** 連の熱で 言葉が上がっている帯(600〜900)。この土地の帯のままなら 無し */
+    hot?: number;
     /** さがしている言葉(止まった物を動かす言葉)。手に出たら 印をつける */
     seek?: string;
     /** 追い風の笛: 手数を足す */
@@ -205,7 +207,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
                     <div data-hunt-chain={chain.n} key={`c${chain.n}`} style={{ display: 'flex', alignItems: 'baseline', gap: 4, padding: '4px 12px', borderRadius: 99, background: chain.n >= 5 ? 'linear-gradient(180deg, #F97316, #B91C1C)' : 'rgba(11,9,7,.7)', border: `1.5px solid ${chain.n >= 5 ? '#FDE68A' : chain.n >= 1 ? GOLD : 'rgba(255,246,200,.25)'}`, boxShadow: chain.n >= 5 ? '0 0 16px rgba(249,115,22,.8)' : 'none', animation: chain.n ? 'hu-chain .35s cubic-bezier(.2,1.6,.4,1) both' : undefined }}>
                         <b style={{ fontFamily: num, fontSize: 15 + Math.min(9, chain.n), lineHeight: 1, color: chain.n ? '#FFF8E2' : '#8d7f5d' }}>{chain.n}</b><span style={{ fontSize: 11.5, fontWeight: 900, color: chain.n >= 5 ? '#FFF8E2' : '#E8D9A8' }}>連</span>
-                        {chain.best > chain.n && <span style={{ fontSize: 10, fontWeight: 800, color: '#C9BB94', marginLeft: 2 }}>最高 {chain.best}</span>}
+                        {hot ? <span data-hunt-hot={hot} style={{ fontSize: 10.5, fontWeight: 900, color: '#FFF6C8', marginLeft: 3 }}>言葉 {hot}点級</span> : chain.best > chain.n && <span style={{ fontSize: 10, fontWeight: 800, color: '#C9BB94', marginLeft: 2 }}>最高 {chain.best}</span>}
                     </div>
                     <div data-hunt-turns={turns} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 12px', borderRadius: 99, background: 'rgba(11,9,7,.7)' }}>
                         <span style={{ fontSize: 12, fontWeight: 800, color: turns === 1 ? '#FCA5A5' : '#E8D9A8' }}>あと{turns}手</span>
@@ -231,7 +233,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 <div className="hu-low">
                     {/* 選ぶ: 3体が言葉を1枚ずつ持つ */}
                     {phase === 'choose' && <>
-                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : seats.some(x => !x.down && starsIn(stars, x.q.id) > 0) ? '星のついた言葉は 君の武器。当てるほど強くなる' : 'どの言葉で攻める？'}</div>
+                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{hot ? `連の熱で 言葉が ${hot}点級に上がった。外すと戻る` : plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : seats.some(x => !x.down && starsIn(stars, x.q.id) > 0) ? '星のついた言葉は 君の武器。当てるほど強くなる' : 'どの言葉で攻める？'}</div>
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                             {team.map((u, k) => {
                                 const s = seats[k], sn = starsIn(stars, s.q.id), pw = damage(s.tier, u.edge, u.lv, mon.lv, sn), kill = !s.down && pw >= hp;

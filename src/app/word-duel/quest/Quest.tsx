@@ -551,7 +551,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const fieldTop = useCallback((el: HTMLDivElement | null) => { obs.current.t?.disconnect(); if (!el) return; const ro = new ResizeObserver(() => setPadT(Math.round(el.getBoundingClientRect().bottom))); ro.observe(el); obs.current.t = ro; }, []);
     const fieldBot = useCallback((el: HTMLDivElement | null) => { obs.current.b?.disconnect(); if (!el) return; const ro = new ResizeObserver(() => setPadB(Math.round(window.innerHeight - el.getBoundingClientRect().top))); ro.observe(el); obs.current.b = ro; }, []);
     const [daily, setDaily] = useState(false);   // 今日の依頼と宝箱   // 単語帳の周回を開いている章
-    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean; hunt?: { draw: (t: Tier) => SkQ; team: HuntUnit[]; hp: number; plus?: number } } | null>(null);   // 一騎(野生との短い勝負)
+    const [sk, setSk] = useState<{ k: string; shy: boolean; land: number; qs: SkQ[]; need: number; nl?: boolean; hunt?: { draw: (t: Tier) => SkQ; team: HuntUnit[]; hp: number; plus?: number; hot?: number } } | null>(null);   // 一騎(野生との短い勝負)
     // 入口が出て少ししたら、「はじめる」の先(祭壇とスロット)の部品を裏で読んでおく。押した瞬間に待たせない
     useEffect(() => {
         const go = () => { void loadTour(); void loadSlot(); };
@@ -1094,18 +1094,25 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         });
     };
     /** 駆け引き(Hunt.tsx)で配る言葉。段 0 = 知ってる語 / 1 = この土地の新しい語・前に外した語 / 2 = 1つ上の帯。同じ勝負の中では同じ語を出さない */
-    const huntDraw = (land: number): ((t: Tier) => SkQ) | null => {
+    /** 連の熱(2026-12-18): 連が4つ続くごとに、野生が出す言葉が 1つ上の帯に上がる。外すと連が切れて この土地の帯に戻る。
+     *  はじめの判定は全員500で、知っている人には customer や absent しか出ず 作業になっていた。当て続ける人ほど 自分の限界の言葉に早く着く */
+    const heatBand = (land: number) => { let n = 0; try { n = Number(JSON.parse(localStorage.getItem('duel:quest:chain:v1') || '{}').n) || 0; } catch { /* 読めなければ 0 */ } return BANDS[Math.min(BANDS.length - 1, Math.max(0, BANDS.indexOf(wb(land))) + Math.min(4, Math.floor(n / 4)))]; };
+    const huntDraw = (land: number, hot?: number): ((t: Tier) => SkQ) | null => {
         const words = wl || []; if (words.length < 60 || !save) return null;
         let pw: Record<string, { ok?: string[]; last?: number }> = {};
         try { pw = JSON.parse(localStorage.getItem(PROG) || '{}')?.words || {}; } catch { /* 読めなければ空 */ }
         const known = (id: string) => save.ok.includes(id) || (pw[id]?.ok || []).length > 0, missed = (id: string) => pw[id]?.last === 0;
-        const b = wb(land), up = BANDS[Math.min(BANDS.length - 1, BANDS.indexOf(b) + 1)];
+        const b = hot && hot > wb(land) ? hot : wb(land), up = BANDS[Math.min(BANDS.length - 1, BANDS.indexOf(b) + 1)], heated = b > wb(land), low = BANDS[Math.max(0, BANDS.indexOf(b) - 1)];
         const all = mix(words), ok = all.filter(x => known(x.i) && !missed(x.i)), band = all.filter(x => x.b === b && !known(x.i));
         // 知ってる語がまだ少ないうちは、この土地と500の帯の語で埋める
         // 星つきの言葉(自分の武器)を 先に配る。育て中の言葉と 極めた言葉を 混ぜて出す(極めた言葉は 使えるのがごほうび)
         const st = loadStars(), mine = all.filter(x => starsIn(st, x.i) > 0);
         const want = seek && starsIn(st, seek) === 0 ? all.filter(x => x.i === seek) : [];   // さがしている言葉は どの手でも 最初に出る
-        const pools: Record<Tier, typeof words> = {
+        const pools: Record<Tier, typeof words> = heated ? {
+            0: [...want, ...all.filter(x => x.b === low && !known(x.i)), ...all.filter(x => x.b === low)],
+            1: [...want, ...band, ...all.filter(x => x.b === b)],
+            2: [...want, ...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
+        } : {
             0: [...want, ...mine, ...ok, ...all.filter(x => x.b === 500), ...band],
             1: [...want, ...mix([...all.filter(x => missed(x.i) && x.b <= b).slice(0, 4), ...band.slice(0, 8)]), ...band, ...all.filter(x => x.b === b)],
             2: [...want, ...all.filter(x => x.b === up && !known(x.i)), ...all.filter(x => x.b === up)],
@@ -1130,12 +1137,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             let nl = false;
             if (land === 500 && !had) { try { const o = JSON.parse(localStorage.getItem(NL_KEY) || '{}'); if (!o.done && (o.n || 0) >= 1) nl = true; else if (!o.done) localStorage.setItem(NL_KEY, JSON.stringify({ n: (o.n || 0) + 1 })); } catch { /* 書けなくても続く */ } }
             // 駆け引き(2026-12-12)。名無しの子と、メニューで前の3択を選んだ人は前の一騎のまま
-            const draw = nl || oldWild() ? null : huntDraw(land);
+            const hot = heatBand(land), draw = nl || oldWild() ? null : huntDraw(land, hot);
             if (draw && save) {
                 const team = (save.party || []).slice(0, 3).map(x => ({ id: x, name: MON[x]?.n || '', img: monImg(x), el: MON[x]?.el || '', color: MON[x]?.c || GOLD, lv: lvOf(xpIn(save, x)), edge: edgeOf(x, k), shiny: (save.shiny || []).includes(x) }));
                 let plus = 0;
                 if (team.length && land === 500 && (shy || tough || MON[k]?.m.rarity !== 'common')) { const b = loadBag(); if (has(b, 'whistle') > 0) { plus = 1; const nb = give(b, { whistle: -1 }); setKit(nb); saveBag(nb); } }   // 追い風の笛: 手ごわい相手にだけ吹く
-                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hp: tough ? BOUNTY.hp : huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
+                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hot: hot > wb(land) ? hot : undefined, hp: tough ? BOUNTY.hp : huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
             }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
             if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
@@ -1914,7 +1921,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
-            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
+            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hot={sk.hunt.hot} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
             {sk && !sk.hunt && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
