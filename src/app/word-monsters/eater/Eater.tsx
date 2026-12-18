@@ -17,7 +17,11 @@ import { logItem, measure, record } from '@/components/toeic/scoreMeter';
 import { earnStones } from '@/lib/gacha/store';
 import { track } from '@/lib/duel-track';
 import { snd, sndMute, sndWarm } from '../../word-duel/quest/FxSound';
+import DEX from '@/data/monster-dex-lite.json';
 
+/** 相棒の絵。図鑑に art があればそれ、無ければ /monster/<id>.webp (叫んで掘れと同じ) */
+const DEX_ART = new Map<string, string>((DEX as unknown as { mons: { id: string; art: string | null }[] }).mons.map(m => [m.id, m.art || `/monster/${m.id}.webp`] as [string, string]));
+const FIRST_ART = '/monster/m004.webp';
 type Q = { k: string; s: string; c: string[]; a: number; t: string; p: [number, number, number]; jp: string; why: string; cj: string[]; w: string[] };
 type Rec = { best: number; runs: number; seen: Record<string, number>; stoneDay?: number; stones?: number };
 type Ans = { q: Q; pick: number; ok: boolean; ms: number };
@@ -211,7 +215,7 @@ export default function Eater() {
                             <div style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', display: 'flex', gap: 5 }}>
                                 {Array.from({ length: NEED }, (_, i) => <span key={i} style={{ width: 26, height: 7, borderRadius: 4, background: i < hp ? VIOLET : 'rgba(255,255,255,.15)', boxShadow: i < hp ? '0 0 8px rgba(167,139,250,.8)' : 'none', transition: 'background .3s' }} />)}
                             </div>
-                            <img src={`/monster/${partner}.webp`} alt="" className={fx === 'hit' || fx === 'down' ? 'pLunge' : ''} style={{ position: 'absolute', left: 0, bottom: 0, width: 84, height: 84, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.6))' }} />
+                            <img src={DEX_ART.get(partner) || FIRST_ART} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} className={fx === 'hit' || fx === 'down' ? 'pLunge' : ''} style={{ position: 'absolute', left: 0, bottom: 0, width: 84, height: 84, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.6))' }} />
                             {fx === 'down' && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: serif, fontSize: 26, fontWeight: 900, color: GOLD, textShadow: '0 2px 12px rgba(0,0,0,.9)', animation: 'eaterPop .6s ease-out' }}>{floor}階の言葉喰いを たおした</div>}
                         </div>
 
