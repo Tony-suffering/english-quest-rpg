@@ -11,6 +11,8 @@ import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_
 import Skirmish, { type SkQ } from './Skirmish';
 import { farFrom } from './wordNear';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
+import { LvMeter } from './LvMeter';
+import { ScoreSheet, useMeter } from './ScoreSheet';
 import { loadStars, starsIn, starCount, markStar, growable, greetOnce } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
@@ -160,12 +162,12 @@ const BOSS_MON = 'm150';
 const who = (k: string) => ST.cast[k]?.name || '';
 
 // ── 問題の束。読む = /duel/reading.json(自作模試8回分)、聞く = /quest/listen.json(自作模試10の音声、scripts/monster-dex/listen-pack.mjs) ──
-type Reading = { p5: P5[]; p6: { k: string; type: string; p: string; q: { no: number; c: string[]; a: number; t: string; n: string }[] }[]; p7: { k: string; kind: string; type: string; docs: { h?: string; b: string }[]; q: { q: string; c: string[]; a: number; n: string }[] }[] };
+type Reading = { p5: P5[]; p6: { k: string; type: string; p: string; jp?: string; q: { no: number; c: string[]; a: number; t: string; n: string }[] }[]; p7: { k: string; kind: string; type: string; docs: { h?: string; b: string }[]; q: { q: string; c: string[]; a: number; n: string; jp?: string }[] }[] };
 type Listen = { p1: { k: string; au: string; ph: string; c: string[]; a: number; n: string }[]; p2: { k: string; au: string; p: string; c: string[]; a: number; n: string }[]; p34: { k: string; kind: string; ctx: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] }[] };
 /** 旅で出す1問。s = 穴埋めの文 / q = 設問 / au = 音 / ph = 写真 / hide = 選択肢を答えるまで見せない(Part 1・2 は音だけで答える) / p = Part 2 の問いかけ(答えたあとに見せる) / no = Part 6 の空所の番号 */
-type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number };
+type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number; jp?: string };
 /** 試練: badge = ジムのバッジの試験 / cry = 草むらの鳴き声(聞いて当てると封じられる) / letter = 住人からの手紙(Part 7) / awake = 相棒の覚醒(Part 6) */
-type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; i: number; ok: number; pick: number | null; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string };
+type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; i: number; ok: number; pick: number | null; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string; jp?: string; kind?: string; hist?: boolean[] };
 const ABCD = ['A', 'B', 'C', 'D'];
 const longOf = (q: XQ) => !!q.hide || q.c.some(c => c.length > 22);
 /** 属性の相性: 左の属性は右の2つに強い。相手リーダーより強い属性の相棒で挑むと、こちらの体力 +2。弱いと相手の体力 +2 */
@@ -304,8 +306,12 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-badge-in { 0% { transform: translateY(-60vh) rotateY(0) scale(.4); } 55% { transform: translateY(0) rotateY(720deg) scale(1.15); } 75% { transform: rotateY(720deg) scale(.95); } 100% { transform: rotateY(720deg) scale(1); } }
 @keyframes q-spin { to { transform: rotate(360deg); } }
 .q-exam-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.q-exam-body .q-doc { max-height: 34vh; }
-@media (min-width: 900px) { .q-examwrap { max-width: 1120px !important; } .q-exam-body.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; } .q-exam-body.two .q-doc { max-height: calc(100vh - 170px); } }
+.q-exam-body .q-doc { max-height: 40vh; }
+.q-row { transition: transform .12s, box-shadow .12s, border-color .12s; }
+.q-row:hover { transform: translateX(6px); border-color: #F6C85F !important; box-shadow: 0 0 0 3px rgba(246,200,95,.35), 0 8px 18px rgba(0,0,0,.5) !important; }
+.q-row:active { transform: scale(.98); }
+.q-keys { display: none; }
+@media (min-width: 900px) { .q-examwrap { max-width: 1120px !important; } .q-exam-body.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; } .q-exam-body.two .q-doc { max-height: calc(100vh - 170px); } .q-exam-side { position: sticky; top: 12px; } .q-exam-side [data-rows] { max-width: none !important; } .q-keys { display: block; } }
 @keyframes q-halo { 0%,100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
 @keyframes q-cword { 0%,100% { transform: translateY(0); opacity: .85; } 50% { transform: translateY(-6px); opacity: 1; } }
 @keyframes q-cword-in { 0% { transform: none; opacity: 1; } 100% { transform: translateY(46vh) scale(.4); opacity: 0; } }
@@ -602,6 +608,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 力だめしの1戦の前に出す説明(2026-12-11 本人「battle も説明がないとイミフ」) */
     const [judgeHow, setJudgeHow] = useState(false);
     const [save, setSave] = useState<Save | null>(null);
+    // 記録を読み終えるまで はじめの画面を出さない(2026-12-18 本人「スタート画像が一瞬だけ映るバグ」: 旅の続きの人にも、読みこみの間 はじめの絵が見えていた)
+    const [boot, setBoot] = useState(false);
+    const live = useMeter();   // TOEIC の予想(サイト全体で同じ数字)
+    const [scoreOpen, setScoreOpen] = useState(false);
     // 判定の1戦
     const [bi, setBi] = useState(0);             // いまの点数帯(0〜4)
     const [ci, setCi] = useState(0);             // その帯の何枚目(0,1)
@@ -660,6 +670,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const forceShiny = useRef(false);   // 確認用: ?shiny で野原の1体を必ず色違いに
 
     // 前に判定を済ませていれば、出発点の画面から
+    useEffect(() => { setBoot(true); }, []);
     useEffect(() => {
         try {
             if (/[?&]reset\b/.test(window.location.search)) { localStorage.removeItem(KEY); window.history.replaceState(null, '', window.location.pathname); return; }   // 消さないと再読み込みのたびに旅が消えていた
@@ -1235,14 +1246,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         loadPacks().then(({ r }) => {
             const list = r.p7.filter(x => land >= 800 ? true : x.kind === 'single');
             const x = freshOf(list);
-            openTrial({ mode: 'letter', land, mon, docs: x.docs, qs: x.q.map((q, j) => ({ k: `${x.k}-${j}`, q: q.q, c: q.c, a: q.a, n: q.n })) }, [x.k], { mailAt: Date.now() });
+            openTrial({ mode: 'letter', land, mon, docs: x.docs, kind: x.type, qs: x.q.map((q, j) => ({ k: `${x.k}-${j}`, q: q.q, c: q.c, a: q.a, n: q.n, jp: q.jp })) }, [x.k], { mailAt: Date.now() });
         }).catch(fail);
     };
     /** 相棒の覚醒(Part 6)。文の空所を順に埋める。1つ当てるごとに経験 +20 */
     const startAwake = (land: number) => {
         loadPacks().then(({ r }) => {
             const x = freshOf(r.p6);
-            openTrial({ mode: 'awake', land, passage: x.p, qs: x.q.map(q => ({ k: `${x.k}-${q.no}`, no: q.no, c: q.c, a: q.a, n: q.n })) }, [x.k]);
+            openTrial({ mode: 'awake', land, passage: x.p, jp: x.jp, kind: x.type, qs: x.q.map(q => ({ k: `${x.k}-${q.no}`, no: q.no, c: q.c, a: q.a, n: q.n })) }, [x.k]);
         }).catch(fail);
     };
     /** 聞く問題の音。同じ音(Part 3・4 の1組)なら次の設問では鳴らし直さない */
@@ -1287,7 +1298,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         qc('q_slot'); window.scrollTo(0, 0); setSlotLoud(false); wasLoud.current = false; setJack(null); setSlotIds(undefined);
         slotRun.current = { xp: 0, known: new Set(), unknown: new Set(), lap: null, band: bookBand, stones: 0, carry: 0 };
         if (!wl) fetch('/quest/words.json').then(r => r.json()).then((d: { words: NonNullable<typeof wl> }) => setWl(d.words)).catch(() => setWl([]));
-        if (ST.scenes.slot_intro && !seenIt('slot_intro')) scene('slot_intro', 'view:slot'); else setView('slot');
+        setView('slot');   // 2026-12-18 本人「爺の前置きもいらない」: 回し台の説明の場面をやめて、すぐ台へ
     };
     const wasLoud = useRef(false);
     const JACK_STONES = { jack: 30, reach: 15, miss: 5 } as const;
@@ -1341,7 +1352,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         else show(x.ok >= 2 ? `覚醒 ・ 経験 +${add}${lvUp}` : `光が消えた ・ 経験 +${add}`);
     };
     const examPick = (i: number) => { if (exam && exam.pick === null) sx(i === exam.qs[exam.i]?.a ? 'hit' : 'die'); pickExam(i); };
-    const pickExam = (i: number) => setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0) } : x);
+    const pickExam = (i: number) => { setPeek(null); setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0), hist: [...(x.hist || []), i === x.qs[x.i].a] } : x); };
+    const [peek, setPeek] = useState<number | null>(null);   // 読む試練: 選択肢に指を置くと、空所にその語が仮に入る
+    const examKey = useRef<(e: KeyboardEvent) => void>(() => { /* 試練のあいだだけ中身が入る */ });
+    useEffect(() => { const f = (e: KeyboardEvent) => examKey.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
     const examNext = () => {
         if (!exam || !save) return;
         if (exam.i + 1 < exam.qs.length) { setExam({ ...exam, i: exam.i + 1, pick: null }); return; }
@@ -1484,6 +1498,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </span>
                 </button>
             )}
+            {scoreOpen && live && <ScoreSheet live={live} land={fieldCur} start={save?.start || 500} onClose={() => setScoreOpen(false)} onWords={() => { setScoreOpen(false); openWords(); }} />}
             {back && (
                 <div key={back.k} data-word-back={back.w} onAnimationEnd={e => { if (e.animationName === 'q-back') setBack(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1001, pointerEvents: 'none', display: 'grid', placeItems: 'center', background: 'radial-gradient(circle at 50% 44%, #5A4514, #171106 46%, #0B0907 70%)', animation: 'q-back 3.6s both' }}>
                     <div style={{ textAlign: 'center', padding: '0 18px' }}>
@@ -1506,7 +1521,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {flash > 0 && <div key={flash} style={{ position: 'fixed', inset: 0, background: '#FFF6C8', zIndex: 79, pointerEvents: 'none', animation: 'q-flash .9s forwards' }} />}
 
             {/* ── 題: WORD MONSTERS(2026-12-11 本人「しょぼすぎる。ちょーはじめたくなるように」)。曲は battle-7 「Hope」= この遊びの主題。WORD DUEL の主題歌の動画は出さない ── */}
-            {view === 'title' && (
+            {view === 'title' && !boot && <div data-boot style={{ position: 'fixed', inset: 0, background: '#0B0907' }} />}
+            {view === 'title' && boot && (
                 <div data-title style={{ position: 'relative', minHeight: '100dvh', overflowX: 'hidden' }}>
                     <div aria-hidden style={{ position: 'fixed', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), rgba(7,5,12,.1) 30%, rgba(7,5,12,.75) 62%, #07050C 88%), center 35% / cover url(/word-monsters/hero.webp)', animation: 'qt-zoom 24s ease-in-out infinite alternate' }} />
                     <div aria-hidden className="qt-rays" />
@@ -2094,17 +2110,14 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 {(() => { const sc = starCount(); return (
                                     <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any} ・ 自分の言葉(星3つ) ${sc.full}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
                                         {/* 最初の勝負の「取り戻した言葉 3 / 990」と同じ数を出す(自分の言葉=星3つ の数で出すと、森に入ったとたん 0 に戻って見えた) */}
-                                        <span style={{ display: 'block', fontSize: 9, fontWeight: 900, color: GOLD }}>言葉</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 14 }}>{sc.any}<span style={{ fontSize: 9.5, color: '#CDBE95' }}> / 990</span></span>
+                                        <span style={{ display: 'block', fontSize: 10, fontWeight: 900, color: GOLD }}>取り戻した言葉</span><span key={Math.max(sc.any, wordsGot.all)} style={{ display: 'inline-block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 20, lineHeight: 1.1, textShadow: `0 0 10px ${GOLD}`, animation: 'q-in .4s both' }}>{Math.max(sc.any, wordsGot.all)}<span style={{ fontSize: 11, color: '#CDBE95', textShadow: 'none' }}> / 990</span></span>
                                         <span data-round={round.lit.length} style={{ display: 'flex', gap: 2, justifyContent: 'center', marginTop: 2 }}>{DEEDS.map(d => <span key={d.id} style={{ width: 4, height: 4, borderRadius: '50%', background: round.lit.includes(d.id) ? '#FDE047' : 'rgba(255,255,255,.22)', boxShadow: round.lit.includes(d.id) ? '0 0 4px #FDE047' : 'none' }} />)}</span>
                                     </button>
                                 ); })()}
-                                <button data-wordcount onClick={openWords} title={`次の Lv まで ${wordLv(wordsGot.all) >= 100 ? 0 : 10 - (wordsGot.all % 10)}語`} style={{ flex: 'none', minHeight: 40, padding: '3px 9px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(120,90,20,.9), rgba(30,22,6,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
-                                    <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 3 }}><span style={{ fontSize: 9, fontWeight: 900, color: GOLD }}>Lv</span><span data-wlv style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 17, lineHeight: 1, textShadow: `0 0 8px ${GOLD}` }}>{wordLv(wordsGot.all)}</span></span>
-                                    <span data-wlv-pips style={{ display: 'flex', justifyContent: 'center', gap: 2, marginTop: 3 }}>{Array.from({ length: 10 }, (_, i) => { const on = wordLv(wordsGot.all) >= 100 || i < wordsGot.all % 10; return <span key={i} style={{ width: 4, height: 4, borderRadius: 1, transform: 'rotate(45deg)', background: on ? GOLD : 'rgba(255,255,255,.16)' }} />; })}</span>
-                                </button>
                             </div>
+                                <LvMeter all={wordsGot.all} lvOf={wordLv} title={wlvTitle} onOpen={openWords} score={live ? { total: live.m.thin ? save.start : live.m.total, thin: live.m.thin, delta: live.delta } : null} onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} />
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', padding: '4px 10px 4px 4px', borderRadius: 99, background: 'rgba(11,9,7,.74)', border: `1px solid ${GOLD}`, boxShadow: '0 3px 10px rgba(0,0,0,.4)', backdropFilter: 'blur(3px)' }}><span style={{ flex: 'none', padding: '2px 7px', borderRadius: 99, background: GOLD, color: '#2A1F08', fontSize: 10.5, fontWeight: 900 }}>いま</span><span style={{ minWidth: 0, fontSize: 12, fontWeight: 800, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></span></div>
+                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
                                     <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div>
                                 </div>
                             </div>
@@ -2359,6 +2372,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てれば、お礼に仲間が1体' : '1問ごとに 経験 +12' }
                             : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つにつき 経験 +20' };
                 const long = q ? longOf(q) : false;
+                const reading = !!(exam.docs || exam.passage);
+                examKey.current = e => { if (!q || !reading) return; const j = '1234'.indexOf(e.key) >= 0 ? '1234'.indexOf(e.key) : 'abcd'.indexOf(e.key.toLowerCase()); if (!done && j >= 0 && j < q.c.length && e.key.length === 1) examPick(j); else if (done && e.key === 'Enter') examNext(); };   // 手紙と覚醒: 文を読んで選ぶ。はじかず、押して答える
                 const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';
                 // Part 6: 文の空所。答えた空所は正しい語で埋まる
                 const passage = exam.passage ? exam.passage.split(/§(\d+)§/).map((part, j) => {
@@ -2366,7 +2381,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     const qi = exam.qs.findIndex(x => x.no === Number(part));
                     const x = exam.qs[qi];
                     const filled = x && (qi < exam.i || (qi === exam.i && done));
-                    return <b key={j} ref={el => { if (el && qi === exam.i && !done) el.scrollIntoView({ block: 'nearest' }); }} style={{ padding: '0 4px', borderRadius: 4, background: qi === exam.i && !done ? 'rgba(246,200,95,.55)' : filled ? 'rgba(34,197,94,.25)' : 'rgba(0,0,0,.1)', boxShadow: qi === exam.i && !done ? `0 0 0 2px ${GOLD}` : undefined }}>{filled ? x.c[x.a] : `( ${qi + 1} )`}</b>;
+                    return <b key={j} ref={el => { if (el && qi === exam.i && !done) el.scrollIntoView({ block: 'nearest' }); }} style={{ padding: '0 4px', borderRadius: 4, whiteSpace: filled || (qi === exam.i && peek !== null) ? undefined : 'nowrap', background: qi === exam.i && !done ? 'rgba(246,200,95,.6)' : filled ? (exam.hist?.[qi] === false ? 'rgba(239,68,68,.2)' : 'rgba(34,197,94,.25)') : 'rgba(0,0,0,.1)', boxShadow: qi === exam.i && !done ? `0 0 0 2px ${GOLD}, 0 0 14px ${GOLD}` : undefined, animation: qi === exam.i && !done ? 'q-hint 1.4s ease-in-out infinite' : filled && qi === exam.i ? 'q-in .35s both' : undefined, fontStyle: qi === exam.i && !done && peek !== null ? 'italic' : undefined }}>{filled ? x.c[x.a] : qi === exam.i && peek !== null && x.c[peek].length <= 28 ? x.c[peek] : `( ${qi + 1} ) ＿＿＿`}</b>;
                 }) : null;
                 return (
                     <div className="q-examwrap" style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
@@ -2377,25 +2392,27 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <div style={{ flex: 1 }}>
                                 <div className="q-lbl">{head.lbl}</div>
                                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, margin: '2px 0 6px' }}>{head.t}</div>
-                                <div style={{ display: 'flex', gap: 4 }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ flex: 1, height: 8, borderRadius: 99, background: exam.mode === 'badge' ? (i < hp ? 'linear-gradient(90deg, #EF4444, #FCA5A5)' : 'rgba(255,255,255,.12)') : (i < exam.ok ? 'linear-gradient(90deg, #22C55E, #BBF7D0)' : 'rgba(255,255,255,.12)'), transition: 'background .4s' }} />)}</div>
+                                <div style={{ display: 'flex', gap: 4 }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ flex: 1, height: 8, borderRadius: 99, background: exam.mode === 'badge' ? (i < hp ? 'linear-gradient(90deg, #EF4444, #FCA5A5)' : 'rgba(255,255,255,.12)') : reading ? (exam.hist?.[i] === true ? 'linear-gradient(90deg, #22C55E, #BBF7D0)' : exam.hist?.[i] === false ? 'linear-gradient(90deg, #B91C1C, #FCA5A5)' : i === exam.i ? 'rgba(246,200,95,.55)' : 'rgba(255,255,255,.14)') : (i < exam.ok ? 'linear-gradient(90deg, #22C55E, #BBF7D0)' : 'rgba(255,255,255,.12)'), transition: 'background .4s' }} />)}</div>
                                 <div style={{ fontSize: 11, color: '#E8D9A8', marginTop: 4 }}>{exam.i < n ? `${exam.i + 1} / ${n}` : '決着'} ・ {head.foot}</div>
                             </div>
+                            {reading && <div data-exam-xp key={exam.ok} style={{ flex: 'none', textAlign: 'right', animation: exam.ok ? 'q-in .35s both' : undefined }}><div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD }}>経験</div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 26, lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 12px ${GOLD}` }}>+{exam.ok * (exam.mode === 'letter' ? 12 : 20)}</div></div>}
                         </div>
                         <div className={`q-exam-body${q && (exam.docs || passage) ? ' two' : ''}`}>
                         {/* 手紙の本文 / 覚醒の文 */}
                         {q && exam.docs && (
-                            <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14px, 1.9vh, 17px)', lineHeight: 1.6, whiteSpace: 'pre-wrap', boxShadow: 'inset 0 0 0 1px rgba(138,106,28,.35)' }}>
+                            <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 18px 18px', borderRadius: 14, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14.5px, 1.9vh, 17px)', lineHeight: 1.65, whiteSpace: 'pre-wrap', boxShadow: '0 10px 26px rgba(0,0,0,.45), inset 0 0 0 1px rgba(138,106,28,.35)' }}>
+                                {exam.kind && <div style={{ display: 'inline-block', marginBottom: 10, padding: '2px 10px', borderRadius: 4, background: '#2A1F08', color: GOLD, fontFamily: 'Arial, sans-serif', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, textTransform: 'uppercase' }}>{exam.kind}</div>}
                                 {exam.docs.map((d, j) => <div key={j} style={{ marginBottom: j < exam.docs!.length - 1 ? 14 : 0, paddingBottom: j < exam.docs!.length - 1 ? 12 : 0, borderBottom: j < exam.docs!.length - 1 ? '1px dashed rgba(138,106,28,.5)' : undefined }}>{d.h && <b style={{ display: 'block', marginBottom: 4 }}>{d.h}</b>}{d.b}</div>)}
                             </div>
                         )}
-                        {q && passage && <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 16px', borderRadius: 12, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14px, 1.9vh, 17px)', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{passage}</div>}
+                        {q && passage && <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 18px 18px', borderRadius: 14, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14.5px, 1.9vh, 17px)', lineHeight: 1.75, whiteSpace: 'pre-wrap', boxShadow: '0 10px 26px rgba(0,0,0,.45), inset 0 0 0 1px rgba(138,106,28,.35)' }}>{exam.kind && <div style={{ display: 'inline-block', marginBottom: 10, padding: '2px 10px', borderRadius: 4, background: '#2A1F08', color: GOLD, fontFamily: 'Arial, sans-serif', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, textTransform: 'uppercase' }}>{exam.kind}</div>}<div>{passage}</div>{exam.jp && exam.i + 1 === n && done && <details data-doc-jp style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed rgba(138,106,28,.5)' }}><summary style={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 800, color: '#8A6A1C', cursor: 'pointer' }}>日本語の訳を見る</summary><div style={{ fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.8, marginTop: 6 }}>{exam.jp.replace(/§\d+§/g, '( )')}</div></details>}</div>}
                         {q && (
-                            <div data-right={process.env.NODE_ENV !== 'production' ? q.a : undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '14px 0' }} key={exam.i}>
-                                {!done && long && !q.hide ? (
+                            <div data-right={process.env.NODE_ENV !== 'production' ? q.a : undefined} className={reading ? 'q-exam-side' : undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: reading ? 'flex-start' : 'center', padding: reading ? '10px 0 14px' : '14px 0' }} key={exam.i}>
+                                {!done && (long || reading) && !q.hide ? (
                                     <div data-rows style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 600, margin: '0 auto' }}>
-                                        <div style={{ fontWeight: 900, fontSize: 15, color: '#FFF6C8' }}>{exam.passage ? `空所 ( ${exam.i + 1} ) に入るのは` : q.q || q.s || '答えを選ぶ'}</div>
+                                        <div data-exam-ask style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(11,9,7,.82)', border: `1px solid ${GOLD}88`, fontWeight: 900, fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.5, color: '#FFF6C8' }}>{exam.passage ? <>光っている 空所 <span style={{ color: GOLD }}>( {exam.i + 1} )</span> に入るのは？</> : q.q || q.s || '答えを選ぶ'}</div>
                                         {exam.passage ? null : q.q && q.s ? <div style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: '#E8D9A8' }}>{q.s}</div> : null}
-                                        {q.c.map((c, j) => <button key={j} data-row={j} onClick={() => examPick(j)} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0,1fr)', gap: 10, alignItems: 'center', textAlign: 'left', minHeight: 56, padding: '10px 14px', borderRadius: 14, border: `2px solid ${GOLD}88`, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.45, cursor: 'pointer', boxShadow: '0 6px 16px rgba(0,0,0,.45)', animation: `q-orbin .35s ${j * .05}s both` }}><b style={{ width: 30, height: 30, borderRadius: '50%', background: '#2A1F08', color: GOLD, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>{ABCD[j]}</b><span>{c}</span></button>)}
+                                        {q.c.map((c, j) => <button key={j} data-row={j} className="q-row" onClick={() => examPick(j)} onPointerEnter={() => setPeek(j)} onPointerLeave={() => setPeek(p => p === j ? null : p)} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0,1fr)', gap: 10, alignItems: 'center', textAlign: 'left', minHeight: 56, padding: '10px 14px', borderRadius: 14, border: `2px solid ${GOLD}88`, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.45, cursor: 'pointer', boxShadow: '0 6px 16px rgba(0,0,0,.45)', animation: `q-orbin .35s ${j * .05}s both` }}><b style={{ width: 30, height: 30, borderRadius: '50%', background: '#2A1F08', color: GOLD, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>{ABCD[j]}</b><span>{c}</span></button>)}
                                     </div>
                                 ) : !done && <FlickPad choices={long ? ABCD.slice(0, q.c.length) : q.c} picked={exam.pick} right={exam.pick === null ? null : q.a} onPick={examPick}>
                                     <div style={{ width: 'min(560px, 92vw)', boxSizing: 'border-box', padding: q.ph ? 8 : 'min(20px, 2.4vh) 20px', borderRadius: 16, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', border: `3px solid ${GOLD}`, fontFamily: 'Georgia, serif', fontSize: 'clamp(17px, 2.5vh, 22px)', lineHeight: 1.6, boxShadow: '0 12px 30px rgba(0,0,0,.6)', animation: 'q-drop .5s cubic-bezier(.2,1.2,.4,1) both' }}>
@@ -2408,20 +2425,22 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </div>
                                 </FlickPad>}
                                 {q.au && <button className="q-ghost" data-replay onClick={() => hear(q.au as string)} style={{ width: 'auto', margin: '12px auto 0', padding: '6px 16px', fontSize: 12.5 }}>もう一度 聞く</button>}
-                                {!done && !(long && !q.hide) && <p className="q-hint" style={{ marginTop: 12 }}>{hint}</p>}
+                                {!done && !((long || reading) && !q.hide) && <p className="q-hint" style={{ marginTop: 12 }}>{hint}</p>}
+                                {!done && reading && <p className="q-keys" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 11.5, color: '#C9BB94' }}>キーボードの 1〜4 でも選べる</p>}
                                 {done && (
                                     <div style={{ marginTop: 14, animation: 'q-in .3s both' }}>
                                         <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${right ? '#22C55E' : '#EF4444'}`, marginBottom: 10 }}>
-                                            <div style={{ fontWeight: 900, fontSize: 17, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? '命中' : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>
+                                            <div style={{ fontWeight: 900, fontSize: 17, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? (reading ? `正解 ・ 経験 +${exam.mode === 'letter' ? 12 : 20}` : '命中') : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>
                                             {/* 答えたあとも文を残す。空所に正しい語を入れて見せる(2026-12-09 本人の画面: 答えると文が消えて真ん中が空いていた) */}
                                             {q.s && !q.p && !long && !q.hide && <div data-filled style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(16px, 2.3vh, 20px)', lineHeight: 1.6, marginTop: 8, color: '#FFF6C8' }}>{q.s.split(/-{3,}|_{3,}/).map((part, j, arr) => <span key={j}>{part}{j < arr.length - 1 && <b style={{ color: '#86EFAC', borderBottom: '2px solid #86EFAC', padding: '0 3px' }}>{q.c[q.a]}</b>}</span>)}</div>}
                                             {!long && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{q.c.map((c, j) => <span key={j} style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, padding: '3px 10px', borderRadius: 99, border: `1px solid ${j === q.a ? '#22C55E' : j === exam.pick ? '#EF4444' : 'rgba(255,246,200,.25)'}`, color: j === q.a ? '#86EFAC' : j === exam.pick ? '#FCA5A5' : '#C9BB94' }}>{c}</span>)}</div>}
                                             {q.p && <div style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, marginTop: 8, color: '#FFF6C8' }}>{q.p}</div>}
                                             {long && <div style={{ display: 'grid', gap: 3, marginTop: 6, fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.45 }}>{q.c.map((c, j) => <div key={j} style={{ color: j === q.a ? '#86EFAC' : '#C9BB94' }}><b style={{ marginRight: 6 }}>{ABCD[j]}</b>{c}</div>)}</div>}
+                                            {q.jp && <div data-exam-jp style={{ fontSize: 13.5, lineHeight: 1.7, marginTop: 8, color: '#FFF6C8' }}>{q.jp}</div>}
                                             <div style={{ fontSize: 14, lineHeight: 1.75, marginTop: 8, color: '#E8D9A8' }}>{q.n}</div>
                                             {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>全文を読む</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}
                                         </div>
-                                        <button className="q-cta" onClick={examNext}>{exam.i + 1 < n ? '次の札' : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '先へ進む'}</button>
+                                        <button className="q-cta" onClick={examNext}>{exam.i + 1 < n ? (exam.passage ? '次の空所へ' : exam.docs ? '次の問いへ' : '次の札') : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '先へ進む'}</button>
                                     </div>
                                 )}
                             </div>
@@ -2482,9 +2501,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 return (
                     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
-                            <DeluxeSlot key={slotIds ? 'book' : 'wait'} app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={slotMode} ids={slotIds} onCard={slotCard} onPay={slotPay}
+                            {/* 台は 出す言葉の順が決まってから1回だけ組み立てる(2026-12-18 本人の画面: 台の画面とリールが真っ黒。順が届いた時に 組み立て中の台を作り直していた) */}
+                            {!slotIds && <div data-slot-wait style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#E8D9A8', fontSize: 13, fontWeight: 800 }}><div style={{ textAlign: 'center' }}><div style={{ width: 34, height: 34, margin: '0 auto 12px', borderRadius: '50%', border: `3px solid ${GOLD}`, borderTopColor: 'transparent', animation: 'q-spin .8s linear infinite' }} />台を組み立て中<button onClick={() => leaveSlot()} style={{ display: 'block', margin: '18px auto 0', minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'none', color: '#FFF6C8', fontFamily: 'inherit', fontWeight: 800, cursor: 'pointer' }}>← 野原へ</button></div></div>}
+                            {slotIds && <DeluxeSlot key="book" app="quest-field" band={bookBand} pool={lp} mute={mute} onLoud={slotMode} ids={slotIds} onCard={slotCard} onPay={slotPay}
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
-                                bar={<TourBar title="単語帳" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `覚えた ${d} / ${n}語${due ? ` ・ 復習 ${due}語` : ''}`; })()} next="← 野原へ" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />
+                                bar={<TourBar title="単語帳" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `覚えた ${d} / ${n}語${due ? ` ・ 復習 ${due}語` : ''}`; })()} next="← 野原へ" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />}
                             {jack && <div data-own-sfx data-slot-jack style={{ position: 'absolute', inset: 0, zIndex: 900 }}>
                                 <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} sfx={sx} onDone={jackDone} />
                             </div>}
