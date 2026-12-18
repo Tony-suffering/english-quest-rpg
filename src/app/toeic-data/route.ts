@@ -59,7 +59,10 @@ export async function POST(req: Request) {
     const items = b.items && typeof b.items === 'object' ? b.items as Record<string, unknown> : {};
     const forms = Array.isArray(b.forms) ? b.forms.slice(0, 40) : [];
     const real = cleanReal(b.real);
-    const data = JSON.stringify({ est, words, items, forms });
+    // つまずき帳に打った語 (英字だけ・40字まで・300語まで)
+    const stuck: Record<string, string> = {};
+    if (b.stuck && typeof b.stuck === 'object') for (const [k, id] of Object.entries(b.stuck as Record<string, unknown>).slice(0, 300)) if (/^[a-z][a-z '\-]{0,39}$/.test(k)) stuck[k] = /^tw\d{3,4}$/.test(String(id)) ? String(id) : '';
+    const data = JSON.stringify({ est, words, items, forms, stuck });
     const now = Date.now();
     const row = [v, now, now, b.own ? 1 : 0, est.thin ? null : num(est.total, 10, 990), num(est.theta, -6, 6), Object.keys(words).length, Object.keys(items).length, forms.length, real.length ? 1 : 0, data, real.length ? JSON.stringify(real) : null];
     try {

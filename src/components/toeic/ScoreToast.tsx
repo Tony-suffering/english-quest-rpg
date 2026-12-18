@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 import { measure, record, signature } from './scoreMeter';
 import { syncLater } from './scoreSync';
 
-const QUIET = [/^\/english\/scorepass\/print/, /^\/english\/debate/, /^\/karuta/, /^\/mine/, /^\/score/, /^\/admin/, /^\/english\/students/, /^\/word-monsters\/eater/];
+const QUIET = [/^\/english\/scorepass\/print/, /^\/english\/debate/, /^\/karuta/, /^\/mine/, /^\/score/, /^\/admin/, /^\/english\/students/, /^\/word-monsters\/eater/, /^\/word-monsters\/stuck/];
 const GREET = 'toeic:meter:greet:v1';
 const day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 

@@ -22,6 +22,7 @@ const SOURCES: { k: keyof Meter['from']; name: string; href: string }[] = [
     { k: 'spin', name: 'スロット', href: '/word-duel/spin' },
     { k: 'monster', name: 'スタディモンスター', href: '/study-monster' },
     { k: 'izakaya', name: '居酒屋TOEIC の単語', href: '/english/toeic/words' },
+    { k: 'stuck', name: 'つまずき帳 (単語帳で引っかかった語)', href: '/word-monsters/stuck' },
 ];
 
 export default function ScoreMeterPage() {
