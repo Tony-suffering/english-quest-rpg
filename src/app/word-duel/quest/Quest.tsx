@@ -619,12 +619,21 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [wantMon, setWantMon] = useState<string | null>(null);
     useEffect(() => { try { setWantMon(localStorage.getItem('duel:quest:want:v1')); } catch { /* 読めなくても続く */ } }, []);
     const seekMon = (k: string | null) => { setWantMon(k); try { if (k) localStorage.setItem('duel:quest:want:v1', k); else localStorage.removeItem('duel:quest:want:v1'); } catch { /* 同上 */ } };
+    // 白い紙: 白紙団・回し台・ノルマの ごほうびは「まだ開いていない白い紙」。祠(祭壇)で開くと 言葉を抱えた子が出る(石10 = 紙1枚)
+    const [paper, setPaper] = useState<{ n: number; why: string; k: number } | null>(null);
+    const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
+    // 祠から戻った時: 新しく開いた紙があれば、その子の一族が 草むらに来ていると知らせる
+    useEffect(() => {
+        if (view !== 'field') return;
+        try { const K = 'duel:quest:pulls:v1', now = readGacha().pulls || 0, was = Number(localStorage.getItem(K) || 0); if (now > was) { localStorage.setItem(K, String(now)); if (was > 0 || now > 0) window.setTimeout(() => show('紙から出た子の一族が 草むらに 出やすくなった'), 1200); } } catch { /* 読めなくても続く */ }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view]);
     const [norm, setNorm] = useState(10);   // 1日のノルマ(新しく取り戻す言葉)。実力の表で 5 / 10 / 20 から選ぶ
     useEffect(() => { setNorm(loadNorm()); }, []);
     // ノルマを越えた日は 1回だけ 石 +20(野原に戻った時に知らせる)
     useEffect(() => {
         if (view !== 'field') return;
-        try { const K = 'duel:quest:normdone:v1', d = String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); if (newToday() >= norm && localStorage.getItem(K) !== d) { localStorage.setItem(K, d); earnStones(20); qc('q_norm_done'); window.setTimeout(() => { sx('win'); confetti('light', 70); setBanner({ t: `きょうのノルマ達成 ・ 石 +20`, k: Date.now() }); }, 900); } } catch { /* 数えられなくても続く */ }
+        try { const K = 'duel:quest:normdone:v1', d = String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); if (newToday() >= norm && localStorage.getItem(K) !== d) { localStorage.setItem(K, d); qc('q_norm_done'); window.setTimeout(() => { sx('win'); confetti('light', 70); givePaper(2, 'きょうのノルマ達成'); }, 900); } } catch { /* 数えられなくても続く */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, norm]);
     // 判定の1戦
@@ -736,7 +745,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         setView('field');
                         if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => setBanner({ t: `${who(`g${land}`)}に押し返された`, k: Date.now() }), 100); if (ev) setView('evolve'); } }
                         else if (kind === 'rival') setTalk({ id: c.win ? 'rival_win' : 'rival_lose', then: after });
-                        else if (kind === 'dan') { if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: after }); else if (ev) setView('evolve'); }
+                        else if (kind === 'dan') { if (c.win) givePaper(1, '白紙団が 落としていった'); if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: after }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
                     }
     };
@@ -1348,7 +1357,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const leaveSlot = (then?: () => void) => {
         const r = slotRun.current;
         if (r.xp > 0) bookDone({ xp: r.xp, known: [...r.known], unknown: [...r.unknown], lap: r.lap, band: r.band });
-        if (r.stones > 0) window.setTimeout(() => show(`石 +${r.stones} ・ 祭壇で引ける`), r.xp > 0 ? 2600 : 0);
+        if (r.stones > 0) window.setTimeout(() => show(`石 +${r.stones} ・ 10個で 白い紙1枚`), r.xp > 0 ? 2600 : 0);
+        if (r.known.size > 0 && !seenIt('slot_first')) { markSeen('slot_first'); window.setTimeout(() => givePaper(1, '回し台の下から すべり出た'), r.xp > 0 ? 3400 : 600); }
         slotRun.current = { ...r, xp: 0, known: new Set(), unknown: new Set(), lap: null, stones: 0 };
         setView('field'); window.scrollTo(0, 0); then?.();
     };
@@ -1517,6 +1527,20 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         <span style={{ display: 'block', fontSize: 12, color: '#E8D9A8', marginTop: 2 }}>星を増やせる言葉 {greet.n}つ ・ 野生との勝負で出る</span>
                     </span>
                 </button>
+            )}
+            {paper && view === 'field' && !talk && (
+                <div data-paper key={paper.k} style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(8,6,2,.78)', animation: 'q-fade .25s both' }}>
+                    <div style={{ width: '100%', maxWidth: 360, padding: '22px 18px 18px', borderRadius: 20, textAlign: 'center', background: 'linear-gradient(180deg, #1C160B, #0B0907)', border: `2px solid ${GOLD}`, boxShadow: '0 0 40px rgba(246,200,95,.35)', animation: 'q-in .3s both' }}>
+                        <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 3, color: '#E8D9A8' }}>{paper.why}</div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, margin: '16px 0 12px' }}>
+                            {Array.from({ length: paper.n }, (_, i) => <span key={i} style={{ width: 62, height: 84, borderRadius: 6, background: 'linear-gradient(160deg, #FFFFFF, #E9E4D4)', boxShadow: '0 0 22px rgba(255,255,255,.75), 0 8px 16px rgba(0,0,0,.5)', transform: `rotate(${(i - (paper.n - 1) / 2) * 9}deg)`, animation: `q-hint 1.3s ${i * .2}s ease-in-out infinite` }} />)}
+                        </div>
+                        <div style={{ fontFamily: serif, fontSize: 22, fontWeight: 900, color: '#FFF8E2' }}>白い紙 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{paper.n}</span>枚</div>
+                        <div style={{ fontSize: 13, lineHeight: 1.7, color: '#E8D9A8', marginTop: 6 }}>まだ開いていない。祠で開くと、<br />言葉を抱えた子が出てくる。</div>
+                        <button data-paper-open onClick={() => { qc('q_paper_open'); window.location.href = '/word-duel/gacha'; }} style={{ display: 'block', width: '100%', minHeight: 54, marginTop: 16, borderRadius: 14, border: 'none', background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontFamily: 'inherit', fontWeight: 900, fontSize: 16, cursor: 'pointer' }}>祠で 開く</button>
+                        <button data-paper-later onClick={() => setPaper(null)} style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 8, borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: '#E8D9A8', fontFamily: 'inherit', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>あとで(石 {readGacha().stones})</button>
+                    </div>
+                </div>
             )}
             {scoreOpen && live && <ScoreSheet live={live} land={fieldCur} start={save?.start || 500} got={starCount().any} norm={norm} today={newToday()} onNorm={n => { saveNorm(n); setNorm(n); qc(`q_norm_${n}`); }} onClose={() => setScoreOpen(false)} onWords={() => { setScoreOpen(false); openWords(); }} />}
             {back && (
@@ -2147,9 +2171,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     const si = stepAt.findIndex((_, i) => !seenIt(`col${cur}_${i}`));
                                     const near: Near[] = [];
                                     const toAltar = () => { qc('q_near_altar'); window.location.href = '/word-duel/gacha'; };
-                                    if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祭壇で 白い紙を10枚 開ける' : `祭壇で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `石 ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
+                                    if (!seenIt('slot_first')) near.push({ k: 'slot', t: '回し台を 回す', sub: '台の下に 白い紙が1枚 はさまっている', pct: 1, hot: true, on: () => { qc('q_near_slot'); openSlot(); } });
+                                    if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祠で 白い紙を10枚 開ける' : `祠で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `石 ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
                                     if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `石 +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setSheet('dex'); } });
-                                    if (nt < norm) near.push({ k: 'norm', t: `きょうのノルマ あと${norm - nt}語`, sub: '越えると 石 +20', pct: nt / norm, on: () => { qc('q_near_norm'); openSlot(); } });
+                                    if (nt < norm) near.push({ k: 'norm', t: `きょうのノルマ あと${norm - nt}語`, sub: '越えると 白い紙2枚', pct: nt / norm, on: () => { qc('q_near_norm'); openSlot(); } });
                                     if (st < 10) near.push({ k: 'stone', t: `石 あと${10 - st}で 白い紙1枚`, sub: '言葉を1つ当てると 石1つ', pct: st / 10, on: () => { qc('q_near_stone'); openSlot(); } });
                                     if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと 石 +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setSheet('dex'); } });
                                     if (gr > 0) near.push({ k: 'grow', t: `きょう育つ言葉 ${gr}`, sub: '当てると 星が1つ増える', pct: .5, on: () => { qc('q_near_grow'); openSlot(); } });
