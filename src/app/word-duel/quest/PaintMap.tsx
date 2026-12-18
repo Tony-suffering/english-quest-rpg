@@ -991,6 +991,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     onClick={e => {
                         const rc = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
                         const t = { x: Math.floor((e.clientX - rc.left) / TS), y: Math.floor((e.clientY - rc.top) / TS) };
+                        // 止まった物や人の絵を押したら、その足もとへ(2026-12-18: 絵は3マス分あるのに 足もとの1マスしか反応せず、荷車を押しても 裏へ歩くだけだった)
+                        { const fx = (e.clientX - rc.left) / TS, fy = (e.clientY - rc.top) / TS, k = land === 507 ? 1.1 : 1.4;
+                            const hitF = finds.filter(f => (f.kind === 'spell' || f.kind === 'npc') && walkable(G[f.y]?.[f.x]) && Math.abs(fx - (f.x + .5)) <= (f.kind === 'spell' ? k : .7) && fy <= f.y + 1.9 && fy >= f.y + 1 - (f.kind === 'spell' ? k * 2 + .5 : 2)).sort((p, q) => Math.hypot(fx - p.x - .5, fy - p.y) - Math.hypot(fx - q.x - .5, fy - q.y))[0];
+                            if (hitF && !(hitF.x === posRef.current.x && hitF.y === posRef.current.y)) { go({ x: hitF.x, y: hitF.y }); return; } }
                         if (walkable(G[t.y]?.[t.x])) { go(t); return; }
                         // 歩けない所(家・木・立っている人)を押したら、いちばん近い歩けるマスへ
                         let best: P | null = null, bd = 1e9;
