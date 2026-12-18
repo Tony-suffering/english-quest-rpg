@@ -10,7 +10,13 @@
  *
  * θ の目盛りは、旅 (WORD MONSTERS) の言葉とも共通。どちらで答えても 同じ θ が育つ。
  */
-import { IRT_BASE_TCC, IRT_FORMS } from '@/data/english/toeic-irt';
+import { IRT_BASE_TCC, IRT_FORMS as GUESSED } from '@/data/english/toeic-irt';
+import { IRT_MEASURED } from '@/data/english/toeic-irt-measured';
+
+/** 問題の a・b・c。b は 本物の答えで測り直した物 (toeic-irt-measured.ts) があればそちら、無ければ特徴からの見積もり */
+const IRT_FORMS: Record<string, [number, number, number][]> = Object.fromEntries(Object.entries(GUESSED).map(([f, list]) => {
+    const m = IRT_MEASURED[f]; return [f, m ? list.map(([a, b, c], i) => [a, m[String(101 + i)] ?? b, c] as [number, number, number]) : list];
+}));
 
 export type Item = [a: number, b: number, c: number];
 type Anchor = [raw: number, scaled: number];

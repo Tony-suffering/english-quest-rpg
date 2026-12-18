@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { estimate, p3, thetaForTotal, wordItem, type Response } from '@/components/toeic/toeicIrt';
 import { loadHistory, measure, record, bandOfId, type History, type Meter } from '@/components/toeic/scoreMeter';
 import { TW_BANDS } from '@/data/english/toeic-bands';
+import { addReal, loadAccuracy, loadReal, removeReal, setSharing, sharing, syncLater, type Accuracy, type RealScore } from '@/components/toeic/scoreSync';
 
 const GOLD = '#F6C85F', INK = '#FFF8E2', SUB = '#C9BB94', DIM = '#8F8468', GREEN = '#4ADE80', RED = '#F87171';
 const serif = 'Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif';
@@ -54,7 +55,7 @@ export default function ScoreMeterPage() {
 
                 {!m ? null : m.thin ? (
                     <section style={card}>
-                        <div style={{ fontSize: 12, color: SUB }}>TOEIC 予想</div>
+                        <div style={{ fontSize: 12, color: SUB }}>TOEIC 予想 <span style={{ color: DIM }}>試作</span></div>
                         <div style={{ fontFamily: serif, fontSize: 44, fontWeight: 900, color: GOLD, lineHeight: 1.1 }}>—</div>
                         <p style={{ fontSize: 12.5, lineHeight: 1.75, color: '#E8D9A8', marginTop: 6 }}>まだ材料が足りない (いま {m.words + m.exam})。言葉を15個当てるか、模試を1回解くと出る。</p>
                         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -66,7 +67,7 @@ export default function ScoreMeterPage() {
                     <>
                         <section data-meter style={card}>
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                                <span style={{ fontSize: 10, letterSpacing: 3, color: SUB }}>TOEIC 予想</span>
+                                <span style={{ fontSize: 10, letterSpacing: 3, color: SUB }}>TOEIC 予想<span style={{ letterSpacing: 0, marginLeft: 4, color: DIM }}>試作</span></span>
                                 <span data-meter-total style={{ fontFamily: serif, fontSize: 52, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{m.total}</span>
                                 <span style={{ fontSize: 12, color: SUB }}>{m.totalLow}〜{m.totalHigh}</span>
                             </div>
@@ -113,8 +114,10 @@ export default function ScoreMeterPage() {
                     </>
                 )}
 
+                {m && <Truth m={m} />}
+
                 <p style={{ fontSize: 10, color: DIM, lineHeight: 1.8 }}>
-                    予想は項目反応理論 (1問ずつの難しさ・分ける力・当てずっぽうの率) で出した、とにおラボ独自の見積もり。本番の誤差は片側25点くらいあるので、20点の上下は気にしなくていい。記録はこの端末の中だけ。TOEIC は ETS の登録商標で、この予想は ETS が出したものではない。
+                    予想は項目反応理論 (1問ずつの難しさ・分ける力・当てずっぽうの率) で出した、とにおラボ独自の見積もり。いまの問題の難しさと換算表は、まだ本物の答えで測っていない見積もりなので「試作」と書いている。本物の点を入れた人が50人そろったら、ずれを測って直す。TOEIC は ETS の登録商標で、この予想は ETS が出したものではない。
                 </p>
             </div>
         </main>
@@ -148,3 +151,61 @@ const body: React.CSSProperties = { fontSize: 12.5, lineHeight: 1.75, color: '#E
 const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,.06)' };
 const btnGold: React.CSSProperties = { flex: 1, padding: '9px 0', borderRadius: 10, background: 'linear-gradient(135deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' };
 const btnLine: React.CSSProperties = { flex: 1, padding: '9px 0', borderRadius: 10, border: '1px solid rgba(255,246,200,.3)', color: INK, fontWeight: 800, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' };
+
+/** 本物の点を入れる欄と、みんなの 予想と本物のずれ (2026-12-18) */
+function Truth({ m }: { m: Meter }) {
+    const [real, setReal] = useState<RealScore[]>([]), [acc, setAcc] = useState<Accuracy | null>(null), [share, setShare] = useState(true);
+    const [month, setMonth] = useState(''), [l, setL] = useState(''), [r, setR] = useState(''), [total, setTotal] = useState(''), [err, setErr] = useState('');
+    useEffect(() => { setReal(loadReal()); setShare(sharing()); loadAccuracy().then(setAcc); const d = new Date(); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }, []);
+    const save = () => {
+        const ln = l ? Number(l) : undefined, rn = r ? Number(r) : undefined;
+        const tn = total ? Number(total) : ln !== undefined && rn !== undefined ? ln + rn : NaN;
+        const ok5 = (n?: number, lo = 5, hi = 495) => n === undefined || (Number.isInteger(n) && n >= lo && n <= hi && n % 5 === 0);
+        if (!/^\d{4}-\d{2}$/.test(month)) return setErr('受けた月を入れて');
+        if (!ok5(ln) || !ok5(rn)) return setErr('L と R は 5〜495 の5点きざみ');
+        if (!Number.isFinite(tn) || !ok5(tn, 10, 990)) return setErr('合計は 10〜990 の5点きざみ (L と R を入れれば合計は自動)');
+        if (ln !== undefined && rn !== undefined && ln + rn !== tn) return setErr('L + R が合計と合わない');
+        setErr(''); setReal(addReal({ month, total: tn, ...(ln !== undefined ? { l: ln } : {}), ...(rn !== undefined ? { r: rn } : {}) }, m)); setL(''); setR(''); setTotal('');
+        syncLater(m, true);
+    };
+    const last = real[real.length - 1];
+    const field: React.CSSProperties = { width: '100%', padding: '9px 10px', borderRadius: 9, border: '1px solid rgba(255,246,200,.25)', background: 'rgba(255,255,255,.05)', color: INK, fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box' };
+    return (
+        <>
+            <section data-real style={card}>
+                <div style={kick}>本物の TOEIC の点</div>
+                <p style={{ ...body, marginTop: 4 }}>受けたことがあれば入れてほしい。この予想と並べて、どれくらいずれるかを測る。予想を本物にする、いちばん大事な材料になる。</p>
+                {last && (
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginTop: 8, fontSize: 12, color: SUB }}>
+                        <span>{last.month.replace('-', '年')}月</span>
+                        <span>本物 <b style={{ fontFamily: serif, fontSize: 20, color: INK }}>{last.total}</b>{last.l !== undefined && <> (L{last.l} R{last.r})</>}</span>
+                        {last.est !== undefined && <span>入れた時の予想 <b style={{ fontFamily: serif, fontSize: 16, color: GOLD }}>{last.est}</b> <b style={{ color: Math.abs(last.est - last.total) <= 50 ? GREEN : RED }}>{sign(last.est - last.total)}</b></span>}
+                        <button onClick={() => setReal(removeReal(last.month))} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: DIM, fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' }}>消す</button>
+                    </div>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr 1fr', gap: 6, marginTop: 10 }}>
+                    <label style={{ fontSize: 10, color: DIM }}>受けた月<input data-real-month type="month" value={month} onChange={e => setMonth(e.target.value)} style={field} /></label>
+                    <label style={{ fontSize: 10, color: DIM }}>L<input data-real-l inputMode="numeric" value={l} onChange={e => setL(e.target.value.replace(/\D/g, ''))} placeholder="350" style={field} /></label>
+                    <label style={{ fontSize: 10, color: DIM }}>R<input data-real-r inputMode="numeric" value={r} onChange={e => setR(e.target.value.replace(/\D/g, ''))} placeholder="300" style={field} /></label>
+                    <label style={{ fontSize: 10, color: DIM }}>合計<input data-real-total inputMode="numeric" value={total || (l && r ? String(Number(l) + Number(r)) : '')} onChange={e => setTotal(e.target.value.replace(/\D/g, ''))} placeholder="650" style={field} /></label>
+                </div>
+                {err && <div style={{ fontSize: 11.5, color: RED, marginTop: 6 }}>{err}</div>}
+                <button data-real-save onClick={save} style={{ ...btnGold, display: 'block', width: '100%', border: 'none', marginTop: 10, cursor: 'pointer', fontFamily: 'inherit' }}>この点を入れる</button>
+                <p style={{ fontSize: 10.5, color: DIM, marginTop: 6, lineHeight: 1.7 }}>L と R が分からなければ合計だけでいい。公開テストでも IP テストでもいい。</p>
+            </section>
+
+            <section data-accuracy style={card}>
+                <div style={kick}>この予想は、どれくらい当たるか</div>
+                {!acc ? <p style={body}>読みこみ中</p>
+                    : acc.withReal >= 50 && acc.mae !== null
+                        ? <p style={body}>本物の点を入れた {acc.withReal}人で、予想と本物の差は平均 <b style={{ color: GOLD }}>{acc.mae}点</b>。50点以内に入ったのは {acc.within50}%。{acc.bias !== null && acc.bias !== 0 && <>予想は平均で {Math.abs(acc.bias)}点 {acc.bias > 0 ? '高め' : '低め'}に出ている。</>}</p>
+                        : <p style={body}>まだ測れていない。本物の点を入れてくれた人は <b style={{ color: GOLD }}>{acc.withReal}人</b> (50人そろったら、ずれを数えてここに出す)。{acc.withReal > 0 && acc.mae !== null && <>いまのところの差は平均 {acc.mae}点。</>}</p>}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 11.5, color: SUB, cursor: 'pointer' }}>
+                    <input data-share type="checkbox" checked={share} onChange={e => { setShare(e.target.checked); setSharing(e.target.checked); }} />
+                    答えを名前なしで送って、予想を本物にするのに使う
+                </label>
+                <p style={{ fontSize: 10.5, color: DIM, marginTop: 4, lineHeight: 1.7 }}>送るのは、言葉と問題ごとの 当てた数・外した数、いまの予想、入れた本物の点だけ。名前・メールは送らない。外すと、この端末からは何も送らない。</p>
+            </section>
+        </>
+    );
+}

@@ -271,7 +271,7 @@ export default function Eater() {
                             <div style={{ fontSize: 12.5, color: '#E8D9A8' }}>{answers.length}問中 {okN}問 取り戻した{floor >= rec.best && rec.runs > 1 ? '　いちばん上を更新' : ''}</div>
                         </div>
                         <div style={card}>
-                            <div style={{ fontSize: 10, letterSpacing: 3, color: SUB }}>TOEIC 予想</div>
+                            <div style={{ fontSize: 10, letterSpacing: 3, color: SUB }}>TOEIC 予想 <span style={{ letterSpacing: 0 }}>(試作)</span></div>
                             {meter.thin ? <div style={{ fontSize: 12.5, marginTop: 4 }}>まだ見積もり中。もう少し解くと出る。</div> : (
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2 }}>
                                     <span style={{ fontFamily: serif, fontSize: 15, color: SUB }}>{meter.start}</span>

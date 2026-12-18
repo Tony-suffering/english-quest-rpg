@@ -6,6 +6,9 @@ const R = p => path.join(__dirname, '..', p);
 const json = f => { const s = fs.readFileSync(R(f), 'utf8'); return JSON.parse(s.slice(s.indexOf('= {') + 2, s.lastIndexOf('}') + 1)); };
 const irt = fs.readFileSync(R('src/data/english/toeic-irt.ts'), 'utf8');
 const FORMS = JSON.parse(irt.match(/IRT_FORMS[^=]*=\s*(\{[\s\S]*?\});/)[1]);
+// 本物の答えで測り直した b があれば、そちらを使う (scripts/toeic-calibrate.cjs)
+const measured = fs.readFileSync(R('src/data/english/toeic-irt-measured.ts'), 'utf8').match(/IRT_MEASURED[^=]*=\s*(\{[\s\S]*?\});/);
+for (const [f, m] of Object.entries(measured ? JSON.parse(measured[1]) : {})) if (FORMS[f]) for (const [no, b] of Object.entries(m)) FORMS[f][Number(no) - 101][1] = b;
 const L = ['A', 'B', 'C', 'D'];
 const out = [];
 for (const f of fs.readdirSync(R('src/data/english')).filter(f => /^toeic-test-\d+\.ts$/.test(f)).sort()) {

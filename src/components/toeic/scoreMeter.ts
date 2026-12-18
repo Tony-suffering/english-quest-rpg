@@ -40,7 +40,7 @@ export interface Meter extends Estimate {
 }
 
 /** 端末の記録を全部集めて、言葉ごとに 当てた/外した を数える */
-function tally(): { map: Map<string, Tally>; from: Sources } {
+export function tally(): { map: Map<string, Tally>; from: Sources } {
     const map = new Map<string, Tally>(), from: Sources = { quest: 0, journey: 0, book: 0, spin: 0, monster: 0, izakaya: 0 };
     const get = (key: string, band: number) => { let t = map.get(key); if (!t) { t = { band, hit: 0, miss: 0 }; map.set(key, t); } return t; };
     const byId = (id: string, src: keyof Sources, hit: number, miss: number) => {

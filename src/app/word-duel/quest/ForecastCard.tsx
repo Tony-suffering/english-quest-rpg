@@ -18,7 +18,7 @@ export default function ForecastCard({ words, onStudy }: { words: BookWord[]; on
     return (
         <div data-forecast style={{ padding: '11px 13px 12px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'linear-gradient(160deg, rgba(20,16,8,.92), rgba(40,30,10,.88))', color: '#FFF8E2', display: 'flex', flexDirection: 'column', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontSize: 9.5, letterSpacing: 3, color: '#C9BB94' }}>TOEIC 予想</span>
+                <span style={{ fontSize: 9.5, letterSpacing: 3, color: '#C9BB94' }}>TOEIC 予想<span style={{ letterSpacing: 0, marginLeft: 3, fontSize: 9, color: '#9C9072' }}>試作</span></span>
                 <span data-forecast-total style={{ fontFamily: serif, fontSize: 30, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{thin ? '—' : f.total}</span>
                 <span style={{ fontSize: 11, color: '#C9BB94' }}>{thin ? '見積もり中' : `${f.totalLow}〜${f.totalHigh}`}</span>
                 <a href="/score" target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', fontSize: 10, color: '#9C9072', textAlign: 'right', lineHeight: 1.4, textDecoration: 'none' }}>言葉 {f.words}語<br />模試 {f.exam}問 ›</a>

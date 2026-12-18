@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { measure, record, signature } from './scoreMeter';
+import { syncLater } from './scoreSync';
 
 const QUIET = [/^\/english\/scorepass\/print/, /^\/english\/debate/, /^\/karuta/, /^\/mine/, /^\/score/, /^\/admin/, /^\/english\/students/, /^\/word-monsters\/eater/];
 const GREET = 'toeic:meter:greet:v1';
@@ -30,6 +31,7 @@ export default function ScoreToast() {
             if (!first && s === sig.current) return;
             sig.current = s;
             const m = measure();
+            if (!first || m.words + m.exam > 0) syncLater(m);   // 予想を本物にするための記録 (名前なし)
             if (m.thin) return;
             const r = record(m);
             if (quiet) return;
@@ -53,7 +55,7 @@ export default function ScoreToast() {
         <a href="/score" data-score-toast onClick={() => setNote(null)}
             style={{ position: 'fixed', left: '50%', top: 'calc(env(safe-area-inset-top, 0px) + 10px)', transform: 'translateX(-50%)', zIndex: 2147483000, display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px 8px 12px', borderRadius: 999, background: 'rgba(16,13,8,.94)', border: '1px solid #D4AF37', boxShadow: '0 8px 24px rgba(0,0,0,.35)', color: '#FFF8E2', textDecoration: 'none', fontFamily: '"Zen Kaku Gothic New", "Noto Sans JP", sans-serif', whiteSpace: 'nowrap', maxWidth: 'calc(100vw - 16px)', boxSizing: 'border-box', animation: 'scoreToastIn .35s cubic-bezier(.2,.9,.3,1.2)' }}>
             <style>{'@keyframes scoreToastIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}'}</style>
-            <span style={{ fontSize: 9, letterSpacing: 2.5, color: '#C9BB94' }}>TOEIC 予想</span>
+            <span style={{ fontSize: 9, letterSpacing: 2.5, color: '#C9BB94' }}>TOEIC 予想<span style={{ letterSpacing: 0, marginLeft: 3, fontSize: 8.5, color: '#9C9072' }}>試作</span></span>
             <span style={{ fontFamily: 'Georgia, serif', fontSize: 22, fontWeight: 900, color: '#F6C85F', lineHeight: 1 }}>{note.total}</span>
             <span style={{ fontSize: 11, color: '#C9BB94' }}>{note.label}</span>
             <span style={{ fontFamily: 'Georgia, serif', fontSize: 15, fontWeight: 900, color: up ? '#4ADE80' : note.delta < 0 ? '#F87171' : '#C9BB94' }}>{sign}{Math.abs(note.delta)}</span>
