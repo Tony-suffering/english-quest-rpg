@@ -821,7 +821,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         const spawn = (rs: Roam[]): Roam | null => {
             const ws = wildsRef.current || []; if (!ws.length) return null;
             const c = posRef.current, cand: P[] = [];
-            const free = ws.filter(w => !rs.some(r => r.k === w.k)), from = free.length ? free : ws, w = from[Math.floor(Math.random() * from.length)], hs = homes(w.k);
+            const free = ws.filter(w => !rs.some(r => r.k === w.k)), from0 = free.length ? free : ws, fresh = from0.filter(x => x.dark), from = fresh.length && Math.random() < .8 ? fresh : from0, w = from[Math.floor(Math.random() * from.length)], hs = homes(w.k);
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = Z[y][x]; if (z && hs.includes(z) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !taken.has(`${x},${y}`) && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y }); }
             if (!cand.length) return null;
             const p = cand[Math.floor(Math.random() * cand.length)];
@@ -921,7 +921,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         if (zn) {
             since.current += 1;
             const p = since.current < 3 ? 0 : Math.min(1, .04 + since.current * .02);
-            if (since.current >= 16 || Math.random() < p) { const here = (wildsRef.current || []).filter(w => homes(w.k).includes(zn)); pop(here.length ? here[Math.floor(Math.random() * here.length)].k : undefined); return; }
+            if (since.current >= 16 || Math.random() < p) { const here0 = (wildsRef.current || []).filter(w => homes(w.k).includes(zn)), new0 = here0.filter(w => w.dark), here = new0.length && Math.random() < .8 ? new0 : here0;   /* まだ仲間にしていない子を 8割で先に出す(旅の最初の野生が いま仲間にしたばかりの子だった) */ pop(here.length ? here[Math.floor(Math.random() * here.length)].k : undefined); return; }
         }
         timer.current = window.setTimeout(tick, STEP);
         // eslint-disable-next-line react-hooks/exhaustive-deps

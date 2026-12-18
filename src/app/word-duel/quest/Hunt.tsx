@@ -25,6 +25,11 @@ type Seat = { tier: Tier; q: SkQ; down: boolean };
 type Ask = { seat: number | null; q: SkQ; pw: number };   // seat が null = 賭けの1語
 
 const GOLD = '#F6C85F';
+/** 速さと連(2026-12-18 本人「俺は直しを望んでない。面白さを望んでいる」): 知っている言葉は1秒で答えが出て、あとは演出を見るだけだった。
+ *  会心 = 言葉が出てから CRIT_MS 以内に当てると 威力 1.5倍。連 = 当て続けた数。勝負をまたいで積み上がり、外すと 0 に戻る。5連ごとに石 */
+const CRIT_MS = 2000, CHAIN_KEY = 'duel:quest:chain:v1', CHAIN_STONES = 2;
+const loadChain = (): { n: number; best: number } => { try { const v = JSON.parse(localStorage.getItem(CHAIN_KEY) || '{}'); return { n: Number(v.n) || 0, best: Number(v.best) || 0 }; } catch { return { n: 0, best: 0 }; } };
+const saveChain = (c: { n: number; best: number }) => { try { localStorage.setItem(CHAIN_KEY, JSON.stringify(c)); } catch { /* 書けなくても続く */ } };
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
@@ -65,15 +70,26 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     const done = useRef(false), locked = useRef(false), timers = useRef<number[]>([]), clock = useRef<number | null>(null);
     const monRef = useRef<HTMLImageElement | null>(null), meRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
     const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)); };
+    const [chain, setChain] = useState(loadChain), askAt = useRef(0), bonus = useRef(0);
+    const [flash, setFlash] = useState<{ k: number; t: string; s: string; bad?: boolean } | null>(null);
+    const pop = (t: string, s: string, bad = false) => { const k = Date.now(); setFlash({ k, t, s, bad }); later(() => setFlash(f => (f && f.k === k ? null : f)), 1100); };
+    /** 当てた・外したを 連に入れる。返すのは 新しい連の数 */
+    const chainUp = (ok: boolean) => {
+        const c = loadChain();
+        if (!ok) { if (c.n >= 3) pop(`${c.n}連 が切れた`, c.n >= c.best ? 'いままでで いちばん長かった' : `最高は ${c.best}連`, true); const n = { n: 0, best: c.best }; saveChain(n); setChain(n); return 0; }
+        const n = { n: c.n + 1, best: Math.max(c.best, c.n + 1) }; saveChain(n); setChain(n);
+        if (n.n % 5 === 0) { bonus.current += CHAIN_STONES; later(() => { pop(`${n.n}連`, `石 +${CHAIN_STONES}`); sfx('heal'); }, 500); }
+        return n.n;
+    };
     useEffect(() => { const t = timers.current; return () => { t.forEach(x => window.clearTimeout(x)); if (clock.current) window.clearTimeout(clock.current); }; }, []);
 
     const finish = (win: boolean, t: string, s: string, extra: HuntExtra, ms: number) => {
         if (done.current) return; done.current = true;
         setPhase('end'); setEnd({ win, t, s });
         sfx(win ? 'win' : 'end');
-        later(() => onDone(win, used.current, right.current, wrong.current, { ...extra, dug: dug.current }), ms);
+        later(() => onDone(win, used.current, right.current, wrong.current, { ...extra, stones: extra.stones + bonus.current, dug: dug.current }), ms);
     };
-    const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); };
+    const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); askAt.current = performance.now() + 250; };
     const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; speak(u.id, 'pick'); open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv, starsIn(stars, s.q.id)) }); };
     const gamble = () => { if (phase !== 'bet') return; sfx('ward'); open({ seat: null, q: draw(2), pw: BETS[bet].stones }); };
     const take = () => {
@@ -95,6 +111,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         const ok = c === ask.q.ja;
         (ok ? right : wrong).current.push(ask.q.id);
         const ch = star(ask.q.id, ask.q.word, ok);
+        const fast = ok && performance.now() - askAt.current <= CRIT_MS, cn = chainUp(ok);
         const unit = team[ask.seat ?? 0], root = rootRef.current;
         speak(unit.id, ok ? (ch.to >= STAR_MAX && ch.to > ch.from ? 'max' : ch.to > ch.from ? 'star' : 'hit') : ch.to < ch.from ? 'fall' : 'miss');
 
@@ -122,7 +139,9 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         const seat = ask.seat, left = turns - 1;
         setTurns(left);
         if (ok) {
-            const now = Math.max(0, hp - ask.pw);
+            const pw = fast ? Math.round(ask.pw * 1.5) : ask.pw;
+            const now = Math.max(0, hp - pw);
+            if (fast) rim(GOLD, 500);   // 会心の字は 当たった数字のほうに出す(まんなかにも出すと 技の絵・数字・字の3つが重なって読めなかった)
             if (now <= 0) {
                 setFin({ q: ask.q, color: unit.color, go: r => {
                     setFin(null); setHp(0); dug.current += r.dug; locked.current = false;
@@ -133,7 +152,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             }
             setShout({ id: unit.id, img: unit.img, word: ask.q.word, color: unit.color, stars: ch.to, k: Date.now() }); later(() => setShout(null), 820);   // 当てた英語を その子が叫ぶ
             sfx('strike');
-            strike(meRef.current, monRef.current, fxEl(unit.el), { power: ask.pw >= 75 ? 3 : ask.pw >= 50 ? 2 : 1, text: String(ask.pw), root });
+            strike(meRef.current, monRef.current, fxEl(unit.el), { power: fast || ask.pw >= 75 ? 3 : ask.pw >= 50 ? 2 : 1, text: fast ? `会心 ${pw}` : String(pw), root }); if (fast) shake(root, 1);
             if (ch.to > ch.from) later(() => { if (meRef.current) burst(meRef.current, 'light', ch.to >= STAR_MAX ? 3 : 2, ch.to >= STAR_MAX ? '極めた' : `星 ${ch.to}`); if (ch.to >= STAR_MAX) sfx('win'); }, 650);
             later(() => setHp(now), 420);
             later(() => {
@@ -141,7 +160,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 if (left <= 0) { finish(false, now <= 25 ? '惜しい' : '逃げられた', `体力 のこり ${now}。${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 1400); return; }
                 setSeats(a => a.map((s, k) => { if (k !== seat) return s; const tier = nextTier(a.filter((x, j) => j !== seat && !x.down).map(x => x.tier)); return { tier, q: draw(tier), down: false }; }));
                 setAsk(null); setPhase('choose');
-            }, 1250);
+            }, cn >= 3 ? 820 : 1000);   // 連が続いている時は 間をつめる
         } else {
             sfx('die');
             strike(monRef.current, meRef.current, fxEl(mon.el), { power: 2, text: ch.to < ch.from ? '星 -1' : c === null ? '時間切れ' : 'ちがう', hurt: true, root });
@@ -177,9 +196,17 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
             {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 22%, rgba(70,6,10,.78) 85%)', animation: 'hu-in .5s both' }} />}
 
+            {flash && <div key={flash.k} data-hunt-flash={flash.t} style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 58px)', zIndex: 6, textAlign: 'center', pointerEvents: 'none', animation: 'hu-flash 1.1s ease-out both' }}>
+                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 4, color: flash.bad ? '#FCA5A5' : '#FFF6C8', WebkitTextStroke: '1px #1C1917', textShadow: flash.bad ? '0 3px 0 #000' : `0 0 26px ${GOLD}, 0 3px 0 #000` }}>{flash.t}</div>
+                <div style={{ fontSize: 14, fontWeight: 900, color: '#FFF8E2', textShadow: '0 1px 6px #000' }}>{flash.s}</div>
+            </div>}
             <div ref={rootRef} className="hu-root">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}>
                     <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
+                    <div data-hunt-chain={chain.n} key={`c${chain.n}`} style={{ display: 'flex', alignItems: 'baseline', gap: 4, padding: '4px 12px', borderRadius: 99, background: chain.n >= 5 ? 'linear-gradient(180deg, #F97316, #B91C1C)' : 'rgba(11,9,7,.7)', border: `1.5px solid ${chain.n >= 5 ? '#FDE68A' : chain.n >= 1 ? GOLD : 'rgba(255,246,200,.25)'}`, boxShadow: chain.n >= 5 ? '0 0 16px rgba(249,115,22,.8)' : 'none', animation: chain.n ? 'hu-chain .35s cubic-bezier(.2,1.6,.4,1) both' : undefined }}>
+                        <b style={{ fontFamily: num, fontSize: 15 + Math.min(9, chain.n), lineHeight: 1, color: chain.n ? '#FFF8E2' : '#8d7f5d' }}>{chain.n}</b><span style={{ fontSize: 11.5, fontWeight: 900, color: chain.n >= 5 ? '#FFF8E2' : '#E8D9A8' }}>連</span>
+                        {chain.best > chain.n && <span style={{ fontSize: 10, fontWeight: 800, color: '#C9BB94', marginLeft: 2 }}>最高 {chain.best}</span>}
+                    </div>
                     <div data-hunt-turns={turns} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '6px 12px', borderRadius: 99, background: 'rgba(11,9,7,.7)' }}>
                         <span style={{ fontSize: 12, fontWeight: 800, color: turns === 1 ? '#FCA5A5' : '#E8D9A8' }}>あと{turns}手</span>
                         {Array.from({ length: TURNS + plus }, (_, k) => <span key={k} style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid ${turns === 1 ? '#EF4444' : GOLD}`, background: k < turns ? (turns === 1 ? '#EF4444' : GOLD) : 'transparent', transition: 'all .25s' }} />)}
@@ -227,7 +254,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     {phase === 'ask' && q && (
                         <div style={{ position: 'relative', animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
                             {line && !isBet && <div key={line} data-hunt-line className="hu-line" style={{ borderColor: me.color }}><b style={{ color: me.color }}>{me.name}</b>{line}</div>}
-                            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}` }}>
+                            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}`, animation: !answered && !isBet ? `hu-critglow ${CRIT_MS}ms linear .25s both` : undefined }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img ref={meRef} src={me.img} alt="" style={{ width: 62, height: 62, objectFit: 'contain', transform: 'scaleX(-1)', flex: 'none', filter: me.shiny ? SHINY : undefined }} />
                                 <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
@@ -237,6 +264,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                                 </div>
                                 <div style={{ flex: 'none', minWidth: 46, textAlign: 'center', fontFamily: num, fontSize: isBet ? 15 : 25, color: isBet ? '#FCA5A5' : GOLD }}>{isBet ? `石+${ask.pw}` : ask.pw}</div>
                                 <div style={{ position: 'absolute', left: 14, right: 14, bottom: 5, height: 4, borderRadius: 2, background: 'rgba(255,246,200,.15)', overflow: 'hidden' }}>{!answered && <div style={{ height: '100%', background: isBet ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `hu-time ${limit}ms linear .25s both` }} />}</div>
+                                {!answered && !isBet && <span style={{ position: 'absolute', right: 12, top: -11, whiteSpace: 'nowrap', padding: '2px 9px', borderRadius: 99, background: GOLD, color: '#1a1206', fontSize: 11, fontWeight: 900, letterSpacing: 1, boxShadow: `0 0 10px ${GOLD}`, pointerEvents: 'none', animation: `hu-critgo .2s linear ${CRIT_MS + 250}ms both` }}>いま当てると 会心</span>}
+                                {!answered && !isBet && <div data-hunt-crit style={{ position: 'absolute', right: 14, bottom: 3, width: `calc((100% - 28px) * ${CRIT_MS / limit})`, height: 8, borderRadius: 3, border: '1.5px solid #FFF6C8', boxShadow: `0 0 8px ${GOLD}`, pointerEvents: 'none', animation: `hu-critgo .2s linear ${CRIT_MS + 250}ms both` }}></div>}
                             </div>
                             <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
                                 {/* 外した時は例文が出て札が高くなるので、正解と選んだ物だけ残す(低い画面で下がはみ出さないように) */}
@@ -303,6 +332,10 @@ const CSS = `
 .hu-bet { display: grid; gap: 3px; width: 100%; margin-top: 10px; padding: 12px; border-radius: 16px; border: 2px solid #FCA5A5; color: #fff; background: linear-gradient(180deg, #B91C1C, #5F0F14); cursor: pointer; font-family: inherit; animation: hu-pulse 1.3s ease-in-out infinite }
 .hu-take { width: 100%; min-height: 54px; margin-top: 10px; border-radius: 16px; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #FFE9A8, ${GOLD}); color: #2A1A02; font-weight: 900; font-size: 18px; letter-spacing: 3px; cursor: pointer; font-family: inherit }
 @media (max-height: 640px) { .hu-low { height: 250px } .hu-card { height: 208px } }
+@keyframes hu-chain { from { scale: 1.5 } to { scale: 1 } }
+@keyframes hu-flash { 0% { opacity: 0; scale: .5 } 14% { opacity: 1; scale: 1.15 } 28% { scale: 1 } 75% { opacity: 1 } 100% { opacity: 0; translate: 0 -24px } }
+@keyframes hu-critglow { 0%,92% { box-shadow: 0 0 26px rgba(246,200,95,.95), inset 0 0 22px rgba(246,200,95,.28) } 100% { box-shadow: none } }
+@keyframes hu-critgo { to { opacity: 0 } }
 @keyframes hu-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes hu-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
 @keyframes hu-dizzy { 0%,100% { transform: rotate(-4deg) translateY(4px) } 50% { transform: rotate(4deg) translateY(4px) } }

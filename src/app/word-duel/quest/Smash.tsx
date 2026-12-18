@@ -116,7 +116,7 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
     const vk = v.k, vl = v.level, autoRef = useRef(auto);
 
     // 手が止まっている人を待たせない
-    useEffect(() => { if (auto !== undefined || v.mic === 'ask') return; const t = window.setTimeout(() => go(.22, false), 9000); return () => window.clearTimeout(t); }, [auto, v.mic]);
+    useEffect(() => { if (auto !== undefined || v.mic === 'ask') return; const t = window.setTimeout(() => go(.22, false), 5000); return () => window.clearTimeout(t); }, [auto, v.mic]);
 
     useEffect(() => {
         const c = cv.current!, box = root.current!.getBoundingClientRect(), W = box.width, H = box.height, dpr = Math.min(2, window.devicePixelRatio || 1);
