@@ -106,7 +106,7 @@ export default function ScoreMeterPage() {
                                 {SOURCES.filter(s => m.from[s.k] > 0).map(s => (
                                     <li key={s.k} style={row}><a href={s.href} style={{ color: INK, textDecoration: 'none' }}>{s.name}</a><span style={{ color: SUB }}>{m.from[s.k]}語</span></li>
                                 ))}
-                                {m.exam > 0 && <li style={row}><a href="/english/scorepass/12" style={{ color: INK, textDecoration: 'none' }}>SCOREPASS 模試</a><span style={{ color: SUB }}>{m.exam}問</span></li>}
+                                {m.exam > 0 && <li style={row}><a href="/english/scorepass/12" style={{ color: INK, textDecoration: 'none' }}>模試の問題 (通しで解く・言葉喰い)</a><span style={{ color: SUB }}>{m.exam}問</span></li>}
                             </ul>
                             <p style={{ fontSize: 10.5, color: DIM, marginTop: 8, lineHeight: 1.7 }}>同じ言葉は、いちばん多く当てた記録で1つに数える。言葉は全部合わせても模試60問ぶんの重さまで。</p>
                         </section>

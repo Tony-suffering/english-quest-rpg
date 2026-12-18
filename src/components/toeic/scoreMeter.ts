@@ -11,9 +11,10 @@
  *   - スタディモンスター                                   stmon:v1
  *   - 居酒屋TOEIC の単語 (言葉の文字で帯を引く)          izakaya_toeic_vocab_deck / toeic-words-learned
  *   - SCOREPASS の模試 (1問ずつの難しさ)                  toeic:responses:v1
+ *   - 言葉喰い (/word-monsters/eater、模試の Part 5 を1問ずつ) toeic:items:v1
  * 毎日の予想を toeic:meter:v1 に残す。伸びを見せるため。
  */
-import { estimate, formResponses, loadFormResults, wordItem, type Estimate, type Response } from './toeicIrt';
+import { estimate, formResponses, loadFormResults, wordItem, type Estimate, type FormResult, type Item, type Response } from './toeicIrt';
 import { TW_BANDS, WORD_BANDS } from '@/data/english/toeic-bands';
 
 const read = <T,>(k: string, d: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
@@ -101,10 +102,33 @@ export function measure(): Meter {
     // 言葉は互いに似ているので、何語答えても 模試60問ぶんより重くしない
     const sumW = resp.reduce((n, r) => n + (r.w ?? 1), 0);
     if (sumW > 60) for (const r of resp) r.w = (r.w ?? 1) * 60 / sumW;
-    const exam = formResponses(loadFormResults());
+    const forms = loadFormResults();
+    const exam = [...formResponses(forms), ...itemResponses(forms)];
     const all = [...resp, ...exam];
     const e = estimate(all);
     return { ...e, words, exam: exam.length, from, known, thin: words + exam.length < 15, resp: all };
+}
+
+// ---- 模試の問題を1問ずつ (言葉喰い) ----
+const ITEMS = 'toeic:items:v1';
+/** k = "12-101" (回-問題番号) → [当てた数, 外した数, a, b, c] */
+export type ItemLog = Record<string, [number, number, number, number, number]>;
+export const loadItems = (): ItemLog => read<ItemLog>(ITEMS, {});
+export function logItem(k: string, p: Item, ok: boolean) {
+    try { const l = loadItems(), r = l[k] || [0, 0, p[0], p[1], p[2]]; r[ok ? 0 : 1] = Math.min(9, r[ok ? 0 : 1] + 1); l[k] = r; localStorage.setItem(ITEMS, JSON.stringify(l)); } catch { /* 書けなくても遊べる */ }
+}
+/** 1問ずつ解いた模試の問題。同じ問題を模試の通しで解いていたら、そっちを使う (二重に数えない) */
+function itemResponses(forms: FormResult[]): Response[] {
+    const done = new Set<string>();
+    for (const f of forms) { const n = f.form.replace(/^toeic-test-/, ''); for (const no of Object.keys(f.answers || {})) done.add(`${n}-${no}`); }
+    const out: Response[] = [];
+    for (const [k, [ok, miss, a, b, c]] of Object.entries(loadItems())) {
+        if (done.has(k)) continue;
+        // 同じ問題を何度も当てても、2回ぶんまで (2回目からは答えを覚えているだけかもしれない)
+        if (ok) out.push({ item: [a, b, c], ok: true, w: Math.min(2, ok) * 0.75 });
+        if (miss) out.push({ item: [a, b, c], ok: false, w: Math.min(2, miss) });
+    }
+    return out;
 }
 
 // ---- 伸びの記録 ----
@@ -126,5 +150,5 @@ export function record(m: Meter): { delta: number; today: number; sinceFirst: nu
 }
 
 /** 記録の鍵が変わったかを安く見る (同じタブの書き込みは storage イベントが来ないので、これを数秒おきに見る) */
-const KEYS = ['duel:quest:resp:v1', 'duel:quest:stars:v1', 'duel:progress:v1:toeic-500', 'duel:spin:v1', 'stmon:v1', 'duel:book:v1', 'izakaya_toeic_vocab_deck', 'toeic-words-learned', 'toeic:responses:v1'];
+const KEYS = ['toeic:items:v1', 'duel:quest:resp:v1', 'duel:quest:stars:v1', 'duel:progress:v1:toeic-500', 'duel:spin:v1', 'stmon:v1', 'duel:book:v1', 'izakaya_toeic_vocab_deck', 'toeic-words-learned', 'toeic:responses:v1'];
 export const signature = (): string => { try { return KEYS.map(k => (localStorage.getItem(k) || '').length).join('.'); } catch { return ''; } };
