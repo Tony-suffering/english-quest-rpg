@@ -12,7 +12,7 @@ await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
 const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
 await p.evaluateOnNewDocument((d) => {
     if (!localStorage.getItem('duel:quest:v1')) {
-        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true }));
+        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [500], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true }));
         localStorage.setItem('duel:quest:area:v1', '507'); localStorage.setItem('duel:quest:areas:v1', '[507]'); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ 507: { x: 4, y: 5 }, 500: { x: 11, y: 30 } }));
         localStorage.setItem('duel:quest:hunt:v1', '5');
         localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d));
@@ -46,19 +46,28 @@ try {
         await until(x => x === 'ask'); await wait(450); if (first) await shot('3ask'); first = false;
         await p.click('[data-sk-choice=right]'); await until(x => !x || x !== 'ask');
     }
-    await until(x => !x, 30000); await wait(6200); await shot('4got');
+    await until(x => !x, 30000); await wait(5600); const back = await p.evaluate(() => document.querySelector('[data-word-back]')?.innerText || ''); await wait(500); await shot('4got');
     const t2 = await p.evaluate(() => document.body.innerText);
     const stars = await p.evaluate(() => JSON.parse(localStorage.getItem('duel:quest:stars:v1') || '{}'));
     say(!!stars[WORD], '当てると その言葉を 取り戻している(星1つ)');
     say(await p.evaluate(() => localStorage.getItem('duel:quest:seek:v1')) === null, 'さがしている言葉が 消える');
-    say(/取り戻した/.test(t2), `「取り戻した」と出る`);
+    say(/言葉が 戻った/.test(back) && /depart/.test(back) && /\/ 990/.test(back) && /となえれば、動く/.test(back), `言葉が戻った瞬間が 画面いっぱいに出る (${back.replace(/\s+/g, ' ').slice(0, 70)})`);
     // 4. 町に戻って 汽車を直す
     // (勝ったあとの 仲間になった画面は 開き直して送る。記録は残っている)
     await p.evaluate(() => { localStorage.setItem('duel:quest:area:v1', '507'); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ 507: { x: 4, y: 5 } })); }); await p.reload({ waitUntil: 'networkidle2' }); await wait(3200);
     await p.keyboard.press('ArrowUp'); await wait(1200); await shot('5open');
     say(!!(await p.$('[data-spell-game]')), '取り戻したあとは 汽車に ことだまを となえられる');
-    await p.click('[data-spell-opt=right]'); await wait(2600); await shot('6fixed');
+    await p.click('[data-spell-opt=right]'); await wait(450);
+    { const r = await (await p.$('[data-smash-hold]')).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await wait(980); await p.mouse.up(); await wait(2600); } await shot('6fixed');
     say(await p.evaluate(() => (JSON.parse(localStorage.getItem('duel:quest:forest:v1') || '{}').spells || []).includes('train')), '汽車が直る');
+    // 5. 閉じると 汽車が走りだす場面 → 港町へ
+    await p.evaluate(() => document.querySelector('[data-spell-ok]')?.click()); await wait(900); await shot('7depart');
+    say(await p.evaluate(() => document.querySelector('[data-talk]')?.getAttribute('data-talk')) === 'depart_500', '汽車を直して閉じると 出発の場面が始まる');
+    say(/k01/.test(await p.evaluate(() => document.querySelector('[data-talk]')?.getAttribute('data-talk-art') || '')), '場面に 止まった汽車の絵が出る');
+    for (let i = 0; i < 6; i++) { await p.click('[data-talk]'); await wait(120); await p.evaluate(() => document.querySelector('[data-talk]')?.click()); await wait(500); if (i === 2) { say(!!(await p.$('[data-talk] video')), '汽笛の行から 走る汽車の動く絵になる'); await shot('8run'); } }
+    await wait(1800); await shot('9port');
+    say(await p.evaluate(() => JSON.parse(localStorage.getItem('duel:quest:v1')).land) === 600, '場面のあと 港町に着いている');
+    say(await p.evaluate(() => document.querySelector('[data-talk]')?.getAttribute('data-talk')) === 'arrive_600', '港町の場面(船が出せない町)が始まる');
     say(errs.length === 0, `画面の誤り ${errs.length} ${errs[0] || ''}`);
 } catch (e) { bad++; console.log('NG ', e.message.slice(0, 240)); await shot('err'); }
 console.log('だめ', bad);

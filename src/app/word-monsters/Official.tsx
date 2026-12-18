@@ -22,7 +22,7 @@ const STARTERS = [
     { type: 'grass', ids: ['m007', 'm008', 'm009'], word: '草の子', note: '城壁の型。守り抜いて勝つ。' },
 ];
 const STEPS: [string, string, string, string][] = [
-    ['01', '相棒をえらぶ', '十五になった日、島の札守ホサクから一体だけ受けとる。炎・水・草。名前を白い札に書いて、連れて歩く。', '/word-monsters/shots/choose.webp'],
+    ['01', '相棒をえらぶ', '十五になった日、島の札守ホサクから一体だけ受けとる。炎・水・草。取り戻した言葉が、この子の技になる。', '/word-monsters/shots/choose.webp'],
     ['02', '最初の1戦で、出発点が決まる', '野生との1戦が、そのままレベル判定。分からなかった言葉の帯から、旅がはじまる。500点の森か、900点の王城か。', '/word-monsters/shots/judge.webp'],
     ['03', '名前を当てて、つかまえる', '草むらで飛び出す野生は、英語の意味を当てると弱る。白い札を投げて、名前で封じる。知っている言葉の数だけ、仲間が増える。', '/word-monsters/shots/wild.webp'],
     ['04', 'ジムで勝って、バッジを5つ', '5つの土地に、5人のジムリーダー。勝つと次の土地への道が開く。バッジが5つそろえば、王城の大試験。', '/word-monsters/shots/map.webp'],
@@ -297,7 +297,7 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <div className="wm-kicker">TONIO LAB　・　TOEIC&reg; L&amp;R 990語の単語RPG</div>
                     <h1 className="wm-title"><span>WORD</span><span>MONSTERS</span></h1>
                     <p className="wm-sub">言の葉島と、151の名前。</p>
-                    <p className="wm-lead">口にした言葉が、そのまま生き物になる島。<br />英語の意味が分かれば、名前を呼べる。名前を呼べたら、仲間になる。</p>
+                    <p className="wm-lead">世界から、990 の言葉が消えた。<br />言葉を失った物は、止まる。汽車も、港も、時計も。勝負で当てて、取り戻せ。</p>
                     <div className="wm-hero-cta">
                         <a className="wm-cta wm-cta-lg" href={G.play}>無料で旅に出る</a>
                         <a className="wm-ghost" data-dig-link href="/word-monsters/dig">1分で遊ぶ: 叫んで掘れ</a>
@@ -312,17 +312,17 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                 <div className="wm-wrap wm-story-grid">
                     <div className="wm-in">
                         <div className="wm-label">STORY ・ 物語</div>
-                        <p className="wm-big" style={{ marginTop: '.6em' }}>四方を海に囲まれた、言の葉島。<br />ここでは、<em>口にした言葉が、<br />そのまま生き物になる。</em></p>
+                        <p className="wm-big" style={{ marginTop: '.6em' }}>一か月前の朝、<br />島から <em>990 の言葉が<br />消えた。</em></p>
                         <div className="wm-lines">
-                            <p>夏の終わり。名送りの夜まで、あと三十日。</p>
-                            <p>十五になった子は、一体だけ相棒を持つ。白い札に、その名を書いて連れ歩く。</p>
-                            <p>島をめぐって、5つのジムでバッジを集め、王城の大試験へ。その途中で、名札を白くして回る「白紙団」が動きだす。</p>
+                            <p>言葉を失った物は、止まる。「出発」を失った汽車は、いまも駅を出られない。</p>
+                            <p>消えた言葉は、野生のモンスターが一つずつ抱えている。勝負で当てれば取り戻せて、相棒の技になる。となえれば、止まった物が動きだす。</p>
+                            <p>汽車で5つの土地をめぐり、言葉を消した「白紙団」を追う。990 ぜんぶ取り戻して、塔のてっぺんで言えた者が「言葉の王」。まだ誰もなっていない。</p>
                         </div>
                     </div>
                     <div className="wm-in wm-elder">
-                        <div className="wm-stamp">名送りまで<br />あと30日</div>
+                        <div className="wm-stamp">消えた言葉<br />990</div>
                         <img src="/quest/haru.webp" alt="札守ホサク" />
-                        <q>覚えとけ。札に書いた名は残る。声だけの名は、いつか消える。<small>島の札守　ホサク</small></q>
+                        <q>990 ぜんぶ取り戻して、塔のてっぺんで言えたやつは「言葉の王」だ。まだ誰もなっとらん。<small>島の札守　ホサク</small></q>
                     </div>
                 </div>
             </section>

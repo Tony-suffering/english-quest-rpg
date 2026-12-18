@@ -13,7 +13,7 @@ import Official, { type Mon, type Gym } from './Official';
 
 const SITE = 'https://www.toniolab.com';
 const title = `${MONSTER_GAME.name} 公式サイト | TOEIC 990語の単語RPG`;
-const description = '言葉が生き物になる島で、相棒と151体を集める。TOEIC頻出990語の単語RPG。無料・広告なし・登録なし。';
+const description = '世界から消えた990の言葉を、相棒と取り戻す。151体を集める。TOEIC頻出990語の単語RPG。無料・広告なし・登録なし。';
 
 export const metadata: Metadata = {
     title,
