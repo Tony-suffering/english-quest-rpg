@@ -13,7 +13,8 @@ import { farFrom } from './wordNear';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
 import { LvMeter } from './LvMeter';
 import { ScoreSheet, useMeter } from './ScoreSheet';
-import { loadStars, starsIn, starCount, markStar, growable, greetOnce } from './wordStars';
+import { knowChance } from './forecast';
+import { loadStars, starsIn, starCount, markStar, growable, greetOnce, newToday, loadNorm, saveNorm, canGrow } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
@@ -612,6 +613,19 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [boot, setBoot] = useState(false);
     const live = useMeter();   // TOEIC の予想(サイト全体で同じ数字)
     const [scoreOpen, setScoreOpen] = useState(false);
+    // 土地の子の表: 押している子 / さがしている子(草むらで出やすくなる)
+    const [colPick, setColPick] = useState<string | null>(null);
+    const [wantMon, setWantMon] = useState<string | null>(null);
+    useEffect(() => { try { setWantMon(localStorage.getItem('duel:quest:want:v1')); } catch { /* 読めなくても続く */ } }, []);
+    const seekMon = (k: string | null) => { setWantMon(k); try { if (k) localStorage.setItem('duel:quest:want:v1', k); else localStorage.removeItem('duel:quest:want:v1'); } catch { /* 同上 */ } };
+    const [norm, setNorm] = useState(10);   // 1日のノルマ(新しく取り戻す言葉)。実力の表で 5 / 10 / 20 から選ぶ
+    useEffect(() => { setNorm(loadNorm()); }, []);
+    // ノルマを越えた日は 1回だけ 石 +20(野原に戻った時に知らせる)
+    useEffect(() => {
+        if (view !== 'field') return;
+        try { const K = 'duel:quest:normdone:v1', d = String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); if (newToday() >= norm && localStorage.getItem(K) !== d) { localStorage.setItem(K, d); earnStones(20); qc('q_norm_done'); window.setTimeout(() => { sx('win'); confetti('light', 70); setBanner({ t: `きょうのノルマ達成 ・ 石 +20`, k: Date.now() }); }, 900); } } catch { /* 数えられなくても続く */ }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view, norm]);
     // 判定の1戦
     const [bi, setBi] = useState(0);             // いまの点数帯(0〜4)
     const [ci, setCi] = useState(0);             // その帯の何枚目(0,1)
@@ -1053,8 +1067,13 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const all = [...sh(deck), ...sh(band), ...sh(rest)].filter((id, k, a) => a.indexOf(id) === k);
         // 戦いと同じ混ぜ方: 知ってる語を多め、新しい語を少し(3問なら新1・知2、5問なら新2・知3)。知ってる語が足りなければ新しい語で埋める
         const freshIds = all.filter(id => !known(id));
-        const oldIds = [...sh(Object.keys(pw).filter(id => (pw[id] as { last?: number })?.last === 0 && by.has(id))), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id)))].filter((id, k, a) => a.indexOf(id) === k);
-        const nNew = Math.max(1, Math.round(n * .35)), nOld = Math.min(oldIds.length, n - nNew);
+        // 知ってる語の順(2026-12-18): 前に外した語 → 星がきょう育つ語(1〜2個で きょうはまだ) → ほかの語。もう星3つの語は いちばん後ろ(同じ語ばかり出さない)
+        const st = loadStars();
+        const oldIds = [...sh(Object.keys(pw).filter(id => (pw[id] as { last?: number })?.last === 0 && by.has(id))), ...sh(Object.keys(st).filter(id => by.has(id) && canGrow(st, id))), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id) && starsIn(st, id) < 3)), ...sh((ids[wb(land)] || []).filter(id => by.has(id) && known(id)))].filter((id, k, a) => a.indexOf(id) === k);
+        // 新しい語の割合は人で変える: この土地の言葉を 8割がた知っていそうな人と、きょうのノルマがまだの人には多め。半分も知らなそうな人には少なめ
+        const chance = live && !live.m.thin ? knowChance(live.m.theta, wb(land)) : .65, behind = newToday(st) < norm;
+        const share = chance >= .8 ? .6 : chance < .5 ? .25 : behind ? .5 : .35;
+        const nNew = Math.max(1, Math.round(n * share)), nOld = Math.min(oldIds.length, n - nNew);
         // 並び: 知ってる語 → 新しい語 → … (勝ちに要る数を当てる前に、新しい語が必ず1つは出る)
         const fq = freshIds.slice(0, n - nOld), oq = oldIds.slice(0, nOld), picks: string[] = [];
         while (picks.length < n && (fq.length || oq.length)) { const p = picks.length % 2 === 1 ? (fq.shift() ?? oq.shift()) : (oq.shift() ?? fq.shift()); if (p) picks.push(p); }
@@ -1498,7 +1517,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </span>
                 </button>
             )}
-            {scoreOpen && live && <ScoreSheet live={live} land={fieldCur} start={save?.start || 500} onClose={() => setScoreOpen(false)} onWords={() => { setScoreOpen(false); openWords(); }} />}
+            {scoreOpen && live && <ScoreSheet live={live} land={fieldCur} start={save?.start || 500} got={starCount().any} norm={norm} today={newToday()} onNorm={n => { saveNorm(n); setNorm(n); qc(`q_norm_${n}`); }} onClose={() => setScoreOpen(false)} onWords={() => { setScoreOpen(false); openWords(); }} />}
             {back && (
                 <div key={back.k} data-word-back={back.w} onAnimationEnd={e => { if (e.animationName === 'q-back') setBack(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1001, pointerEvents: 'none', display: 'grid', placeItems: 'center', background: 'radial-gradient(circle at 50% 44%, #5A4514, #171106 46%, #0B0907 70%)', animation: 'q-back 3.6s both' }}>
                     <div style={{ textAlign: 'center', padding: '0 18px' }}>
@@ -2043,7 +2062,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={!!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
-                                onEncounter={k => { const w0 = k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
+                                onEncounter={k => { const w0 = wantMon && pool.includes(wantMon) && !party.includes(wantMon) && Math.random() < .6 ? { k: wantMon, shy: forceShiny.current } : k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
                                 {play?.k === 'fish' && <FishGame onWord={(id, ok) => { markWords(ok ? [id] : [], ok ? [] : [id]); markStar(id, ok); }} spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
                                 {play?.k === 'mine' && <MineGame lantern={has(kit, 'lantern') > 0} sfx={sx} onDone={(gain, dive) => { const id = play.id; upBag({ ...give(kit, { crystal: gain }), nodes: [...kit.nodes, id], got: gain && !kit.got.includes('mined') ? [...kit.got, 'mined'] : kit.got }); if (gain) deed('mine'); setPlay(null); if (dive) { qc('q_dive'); window.location.href = '/word-monsters/dig'; } }} />}
                                 {play?.k === 'spell' && (() => {
@@ -2115,7 +2134,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </button>
                                 ); })()}
                             </div>
-                                <LvMeter all={wordsGot.all} lvOf={wordLv} title={wlvTitle} onOpen={openWords} score={live ? { total: live.m.thin ? save.start : live.m.total, thin: live.m.thin, delta: live.delta } : null} onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} />
+                                <LvMeter all={Math.max(wordsGot.all, starCount().any)} lvOf={wordLv} title={wlvTitle} onOpen={openWords} score={live ? { total: live.m.thin ? save.start : live.m.total, thin: live.m.thin, delta: live.delta } : null} onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} day={{ got: newToday(), norm }} />
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                                     <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
                                     <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div>
@@ -2233,12 +2252,32 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </div>
                         {/* この土地の子: 仲間にした子は絵、まだの子は影絵(2026-12-11 真っ黒の四角では何がいるかわからない) */}
                         <div data-landdex>
-                            <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden', marginBottom: 12 }}><div style={{ width: `${(caughtIn(cur) / Math.max(1, pool.length + (leg ? 1 : 0))) * 100}%`, height: '100%', background: GOLD }} /></div>
+                            {(() => {
+                                const tot = pool.length + (leg ? 1 : 0), got = caughtIn(cur);
+                                const steps = [{ at: Math.ceil(tot / 3), st: 30 }, { at: Math.ceil(tot * 2 / 3), st: 60 }, { at: tot, st: 150 }];
+                                const claim = (i: number) => { const id = `col${cur}_${i}`; if (seenIt(id) || got < steps[i].at) return; markSeen(id); earnStones(steps[i].st); qc(`q_col_${cur}_${i}`); sx('win'); confetti('light', 60); show(`${steps[i].at}体 そろった ・ 石 +${steps[i].st}`); };
+                                return (
+                                    <div data-col-steps style={{ marginBottom: 12 }}>
+                                        <div style={{ position: 'relative', height: 10, borderRadius: 99, background: 'rgba(255,255,255,.12)' }}>
+                                            <div style={{ width: `${(got / Math.max(1, tot)) * 100}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, #B8941E, ${GOLD})`, transition: 'width .6s' }} />
+                                            {steps.map((x, i) => <span key={i} style={{ position: 'absolute', left: `${(x.at / tot) * 100}%`, top: -3, width: 3, height: 16, marginLeft: -2, borderRadius: 2, background: got >= x.at ? '#FFFFFF' : 'rgba(255,246,200,.5)' }} />)}
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 8 }}>
+                                            {steps.map((x, i) => { const done = seenIt(`col${cur}_${i}`), ok = got >= x.at; return (
+                                                <button key={i} data-col-step={i} disabled={!ok || done} onClick={() => claim(i)} style={{ minHeight: 46, padding: '4px 6px', borderRadius: 12, border: `1.5px solid ${ok && !done ? GOLD : 'rgba(255,246,200,.2)'}`, background: ok && !done ? 'linear-gradient(180deg, #FFE9A0, #F6C85F)' : 'rgba(255,255,255,.04)', color: ok && !done ? '#2A1F08' : done ? '#86EFAC' : '#C9BB94', fontFamily: 'inherit', fontWeight: 900, fontSize: 12, lineHeight: 1.3, cursor: ok && !done ? 'pointer' : 'default', animation: ok && !done ? 'q-hint 1.4s ease-in-out infinite' : undefined }}>
+                                                    {x.at}体で 石 +{x.st}<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>{done ? '受け取った' : ok ? '受け取る' : `あと ${x.at - got}体`}</span>
+                                                </button>
+                                            ); })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 6 }}>
                                 {[...pool, ...(leg ? [leg] : [])].map((k, i) => {
                                     const have = party.includes(k);
                                     return (
-                                        <div key={k} data-dexcell={have ? 1 : 0} title={have ? MON[k].n : '？？？'} style={{ position: 'relative', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', background: have ? 'rgba(120,90,20,.3)' : 'rgba(255,255,255,.04)', border: `1px solid ${have ? GOLD : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.18)'}` }}>
+                                        <div key={k} role="button" data-dexcell={have ? 1 : 0} data-dexid={k} title={have ? MON[k].n : '？？？'} onClick={() => { sx('click'); setColPick(k); }} style={{ position: 'relative', aspectRatio: '1', borderRadius: 10, overflow: 'hidden', cursor: 'pointer', background: have ? 'rgba(120,90,20,.3)' : 'rgba(255,255,255,.04)', border: `${colPick === k || wantMon === k ? 2 : 1}px solid ${colPick === k ? '#FFFFFF' : wantMon === k ? '#4ADE80' : have ? GOLD : k === leg ? 'rgba(246,200,95,.55)' : 'rgba(255,246,200,.18)'}` }}>
+                                            {wantMon === k && !have && <span style={{ position: 'absolute', right: 2, bottom: 1, zIndex: 1, fontSize: 8.5, fontWeight: 900, color: '#4ADE80' }}>さがす</span>}
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                             <img src={`/monster/s/${k}.webp`} alt="" loading="lazy" style={{ position: 'absolute', inset: '8%', width: '84%', height: '84%', objectFit: 'contain', filter: have ? 'drop-shadow(0 2px 3px rgba(0,0,0,.6))' : 'brightness(0) drop-shadow(0 0 2px rgba(255,246,200,.55))' }} />
                                             <span style={{ position: 'absolute', left: 3, top: 1, fontSize: 8.5, fontFamily: 'Arial, sans-serif', color: have ? GOLD : '#6B6250' }}>{String(i + 1).padStart(2, '0')}</span>
@@ -2246,7 +2285,19 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     );
                                 })}
                             </div>
-                            <div style={{ margin: '12px 0 0', fontSize: 12, color: '#C9BB94', textAlign: 'center' }}>{caughtIn(cur) >= pool.length + (leg ? 1 : 0) ? 'この土地の子は、全部そろった' : '影の子は、この土地の草むら・水辺・岩場にいる'}{(save.box || []).filter(k => k.startsWith(`${cur}:`)).length ? ` ・ ボックス ${(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3` : ''}</div>
+                            {colPick && MON[colPick] && (() => { const k = colPick, have = party.includes(k), ch = charmOf(k), rare = MON[k].m.rarity; return (
+                                <div data-dex-detail={k} key={k} style={{ display: 'grid', gridTemplateColumns: '96px minmax(0,1fr)', gap: 12, alignItems: 'center', marginTop: 12, padding: 12, borderRadius: 14, border: `1px solid ${have ? GOLD : 'rgba(255,246,200,.3)'}`, background: 'rgba(255,255,255,.05)', animation: 'q-in .25s both' }}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={monImg(k)} alt="" style={{ width: 96, height: 96, objectFit: 'contain', filter: have ? 'drop-shadow(0 6px 10px rgba(0,0,0,.6))' : 'brightness(0) drop-shadow(0 0 3px rgba(255,246,200,.6))', animation: have ? 'q-hint 1.2s ease-in-out infinite' : undefined }} />
+                                    <div style={{ minWidth: 0 }}>
+                                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, color: '#FFF8E2' }}>{have ? MON[k].n : '？？？'} <span style={{ fontSize: 11.5, fontFamily: 'inherit', color: MON[k].c }}>{MON[k].el}</span><span style={{ fontSize: 11, color: '#C9BB94', marginLeft: 6 }}>{rare === 'legend' ? 'この土地の主' : rare === 'rare' ? 'とても めずらしい' : rare === 'uncommon' ? 'めずらしい' : 'よく会える'}</span></div>
+                                        {have ? <div style={{ fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8', marginTop: 4 }}>{ch ? <>性格: <b style={{ color: '#FFF6C8' }}>{ch.trait}</b>。{ch.quirk}<br />{ch.dex}</> : 'いっしょに旅をしている。'}</div>
+                                            : <><div style={{ fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8', marginTop: 4 }}>{k === leg ? 'この土地の言葉を集めると、姿を見せる。' : `この土地の 草むら・水辺・岩場に いる。${ch ? `うわさ: ${ch.trait}。` : ''}`}</div>
+                                                {k !== leg && <button data-dex-want onClick={() => { const on = wantMon !== k; seekMon(on ? k : null); qc('q_dex_want'); if (on) { setSheet(null); setColPick(null); show('この子が 出やすくなった。草むらを歩こう'); } }} style={{ marginTop: 8, minHeight: 42, padding: '0 16px', borderRadius: 12, border: 'none', background: wantMon === k ? 'rgba(74,222,128,.2)' : 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: wantMon === k ? '#86EFAC' : '#2A1F08', fontFamily: 'inherit', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>{wantMon === k ? 'さがすのを やめる' : 'この子を さがしに行く'}</button>}</>}
+                                    </div>
+                                </div>
+                            ); })()}
+                            <div style={{ margin: '12px 0 0', fontSize: 12, color: '#C9BB94', textAlign: 'center' }}>{caughtIn(cur) >= pool.length + (leg ? 1 : 0) ? 'この土地の子は、全部そろった' : '影の子を押すと、さがしに行ける'}{(save.box || []).filter(k => k.startsWith(`${cur}:`)).length ? ` ・ ボックス ${(save.box || []).filter(k => k.startsWith(`${cur}:`)).length} / 3` : ''}</div>
                         </div>
                                     <div style={{ display: 'flex', gap: 6, marginTop: 14 }}>
                                         <button onClick={() => setView('dex')} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'rgba(255,255,255,.04)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>図鑑 {party.length} / 151</button>

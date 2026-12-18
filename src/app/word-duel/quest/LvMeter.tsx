@@ -15,7 +15,7 @@ const CSS = `
 @keyframes lvm-flash { 0% { box-shadow: 0 0 0 0 rgba(246,200,95,.9); } 100% { box-shadow: 0 0 0 16px rgba(246,200,95,0); } }
 `;
 
-export function LvMeter({ all, lvOf, title, onOpen, score, onScore }: { all: number; lvOf: (n: number) => number; title: (lv: number) => string; onOpen: () => void; /** TOEIC の予想。thin = まだ材料が少ない */ score?: { total: number; thin: boolean; delta: number } | null; onScore?: () => void }) {
+export function LvMeter({ all, lvOf, title, onOpen, score, onScore, day }: { all: number; lvOf: (n: number) => number; title: (lv: number) => string; onOpen: () => void; /** TOEIC の予想。thin = まだ材料が少ない */ score?: { total: number; thin: boolean; delta: number } | null; onScore?: () => void; /** きょうのノルマ: 新しく取り戻した数 / 目標 */ day?: { got: number; norm: number } }) {
     // 前に見た数から始めて、少し待ってから いまの数へ伸ばす
     const [n, setN] = useState(() => { try { const s = Number(sessionStorage.getItem(SEEN)); return Number.isFinite(s) && s > 0 && s <= all ? s : all; } catch { return all; } });
     const [plus, setPlus] = useState(0);
@@ -42,8 +42,8 @@ export function LvMeter({ all, lvOf, title, onOpen, score, onScore }: { all: num
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 900, color: '#FFF6C8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title(lv)}</span>
-                    <span data-lv-left style={{ flex: 'none', fontSize: 12.5, fontWeight: 900, color: GOLD }}>{max ? '最高の Lv' : <>あと <b style={{ fontSize: 16, color: '#FFFFFF' }}>{left}</b> 語で Lv {lv + 1}</>}</span>
+                    <span data-day-norm={day ? `${day.got}/${day.norm}` : undefined} style={{ fontSize: 12.5, fontWeight: 900, color: day && day.got >= day.norm ? '#86EFAC' : '#FFF6C8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{day ? (day.got >= day.norm ? `ノルマ達成 ${day.got}語` : <>きょう <b style={{ fontSize: 15, color: '#FFFFFF' }}>{day.got}</b>/{day.norm}</>) : title(lv)}</span>
+                    <span data-lv-left style={{ flex: 'none', fontSize: 12.5, fontWeight: 900, color: GOLD }}>{max ? '最高の Lv' : <>Lv {lv + 1} まで <b style={{ fontSize: 16, color: '#FFFFFF' }}>{left}</b>語</>}</span>
                 </span>
                 <span data-wlv-pips style={{ position: 'relative', display: 'block', height: 12, marginTop: 4, borderRadius: 99, background: 'rgba(255,255,255,.14)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,.6)' }}>
                     <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${into * 10}%`, borderRadius: 99, background: 'linear-gradient(90deg, #B8941E, #F6C85F 60%, #FFF3C4)', transition: 'width .9s cubic-bezier(.2,.9,.3,1)', overflow: 'hidden' }}>

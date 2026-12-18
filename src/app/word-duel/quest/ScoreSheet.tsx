@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { bandOfId, loadHistory, measure, record, signature, type Meter } from '@/components/toeic/scoreMeter';
 import { estimate, wordItem, type Response } from '@/components/toeic/toeicIrt';
 import { TW_BANDS } from '@/data/english/toeic-bands';
+import { NORMS } from './wordStars';
 
 const GOLD = '#F6C85F', GREEN = '#4ADE80';
 const BANDS = [500, 600, 700, 800, 900];
@@ -30,7 +31,7 @@ export function useMeter(): Live | null {
 
 const x = (s: number) => Math.max(0, Math.min(100, ((s - 10) / 980) * 100));
 
-export function ScoreSheet({ live, land, start, onClose, onWords }: { live: Live; land: number; /** はじめの判定で出た出発点 */ start: number; onClose: () => void; onWords: () => void }) {
+export function ScoreSheet({ live, land, start, onClose, onWords, got, norm, today, onNorm }: { live: Live; land: number; /** はじめの判定で出た出発点 */ start: number; onClose: () => void; onWords: () => void; /** 取り戻した言葉の数 / 1日のノルマ / きょうの分 */ got: number; norm: number; today: number; onNorm: (n: number) => void }) {
     const { m } = live;
     const hist = useMemo(() => { const h = loadHistory(); return Object.keys(h.days).sort().slice(-14).map(d => ({ d, t: h.days[d] })); }, []);
     const have = useMemo(() => { const o: Record<number, number> = {}; for (const id of m.known) { const b = bandOfId(id); if (b) o[b] = (o[b] || 0) + 1; } return o; }, [m]);
@@ -81,7 +82,19 @@ export function ScoreSheet({ live, land, start, onClose, onWords }: { live: Live
                         </div>
                     ))}
                 </div>
-                <div style={{ fontSize: 11.5, lineHeight: 1.6, color: '#C9BB94', marginTop: 6 }}>上の土地の言葉ほど 1語が重い。外した言葉を 当て直しても上がる。模試(SCOREPASS)を解くと いちばん正確になる。</div>
+                <div style={{ fontSize: 11.5, lineHeight: 1.6, color: '#C9BB94', marginTop: 6 }}>見積もりの数字。答えた数が少ないうちは 大きく動く。上の土地の言葉ほど 1語が重い。外した言葉を 当て直しても上がる。模試(SCOREPASS)を解くと いちばん正確になる。</div>
+                {/* ノルマ */}
+                <div style={{ marginTop: 16, fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>1日のノルマ(新しく取り戻す言葉)</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginTop: 8 }}>
+                    {NORMS.map(n => { const on = n === norm, days = Math.ceil(Math.max(0, 990 - got) / n); return (
+                        <button key={n} data-norm={n} onClick={() => onNorm(n)} style={{ minHeight: 64, padding: '6px 4px', borderRadius: 12, border: `1.5px solid ${on ? GOLD : 'rgba(255,246,200,.2)'}`, background: on ? 'rgba(246,200,95,.18)' : 'rgba(255,255,255,.04)', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', lineHeight: 1.35 }}>
+                            <div style={{ fontSize: 10.5, color: '#C9BB94' }}>{n === 5 ? 'のんびり' : n === 10 ? 'ふつう' : '本気'}</div>
+                            <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 20, color: on ? GOLD : '#FFF8E2' }}>{n}<span style={{ fontSize: 11 }}>語</span></div>
+                            <div style={{ fontSize: 10.5, color: on ? '#FFF6C8' : '#C9BB94' }}>990 まで {days}日</div>
+                        </button>
+                    ); })}
+                </div>
+                <div data-norm-today style={{ fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8', marginTop: 6 }}>きょうは {today} / {norm}語。取り戻した言葉は 次の日からまた出て、日をまたいで3回当てると 自分の言葉(星3つ)になる。990 ぜんぶ星3つで、語彙は満点の水準。</div>
                 {/* 伸び */}
                 <div style={{ marginTop: 16, fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>毎日の伸び</div>
                 {hist.length > 1 ? (

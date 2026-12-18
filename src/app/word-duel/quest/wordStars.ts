@@ -25,6 +25,15 @@ export const markStar = (id: string, ok: boolean): { from: number; to: number } 
     return { from, to: Math.min(STAR_MAX, (s[id] || []).length) };
 };
 /** 星つきの数と、極めた数 */
+/** きょう はじめて取り戻した言葉の数(1日のノルマの数え方) */
+export const newToday = (s: Stars = loadStars()) => Object.values(s).filter(d => d.length > 0 && d[0] === today()).length;
+/** 1日のノルマ(新しく取り戻す言葉の数)。人によって変える: 5 / 10 / 20 */
+const NORM = 'duel:quest:norm:v1';
+export const NORMS = [5, 10, 20] as const;
+export const loadNorm = (): number => { try { const n = Number(localStorage.getItem(NORM)); return (NORMS as readonly number[]).includes(n) ? n : 10; } catch { return 10; } };
+export const saveNorm = (n: number) => { try { localStorage.setItem(NORM, String(n)); } catch { /* 書けなくても続く */ } };
+/** 星がまだ育つ言葉か(1〜2個で、きょうはまだ当てていない) */
+export const canGrow = (s: Stars, id: string) => { const d = s[id] || []; return d.length > 0 && d.length < STAR_MAX && d[d.length - 1] !== today(); };
 export const starCount = (s: Stars = loadStars()) => { const v = Object.values(s); return { any: v.length, full: v.filter(d => d.length >= STAR_MAX).length }; };
 /** きょう星を増やせる言葉の数(星が3つ未満で、最後に当てたのが きょうではない)。次の日に来た人への声かけに使う */
 export const growable = (s: Stars = loadStars()) => Object.values(s).filter(d => d.length > 0 && d.length < STAR_MAX && d[d.length - 1] !== today()).length;
