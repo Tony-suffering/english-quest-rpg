@@ -73,6 +73,7 @@ export const metadata: Metadata = {
   },
 };
 
+import ScoreToast from '@/components/toeic/ScoreToast';
 import CinematicOverlay from '@/components/ui/CinematicOverlay'
 
 export default function RootLayout({
@@ -86,6 +87,7 @@ export default function RootLayout({
         <CinematicOverlay />
         {children}
         <Toaster />
+        <ScoreToast />
         <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});}` }} />
       </body>
     </html>

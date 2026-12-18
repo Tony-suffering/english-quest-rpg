@@ -21,7 +21,7 @@ export default function ForecastCard({ words, onStudy }: { words: BookWord[]; on
                 <span style={{ fontSize: 9.5, letterSpacing: 3, color: '#C9BB94' }}>TOEIC 予想</span>
                 <span data-forecast-total style={{ fontFamily: serif, fontSize: 30, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{thin ? '—' : f.total}</span>
                 <span style={{ fontSize: 11, color: '#C9BB94' }}>{thin ? '見積もり中' : `${f.totalLow}〜${f.totalHigh}`}</span>
-                <span style={{ marginLeft: 'auto', fontSize: 10, color: '#9C9072', textAlign: 'right', lineHeight: 1.4 }}>言葉 {f.words}語<br />模試 {f.exam}問</span>
+                <a href="/score" target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', fontSize: 10, color: '#9C9072', textAlign: 'right', lineHeight: 1.4, textDecoration: 'none' }}>言葉 {f.words}語<br />模試 {f.exam}問 ›</a>
             </div>
             {/* 10〜990 の帯。予想の幅と 730 の線 */}
             <div style={{ position: 'relative', height: 10, borderRadius: 99, background: 'rgba(255,255,255,.08)' }}>
