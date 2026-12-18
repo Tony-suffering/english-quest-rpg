@@ -14,6 +14,7 @@ import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
 import { LvMeter } from './LvMeter';
 import { ScoreSheet, useMeter } from './ScoreSheet';
 import { knowChance } from './forecast';
+import { NextRewards, type Near } from './NextRewards';
 import { loadStars, starsIn, starCount, markStar, growable, greetOnce, newToday, loadNorm, saveNorm, canGrow } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
 import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
@@ -2139,6 +2140,21 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
                                     <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div>
                                 </div>
+                                {(() => {
+                                    // もうすぐ: いちばん近い ごほうび(石 → 祭壇、ノルマ、土地の子の段、きょう育つ言葉)
+                                    const st = readGacha().stones, nt = newToday(), tot = pool.length + (leg ? 1 : 0), got = caughtIn(cur), gr = growable();
+                                    const stepAt = [Math.ceil(tot / 3), Math.ceil(tot * 2 / 3), tot], stepSt = [30, 60, 150];
+                                    const si = stepAt.findIndex((_, i) => !seenIt(`col${cur}_${i}`));
+                                    const near: Near[] = [];
+                                    const toAltar = () => { qc('q_near_altar'); window.location.href = '/word-duel/gacha'; };
+                                    if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祭壇で 白い紙を10枚 開ける' : `祭壇で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `石 ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
+                                    if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `石 +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setSheet('dex'); } });
+                                    if (nt < norm) near.push({ k: 'norm', t: `きょうのノルマ あと${norm - nt}語`, sub: '越えると 石 +20', pct: nt / norm, on: () => { qc('q_near_norm'); openSlot(); } });
+                                    if (st < 10) near.push({ k: 'stone', t: `石 あと${10 - st}で 白い紙1枚`, sub: '言葉を1つ当てると 石1つ', pct: st / 10, on: () => { qc('q_near_stone'); openSlot(); } });
+                                    if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと 石 +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setSheet('dex'); } });
+                                    if (gr > 0) near.push({ k: 'grow', t: `きょう育つ言葉 ${gr}`, sub: '当てると 星が1つ増える', pct: .5, on: () => { qc('q_near_grow'); openSlot(); } });
+                                    return <NextRewards items={near.slice(0, 4)} />;
+                                })()}
                             </div>
                         </div>
                         <div ref={fieldBot} data-field-bot style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 20, padding: '0 8px calc(8px + env(safe-area-inset-bottom))', pointerEvents: 'none' }}>
