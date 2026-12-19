@@ -7,7 +7,7 @@
  *   2. 本物の TOEIC の点を入れてもらい、予想と並べて ずれを数える
  * ここは端末側。送り先は /toeic-data (route.ts、D1 の表 toeic_snap)。
  *
- * 送るもの: 端末の番号 (足あとと同じ乱数)、言葉と模試の問題ごとの 当てた数・外した数、いまの予想、入れてくれた本物の点。
+ * 送るもの: 端末の番号 (足あとと同じ乱数)、言葉と模試の問題ごとの 当てた数・外した数、いまの予想、入れてくれた本物の点、つまずき帳に打った語。
  * 送らないもの: 名前・メール・IP。
  * 送らない時: とにおラボ以外 / 機械で動かしているブラウザ / 本人が「送らない」にした端末 (toeic:share:v1 = '0')。
  * 作者の端末 (duel:owner:v1) は送るが、印 own=1 を付ける (作者の本物の点も1人分のデータなので捨てない)。
@@ -58,7 +58,10 @@ function snapshot(m: Meter) {
     for (const [k, [ok, miss]] of Object.entries(loadItems())) items[k] = [ok, miss];
     const forms = loadFormResults().map(f => ({ form: f.form, day: f.day, a: Object.entries(f.answers).map(([no, ok]) => `${no}${ok ? '+' : '-'}`).join(',') }));
     let own = 0; try { own = localStorage.getItem('duel:owner:v1') === '1' ? 1 : 0; } catch { /* */ }
-    return { v: vid(), own, est: { total: m.total, theta: Math.round(m.theta * 1000) / 1000, sd: Math.round(m.sd * 1000) / 1000, low: m.totalLow, high: m.totalHigh, thin: m.thin ? 1 : 0 }, words, items, forms, real: loadReal() };
+    // つまずき帳に打った語 (とにおラボに無い語を足すため。語 → 旅の id、無ければ '')
+    const stuck: Record<string, string> = {};
+    try { const w = JSON.parse(localStorage.getItem('toeic:stuck:v1') || '{}').w || {}; for (const [k, e] of Object.entries(w).slice(0, 300)) stuck[k] = (e as { id?: string }).id || ''; } catch { /* */ }
+    return { v: vid(), own, stuck, est: { total: m.total, theta: Math.round(m.theta * 1000) / 1000, sd: Math.round(m.sd * 1000) / 1000, low: m.totalLow, high: m.totalHigh, thin: m.thin ? 1 : 0 }, words, items, forms, real: loadReal() };
 }
 
 /** 記録が変わったら呼ぶ。90秒に1回までまとめて送る (間に合わなかった分は、画面を離れるときに送る) */

@@ -4,7 +4,7 @@
 //   2. 問題ごとに、答えた人の θ と 当たり外れから、いちばん起こりやすい b を探す (a と c は今のまま)
 //      見積もり (いまの b) を中心に ±0.5 の重しをかける。答えた人が少ないうちは、見積もりから大きく動かない
 //   3. 答えた人が MIN_N 人以上の問題だけ書く (--write のとき src/data/english/toeic-irt-measured.ts へ)
-// あわせて、本物の点を入れた人の 予想とのずれを出す。
+// あわせて、本物の点を入れた人の 予想とのずれと、つまずき帳で とにおラボにまだ無い語を出す。
 // 作者の端末 (own=1) の答えも使う (作者も1人の受験者)。書いたら node scripts/eater-items.cjs を回す。
 const fs = require('fs'), path = require('path');
 const R = p => path.join(__dirname, '..', p);
@@ -76,6 +76,12 @@ const p3 = (a, b, c, th) => c + (1 - c) / (1 + Math.exp(-1.7 * a * (th - b)));
         const mae = errs.reduce((s, e) => s + Math.abs(e), 0) / errs.length, bias = errs.reduce((s, e) => s + e, 0) / errs.length;
         console.log(`本物の点 ${errs.length}人: 平均のずれ ${mae.toFixed(0)}点、かたより ${bias > 0 ? '+' : ''}${bias.toFixed(0)}点`);
     } else console.log('本物の点を入れた人: 0');
+
+    // つまずき帳: とにおラボにまだ無い語を、打った端末の数で並べる (多い語から声と英文をつけて足す)
+    const gaps = new Map();
+    for (const r of rows) for (const [w, id] of Object.entries(JSON.parse(r.data || '{}').stuck || {})) if (!id) gaps.set(w, (gaps.get(w) || 0) + 1);
+    const top = [...gaps].sort((a, b) => b[1] - a[1]).slice(0, 30);
+    console.log(`つまずき帳の まだ無い語 ${gaps.size}${top.length ? ': ' + top.map(([w, n]) => `${w}(${n})`).join(' ') : ''}`);
 
     if (!WRITE) { console.log('(書きこむときは --write)'); return; }
     const ts = `// 自動生成 (scripts/toeic-calibrate.cjs)。手で直さない。

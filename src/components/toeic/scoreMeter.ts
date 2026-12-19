@@ -12,6 +12,7 @@
  *   - 居酒屋TOEIC の単語 (言葉の文字で帯を引く)          izakaya_toeic_vocab_deck / toeic-words-learned
  *   - SCOREPASS の模試 (1問ずつの難しさ)                  toeic:responses:v1
  *   - 言葉喰い (/word-monsters/eater、模試の Part 5 を1問ずつ) toeic:items:v1
+ *   - つまずき帳 (/word-monsters/stuck、単語帳で引っかかった語)  toeic:stuck:v1
  * 毎日の予想を toeic:meter:v1 に残す。伸びを見せるため。
  */
 import { estimate, formResponses, loadFormResults, wordItem, type Estimate, type FormResult, type Item, type Response } from './toeicIrt';
@@ -29,7 +30,7 @@ export const lookupWord = (w: string) => {
 };
 
 type Tally = { band: number; hit: number; miss: number; self?: 0 | 1 };
-export interface Sources { quest: number; journey: number; book: number; spin: number; monster: number; izakaya: number }
+export interface Sources { quest: number; journey: number; book: number; spin: number; monster: number; izakaya: number; stuck: number }
 export interface Meter extends Estimate {
     words: number;           // 材料になった言葉の数
     exam: number;            // 材料になった模試の問題の数
@@ -41,7 +42,7 @@ export interface Meter extends Estimate {
 
 /** 端末の記録を全部集めて、言葉ごとに 当てた/外した を数える */
 export function tally(): { map: Map<string, Tally>; from: Sources } {
-    const map = new Map<string, Tally>(), from: Sources = { quest: 0, journey: 0, book: 0, spin: 0, monster: 0, izakaya: 0 };
+    const map = new Map<string, Tally>(), from: Sources = { quest: 0, journey: 0, book: 0, spin: 0, monster: 0, izakaya: 0, stuck: 0 };
     const get = (key: string, band: number) => { let t = map.get(key); if (!t) { t = { band, hit: 0, miss: 0 }; map.set(key, t); } return t; };
     const byId = (id: string, src: keyof Sources, hit: number, miss: number) => {
         const b = bandOfId(id); if (!b || (hit <= 0 && miss <= 0)) return;
@@ -82,6 +83,13 @@ export function tally(): { map: Map<string, Tally>; from: Sources } {
     for (const [k, v] of Object.entries(learned)) {
         if (!v) continue; const f = lookupWord(k.slice(k.indexOf('-') + 1)); if (!f) continue;
         const t = get(f.id, f.b); if (t.self === undefined) t.self = 1; from.izakaya++;
+    }
+    // つまずき帳 (引っかかったと打った語。出し直しで当てた/外した。まだ出し直していない語は「知らない」と言ったのと同じ)
+    const stuck = read<{ w?: Record<string, { id?: string; ok?: number; miss?: number }> }>('toeic:stuck:v1', {});
+    for (const v of Object.values(stuck.w || {})) {
+        if (!v?.id) continue;
+        if (v.ok || v.miss) byId(v.id, 'stuck', v.ok || 0, v.miss || 0);
+        else { const b = bandOfId(v.id); if (!b) continue; const t = get(v.id, b); if (t.self === undefined) t.self = 0; from.stuck++; }
     }
     return { map, from };
 }
@@ -150,5 +158,5 @@ export function record(m: Meter): { delta: number; today: number; sinceFirst: nu
 }
 
 /** 記録の鍵が変わったかを安く見る (同じタブの書き込みは storage イベントが来ないので、これを数秒おきに見る) */
-const KEYS = ['toeic:items:v1', 'duel:quest:resp:v1', 'duel:quest:stars:v1', 'duel:progress:v1:toeic-500', 'duel:spin:v1', 'stmon:v1', 'duel:book:v1', 'izakaya_toeic_vocab_deck', 'toeic-words-learned', 'toeic:responses:v1'];
+const KEYS = ['toeic:stuck:v1', 'toeic:items:v1', 'duel:quest:resp:v1', 'duel:quest:stars:v1', 'duel:progress:v1:toeic-500', 'duel:spin:v1', 'stmon:v1', 'duel:book:v1', 'izakaya_toeic_vocab_deck', 'toeic-words-learned', 'toeic:responses:v1'];
 export const signature = (): string => { try { return KEYS.map(k => (localStorage.getItem(k) || '').length).join('.'); } catch { return ''; } };

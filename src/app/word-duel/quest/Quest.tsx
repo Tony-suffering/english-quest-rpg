@@ -2402,6 +2402,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                             <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(11,9,7,.88), transparent 78%)' }} />
                             <span style={{ position: 'absolute', left: 14, bottom: 12 }}><b style={{ display: 'block', fontSize: 27, fontStyle: 'italic', fontWeight: 900, letterSpacing: -1 }}>言葉<span style={{ color: '#A78BFA' }}>喰い</span></b><span style={{ fontSize: 12, fontWeight: 800 }}>喰われた一語を取り戻す。模試の問題で戦う <b style={{ color: GOLD }}>挑む</b></span></span>
                         </a>
+                        <a href="/word-monsters/stuck" data-menu-stuck style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, padding: '11px 14px', borderRadius: 14, border: '1px solid rgba(246,200,95,.55)', background: 'rgba(20,16,8,.75)', textDecoration: 'none', color: '#FFF8E2' }}>
+                            <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 1 }}>つまずき帳</b>
+                            <span style={{ fontSize: 11.5, color: '#E8D9A8', flex: 1 }}>単語帳で引っかかった語を入れる</span>
+                            <b style={{ fontSize: 12, color: GOLD }}>開く</b>
+                        </a>
                         {/* 森と塔: 絵の札を2枚 */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
                             {([['/word-duel/forest', 'data-menu-forest', '/quest/haru.webp', '50% 12%', 'はじまりの森', '毎回ちがう道', '入る'], ['/word-duel/run', 'data-menu-tower', '/duel/tower/title.webp', '50% 30%', '言葉の塔', '札で役を作る', '登る']] as const).map(([href, dk, img, pos, t, d, go]) => (
