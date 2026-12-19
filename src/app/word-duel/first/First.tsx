@@ -215,6 +215,7 @@ export default function First() {
                                     </div>
                                     <button data-first-go onClick={go} className="f-cta">{P.name}と 旅に出る</button>
                                     <button data-first-share onClick={share} className="f-ghost">この勝ちを 見せる</button>
+                                    <a data-first-battle href="/battle" className="f-ghost" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>人と 戦う</a>
                                 </div>
                             )}
                         </div>

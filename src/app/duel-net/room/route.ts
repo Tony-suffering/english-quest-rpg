@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { appendDuelAction, getDuelRoom, joinDuelRoom } from '@/lib/duel-net';
+import { appendDuelAction, beatDuelRoom, getDuelRoom, joinDuelRoom } from '@/lib/duel-net';
 
 // 友だち対戦の部屋(とにおラボ)。招待リンクで入る相手は、登録していない。
 // 読めるのは、合言葉(6文字)を知っている部屋の、両者のデッキと行動の列だけ。カードの一覧やほかのデータには届かない。
@@ -13,6 +13,7 @@ export async function GET(request: Request) {
         if (!CODE.test(code)) return NextResponse.json({ success: false }, { status: 400 });
         const room = await getDuelRoom(code);
         if (!room) return NextResponse.json({ success: false, error: 'no room' }, { status: 404 });
+        if (room.open && !room.guest_joined) await beatDuelRoom(code);   // だれでも入れる席: 待っている側がまだいる印
         const from = Math.max(0, Number(q.get('from')) || 0);
         const actions = JSON.parse(room.actions) as unknown[];
         return NextResponse.json({ success: true, joined: !!room.guest_joined, total: actions.length, actions: actions.slice(from) });

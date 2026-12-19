@@ -1608,7 +1608,7 @@ function Quiz({ title, sub, cards, pool, onDone, onClose, skip }: { title: strin
 }
 
 
-export default function DuelGame({ guestRoom, pack, worldHref, reading }: { guestRoom?: string; pack?: WordPack; worldHref?: string; reading?: boolean }) {
+export default function DuelGame({ guestRoom, pack, worldHref, reading, openMatch }: { guestRoom?: string; pack?: WordPack; worldHref?: string; reading?: boolean; openMatch?: boolean }) {
     // 育てる言葉を選ぶ画面(昇格の間)と、空いた枠に迎える言葉
     const [promo, setPromo] = useState(false);
     const [picks, setPicks] = useState<string[]>([]);
@@ -2530,17 +2530,18 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pool]);
 
-    const createPackRoom = async () => {
-        if (!pack || !pool || !prog.placed || DEEP) return;
+    // open = だれでも入れる席(/battle)。最初の仕分けをしていない人でも座れる。相手は /duel-net/match が連れてくる
+    const createPackRoom = async (open = false) => {
+        if (!pack || !pool || (!open && !prog.placed) || DEEP) return;
         const seed = Math.floor(Math.random() * 1e9);
         const d0 = dealDecks(seed, null, floorOf(prog));
         const fair = (c: CardSpec) => { const sl = FRAME.find(x => x[0] === c.cost && x[3] === c.ability); return sl ? seat(c, sl) : c; };   // 相手の山札も、自分と同じ強さの枠に
         const deck = d0.mine.map(fair), guestDeck = d0.rival.map(fair);
         if (deck.length !== 20 || guestDeck.length !== 20) { setNet({ code: '', role: 'host', status: 'error', msg: LANG === 'ja' ? '札が20枚そろわなかった。' : 'Could not build two decks.' }); return; }
         try {
-            const d = await (await fetch('/duel-net/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed, hostDeck: deck, guestDeck }) })).json();
+            const d = await (await fetch('/duel-net/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed, hostDeck: deck, guestDeck, open }) })).json();
             if (!d.success) throw new Error();
-            countStep('friend_room');
+            countStep(open ? 'open_seat' : 'friend_room');
             pending.current = { seed, guestDeck };
             applied.current = 0;
             hostDeckRef.current = deck;
@@ -2565,6 +2566,29 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
             setNet({ code: d.code, role: 'host', status: 'waiting' });
         } catch { setNet({ code: '', role: 'host', status: 'error', msg: 'Could not create a room.' }); }
     };
+
+    // だれでも入れる席(/battle/seat): 札がそろったら席を作って待つ。待つあいだ、自分より先に待っていた人が見つかれば、そちらの席へ移る(2人が同時に待ち始めても会える)
+    const seatMade = useRef(false);
+    useEffect(() => {
+        if (!openMatch || !pack || !pool || pool.length < 20 || seatMade.current || gameRef.current) return;
+        seatMade.current = true;
+        void createPackRoom(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openMatch, pool]);
+    useEffect(() => {
+        if (!openMatch || !net || net.role !== 'host' || net.status !== 'waiting' || !net.code) return;
+        const code = net.code;
+        const t = setInterval(async () => {
+            try {
+                const d = await (await fetch('/duel-net/match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ before: code }) })).json();
+                if (d.success && d.code && !gameRef.current) { clearInterval(t); save(ROOM_KEY, null); window.location.assign(`/english/duel/guest?room=${d.code}`); }
+            } catch { /* 次の回でまた見る */ }
+        }, 5000);
+        const leave = () => { try { navigator.sendBeacon('/duel-net/match', new Blob([JSON.stringify({ op: 'close', code })], { type: 'application/json' })); } catch { /* 閉じるだけ */ } };
+        window.addEventListener('pagehide', leave);
+        return () => { clearInterval(t); window.removeEventListener('pagehide', leave); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openMatch, net?.code, net?.status, net?.role]);
 
     // 部屋を作った側が読み込み直したとき: 3時間以内の部屋が残っていれば、行動の列を当て直して続きに戻る
     useEffect(() => {
@@ -2728,6 +2752,35 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading }: { gues
         boxShadow: primary && !disabled ? '0 6px 16px rgba(184,148,30,0.45)' : undefined,
     });
     const page: React.CSSProperties = { minHeight: '100vh', background: 'linear-gradient(180deg, #FFFBEB 0%, #ECFDF5 100%)', color: INK, padding: '16px 10px 60px', overflowX: 'hidden' };
+
+    // ── だれでも入れる席で待つ側: 盤面が始まるまでは、これだけ ──
+    if (!game && openMatch) {
+        const code = net?.code || '';
+        const link = code && typeof window !== 'undefined' ? `${window.location.origin}/english/duel/guest?room=${code}` : '';
+        return (
+            <div id="duel-root" data-open-seat={net?.status || 'making'} style={{ minHeight: '100vh', background: 'radial-gradient(120% 90% at 50% 0%, #1E3A5F 0%, #0B1220 60%, #05070C 100%)', color: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+                <div style={{ textAlign: 'center', maxWidth: 420, width: '100%' }}>
+                    <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 5, color: '#7DD3FC' }}>WORD DUEL</div>
+                    {net?.status === 'error' ? <div style={{ marginTop: 14, fontSize: 16, fontWeight: 800, color: '#FCA5A5' }}>{net.msg}</div> : (
+                        <>
+                            <div style={{ margin: '14px 0 6px', fontFamily: 'Georgia, serif', fontSize: 30, fontWeight: 900, letterSpacing: 2 }}>相手を待っています</div>
+                            <div style={{ fontSize: 14, lineHeight: 1.9, color: 'rgba(248,250,252,0.78)' }}>だれかが「戦う」を押した瞬間に、始まる。<br />この画面は開いたままに。</div>
+                            <div style={{ margin: '22px auto', width: 54, height: 54, borderRadius: '50%', border: '3px solid rgba(125,211,252,0.25)', borderTopColor: '#7DD3FC', animation: 'duel-open-spin 1s linear infinite' }} />
+                            <style>{'@keyframes duel-open-spin{to{transform:rotate(360deg)}}'}</style>
+                            {link && (
+                                <div style={{ marginTop: 6, padding: '14px 14px 16px', borderRadius: 14, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(125,211,252,0.3)' }}>
+                                    <div style={{ fontSize: 13, color: 'rgba(248,250,252,0.78)' }}>待たずに始めるなら、このリンクを友だちに送る。</div>
+                                    <div data-open-link style={{ margin: '8px 0 10px', fontFamily: 'monospace', fontSize: 12, wordBreak: 'break-all', userSelect: 'all', color: '#E0F2FE' }}>{link}</div>
+                                    <button data-act="open-copy" onClick={() => { navigator.clipboard?.writeText(link).catch(() => { /* 写せない端末 */ }); }} style={{ border: 'none', borderRadius: 10, padding: '10px 22px', fontWeight: 900, fontSize: 14, color: '#05070C', background: '#7DD3FC', cursor: 'pointer' }}>リンクをコピー</button>
+                                </div>
+                            )}
+                        </>
+                    )}
+                    <a href="/battle" style={{ display: 'inline-block', marginTop: 22, fontSize: 13, color: 'rgba(248,250,252,0.6)' }}>やめて戻る</a>
+                </div>
+            </div>
+        );
+    }
 
     // ── 招待リンクで来た相手: 盤面が始まるまでは、これだけ ──
     if (!game && guestRoom) {

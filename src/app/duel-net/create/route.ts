@@ -7,12 +7,12 @@ const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 0/O、1/I を避ける
 
 export async function POST(request: Request) {
     try {
-        const { seed, hostDeck, guestDeck } = await request.json();
+        const { seed, hostDeck, guestDeck, open } = await request.json();
         if (!Array.isArray(hostDeck) || !Array.isArray(guestDeck) || hostDeck.length !== 20 || guestDeck.length !== 20 || !Number.isInteger(seed)) {
             return NextResponse.json({ success: false, error: 'bad request' }, { status: 400 });
         }
         const code = Array.from({ length: 6 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('');
-        await createDuelRoom(code, seed, JSON.stringify(hostDeck), JSON.stringify(guestDeck));
+        await createDuelRoom(code, seed, JSON.stringify(hostDeck), JSON.stringify(guestDeck), open === true);
         return NextResponse.json({ success: true, code });
     } catch (error) {
         console.error('Error creating duel room:', error);
