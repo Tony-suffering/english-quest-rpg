@@ -14,6 +14,8 @@ async function ensure() {
         code TEXT PRIMARY KEY, seed INTEGER NOT NULL, host_el TEXT NOT NULL, guest_el TEXT, guest_joined INTEGER NOT NULL DEFAULT 0,
         open INTEGER NOT NULL DEFAULT 1, host_seen TEXT, guest_seen TEXT, created_at TEXT NOT NULL)`);
     await d1(`CREATE TABLE IF NOT EXISTS mon_answers (code TEXT NOT NULL, round INTEGER NOT NULL, who INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY (code, round, who))`);
+    // 文字のチャット。部屋の2人だけが読める。顔も声も扱わない
+    await d1(`CREATE TABLE IF NOT EXISTS mon_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, who INTEGER NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL)`);
     ready = true;
 }
 export type MonRoom = { code: string; seed: number; host_el: string; guest_el: string | null; guest_joined: number; open: number; host_seen: string | null; guest_seen: string | null; created_at: string };
@@ -52,16 +54,28 @@ export async function closeSeat(code: string): Promise<void> {
     await d1('UPDATE mon_rooms SET open = 0 WHERE code = ? AND guest_joined = 0', [code]);
 }
 /** 部屋を見る。見に来た側の「いる印」も付ける */
-export async function seeRoom(code: string, who: number): Promise<{ room: MonRoom; answers: { round: number; who: number; ok: number; ms: number }[] } | null> {
+export type MonChat = { id: number; who: number; text: string };
+export async function seeRoom(code: string, who: number, since = 0): Promise<{ room: MonRoom; answers: { round: number; who: number; ok: number; ms: number }[]; chat: MonChat[] } | null> {
     await ensure();
     const col = who === 1 ? 'guest_seen' : 'host_seen';
     const r = await d1<MonRoom>(`UPDATE mon_rooms SET ${col} = ? WHERE code = ? RETURNING *`, [new Date().toISOString(), code]);
     if (!r[0]) return null;
     const answers = r[0].guest_joined ? await d1<{ round: number; who: number; ok: number; ms: number }>('SELECT round, who, ok, ms FROM mon_answers WHERE code = ? ORDER BY round, who', [code]) : [];
-    return { room: r[0], answers };
+    const chat = r[0].guest_joined ? await d1<MonChat>('SELECT id, who, text FROM mon_chat WHERE code = ? AND id > ? ORDER BY id LIMIT 50', [code, since]) : [];
+    return { room: r[0], answers, chat };
 }
 export async function putAnswer(code: string, round: number, who: number, ok: boolean, ms: number): Promise<void> {
     await ensure();
     await d1('INSERT OR IGNORE INTO mon_answers (code, round, who, ok, ms) VALUES (?, ?, ?, ?, ?)', [code, round, who, ok ? 1 : 0, ms]);
+}
+/** ひとこと足す。1部屋 200通まで、同じ人は 1.2秒に1通まで */
+export async function putChat(code: string, who: number, text: string): Promise<boolean> {
+    await ensure();
+    const r = await d1<{ n: number; last: string | null }>('SELECT COUNT(*) AS n, MAX(CASE WHEN who = ? THEN at END) AS last FROM mon_chat WHERE code = ?', [who, code]);
+    if ((r[0]?.n || 0) >= 200 || (r[0]?.last && r[0].last > ago(1200))) return false;
+    const room = await d1<{ g: number }>('SELECT guest_joined AS g FROM mon_rooms WHERE code = ?', [code]);
+    if (!room[0]?.g) return false;
+    await d1('INSERT INTO mon_chat (code, who, text, at) VALUES (?, ?, ?, ?)', [code, who, text, new Date().toISOString()]);
+    return true;
 }
 export const aliveSince = () => ago(ALIVE_MS + 6000);

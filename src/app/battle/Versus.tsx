@@ -18,6 +18,9 @@ type Q = { x: Word; choices: string[] };
 type Ans = { round: number; who: number; ok: number; ms: number };
 type Room = { code: string; who: 0 | 1; seed: number };
 type Phase = 'home' | 'wait' | 'vs' | 'ask' | 'hold' | 'show' | 'end';
+type Chat = { id: number; who: number; text: string };
+/** すぐ送れるひとこと(英語のゲームなので英語で) */
+const QUICK = ['Hi!', 'Nice one!', 'So close!', 'Good game!', 'One more?', 'Thanks!'];
 
 // とにおが席で待っている時間(日本時間)。変えるのはここだけ。day: 0=日 … 6=土
 const SLOT = { day: 6, hour: 21, minutes: 30, label: '毎週土曜 21:00〜21:30' };
@@ -83,11 +86,19 @@ export default function Versus() {
     const [end, setEnd] = useState<'win' | 'lose' | 'draw' | 'left' | null>(null);
     const [hits, setHits] = useState<Word[]>([]);
     const [copied, setCopied] = useState(false);
+    const [chat, setChat] = useState<Chat[]>([]);
+    const [talk, setTalk] = useState(false);
+    const [draft, setDraft] = useState('');
+    const [bubble, setBubble] = useState('');
+    const [unread, setUnread] = useState(0);
+    const [chatErr, setChatErr] = useState('');
 
     const phaseRef = useRef<Phase>('home'), room = useRef<Room | null>(null), els = useRef<[El, El] | null>(null), qs = useRef<Q[]>([]);
     const nRef = useRef(0), hpRef = useRef({ me: HP, foe: HP }), answers = useRef<Ans[]>([]), t0 = useRef(0), meEl = useRef<El | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
     const timers = useRef<number[]>([]);
+    const chatId = useRef(0), talkRef = useRef(false), bubbleT = useRef(0), logRef = useRef<HTMLDivElement | null>(null);
+    talkRef.current = talk;
     const later = (f: () => void, ms: number) => { timers.current.push(window.setTimeout(f, ms)); };
     const setPhase = (p: Phase) => { phaseRef.current = p; setPhaseS(p); };
     useEffect(() => { const t = timers.current; return () => t.forEach(x => window.clearTimeout(x)); }, []);
@@ -207,13 +218,19 @@ export default function Versus() {
 
     // 部屋を見に行く: 待っているあいだは相手が来たか。勝負のあいだは相手の答え。相手がいなくなったら そこで終わり
     useEffect(() => {
-        if (phase === 'home' || phase === 'end' || !code) return;
+        if (phase === 'home' || !code) return;
         let busy = false;
         const t = setInterval(async () => {
             const r = room.current; if (!r || busy) return; busy = true;
             try {
-                const d = await (await fetch(`/duel-net/mon?code=${r.code}&who=${r.who}`, { cache: 'no-store' })).json();
+                const d = await (await fetch(`/duel-net/mon?code=${r.code}&who=${r.who}&chat=${chatId.current}`, { cache: 'no-store' })).json();
                 if (d.success && room.current?.code === r.code) {
+                    const fresh = ((d.chat || []) as Chat[]).filter(c => c.id > chatId.current);
+                    if (fresh.length) {
+                        chatId.current = fresh[fresh.length - 1].id; setChat(c => [...c, ...fresh].slice(-60));
+                        const theirs = fresh.filter(c => c.who !== r.who);
+                        if (theirs.length) { sfx('click'); setBubble(theirs[theirs.length - 1].text); window.clearTimeout(bubbleT.current); bubbleT.current = window.setTimeout(() => setBubble(''), 5000); if (!talkRef.current) setUnread(u => u + theirs.length); }
+                    }
                     if (phaseRef.current === 'wait') { if (d.joined && d.guestEl && meEl.current) begin(r, d.hostEl, d.guestEl); }
                     else if (phaseRef.current !== 'end') {
                         for (const a of d.answers as Ans[]) if (!answers.current.some(b => b.round === a.round && b.who === a.who)) answers.current.push(a);
@@ -226,7 +243,7 @@ export default function Versus() {
         }, 1000);
         return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [phase === 'home' || phase === 'end', code]);
+    }, [phase === 'home', code]);
     // 待っているあいだ: 自分より先に待っていた人が見つかったら、そちらの席へ移る(2人が同時に待ち始めても会える)。閉じたら席をたたむ
     useEffect(() => {
         if (phase !== 'wait' || !code) return;
@@ -240,6 +257,17 @@ export default function Versus() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase, code]);
 
+    /** ひとこと送る(文字だけ。顔も声も出ない) */
+    const sendChat = async (t: string) => {
+        const r = room.current, text = t.replace(/\s+/g, ' ').trim().slice(0, 60); if (!r || !text) return;
+        setDraft(''); setChatErr('');
+        try { const d = await post({ op: 'say', code: r.code, who: r.who, text }); if (!d.success) setChatErr(d.error === 'text' ? 'リンクは送れない。' : '少し待ってから もう一度。'); } catch { setChatErr('送れなかった。もう一度。'); }
+    };
+    useEffect(() => { if (talk) { setUnread(0); logRef.current?.scrollTo(0, 1e6); } }, [talk, chat.length]);
+    const tellX = () => {
+        fc('pvp_tell_x'); const url = `https://www.toniolab.com/battle?room=${code}`;
+        window.open(`https://x.com/intent/post?text=${encodeURIComponent('英語でバトルしようぜ。いま席で待ってる。相棒を1体さわるだけ。登録なし、顔出しなし、声なし。')}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+    };
     const P = me ? PARTNER[me] : null, F = foe ? PARTNER[foe] : null;
     const link = code && typeof window !== 'undefined' ? `${window.location.origin}/battle?room=${code}` : '';
     const share = () => {
@@ -276,7 +304,7 @@ export default function Versus() {
                                 </button>); })}
                         </div>
                         {line && <div style={{ marginTop: 10, fontSize: 13, color: '#FCA5A5' }}>{line}</div>}
-                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>2人に同じ英単語が出る。当てたほうの相棒が、その英語を叫んで撃つ。<br />登録なし。無料。</div>
+                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>2人に同じ英単語が出る。当てたほうの相棒が、その英語を叫んで撃つ。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
                         <div data-vs-slot={live ? 'live' : ''} style={{ marginTop: 14, padding: '11px 12px', borderRadius: 14, background: live ? 'rgba(56,189,248,.16)' : 'rgba(255,255,255,.05)', border: `1px solid ${live ? '#38BDF8' : 'rgba(255,246,200,.2)'}` }}>
                             <span style={{ fontSize: 11, letterSpacing: 2, color: live ? '#7DD3FC' : GOLD }}>{live ? 'いま、とにおが席にいる' : 'とにおが席にいる時間'}</span>
                             <b style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{SLOT.label}</b>
@@ -302,6 +330,7 @@ export default function Versus() {
                             <div style={{ fontSize: 13, color: '#E8D9A8' }}>待たずに始めるなら、友だちに送る。</div>
                             <div data-vs-link style={{ margin: '7px 0 10px', fontFamily: 'monospace', fontSize: 12, wordBreak: 'break-all', userSelect: 'all', color: '#FFF6C8' }}>{link}</div>
                             <button data-vs-copy onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => { /* 写せない端末 */ }); }} className="v-ghost" style={{ marginTop: 0 }}>{copied ? 'コピーした' : 'リンクをコピー'}</button>
+                            <button data-vs-tell-x onClick={tellX} className="v-ghost" style={{ borderColor: '#7DD3FC', color: '#E0F2FE' }}>X で「いま待ってる」と知らせる</button>
                         </div>
                     )}
                     <a href="/word-duel/first" style={{ marginTop: 18, fontSize: 12.5, color: '#A89B78', textUnderlineOffset: 4 }}>やめて、野生と練習する</a>
@@ -318,6 +347,7 @@ export default function Versus() {
                         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', animation: 'v-drop .5s .3s cubic-bezier(.2,1.4,.4,1) both' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img ref={foeRef} src={F.img} alt="" style={{ width: 'min(190px, 22vh)', height: 'min(190px, 22vh)', objectFit: 'contain', filter: `drop-shadow(0 8px 16px ${F.color}99)${end === 'win' || end === 'left' ? ' grayscale(.8)' : ''}`, animation: 'v-float 3s ease-in-out infinite' }} />
+                            {bubble && <div key={bubble} data-vs-bubble className="v-bubble" style={{ borderColor: F.color }}>{bubble}</div>}
                             <div data-vs-hp-foe={hp.foe} className="v-plate" style={{ borderColor: F.color }}>
                                 <span style={{ fontSize: 12.5, fontWeight: 900 }}>あいての {F.name}</span>{bar(hp.foe, F.color)}
                                 {phase === 'ask' && foeDone && <span data-vs-foe-done style={{ fontSize: 10.5, fontWeight: 900, color: '#FCA5A5' }}>もう答えた</span>}
@@ -357,6 +387,31 @@ export default function Versus() {
                             )}
                         </div>
                     </div>
+
+                    {/* 文字のチャット(顔も声も出ない) */}
+                    <button data-vs-chat-open onClick={() => setTalk(true)} className="v-chatbtn">チャット{unread > 0 && <i data-vs-unread>{unread}</i>}</button>
+                    {talk && (
+                        <div data-vs-chat style={{ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', background: 'rgba(0,0,0,.45)' }} onClick={() => setTalk(false)}>
+                            <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, margin: '0 auto', boxSizing: 'border-box', padding: '12px 14px calc(env(safe-area-inset-bottom) + 14px)', borderRadius: '18px 18px 0 0', background: '#12100B', borderTop: `2px solid ${GOLD}` }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <span style={{ fontSize: 11.5, color: '#C9BB94' }}>文字だけ。顔も声も出ない。</span>
+                                    <button data-vs-chat-close onClick={() => setTalk(false)} style={{ border: 'none', background: 'none', color: '#E8D9A8', fontSize: 13, fontWeight: 800, padding: '4px 6px', cursor: 'pointer' }}>とじる</button>
+                                </div>
+                                <div ref={logRef} data-vs-chat-log style={{ height: 'min(26vh, 190px)', overflowY: 'auto', margin: '6px 0 8px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                    {chat.length === 0 && <div style={{ margin: 'auto', fontSize: 12.5, color: '#8F8468' }}>まだ何も話していない</div>}
+                                    {chat.map(c => { const mine = c.who === room.current?.who; return <div key={c.id} data-vs-msg={mine ? 'me' : 'foe'} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', padding: '6px 11px', borderRadius: mine ? '13px 13px 3px 13px' : '13px 13px 13px 3px', background: mine ? P.deep : 'rgba(255,255,255,.09)', border: `1px solid ${mine ? P.color : F.color}`, fontSize: 14.5, fontWeight: 700, lineHeight: 1.4, wordBreak: 'break-word', userSelect: 'text' }}>{c.text}</div>; })}
+                                </div>
+                                <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8 }}>
+                                    {QUICK.map(t => <button key={t} data-vs-quick onClick={() => sendChat(t)} style={{ flex: 'none', border: '1px solid rgba(255,246,200,.35)', borderRadius: 99, background: 'rgba(255,255,255,.05)', color: '#FFF6C8', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, padding: '6px 12px', cursor: 'pointer' }}>{t}</button>)}
+                                </div>
+                                <form onSubmit={e => { e.preventDefault(); sendChat(draft); }} style={{ display: 'flex', gap: 8 }}>
+                                    <input data-vs-chat-input value={draft} onChange={e => setDraft(e.target.value)} maxLength={60} placeholder="ひとこと(60字まで)" enterKeyHint="send" autoComplete="off" style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', borderRadius: 12, border: '1px solid rgba(255,246,200,.4)', background: '#07050C', color: '#FFFDF2', fontFamily: 'inherit', fontSize: 16, padding: '0 12px', userSelect: 'text' }} />
+                                    <button data-vs-chat-send type="submit" disabled={!draft.trim()} style={{ flex: 'none', height: 44, borderRadius: 12, border: 'none', background: draft.trim() ? GOLD : '#4B4435', color: '#2A1F08', fontFamily: 'inherit', fontSize: 14.5, fontWeight: 900, padding: '0 16px', cursor: 'pointer' }}>送る</button>
+                                </form>
+                                {chatErr && <div data-vs-chat-err style={{ marginTop: 6, fontSize: 12, color: '#FCA5A5' }}>{chatErr}</div>}
+                            </div>
+                        </div>
+                    )}
 
                     {/* 技の切り込み: 相棒が その英語を叫ぶ */}
                     {cut && q && (
@@ -400,6 +455,9 @@ const CSS = `
 .v-shout { position: absolute; left: 50%; top: 62%; white-space: nowrap; font-family: ${impact}; font-style: italic; font-weight: 900; letter-spacing: -1px; color: #fff; -webkit-text-stroke: 2px #1A1206; paint-order: stroke fill; text-shadow: 0 5px 0 #1A1206, 0 0 28px ${GOLD}, 0 0 60px rgba(246,200,95,.6); animation: v-shout 1.25s cubic-bezier(.2,.9,.2,1) both; }
 .v-shout-ja { position: absolute; left: 50%; top: 73%; transform: translateX(-50%); padding: 3px 16px; border-radius: 99px; background: rgba(11,9,7,.85); border: 1px solid ${GOLD}; font-size: 15px; font-weight: 900; letter-spacing: 2px; white-space: nowrap; animation: v-cutbg 1.25s linear both; }
 .v-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 58px; box-sizing: border-box; border: none; border-radius: 18px; background: linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E); color: #2A1F08; font-family: inherit; font-size: 20px; font-weight: 900; letter-spacing: 3px; cursor: pointer; text-decoration: none; box-shadow: 0 5px 0 #7A5A14, 0 0 26px rgba(246,200,95,.5); }
+.v-bubble { max-width: 86%; margin-bottom: 2px; padding: 6px 13px; border-radius: 14px 14px 14px 4px; border: 2px solid; background: rgba(255,255,255,.95); color: #1A1206; font-size: 14.5px; font-weight: 800; line-height: 1.35; word-break: break-word; animation: v-in .3s cubic-bezier(.2,1.5,.4,1) both; }
+.v-chatbtn { position: absolute; z-index: 20; right: 10px; top: calc(env(safe-area-inset-top) + 10px); display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(255,246,200,.5); background: rgba(11,9,7,.78); color: #FFF6C8; font-family: inherit; font-size: 13px; font-weight: 900; cursor: pointer; }
+.v-chatbtn i { min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #EF4444; color: #fff; font-style: normal; font-size: 11px; line-height: 18px; text-align: center; }
 .v-ghost { display: block; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 14px; border: 1px solid rgba(255,246,200,.35); background: rgba(255,255,255,.05); color: #E8D9A8; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .v-band, .v-shout { animation-duration: .01s; } }
 `;
