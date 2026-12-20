@@ -5,7 +5,7 @@
 const CLOUDFLARE_ACCOUNT_ID = '7efac1047fba804c1b7ea5a10868dbfc';
 const DATABASE_ID = 'f4801cde-0f1d-4bc9-beec-5d8709813798';
 
-async function d1<T = unknown>(sql: string, params: (string | number | null)[] = []): Promise<T[]> {
+export async function d1<T = unknown>(sql: string, params: (string | number | null)[] = []): Promise<T[]> {
     const token = process.env.CLOUDFLARE_API_TOKEN;
     if (!token) throw new Error('no token');
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${DATABASE_ID}/query`, {

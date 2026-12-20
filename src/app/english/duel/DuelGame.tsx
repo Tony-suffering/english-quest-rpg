@@ -2776,7 +2776,7 @@ export default function DuelGame({ guestRoom, pack, worldHref, reading, openMatc
                             )}
                         </>
                     )}
-                    <a href="/battle" style={{ display: 'inline-block', marginTop: 22, fontSize: 13, color: 'rgba(248,250,252,0.6)' }}>やめて戻る</a>
+                    <a href="/battle/cards" style={{ display: 'inline-block', marginTop: 22, fontSize: 13, color: 'rgba(248,250,252,0.6)' }}>やめて戻る</a>
                 </div>
             </div>
         );
