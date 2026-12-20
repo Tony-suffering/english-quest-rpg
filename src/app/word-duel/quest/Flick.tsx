@@ -26,12 +26,15 @@ type Props = {
     /** 土地(500〜900)。場の仕掛けが変わる。無ければ 500 */
     land?: number;
     mode?: 'seal' | 'bonus'; prize?: string; z?: number; debug?: boolean;
+    /** 場に出す言葉の札(2026-12-20 本人「英語を全然勉強できない」)。当てた札は onWord で返す(判定はしない。当てた = 1段上げる) */
+    words?: { id: string; en: string; ja: string }[]; onWord?: (id: string) => void;
     sfx: (n: string) => void; onDone: (r: CapRes) => void;
 };
 
 const GOLD = '#F6C85F';
 const SHOTS = 3;
-const NEED = { wild: 100, rival: 135, boss: 110 } as const;
+/** 目盛りの満タン。2026-12-20 本人「相手が強すぎる」で下げた(数発で満ちる) */
+const NEED = { wild: 62, rival: 85, boss: 72 } as const;
 /** 目盛りへの効き(全体のさじ加減)と、画面に出す数字の倍率 */
 const DMG = .072, SHOW = 31;
 type Combo = 'blast' | 'homing' | 'bolt' | 'laser' | 'cross';
@@ -67,7 +70,7 @@ const hueRgb = (h: number) => { const f = (n: number) => { const kk = (n + h / 3
 const ART = ['gem', 'shield', 'orb', 'portal', 'ice', 'weak', 'ring', 'circle'];
 type Peg = { x: number; y: number; r: number; kind: 'bump' | 'ice' | 'warp' | 'swing'; alive: boolean; flash: number; pair: number; side: number };
 
-export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, land = 500, sfx, onDone, mode = 'seal', prize = tx('経験 +30', 'EXP +30'), z = 5000, debug = false }: Props) {
+export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, strip, bg, land = 500, sfx, onDone, mode = 'seal', prize = tx('経験 +30', 'EXP +30'), z = 5000, debug = false, words, onWord }: Props) {
     const seal = mode === 'seal';
     const team = useMemo(() => teamIn.slice(0, 3), [teamIn]);
     const n = Math.max(1, team.length);
@@ -79,7 +82,8 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
     const barEl = useRef<HTMLDivElement>(null), lagEl = useRef<HTMLDivElement>(null), pctEl = useRef<HTMLSpanElement>(null), barBox = useRef<HTMLDivElement>(null);
     const reels = useRef<ReelsHandle>(null);
     const api = useRef<{ skip: () => void }>({ skip: () => { /* 起動前 */ } });
-    const P = useRef({ sfx, onDone }); P.current = { sfx, onDone };
+    const P = useRef({ sfx, onDone, onWord }); P.current = { sfx, onDone, onWord };
+    const wq = useRef((words || []).slice(0, 12));
 
     useEffect(() => {
         const cv = cvs.current, rt = root.current; if (!cv || !rt) return;
@@ -103,6 +107,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             combo: 0, maxCombo: 0, hits: 0, comboPunch: 0, mult: 1, charge: 0, dmg: (Math.min(95, bonus) / 100) * need, shotDmg: 0, shots: SHOTS,
             stop: 0, lastStop: 0, lastHit: 0, lastWall: 0, lastClick: 0, shotAt: 0, warpAt: 0,
             orb: { x: 0, y: 0, on: false }, pegs: [] as Peg[],
+            plates: [] as { x: number; y: number; id: string; en: string; ja: string; alive: boolean; t: number }[], wi: 0, wordsHit: 0,
             drag: null as null | { sx: number; sy: number; id: number; step: number }, aim: { ux: 0, uy: 0, p: 0, on: false }, aimT: 0,
             ts: 1, tsT: 1, zoom: 1, zoomT: 1, cfx: 0, cfy: 0, trauma: 0, shx: 0, shy: 0, white: 0, dim: 0,
             bsq: 0, bnx: 0, bny: 1, spin: 0, hist: [] as number[], advSaid: false, just: false, guardFx: null as null | { x: number; y: number; t: number }, lamp: 0, fever: 0, feverT: 0, fmul: 1.3, feverN: 0, punch: 0, slowUntil: 0, shotHits: 0, rolled: false, extra: false, given: 0, nth: 0, million: false,
@@ -268,6 +273,14 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             const ok = ORBS.filter(([a, b]) => S.u.every(p => Math.hypot(p.x - w * a, p.y - h * b) > r * 2 + 30 * k) && S.pegs.every(p => !p.alive || Math.hypot(p.x - w * a, p.y - h * b) > p.r + 34 * k));
             const list = ok.length ? ok : ORBS, o = list[Math.floor(Math.random() * list.length)];
             S.orb = { x: w * o[0], y: h * o[1], on: true };
+            newPlates();
+        };
+        /** 言葉の札を2枚。光の玉・仲間・仕掛けと重ならない所へ */
+        const PLATE = [[.22, .5], [.78, .5], [.5, .66], [.25, .7], [.75, .7], [.5, .5]] as [number, number][];
+        const newPlates = () => {
+            const q = wq.current; S.plates = S.plates.filter(p => p.alive);
+            const free = PLATE.filter(([a, b]) => Math.hypot(S.orb.x - w * a, S.orb.y - h * b) > 70 * k && S.u.every(p => Math.hypot(p.x - w * a, p.y - h * b) > r * 2 + 40 * k) && S.pegs.every(p => !p.alive || Math.hypot(p.x - w * a, p.y - h * b) > p.r + 50 * k) && S.plates.every(p => Math.hypot(p.x - w * a, p.y - h * b) > 90 * k));
+            while (S.plates.length < 2 && S.wi < q.length && free.length) { const [a, b] = free.splice(Math.floor(Math.random() * free.length), 1)[0], c = q[S.wi++]; S.plates.push({ x: w * a, y: h * b, id: c.id, en: c.en, ja: c.ja, alive: true, t: 0 }); }
         };
         /** 弱点の場所。1投目は下(狙いやすい)、2投目は横、3投目は上の肩(壁に当てて回り込む) */
         const newWeak = () => {
@@ -432,6 +445,14 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     emit(S.orb.x, S.orb.y, 22, ['52,211,153', WHITE], { sp: [100, 520], life: [.3, .7], size: [2, 5], kind: 1 });
                     text(S.orb.x, S.orb.y, '×2', 26, '#A7F3D0', '#065F46'); play('heal'); buzz([10, 20, 30]);
                 }
+                // 言葉の札: 当てると その言葉を大きく出し、目盛りを足して 次の当たりを 1.5倍に
+                for (const pl of S.plates) {
+                    if (!pl.alive || Math.abs(b.x - pl.x) > 52 * k + r * .6 || Math.abs(b.y - pl.y) > 22 * k + r * .6) continue;
+                    pl.alive = false; S.wordsHit++; S.mult = Math.max(S.mult, 1.5); S.stop = now + 70; S.lastStop = now; S.slowUntil = now + 380;
+                    ring(pl.x, pl.y, GLD, 160, 460, 7); emit(pl.x, pl.y, 26, [GLD, WHITE], { sp: [120, 620], life: [.3, .8], size: [2, 5], kind: 1 });
+                    S.banner = { s: pl.en.length > 26 ? pl.en.slice(0, 25) + '…' : pl.en, sub: pl.ja.length > 30 ? pl.ja.slice(0, 29) + '…' : pl.ja, life: 0, max: 1.5, c: '#FFF6C8' };
+                    play('heal'); buzz([10, 20, 30]); add(4); P.current.onWord?.(pl.id);
+                }
                 // 仲間
                 if (now - S.shotAt > 140) for (let j = 0; j < S.u.length; j++) { if (j === S.ai || S.u[j].used) continue; if (Math.hypot(b.x - S.u[j].x, b.y - S.u[j].y) < r * 2) friend(j); }
             }
@@ -583,6 +604,16 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                 cx.globalAlpha = 1; if (!spr('orb', S.orb.x, oy2, or * 3.9)) { cx.fillStyle = '#34D399'; cx.beginPath(); cx.arc(S.orb.x, oy2, or, 0, 7); cx.fill(); }
                 label('×2', S.orb.x, oy2 + or * 1.55, 13 * k, '#A7F3D0', '#064E3B', 'center', .22);
             }
+            // 言葉の札
+            if (live) for (const pl of S.plates) {
+                if (!pl.alive) continue; pl.t += 1 / 60;
+                const py = pl.y + Math.sin(S.t * 2.4 + pl.x) * 2.5 * k, fs = (pl.en.length > 18 ? 11 : 13.5) * k;
+                cx.font = `900 ${fs}px ${FONT}`; const tw = Math.min(150 * k, Math.max(74 * k, cx.measureText(pl.en.length > 22 ? pl.en.slice(0, 21) + '…' : pl.en).width + 22 * k)), th = 40 * k;
+                cx.globalCompositeOperation = 'lighter'; dot(pl.x, py, tw * .7, GLD, .35); cx.globalCompositeOperation = 'source-over';
+                rrect(cx, pl.x - tw / 2, py - th / 2, tw, th, 12 * k); cx.fillStyle = 'rgba(255,251,235,.96)'; cx.fill(); cx.strokeStyle = GOLD; cx.lineWidth = 2 * k; cx.stroke();
+                label(pl.en.length > 22 ? pl.en.slice(0, 21) + '…' : pl.en, pl.x, py - 6 * k, fs, '#292524', '#FFFBEB', 'center', .04);
+                label(pl.ja.length > 12 ? pl.ja.slice(0, 11) + '…' : pl.ja, pl.x, py + 10 * k, 9.5 * k, '#78716C', '#FFFBEB', 'center', .04);
+            }
             // 狙い
             if (aiming && b && S.phase === 'aim') {
                 const { ux, uy, p } = S.aim, mx = p >= 1, jit = mx ? (Math.random() - .5) * 3 * k : 0;
@@ -721,7 +752,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
                     label(bn.sub, w / 2, by + (big ? 44 : 28) * k, (big ? 15 : 14) * k, '#fff', '#1c1917'); cx.globalAlpha = 1;
                 }
             }
-            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label(tx('引っぱって はなす', 'Pull back and let go'), w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label(tx('最初に 光る的へ。当たれば もう1投 ・ 外すと はじかれる', 'Aim for the glowing target first. Hit it for an extra shot · miss and you bounce off'), w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
+            if (S.hint && S.phase === 'aim' && !S.moving && !aiming) { cx.globalAlpha = .75 + Math.sin(S.t * 4) * .25; label(tx('引っぱって はなす', 'Pull back and let go'), w / 2, h * .6, 19 * k, '#fff', '#1c1917'); cx.globalAlpha = .9; label(wq.current.length ? tx('言葉の札に当てると その言葉が1段上がる ・ 相手に当てて目盛りを満たすと 仲間に', 'Hit a word card and it goes up a stage · fill the gauge on the monster to catch it') : tx('最初に 光る的へ。当たれば もう1投 ・ 外すと はじかれる', 'Aim for the glowing target first. Hit it for an extra shot · miss and you bounce off'), w / 2, h * .6 + 26 * k, 11.5 * k, '#FDE68A', '#1c1917', 'center', .22); cx.globalAlpha = 1; }
 
             // 画面ぜんたい
             cx.setTransform(dpr, 0, 0, dpr, 0, 0);
