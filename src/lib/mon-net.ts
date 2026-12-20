@@ -16,6 +16,8 @@ async function ensure() {
     await d1(`CREATE TABLE IF NOT EXISTS mon_answers (code TEXT NOT NULL, round INTEGER NOT NULL, who INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY (code, round, who))`);
     // 技の言葉(2026-12-20 技を選ぶ勝負に): 撃つ側の答えに、選んだ言葉の番号を残す
     try { await d1('ALTER TABLE mon_answers ADD COLUMN word TEXT'); } catch { /* もうある */ }
+    // 自分の単語の山で戦うとき: 撃った言葉の 英語|意味(相手の画面に出すため。2026-12-20)
+    try { await d1('ALTER TABLE mon_answers ADD COLUMN txt TEXT'); } catch { /* もうある */ }
     // 文字のチャット。部屋の2人だけが読める。顔も声も扱わない
     await d1(`CREATE TABLE IF NOT EXISTS mon_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, who INTEGER NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL)`);
     ready = true;
@@ -57,18 +59,18 @@ export async function closeSeat(code: string): Promise<void> {
 }
 /** 部屋を見る。見に来た側の「いる印」も付ける */
 export type MonChat = { id: number; who: number; text: string };
-export async function seeRoom(code: string, who: number, since = 0): Promise<{ room: MonRoom; answers: { round: number; who: number; ok: number; ms: number; word: string | null }[]; chat: MonChat[] } | null> {
+export async function seeRoom(code: string, who: number, since = 0): Promise<{ room: MonRoom; answers: { round: number; who: number; ok: number; ms: number; word: string | null; txt?: string | null }[]; chat: MonChat[] } | null> {
     await ensure();
     const col = who === 1 ? 'guest_seen' : 'host_seen';
     const r = await d1<MonRoom>(`UPDATE mon_rooms SET ${col} = ? WHERE code = ? RETURNING *`, [new Date().toISOString(), code]);
     if (!r[0]) return null;
-    const answers = r[0].guest_joined ? await d1<{ round: number; who: number; ok: number; ms: number; word: string | null }>('SELECT round, who, ok, ms, word FROM mon_answers WHERE code = ? ORDER BY round, who', [code]) : [];
+    const answers = r[0].guest_joined ? await d1<{ round: number; who: number; ok: number; ms: number; word: string | null; txt: string | null }>('SELECT round, who, ok, ms, word, txt FROM mon_answers WHERE code = ? ORDER BY round, who', [code]) : [];
     const chat = r[0].guest_joined ? await d1<MonChat>('SELECT id, who, text FROM mon_chat WHERE code = ? AND id > ? ORDER BY id LIMIT 50', [code, since]) : [];
     return { room: r[0], answers, chat };
 }
-export async function putAnswer(code: string, round: number, who: number, ok: boolean, ms: number, word: string | null = null): Promise<void> {
+export async function putAnswer(code: string, round: number, who: number, ok: boolean, ms: number, word: string | null = null, txt: string | null = null): Promise<void> {
     await ensure();
-    await d1('INSERT OR IGNORE INTO mon_answers (code, round, who, ok, ms, word) VALUES (?, ?, ?, ?, ?, ?)', [code, round, who, ok ? 1 : 0, ms, word]);
+    await d1('INSERT OR IGNORE INTO mon_answers (code, round, who, ok, ms, word, txt) VALUES (?, ?, ?, ?, ?, ?, ?)', [code, round, who, ok ? 1 : 0, ms, word, txt]);
 }
 /** ひとこと足す。1部屋 200通まで、同じ人は 1.2秒に1通まで */
 export async function putChat(code: string, who: number, text: string): Promise<boolean> {

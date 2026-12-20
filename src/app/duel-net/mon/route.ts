@@ -36,7 +36,10 @@ export async function POST(request: Request) {
             const round = Number(b.round), who = b.who === 1 ? 1 : 0, ms = Math.max(0, Math.min(60000, Math.round(Number(b.ms) || 0)));
             if (!code || !Number.isInteger(round) || round < 0 || round > 80) return NextResponse.json({ success: false }, { status: 400 });
             const word = typeof b.word === 'string' && /^[a-z0-9]{2,12}$/i.test(b.word) ? b.word : null;   // 撃った技の言葉の番号
-            await putAnswer(code, round, who, b.ok === true, ms, word);
+            // 自分の山の言葉: 英語|意味 を 80字まで。リンクや記号だらけの文は捨てる
+            const raw = typeof b.txt === 'string' ? b.txt.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80) : '';
+            const txt = raw && raw.includes('|') && !/https?:|www\.|\.com|\.jp/i.test(raw) ? raw : null;
+            await putAnswer(code, round, who, b.ok === true, ms, word, txt);
             return NextResponse.json({ success: true });
         }
         if (!EL.test(b.el || '')) return NextResponse.json({ success: false }, { status: 400 });

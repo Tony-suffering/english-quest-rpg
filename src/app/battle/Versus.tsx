@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '@/lib/duel-track';
 import { playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import { strike, confetti, shake, rim, victory, fxEl } from '../word-duel/quest/Fx';
@@ -21,10 +21,11 @@ import { farFrom } from '../word-duel/quest/wordNear';
  */
 type El = 'fire' | 'water' | 'grass';
 type Word = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
-type Move = { x: Word; tier: 0 | 1 | 2; choices: string[]; kind?: 'counter' | 'chain'; from?: Word };
+type Kind = 'counter' | 'chain' | 'evo';
+type Move = { x: Word; tier: 0 | 1 | 2; choices: string[]; kind?: Kind; from?: Word };
 /** 言葉どうしのつながり。a = 反対の意味(990語の中なら i、外なら w と j)、s = ほぼ同じ意味(990語の番号) */
 type Link = { a?: { i?: string; w?: string; j?: string }; s?: string[] };
-type Ans = { round: number; who: number; ok: number; ms: number; word?: string | null };
+type Ans = { round: number; who: number; ok: number; ms: number; word?: string | null; txt?: string | null };
 type Room = { code: string; who: 0 | 1; seed: number };
 type Phase = 'home' | 'wait' | 'vs' | 'ask' | 'hold' | 'show' | 'end';
 type Chat = { id: number; who: number; text: string };
@@ -37,7 +38,26 @@ const HP = 150, STRONG = 1.2, CRIT = 1.3, CRIT_MS = 4000, RECOIL = 12, LIMIT = 1
 /** 技の強さ。言葉のむずかしさ(TOEIC 500 / 700 / 900 の帯)で決まる */
 const BANDS = [500, 700, 900], POW = [16, 24, 34], TIER = ['かるい技', 'ふつうの技', 'ひっさつ技'];
 const COUNTER = 1.5, CHAIN = 1.4, COUNTER_POW = 26;
-const powOf = (m: { tier: number; kind?: string }) => Math.round(m.kind === 'counter' ? COUNTER_POW * COUNTER : POW[m.tier] * (m.kind === 'chain' ? CHAIN : 1));
+/** 進化技: 2回当てた言葉は、その言葉を使った言い回しに進化して手札に出る(2026-12-20)。番号は 元の番号 + e */
+const EVO = 1.3, EVO_AT = 2, HITS = 'battle:hits:v1';
+const hitsOf = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(HITS) || '{}'); } catch { return {}; } };
+/** 自分の単語の山(2026-12-20 本人「みんなで個人個人作って、それでバトルすると楽しい」)。1行に「英語 = 意味」。番号は c + 中身から作る */
+const DECK = 'battle:deck:v1', DECK_MIN = 12;
+const bandOf = (en: string) => (en.length <= 8 && !en.includes(' ') ? 500 : en.length <= 16 ? 700 : 900);
+const idOf = (en: string, ja: string) => { let h = 2166136261; for (const ch of en + '|' + ja) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return 'c' + h.toString(36); };
+const deckOf = (text: string): Word[] => {
+    const out: Word[] = [], seen = new Set<string>();
+    for (const line of text.split(/\r?\n/)) {
+        const m = line.trim().match(/^(.+?)\s*(?:=|\t|：| - )\s*(.+)$/); if (!m) continue;
+        const en = m[1].trim().replace(/[|<>]/g, '').slice(0, 30), ja = m[2].trim().replace(/[|<>]/g, '').slice(0, 24);
+        if (!/[a-z]/i.test(en) || !ja || /https?:|www\./i.test(line)) continue;
+        const i = idOf(en, ja); if (seen.has(i)) continue; seen.add(i);
+        out.push({ i, w: en, j: ja, b: bandOf(en) });
+    }
+    return out.slice(0, 400);
+};
+const addHit = (id: string) => { try { const h = hitsOf(); h[id] = (h[id] || 0) + 1; localStorage.setItem(HITS, JSON.stringify(h)); } catch { /* 数えられなくても遊べる */ } };
+const powOf = (m: { tier: number; kind?: string }) => Math.round(m.kind === 'counter' ? COUNTER_POW * COUNTER : POW[m.tier] * (m.kind === 'chain' ? CHAIN : m.kind === 'evo' ? EVO : 1));
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const impact = '"Arial Black", Impact, Arial, sans-serif';
@@ -51,7 +71,7 @@ const EASY = new Set('submit confirm deadline available schedule deliver purchas
 const muted = () => { try { return localStorage.getItem(MUTE) === '1'; } catch { return false; } };
 const sfx = (n: string) => { if (!muted()) playSfx(n); };
 let voiceEl: HTMLAudioElement | null = null;
-const say = (id: string) => { if (muted()) return; try { voiceEl?.pause(); const a = new Audio(`/duel/voice/${id}.mp3`); voiceEl = a; a.play().catch(() => { /* 鳴らせなくても文字はある */ }); } catch { /* 同上 */ } };
+const say = (id: string) => { if (muted()) return; try { voiceEl?.pause(); const a = new Audio(`/duel/voice/${id.replace(/e$/, '')}.mp3`); voiceEl = a; a.play().catch(() => { /* 鳴らせなくても文字はある */ }); } catch { /* 同上 */ } };
 const fc = (step: string) => { try { track('quest', step); } catch { /* 送れなくても遊べる */ } };
 const post = (body: unknown) => fetch('/duel-net/mon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
 
@@ -62,14 +82,15 @@ const smix = <T,>(a: T[], r: () => number) => { const b = [...a]; for (let i = b
 function dealer(words: Word[], seed: number, linked?: (id: string) => boolean) {
     const byI = (a: Word, b: Word) => (a.i < b.i ? -1 : 1);
     // 山は「反対の言葉か 同じ意味の言葉を持つ言葉」から引く(かえし技と連鎖が よく起きるように)。足りなければ全部から
-    const pools = BANDS.map(band => { const all = words.filter(x => x.b === band && x.w.length <= 11 && !x.w.includes(' ')).sort(byI), on = linked ? all.filter(x => linked(x.i)) : all; return on.length >= 40 ? on : all; });
+    const pools = BANDS.map(band => { const all = words.filter(x => x.b === band && x.w.length <= 11 && !x.w.includes(' ')).sort(byI), on = linked ? all.filter(x => linked(x.i)) : all; return on.length >= 40 ? on : all.length >= 3 ? all : [...words].sort(byI); });
     const decks = [0, 1].map(who => {
         const r = rngOf(seed + who * 7919), easy = smix(pools[0].filter(x => EASY.has(x.w)), r).slice(0, 2);
         return pools.map((pool, t) => (t === 0 ? [...easy, ...smix(pool.filter(x => !easy.includes(x)), r)] : smix(pool, r)));
     });
     const card = (x: Word, t: number, salt: number): Move => {
         const r = rngOf((seed ^ (salt * 104729 + t * 17)) >>> 0);
-        const same = smix(words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && (!x.p || !y.p || y.p === x.p)).sort(byI), r);
+        const s0 = smix(words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && (!x.p || !y.p || y.p === x.p)).sort(byI), r);
+        const same = s0.length >= 2 ? s0 : smix(words.filter(y => y.i !== x.i && y.j !== x.j).sort(byI), r);
         return { x, tier: t as 0 | 1 | 2, choices: smix([x.j, ...farFrom(x, same, 2).map(y => y.j)], r) };
     };
     /** chainFrom = 前のターンに自分が当てた言葉の仲間(同じ意味)。counter = 前のターンに食らった技の反対の言葉 */
@@ -83,10 +104,10 @@ function dealer(words: Word[], seed: number, linked?: (id: string) => boolean) {
 /** w の前のターン(k-1)の答え */
 const prevOf = (all: Ans[], k: number, who: number) => all.find(a => a.round === k - 1 && a.who === who && a.ok);
 /** 1ターンの結果。order = 撃つ順(速く当てたほうが先)。dmg[w] = w が与える量。recoil[w] = ひっさつ技を外した反動 */
-function judge(a: [Ans, Ans], els: [El, El], tierOf: (id?: string | null) => number, kindOf: (w: number) => 'counter' | 'chain' | undefined) {
+function judge(a: [Ans, Ans], els: [El, El], tierOf: (id?: string | null) => number, kindOf: (w: number) => Kind | undefined) {
     const ok = [!!a[0].ok, !!a[1].ok], t = [tierOf(a[0].word), tierOf(a[1].word)], kind = [kindOf(0), kindOf(1)];
     const crit = [0, 1].map(w => ok[w] && a[w].ms <= CRIT_MS), strong = [0, 1].map(w => PARTNER[els[w]].beats === els[1 - w]);
-    const dmg = [0, 1].map(w => (ok[w] ? Math.round((kind[w] === 'counter' ? COUNTER_POW : POW[t[w]]) * (crit[w] ? CRIT : 1) * (strong[w] ? STRONG : 1) * (kind[w] === 'counter' ? COUNTER : kind[w] === 'chain' ? CHAIN : 1)) : 0));
+    const dmg = [0, 1].map(w => (ok[w] ? Math.round((kind[w] === 'counter' ? COUNTER_POW : POW[t[w]]) * (crit[w] ? CRIT : 1) * (strong[w] ? STRONG : 1) * (kind[w] === 'counter' ? COUNTER : kind[w] === 'chain' ? CHAIN : kind[w] === 'evo' ? EVO : 1)) : 0));
     const recoil = [0, 1].map(w => (!ok[w] && t[w] === 2 && !kind[w] && a[w].word ? RECOIL : 0));
     return { order: [0, 1].filter(w => ok[w]).sort((x, y) => a[x].ms - a[y].ms), dmg, recoil, crit, strong, kind };
 }
@@ -117,6 +138,15 @@ export default function Versus() {
     const [end, setEnd] = useState<'win' | 'lose' | 'draw' | 'left' | null>(null);
     const [hits, setHits] = useState<Word[]>([]);
     const [copied, setCopied] = useState(false);
+    const [deckText, setDeckText] = useState(''), [deckOn, setDeckOn] = useState(false), [deckOpen, setDeckOpen] = useState(false);
+    const myDeck = useMemo(() => deckOf(deckText), [deckText]);
+    useEffect(() => { try { const t = localStorage.getItem(DECK) || ''; setDeckText(t); setDeckOn(!!t && localStorage.getItem(DECK + ':on') === '1' && deckOf(t).length >= DECK_MIN); } catch { /* 無い */ } }, []);
+    const useDeck = deckOn && myDeck.length >= DECK_MIN;
+    const [raid, setRaid] = useState(false), [raidPeek, setRaidPeek] = useState<RaidState | null>(null);
+    const [tradeOpen, setTradeOpen] = useState(false), [tradeCode, setTradeCode] = useState('');
+    useEffect(() => { try { const c = (new URLSearchParams(window.location.search).get('trade') || '').toUpperCase(); if (/^[A-Z2-9]{6}$/.test(c)) { setTradeCode(c); setTradeOpen(true); } else if (localStorage.getItem(PENDING)) setTradeOpen(true); } catch { /* 無い */ } }, []);
+    const reDeck = useCallback(() => { try { setDeckText(localStorage.getItem(DECK) || ''); } catch { /* 同上 */ } }, []);
+    useEffect(() => { fetch('/duel-net/raid', { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.success) setRaidPeek(d); }).catch(() => { /* 出さないだけ */ }); }, [raid]);
     const [chat, setChat] = useState<Chat[]>([]);
     const [talk, setTalk] = useState(false);
     const [draft, setDraft] = useState('');
@@ -138,10 +168,12 @@ export default function Versus() {
     useEffect(() => {
         fc('pvp_open');
         try { const c = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase(); if (/^[A-Z2-9]{6}$/.test(c)) setInvite(c); } catch { /* 無い */ }
-        Promise.all([fetch('/quest/words.json').then(r => r.json()), fetch('/battle/links.json').then(r => r.json()).catch(() => ({}))]).then(([d, l]: [{ words: Word[] }, Record<string, Link>]) => {
+        Promise.all([fetch('/quest/words.json').then(r => r.json()), fetch('/battle/links.json').then(r => r.json()).catch(() => ({})), fetch('/battle/evo.json').then(r => r.json()).catch(() => ({}))]).then(([d, l, ev]: [{ words: Word[] }, Record<string, Link>, Record<string, { p: string; pj: string }>]) => {
             byId.current = new Map(d.words.map(x => [x.i, x])); links.current = new Map(Object.entries(l || {}));
             // かえし技の言葉が 990語の外なら、x + 元の番号 で 言葉として持つ(相手の画面でも同じ番号で引ける)
             for (const [i, e] of links.current) { const src = byId.current.get(i); if (src && e.a?.w && e.a.j) byId.current.set('x' + i, { i: 'x' + i, w: e.a.w, j: e.a.j, b: src.b }); }
+            // 進化した言い回しも 元の番号 + e で 言葉として持つ
+            for (const [i, e] of Object.entries(ev || {})) { const src = byId.current.get(i); if (src && e.p && e.pj) byId.current.set(i + 'e', { i: i + 'e', w: e.p, j: e.pj, b: src.b }); }
             setWords(d.words);
         }).catch(() => setWords([]));
         (Object.keys(PARTNER) as El[]).forEach(e => { const i = new Image(); i.src = PARTNER[e].cut; });
@@ -175,15 +207,27 @@ export default function Versus() {
         const ant = hit && !counterUsed(k, r.who) ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(hit.word) : null;
         const wasW = was?.word ? byId.current.get(was.word) : null;
         const pal = wasW ? (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).filter((y): y is Word => !!y && BANDS.includes(y.b))[k % 3] || (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).find(y => !!y && BANDS.includes(y.b)) : null;
-        nRef.current = k; setN(k); setHand(d(r.who, k, pal && wasW ? { x: pal, from: wasW } : undefined, ant && hitW ? { x: ant, from: hitW } : undefined)); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
+        nRef.current = k; setN(k); setHand(evolve(d(r.who, k, pal && wasW ? { x: pal, from: wasW } : undefined, ant && hitW ? { x: ant, from: hitW } : undefined))); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
+    };
+    /** 2回以上当てた言葉は 言い回しに進化させる。選択肢は 同じ帯の ほかの言い回しの訳 */
+    const evolve = (hand: Move[]): Move[] => {
+        const h = hitsOf();
+        return hand.map(m => {
+            const ev = byId.current.get(m.x.i + 'e');
+            if (m.kind || !ev || (h[m.x.i] || 0) < EVO_AT) return m;
+            const pool = [...byId.current.values()].filter(y => y.i.endsWith('e') && y.b === ev.b && y.j !== ev.j);
+            const others = pool.sort(() => Math.random() - .5).slice(0, 2).map(y => y.j);
+            return { x: ev, tier: m.tier, choices: [ev.j, ...others].sort(() => Math.random() - .5), kind: 'evo' as const, from: m.x };
+        });
     };
     /** その言葉の 反対の意味の言葉(無ければ null) */
     const antOf = (id?: string | null): Word | null => { const e = id ? links.current.get(id)?.a : null; if (!e) return null; return (e.i ? byId.current.get(e.i) : byId.current.get('x' + id)) || null; };
     /** w が ターン k より前に かえし技を出したか */
     const counterUsed = (k: number, w: number): boolean => { for (let j = 0; j < k; j++) if (kindAt(j, w) === 'counter') return true; return false; };
     /** w が ターン k に出した技は かえし技か 連鎖か(2人の画面で同じ答えになるよう、答えの記録だけから決める) */
-    const kindAt = (k: number, w: number): 'counter' | 'chain' | undefined => {
+    const kindAt = (k: number, w: number): Kind | undefined => {
         const mine = answers.current.find(a => a.round === k && a.who === w); if (!mine?.word) return undefined;
+        if (/^tw\d+e$/.test(mine.word)) return 'evo';
         const hit = prevOf(answers.current, k, 1 - w), ant = hit ? antOf(hit.word) : null;
         if (ant && ant.i === mine.word && !counterUsed(k, w)) return 'counter';
         const was = prevOf(answers.current, k, w);
@@ -197,7 +241,8 @@ export default function Versus() {
     };
     const begin = (r: Room, hostEl: El, guestEl: El) => {
         if (room.current && phaseRef.current !== 'wait' && phaseRef.current !== 'home') return;
-        room.current = r; els.current = [hostEl, guestEl]; deal.current = dealer(words || [], r.seed, id => links.current.has(id)); answers.current = [];
+        room.current = r; els.current = [hostEl, guestEl]; if (useDeck) for (const x of myDeck) byId.current.set(x.i, x);
+        deal.current = useDeck ? dealer(myDeck, r.seed + (r.who + 1) * 31) : dealer(words || [], r.seed, id => links.current.has(id)); answers.current = [];
         hpRef.current = { me: HP, foe: HP }; setHp({ me: HP, foe: HP }); setCode(r.code); setFoe(r.who === 0 ? guestEl : hostEl);
         setPhase('vs'); fc('pvp_match'); sfx('strike'); rim('#fff', 400);
         if (meEl.current) setLine(PARTNER[meEl.current].go);
@@ -223,9 +268,10 @@ export default function Versus() {
         if (!r || phaseRef.current !== 'ask') return;
         const ok = !!m && c === m.x.j, ms = Math.min(LIMIT, Math.round(performance.now() - t0.current));
         setPick(c ?? ''); setPhase('hold'); sfx(ok ? 'click' : 'die');
-        const mine: Ans = { round: nRef.current, who: r.who, ok: ok ? 1 : 0, ms, word: m ? m.x.i : null };
+        const mine: Ans = { round: nRef.current, who: r.who, ok: ok ? 1 : 0, ms, word: m ? m.x.i : null, txt: m && m.x.i.startsWith('c') ? `${m.x.w}|${m.x.j}` : null };
         if (!answers.current.some(a => a.round === mine.round && a.who === mine.who)) answers.current.push(mine);
-        const send = (left: number) => { post({ op: 'answer', code: r.code, round: mine.round, who: r.who, ok, ms, word: mine.word }).catch(() => { if (left > 0) later(() => send(left - 1), 800); }); };
+        if (ok && m && !m.kind) addHit(m.x.i);
+        const send = (left: number) => { post({ op: 'answer', code: r.code, round: mine.round, who: r.who, ok, ms, word: mine.word, txt: mine.txt }).catch(() => { if (left > 0) later(() => send(left - 1), 800); }); };
         send(3); resolve();
     };
     // 時間切れは 外したのと同じ
@@ -251,7 +297,7 @@ export default function Versus() {
             const mine = w === r.who, big = crit[w] || strong[w];
             if (mine) sim.foe = Math.max(0, sim.foe - dmg[w]); else sim.me = Math.max(0, sim.me - dmg[w]);
             const now = mine ? sim.foe : sim.me;
-            const msg = kind[w] === 'counter' ? `かえし技！ ${x.w.toUpperCase()} で 跳ね返した！` : kind[w] === 'chain' ? `連鎖！ 同じ意味で つないだ！` : crit[w] && strong[w] ? 'きゅうしょ！ こうかは ばつぐんだ！' : crit[w] ? 'きゅうしょに あたった！' : strong[w] ? 'こうかは ばつぐんだ！' : '';
+            const msg = kind[w] === 'evo' ? `進化技！ ${x.w.toUpperCase()}！` : kind[w] === 'counter' ? `かえし技！ ${x.w.toUpperCase()} で 跳ね返した！` : kind[w] === 'chain' ? `連鎖！ 同じ意味で つないだ！` : crit[w] && strong[w] ? 'きゅうしょ！ こうかは ばつぐんだ！' : crit[w] ? 'きゅうしょに あたった！' : strong[w] ? 'こうかは ばつぐんだ！' : '';
             later(() => { setCut({ w: x, side: mine ? 'me' : 'foe' }); sfx('swing'); say(x.i); }, t);
             later(() => { sfx('strike'); rim('#fff', 260); }, t + 330);
             later(() => {
@@ -299,7 +345,11 @@ export default function Versus() {
                     }
                     if (phaseRef.current === 'wait') { if (d.joined && d.guestEl && meEl.current) begin(r, d.hostEl, d.guestEl); }
                     else if (phaseRef.current !== 'end') {
-                        for (const a of d.answers as Ans[]) if (!answers.current.some(b => b.round === a.round && b.who === a.who)) answers.current.push(a);
+                        for (const a of d.answers as Ans[]) {
+                            // 相手の山の言葉: 英語|意味 から その場で言葉にする
+                            if (a.word && a.word.startsWith('c') && a.txt && !byId.current.has(a.word)) { const [w2, j2] = a.txt.split('|'); if (w2 && j2) byId.current.set(a.word, { i: a.word, w: w2, j: j2, b: bandOf(w2) }); }
+                            if (!answers.current.some(b => b.round === a.round && b.who === a.who)) answers.current.push(a);
+                        }
                         setFoeDone(answers.current.some(a => a.round === nRef.current && a.who !== r.who));
                         if (d.away && phaseRef.current !== 'show') finish('left'); else resolve();
                     }
@@ -370,7 +420,32 @@ export default function Versus() {
                                 </button>); })}
                         </div>
                         {line && <div style={{ marginTop: 10, fontSize: 13, color: '#FCA5A5' }}>{line}</div>}
-                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />食らった技の<b style={{ color: '#7DD3FC' }}>反対の意味</b>で 跳ね返す(1勝負に1回)。<b style={{ color: '#86EFAC' }}>同じ意味</b>で つなぐと 連鎖。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
+                        {raidPeek && (
+                            <button data-vs-raid-open onClick={() => { loadSfx(); sfx('strike'); setRaid(true); }} disabled={!words?.length} className="v-raid-open">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={`/monster/${raidPeek.boss.id}.webp`} alt="" />
+                                <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 10.5, letterSpacing: 2, color: '#D8B4FE' }}>今週の伝説 ・ ひとりでも挑める</span><b style={{ fontFamily: serif, fontSize: 18 }}>{raidPeek.boss.en}</b><span style={{ display: 'block', fontSize: 11.5, color: '#C9BB94' }}>みんなで残り {raidPeek.left.toLocaleString()} ・ {raidPeek.players}人が挑んだ</span></span>
+                            </button>
+                        )}
+                        {raid && <RaidRun words={useDeck ? myDeck : (words || [])} el={me || 'fire'} onClose={() => setRaid(false)} />}
+                        <div data-vs-deck={useDeck ? myDeck.length : 0} style={{ marginTop: 12 }}>
+                            {useDeck ? (
+                                <div style={{ fontSize: 12.5, color: '#D8B4FE' }}>自分の単語の山 <b>{myDeck.length}語</b> で戦う ・ <button data-vs-deck-edit onClick={() => setDeckOpen(o => !o)} className="v-link">山を直す</button> ・ <button data-vs-deck-off onClick={() => { setDeckOn(false); try { localStorage.setItem(DECK + ':on', '0'); } catch { /* 同上 */ } }} className="v-link">いつもの990語に戻す</button></div>
+                            ) : <button data-vs-deck-open onClick={() => setDeckOpen(o => !o)} className="v-link" style={{ fontSize: 12.5 }}>自分の単語の山で戦う</button>}
+                            {deckOpen && (
+                                <div className="v-deck">
+                                    <div style={{ fontSize: 12, lineHeight: 1.7, color: '#C9BB94', textAlign: 'left' }}>1行に1つ、<b style={{ color: '#FFF6C8' }}>英語 = 意味</b>。{DECK_MIN}語から。相手の画面にも あなたの言葉で技が出る。</div>
+                                    <textarea data-vs-deck-text value={deckText} onChange={e => setDeckText(e.target.value)} placeholder={'meet the deadline = 締め切りに間に合わせる\nrun out of = 〜を切らす\nnegotiate = 交渉する'} rows={7} />
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
+                                        <span style={{ fontSize: 12, color: myDeck.length >= DECK_MIN ? '#86EFAC' : '#FCA5A5' }}>{myDeck.length}語 読めた{myDeck.length < DECK_MIN ? ` ・ あと${DECK_MIN - myDeck.length}語` : ''}</span>
+                                        <button data-vs-deck-save disabled={myDeck.length < DECK_MIN} onClick={() => { try { localStorage.setItem(DECK, deckText); localStorage.setItem(DECK + ':on', '1'); } catch { /* 保存できなくても この場は使える */ } setDeckOn(true); setDeckOpen(false); sfx('heal'); }} className="v-deck-save">この山で戦う</button>
+                                    </div>
+                                </div>
+                            )}
+                            <div style={{ marginTop: 8 }}><button data-vs-trade-open onClick={() => setTradeOpen(o => !o)} className="v-link" style={{ fontSize: 12.5 }}>育てたカードを交換する</button></div>
+                            {tradeOpen && words && <Trade words={words} invite={tradeCode} onDeck={reDeck} />}
+                        </div>
+                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />食らった技の<b style={{ color: '#7DD3FC' }}>反対の意味</b>で 跳ね返す(1勝負に1回)。<b style={{ color: '#86EFAC' }}>同じ意味</b>で つなぐと 連鎖。<br /><b style={{ color: '#D8B4FE' }}>2回当てた言葉</b>は 熟語に進化して 強くなる。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
                         <div data-vs-slot={live ? 'live' : ''} style={{ marginTop: 14, padding: '11px 12px', borderRadius: 14, background: live ? 'rgba(56,189,248,.16)' : 'rgba(255,255,255,.05)', border: `1px solid ${live ? '#38BDF8' : 'rgba(255,246,200,.2)'}` }}>
                             <span style={{ fontSize: 11, letterSpacing: 2, color: live ? '#7DD3FC' : GOLD }}>{live ? 'いま、とにおが席にいる' : 'とにおが席にいる時間'}</span>
                             <b style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{SLOT.label}</b>
@@ -445,8 +520,8 @@ export default function Versus() {
                                             <div style={{ display: 'grid', gap: 7 }}>
                                                 {hand.map(m => (
                                                     <button key={m.x.i + (m.kind || '')} data-vs-move={m.kind === 'counter' ? 'c' : m.tier} data-vs-kind={m.kind || ''} data-vs-move-word={m.x.w} disabled={phase !== 'ask'} onClick={() => take(m)} className={`v-move v-move${m.tier}${m.kind ? ' v-' + m.kind : ''}`} style={{ ['--c' as string]: P.color }}>
-                                                        <span className="v-move-tier">{m.kind === 'counter' ? <>かえし技<i>{m.from?.w} の反対</i></> : m.kind === 'chain' ? <>連鎖<i>{m.from?.w} と同じ</i></> : TIER[m.tier]}</span>
-                                                        <b style={{ fontSize: m.x.w.length > 9 ? 21 : 25 }}>{m.x.w}</b>
+                                                        <span className="v-move-tier">{m.kind === 'evo' ? <>進化技<i>{m.from?.w} が進化</i></> : m.kind === 'counter' ? <>かえし技<i>{m.from?.w} の反対</i></> : m.kind === 'chain' ? <>連鎖<i>{m.from?.w} と同じ</i></> : TIER[m.tier]}</span>
+                                                        <b style={{ fontSize: m.x.w.length > 16 ? 16 : m.x.w.length > 9 ? 21 : 25 }}>{m.x.w}</b>
                                                         <span className="v-move-pow">威力 {powOf(m)}{m.tier === 2 && !m.kind && <em>外すと反動</em>}</span>
                                                     </button>
                                                 ))}
@@ -454,8 +529,8 @@ export default function Versus() {
                                         </div>
                                     ) : (
                                         <>
-                                            <button data-vs-word={mv.x.w} data-vs-tier={mv.tier} onClick={() => say(mv.x.i)} style={{ display: 'block', width: '100%', border: `2px solid ${mv.tier === 2 ? '#F87171' : P.color}`, borderRadius: 18, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: mv.x.w.length > 9 ? 32 : 40, padding: '4px 8px 8px', cursor: 'pointer', letterSpacing: 1 }}>
-                                                <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 11, letterSpacing: 2, color: mv.tier === 2 ? '#FCA5A5' : '#C9BB94' }}>{mv.kind === 'counter' ? `かえし技 ・ ${mv.from?.w} の反対` : mv.kind === 'chain' ? `連鎖 ・ ${mv.from?.w} と同じ` : TIER[mv.tier]} ・ 威力 {powOf(mv)} ・ 意味は？</span>{mv.x.w}
+                                            <button data-vs-word={mv.x.w} data-vs-tier={mv.tier} onClick={() => say(mv.x.i)} style={{ display: 'block', width: '100%', border: `2px solid ${mv.tier === 2 ? '#F87171' : P.color}`, borderRadius: 18, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: mv.x.w.length > 16 ? 24 : mv.x.w.length > 9 ? 32 : 40, padding: '4px 8px 8px', cursor: 'pointer', letterSpacing: 1 }}>
+                                                <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 11, letterSpacing: 2, color: mv.tier === 2 ? '#FCA5A5' : '#C9BB94' }}>{mv.kind === 'evo' ? `進化技 ・ ${mv.from?.w} が進化` : mv.kind === 'counter' ? `かえし技 ・ ${mv.from?.w} の反対` : mv.kind === 'chain' ? `連鎖 ・ ${mv.from?.w} と同じ` : TIER[mv.tier]} ・ 威力 {powOf(mv)} ・ 意味は？</span>{mv.x.w}
                                             </button>
                                             <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
                                                 {mv.choices.map(c => { const right = c === mv.x.j, mine = pick === c, done = phase !== 'ask', open = phase === 'show';
@@ -521,6 +596,147 @@ export default function Versus() {
     );
 }
 
+/** 育てたカードの交換(2026-12-20)。1枚出して合言葉のリンクを送る。相手が1枚出し返すと、2人とも相手のカードが山に入る。当てた回数(育ち)ごと渡る */
+const PENDING = 'battle:trade:pending';
+const putCard = (en: string, ja: string, n: number) => {
+    try {
+        const t = localStorage.getItem(DECK) || '', id = idOf(en, ja);
+        if (!deckOf(t).some(x => x.i === id)) localStorage.setItem(DECK, (t.trim() ? t.trim() + '\n' : '') + `${en} = ${ja}`);
+        const h = hitsOf(); h[id] = Math.max(h[id] || 0, n); localStorage.setItem(HITS, JSON.stringify(h));
+        return deckOf(localStorage.getItem(DECK) || '').length;
+    } catch { return 0; }
+};
+const splitCard = (c: string) => { const [en, ja, n] = c.split('|'); return { en, ja, n: Number(n) || 0 }; };
+function Trade({ words, invite, onDeck }: { words: Word[]; invite: string; onDeck: () => void }) {
+    const [mine, setMine] = useState<{ en: string; ja: string; n: number }[]>([]);
+    const [theirs, setTheirs] = useState<{ en: string; ja: string; n: number } | null>(null);
+    const [code, setCode] = useState(''), [msg, setMsg] = useState(''), [got, setGot] = useState<{ en: string; ja: string; n: number } | null>(null), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
+    useEffect(() => {
+        const h = hitsOf(), deck = deckOf((() => { try { return localStorage.getItem(DECK) || ''; } catch { return ''; } })());
+        const all = [...deck, ...words].filter((x, i, a) => a.findIndex(y => y.i === x.i) === i).map(x => ({ en: x.w, ja: x.j, n: h[x.i] || 0 }));
+        const raised = all.filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 24);
+        setMine(raised.concat(all.filter(x => !x.n).slice(0, Math.max(0, 6 - raised.length))));
+        if (invite) fetch(`/duel-net/raid?trade=${invite}`, { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.success && !d.b) { setTheirs(splitCard(d.a)); window.setTimeout(() => document.querySelector('[data-vs-trade]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); } else setMsg('この交換は もう終わっている。'); }).catch(() => setMsg('つながらなかった'));
+        else try { const c = localStorage.getItem(PENDING); if (c) setCode(c); } catch { /* 無い */ }
+    }, [words, invite]);
+    // 出した側: 相手が出し返すのを待つ
+    useEffect(() => {
+        if (!code || invite) return;
+        const look = () => fetch(`/duel-net/raid?trade=${code}`, { cache: 'no-store' }).then(r => r.json()).then(d => {
+            if (d.success && d.b) { const c = splitCard(d.b); putCard(c.en, c.ja, c.n); setGot(c); setCode(''); try { localStorage.removeItem(PENDING); } catch { /* 同上 */ } sfx('heal'); onDeck(); fc('trade_got'); }
+            else if (!d.success) { setCode(''); try { localStorage.removeItem(PENDING); } catch { /* 同上 */ } }
+        }).catch(() => { /* 次で */ });
+        look(); const t = setInterval(look, 4000); return () => clearInterval(t);
+    }, [code, invite, onDeck]);
+    const give = async (c: { en: string; ja: string; n: number }) => {
+        if (busy) return; setBusy(true);
+        try {
+            const card = `${c.en}|${c.ja}|${Math.min(999, c.n)}`;
+            if (invite && theirs) {
+                const d = await fetch('/duel-net/raid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'back', code: invite, card }) }).then(r => r.json());
+                if (d.success) { putCard(theirs.en, theirs.ja, theirs.n); setGot(theirs); setTheirs(null); sfx('heal'); onDeck(); fc('trade_back'); } else setMsg('この交換は もう終わっている。');
+            } else {
+                const d = await fetch('/duel-net/raid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'give', card }) }).then(r => r.json());
+                if (d.success) { setCode(d.code); try { localStorage.setItem(PENDING, d.code); } catch { /* 同上 */ } fc('trade_give'); } else setMsg('出せなかった');
+            }
+        } catch { setMsg('つながらなかった'); }
+        setBusy(false);
+    };
+    const link = code && typeof window !== 'undefined' ? `${window.location.origin}/battle?trade=${code}` : '';
+    const star = (n: number) => (n >= 2 ? `進化 ・ ${n}回当てた` : n ? `${n}回当てた` : 'まだ');
+    return (
+        <div className="v-deck" data-vs-trade={code || invite || ''} style={{ textAlign: 'left' }}>
+            {got ? <div data-vs-trade-got style={{ fontSize: 13.5, lineHeight: 1.8 }}>交換できた。<b style={{ color: '#FFF6C8', fontFamily: serif, fontSize: 17 }}>{got.en}</b>({got.ja} ・ {star(got.n)})が 自分の単語の山に入った。</div>
+                : theirs ? <>
+                    <div style={{ fontSize: 12.5, color: '#C9BB94' }}>友だちが出したカード</div>
+                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, color: '#FFF6C8' }}>{theirs.en} <span style={{ fontSize: 13, color: '#C9BB94' }}>{theirs.ja} ・ {star(theirs.n)}</span></div>
+                    <div style={{ fontSize: 12.5, color: '#C9BB94' }}>かわりに出す1枚を選ぶ。2人とも 相手のカードが 山に入る。</div>
+                </>
+                : code ? <>
+                    <div style={{ fontSize: 12.5, lineHeight: 1.7, color: '#C9BB94' }}>このリンクを友だちに送る。相手が1枚出し返すと、ここに届く(閉じても 次に開いたとき届く)。</div>
+                    <div style={{ display: 'flex', gap: 8 }}><input readOnly value={link} style={{ flex: 1, minWidth: 0, borderRadius: 10, border: '1px solid rgba(255,246,200,.25)', background: 'rgba(0,0,0,.4)', color: '#FFFDF2', padding: '8px 10px', font: 'inherit', fontSize: 12 }} /><button data-vs-trade-copy onClick={() => { void navigator.clipboard?.writeText(link).then(() => setCopied(true)); }} className="v-deck-save">{copied ? 'コピーした' : 'コピー'}</button></div>
+                </>
+                : <div style={{ fontSize: 12.5, lineHeight: 1.7, color: '#C9BB94' }}>出す1枚を選ぶ。当てた回数(育ち)ごと 相手に渡る。手元からは減らない。</div>}
+            {msg && <div style={{ fontSize: 12.5, color: '#FCA5A5' }}>{msg}</div>}
+            {!got && !code && (invite ? !!theirs : true) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+                    {mine.map(c => <button key={c.en + c.ja} data-vs-trade-card={c.en} disabled={busy} onClick={() => void give(c)} className="v-tcard"><b>{c.en}</b><span>{c.ja}</span><i>{star(c.n)}</i></button>)}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** 端末の印(名前ではない)。レイドで 1人1週の上限を数えるためだけ */
+const meId = () => { try { let v = localStorage.getItem('battle:me:v1'); if (!v) { v = Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('') + Date.now().toString(36); localStorage.setItem('battle:me:v1', v); } return v.slice(0, 24); } catch { return ''; } };
+type RaidState = { week: string; ends: string; boss: { id: string; en: string; ja: string }; hp: number; left: number; players: number; mine: number; cap: number };
+const RAID_TURNS = 8;
+/** 週に1体の伝説。みんなが当てた分だけ 1つの体力が減る(2026-12-20)。1回 8ターン。当てた技の強さが そのまま削る量 */
+function RaidRun({ words, el, onClose }: { words: Word[]; el: El; onClose: () => void }) {
+    const P = PARTNER[el];
+    const [st, setSt] = useState<RaidState | null>(null);
+    const [k, setK] = useState(0);
+    const [mv, setMv] = useState<Move | null>(null);
+    const [pick, setPick] = useState<string | null>(null);
+    const [pop, setPop] = useState<{ n: number; w: string } | null>(null);
+    const [dealt, setDealt] = useState(0);
+    const [err, setErr] = useState('');
+    const seed = useRef(Math.floor(Math.random() * 1e9)), deal = useMemo(() => dealer(words, seed.current), [words]);
+    const bossRef = useRef<HTMLImageElement>(null), meRef = useRef<HTMLImageElement>(null);
+    const me = useRef(''); 
+    useEffect(() => { me.current = meId(); fetch(`/duel-net/raid?me=${me.current}`, { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.success) setSt(d); else setErr('つながらなかった'); }).catch(() => setErr('つながらなかった')); fc('raid_open'); }, []);
+    const hand = useMemo(() => (k < RAID_TURNS ? deal(0, k) : []), [deal, k]);
+    const full = !!st && st.mine >= st.cap, down = !!st && st.left <= 0;
+    const choose = (c: string) => {
+        if (!mv || pick) return;
+        setPick(c); const ok = c === mv.x.j;
+        if (!ok) { sfx('die'); later2(() => { setPick(null); setMv(null); setK(x => x + 1); }, 1300); return; }
+        const n = powOf(mv) * 3; sfx('strike'); say(mv.x.i); if (!mv.kind) addHit(mv.x.i);
+        strike(meRef.current, bossRef.current, fxEl(P.kind), { power: mv.tier === 2 ? 4 : 3, text: mv.x.w }); shake(bossRef.current?.parentElement || null, 1);
+        setPop({ n, w: mv.x.w }); setDealt(d => d + n);
+        fetch('/duel-net/raid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'hit', me: me.current, dmg: n }) }).then(r => r.json()).then(d => { if (d.success) setSt(d); }).catch(() => { /* 次で また送る */ });
+        later2(() => { setPop(null); setPick(null); setMv(null); setK(x => x + 1); }, 1500);
+    };
+    const t2 = useRef<number[]>([]); const later2 = (f: () => void, ms: number) => { t2.current.push(window.setTimeout(f, ms)); };
+    useEffect(() => () => t2.current.forEach(clearTimeout), []);
+    useEffect(() => { if (k === RAID_TURNS) fc('raid_done'); }, [k]);
+    const pct = st ? Math.max(0, st.left / st.hp) : 1;
+    return (
+        <div data-vs-raid={st ? st.left : ''} className="v-raid">
+            <button onClick={onClose} className="v-raid-x" aria-label="もどる">×</button>
+            <div style={{ fontSize: 11, letterSpacing: 3, color: '#D8B4FE' }}>今週の伝説 ・ みんなで削る</div>
+            {st && <>
+                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 1 }}>{st.boss.en}</div>
+                <div style={{ fontSize: 12, color: '#C9BB94' }}>{st.boss.ja} ・ 挑んだ人 {st.players}人 ・ 月曜に次の1体</div>
+                <div style={{ position: 'relative', height: 'min(30vh, 230px)', marginTop: 6 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img ref={bossRef} src={`/monster/${st.boss.id}.webp`} alt={st.boss.en} style={{ height: '100%', width: '100%', objectFit: 'contain', filter: down ? 'grayscale(1) brightness(.6)' : 'drop-shadow(0 0 28px rgba(192,132,252,.7))', animation: 'v-float 3s ease-in-out infinite' }} />
+                    {pop && <div key={dealt} className="v-raid-pop">-{pop.n}</div>}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img ref={meRef} src={P.img} alt={P.name} style={{ position: 'absolute', left: 0, bottom: -6, height: '46%', objectFit: 'contain', filter: `drop-shadow(0 6px 14px ${P.color}99)` }} />
+                </div>
+                <div className="v-raid-bar"><i style={{ width: `${pct * 100}%` }} /></div>
+                <div data-vs-raid-left={st.left} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 4, color: '#C9BB94' }}><span>残り <b style={{ color: '#FFF6C8' }}>{st.left.toLocaleString()}</b> / {st.hp.toLocaleString()}</span><span>今週のあなた {st.mine.toLocaleString()} / {st.cap.toLocaleString()}</span></div>
+            </>}
+            {err && <div style={{ marginTop: 14, color: '#FCA5A5' }}>{err}</div>}
+            {st && (down ? <div className="v-raid-end">今週の {st.boss.en} は たおれた。みんなの勝ち。月曜に次の伝説が来る。</div>
+                : full && k === 0 ? <div className="v-raid-end">今週のあなたの分は 削り切った。のこりは みんなに任せよう。</div>
+                : k >= RAID_TURNS || (full && !mv) ? <div className="v-raid-end" data-vs-raid-done={dealt}>この挑戦で <b>{dealt}</b> 削った。<br />みんなの残り {st.left.toLocaleString()}。<button onClick={() => { seed.current = Math.floor(Math.random() * 1e9); setDealt(0); setK(0); }} className="v-deck-save" style={{ marginTop: 10 }} disabled={full}>もう1回 挑む</button></div>
+                : !mv ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 10 }}>
+                        <div style={{ fontSize: 12, color: '#C9BB94' }}>{k + 1} / {RAID_TURNS} ターン ・ 技を1つ選ぶ</div>
+                        {hand.map(m => <button key={m.x.i} data-vs-raid-move={m.tier} onClick={() => { setMv(m); sfx('click'); say(m.x.i); }} className={`v-move v-move${m.tier}`} style={{ ['--c' as string]: P.color }}><span className="v-move-tier">{TIER[m.tier]}</span><b style={{ fontSize: m.x.w.length > 9 ? 19 : 23 }}>{m.x.w}</b><span className="v-move-pow">{powOf(m) * 3}</span></button>)}
+                    </div>
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 10 }}>
+                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: mv.x.w.length > 12 ? 26 : 34, textAlign: 'center' }}>{mv.x.w}</div>
+                        {mv.choices.map(c => { const right = c === mv.x.j, done = !!pick; return <button key={c} data-vs-raid-choice disabled={done} onClick={() => choose(c)} className="v-choice" style={done ? (right ? { borderColor: '#22C55E', background: 'rgba(22,101,52,.6)' } : c === pick ? { borderColor: '#EF4444', opacity: .7 } : { opacity: .45 }) : undefined}>{c}</button>; })}
+                    </div>
+                ))}
+        </div>
+    );
+}
+
 const CSS = `
 @keyframes v-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes v-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -561,6 +777,26 @@ const CSS = `
 .v-move-tier i { display: block; font-style: normal; font-size: 10px; letter-spacing: 0; color: inherit; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-counter { border-color: #38BDF8; background: linear-gradient(180deg, rgba(8,47,73,.97), rgba(4,20,32,.98)); box-shadow: 0 0 16px rgba(56,189,248,.45); animation: v-in .35s cubic-bezier(.2,1.5,.4,1) both; }
 .v-counter .v-move-tier { color: #7DD3FC; }
+.v-evo { border-color: #C084FC; background: linear-gradient(180deg, rgba(46,16,101,.97), rgba(20,8,40,.98)); box-shadow: 0 0 16px rgba(192,132,252,.45); animation: v-in .35s cubic-bezier(.2,1.5,.4,1) both; }
+.v-evo .v-move-tier { color: #D8B4FE; }
+.v-evo b { white-space: normal; line-height: 1.15; }
+.v-raid { position: fixed; inset: 0; z-index: 40; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) max(16px, calc(50% - 214px)) 30px; box-sizing: border-box; background: radial-gradient(ellipse at 50% 20%, #3B1170, #08040F 70%); text-align: center; color: #FFFDF2; animation: v-up .35s ease-out both; }
+.v-raid-x { position: absolute; right: 12px; top: calc(env(safe-area-inset-top) + 10px); width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,246,200,.3); background: rgba(0,0,0,.4); color: #FFF6C8; font-size: 20px; cursor: pointer; }
+.v-raid-bar { height: 14px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; border: 1px solid rgba(216,180,254,.5); }
+.v-raid-bar i { display: block; height: 100%; background: linear-gradient(90deg, #A855F7, #F472B6); transition: width .8s ease; }
+.v-raid-pop { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-family: ${impact}; font-size: 44px; color: #FDE68A; text-shadow: 0 3px 0 #7C2D12, 0 0 20px #F59E0B; animation: v-drop .4s cubic-bezier(.2,1.5,.4,1) both; }
+.v-tcard { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(216,180,254,.45); background: rgba(46,16,101,.55); color: #FFFDF2; font-family: inherit; cursor: pointer; text-align: left; max-width: 48%; }
+.v-tcard b { font-family: ${serif}; font-size: 14.5px; }
+.v-tcard span { font-size: 11px; color: #C9BB94; }
+.v-tcard i { font-style: normal; font-size: 10px; color: #D8B4FE; }
+.v-raid-end { margin-top: 16px; padding: 14px; border-radius: 16px; border: 1px solid rgba(216,180,254,.45); background: rgba(20,8,40,.85); font-size: 14px; line-height: 1.8; }
+.v-raid-open { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 10px 14px; box-sizing: border-box; border-radius: 16px; border: 1px solid rgba(216,180,254,.6); background: linear-gradient(90deg, rgba(46,16,101,.92), rgba(20,8,40,.92)); color: #FFFDF2; font-family: inherit; text-align: left; cursor: pointer; }
+.v-raid-open img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(192,132,252,.8)); }
+.v-link { border: 0; background: none; padding: 0; color: #D8B4FE; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.v-deck { margin-top: 10px; padding: 12px; border-radius: 16px; border: 1px solid rgba(216,180,254,.45); background: rgba(20,8,40,.9); display: flex; flex-direction: column; gap: 10px; }
+.v-deck textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(255,246,200,.25); background: rgba(0,0,0,.4); color: #FFFDF2; font: 14px/1.6 inherit; padding: 10px; resize: vertical; }
+.v-deck-save { border: 0; border-radius: 99px; padding: 9px 18px; background: #C084FC; color: #1E0A3C; font-weight: 900; font-family: inherit; cursor: pointer; }
+.v-deck-save:disabled { opacity: .4; cursor: default; }
 .v-chain { border-color: #4ADE80; background: linear-gradient(180deg, rgba(5,46,22,.97), rgba(3,20,10,.98)); box-shadow: 0 0 16px rgba(74,222,128,.4); }
 .v-chain .v-move-tier { color: #86EFAC; }
 .v-quote { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px 13px; border-radius: 16px; border: 2px solid; background: rgba(14,11,5,.96); animation: v-in .3s cubic-bezier(.2,1.3,.4,1) both; }
