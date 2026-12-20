@@ -56,6 +56,8 @@ const deckOf = (text: string): Word[] => {
     }
     return out.slice(0, 400);
 };
+/** 進化技の番号(tw001e)から 元の言葉の番号へ */
+const base = (id: string) => (/^tw\d+e$/.test(id) ? id.slice(0, -1) : id);
 const addHit = (id: string) => { try { const h = hitsOf(); h[id] = (h[id] || 0) + 1; localStorage.setItem(HITS, JSON.stringify(h)); } catch { /* 数えられなくても遊べる */ } };
 const powOf = (m: { tier: number; kind?: string }) => Math.round(m.kind === 'counter' ? COUNTER_POW * COUNTER : POW[m.tier] * (m.kind === 'chain' ? CHAIN : m.kind === 'evo' ? EVO : 1));
 const GOLD = '#F6C85F';
@@ -204,8 +206,8 @@ export default function Versus() {
         const r = room.current, d = deal.current; if (!r || !d || phaseRef.current === 'end') return;
         const hit = prevOf(answers.current, k, 1 - r.who), was = prevOf(answers.current, k, r.who);
         // かえし技は 1勝負に1回まで(2026-12-20: 当て続けると毎ターン撃ち合いになり すぐ終わった)
-        const ant = hit && !counterUsed(k, r.who) ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(hit.word) : null;
-        const wasW = was?.word ? byId.current.get(was.word) : null;
+        const ant = hit && !counterUsed(k, r.who) ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(base(hit.word)) : null;
+        const wasW = was?.word ? byId.current.get(base(was.word)) : null;
         const pal = wasW ? (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).filter((y): y is Word => !!y && BANDS.includes(y.b))[k % 3] || (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).find(y => !!y && BANDS.includes(y.b)) : null;
         nRef.current = k; setN(k); setHand(evolve(d(r.who, k, pal && wasW ? { x: pal, from: wasW } : undefined, ant && hitW ? { x: ant, from: hitW } : undefined))); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
     };
@@ -220,8 +222,8 @@ export default function Versus() {
             return { x: ev, tier: m.tier, choices: [ev.j, ...others].sort(() => Math.random() - .5), kind: 'evo' as const, from: m.x };
         });
     };
-    /** その言葉の 反対の意味の言葉(無ければ null) */
-    const antOf = (id?: string | null): Word | null => { const e = id ? links.current.get(id)?.a : null; if (!e) return null; return (e.i ? byId.current.get(e.i) : byId.current.get('x' + id)) || null; };
+    /** その言葉の 反対の意味の言葉(無ければ null)。進化技は 元の言葉で引く */
+    const antOf = (id0?: string | null): Word | null => { const id = id0 ? base(id0) : null, e = id ? links.current.get(id)?.a : null; if (!e || !id) return null; return (e.i ? byId.current.get(e.i) : byId.current.get('x' + id)) || null; };
     /** w が ターン k より前に かえし技を出したか */
     const counterUsed = (k: number, w: number): boolean => { for (let j = 0; j < k; j++) if (kindAt(j, w) === 'counter') return true; return false; };
     /** w が ターン k に出した技は かえし技か 連鎖か(2人の画面で同じ答えになるよう、答えの記録だけから決める) */
@@ -231,7 +233,7 @@ export default function Versus() {
         const hit = prevOf(answers.current, k, 1 - w), ant = hit ? antOf(hit.word) : null;
         if (ant && ant.i === mine.word && !counterUsed(k, w)) return 'counter';
         const was = prevOf(answers.current, k, w);
-        if (was?.word && links.current.get(was.word)?.s?.includes(mine.word)) return 'chain';
+        if (was?.word && links.current.get(base(was.word))?.s?.includes(mine.word)) return 'chain';
         return undefined;
     };
     /** 技を1つ選ぶ(選び直しはできない。そこが勝負) */
