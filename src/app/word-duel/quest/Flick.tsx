@@ -34,7 +34,7 @@ type Props = {
 const GOLD = '#F6C85F';
 const SHOTS = 3;
 /** 目盛りの満タン。2026-12-20 本人「相手が強すぎる」で下げた(数発で満ちる) */
-const NEED = { wild: 62, rival: 85, boss: 72 } as const;
+const NEED = { wild: 20, rival: 28, boss: 24 } as const;
 /** 目盛りへの効き(全体のさじ加減)と、画面に出す数字の倍率 */
 const DMG = .072, SHOW = 31;
 type Combo = 'blast' | 'homing' | 'bolt' | 'laser' | 'cross';
