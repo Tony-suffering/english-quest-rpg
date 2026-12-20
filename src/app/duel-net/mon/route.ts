@@ -34,8 +34,9 @@ export async function POST(request: Request) {
         }
         if (b.op === 'answer') {
             const round = Number(b.round), who = b.who === 1 ? 1 : 0, ms = Math.max(0, Math.min(60000, Math.round(Number(b.ms) || 0)));
-            if (!code || !Number.isInteger(round) || round < 0 || round > 60) return NextResponse.json({ success: false }, { status: 400 });
-            await putAnswer(code, round, who, b.ok === true, ms);
+            if (!code || !Number.isInteger(round) || round < 0 || round > 80) return NextResponse.json({ success: false }, { status: 400 });
+            const word = typeof b.word === 'string' && /^[a-z0-9]{2,12}$/i.test(b.word) ? b.word : null;   // 撃った技の言葉の番号
+            await putAnswer(code, round, who, b.ok === true, ms, word);
             return NextResponse.json({ success: true });
         }
         if (!EL.test(b.el || '')) return NextResponse.json({ success: false }, { status: 400 });
