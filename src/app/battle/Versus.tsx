@@ -12,12 +12,18 @@ import { farFrom } from '../word-duel/quest/wordNear';
  * 2026-12-20 本人「もっとおもしろくして そもそも」: 同じ言葉を当てるだけのクイズをやめ、技を選ぶ駆け引きにした。
  *   むずかしい言葉ほど強い(500点の言葉=かるい技 / 700=ふつう / 900=ひっさつ)。ひっさつ技を外すと反動で自分が削れる。速く当てると きゅうしょ。相性は炎>草>水>炎。
  *   相手の技も 切り込みで見える(相手が叫んだ英語と意味)。当たった技の例文(笑える1行)を 技の説明として出す。
+ *   2026-12-20 本人「王道で止まってる。もっとできるんじゃないの」: 英語でしかできない戦い方を足した。
+ *   - かえし技: 前のターンに食らった技の「反対の意味の言葉」が 4枚めの札で出る。当てると 1.5倍で跳ね返す(delay を食らったら expedite)
+ *   - 連鎖: 前のターンに当てた技と「ほぼ同じ意味の言葉」が 手札に混ざる。続けて当てると 1.4倍(postpone → delay)
+ *   - 表は public/battle/links.json(scripts/battle-links.mjs で GPT に作らせ、別の頼み方で確かめさせ、両方が通したものだけ)
  * 見た目と音は 最初の1戦(/word-duel/first)と同じ部品。技の手札は 部屋の種から作るので、相手の画面でも同じ言葉の札が引ける。
  * 席の仕組みは /duel-net/mon(src/lib/mon-net.ts)。押すと待っている人の席に座る。いなければ自分が待つ。
  */
 type El = 'fire' | 'water' | 'grass';
 type Word = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
-type Move = { x: Word; tier: 0 | 1 | 2; choices: string[] };
+type Move = { x: Word; tier: 0 | 1 | 2; choices: string[]; kind?: 'counter' | 'chain'; from?: Word };
+/** 言葉どうしのつながり。a = 反対の意味(990語の中なら i、外なら w と j)、s = ほぼ同じ意味(990語の番号) */
+type Link = { a?: { i?: string; w?: string; j?: string }; s?: string[] };
 type Ans = { round: number; who: number; ok: number; ms: number; word?: string | null };
 type Room = { code: string; who: 0 | 1; seed: number };
 type Phase = 'home' | 'wait' | 'vs' | 'ask' | 'hold' | 'show' | 'end';
@@ -30,6 +36,8 @@ const SLOT = { day: 6, hour: 21, minutes: 30, label: '毎週土曜 21:00〜21:30
 const HP = 150, STRONG = 1.2, CRIT = 1.3, CRIT_MS = 4000, RECOIL = 12, LIMIT = 12000, LAST = 24;
 /** 技の強さ。言葉のむずかしさ(TOEIC 500 / 700 / 900 の帯)で決まる */
 const BANDS = [500, 700, 900], POW = [16, 24, 34], TIER = ['かるい技', 'ふつうの技', 'ひっさつ技'];
+const COUNTER = 1.5, CHAIN = 1.4, COUNTER_POW = 26;
+const powOf = (m: { tier: number; kind?: string }) => Math.round(m.kind === 'counter' ? COUNTER_POW * COUNTER : POW[m.tier] * (m.kind === 'chain' ? CHAIN : 1));
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const impact = '"Arial Black", Impact, Arial, sans-serif';
@@ -58,19 +66,28 @@ function dealer(words: Word[], seed: number) {
         const r = rngOf(seed + who * 7919), easy = smix(pools[0].filter(x => EASY.has(x.w)), r).slice(0, 2);
         return pools.map((pool, t) => (t === 0 ? [...easy, ...smix(pool.filter(x => !easy.includes(x)), r)] : smix(pool, r)));
     });
-    return (who: number, k: number): Move[] => decks[who].map((deck, t) => {
-        const x = deck[k % deck.length], r = rngOf((seed ^ (k * 104729 + who * 131 + t * 17)) >>> 0);
-        const same = smix(words.filter(y => y.b === x.b && (!x.p || y.p === x.p)).sort(byI), r);
+    const card = (x: Word, t: number, salt: number): Move => {
+        const r = rngOf((seed ^ (salt * 104729 + t * 17)) >>> 0);
+        const same = smix(words.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j && (!x.p || !y.p || y.p === x.p)).sort(byI), r);
         return { x, tier: t as 0 | 1 | 2, choices: smix([x.j, ...farFrom(x, same, 2).map(y => y.j)], r) };
-    });
+    };
+    /** chainFrom = 前のターンに自分が当てた言葉の仲間(同じ意味)。counter = 前のターンに食らった技の反対の言葉 */
+    return (who: number, k: number, chain?: { x: Word; from: Word }, counter?: { x: Word; from: Word }): Move[] => {
+        const hand = decks[who].map((deck, t) => card(deck[k % deck.length], t, k * 4 + who * 131));
+        if (chain) { const t = Math.max(0, BANDS.indexOf(chain.x.b)); hand[t] = { ...card(chain.x, t, k * 4 + who * 131 + 1), kind: 'chain', from: chain.from }; }
+        if (counter) hand.push({ ...card(counter.x, 1, k * 4 + who * 131 + 2), kind: 'counter', from: counter.from });
+        return hand;
+    };
 }
+/** w の前のターン(k-1)の答え */
+const prevOf = (all: Ans[], k: number, who: number) => all.find(a => a.round === k - 1 && a.who === who && a.ok);
 /** 1ターンの結果。order = 撃つ順(速く当てたほうが先)。dmg[w] = w が与える量。recoil[w] = ひっさつ技を外した反動 */
-function judge(a: [Ans, Ans], els: [El, El], tierOf: (id?: string | null) => number) {
-    const ok = [!!a[0].ok, !!a[1].ok], t = [tierOf(a[0].word), tierOf(a[1].word)];
+function judge(a: [Ans, Ans], els: [El, El], tierOf: (id?: string | null) => number, kindOf: (w: number) => 'counter' | 'chain' | undefined) {
+    const ok = [!!a[0].ok, !!a[1].ok], t = [tierOf(a[0].word), tierOf(a[1].word)], kind = [kindOf(0), kindOf(1)];
     const crit = [0, 1].map(w => ok[w] && a[w].ms <= CRIT_MS), strong = [0, 1].map(w => PARTNER[els[w]].beats === els[1 - w]);
-    const dmg = [0, 1].map(w => (ok[w] ? Math.round(POW[t[w]] * (crit[w] ? CRIT : 1) * (strong[w] ? STRONG : 1)) : 0));
-    const recoil = [0, 1].map(w => (!ok[w] && t[w] === 2 && a[w].word ? RECOIL : 0));
-    return { order: [0, 1].filter(w => ok[w]).sort((x, y) => a[x].ms - a[y].ms), dmg, recoil, crit, strong };
+    const dmg = [0, 1].map(w => (ok[w] ? Math.round((kind[w] === 'counter' ? COUNTER_POW : POW[t[w]]) * (crit[w] ? CRIT : 1) * (strong[w] ? STRONG : 1) * (kind[w] === 'counter' ? COUNTER : kind[w] === 'chain' ? CHAIN : 1)) : 0));
+    const recoil = [0, 1].map(w => (!ok[w] && t[w] === 2 && !kind[w] && a[w].word ? RECOIL : 0));
+    return { order: [0, 1].filter(w => ok[w]).sort((x, y) => a[x].ms - a[y].ms), dmg, recoil, crit, strong, kind };
 }
 function slotNow() {
     const jst = new Date(Date.now() + 9 * 3600_000), m = jst.getUTCHours() * 60 + jst.getUTCMinutes();
@@ -106,7 +123,7 @@ export default function Versus() {
     const [unread, setUnread] = useState(0);
     const [chatErr, setChatErr] = useState('');
 
-    const phaseRef = useRef<Phase>('home'), room = useRef<Room | null>(null), els = useRef<[El, El] | null>(null), deal = useRef<ReturnType<typeof dealer> | null>(null), mvRef = useRef<Move | null>(null), byId = useRef(new Map<string, Word>());
+    const phaseRef = useRef<Phase>('home'), room = useRef<Room | null>(null), els = useRef<[El, El] | null>(null), deal = useRef<ReturnType<typeof dealer> | null>(null), mvRef = useRef<Move | null>(null), byId = useRef(new Map<string, Word>()), links = useRef(new Map<string, Link>());
     const nRef = useRef(0), hpRef = useRef({ me: HP, foe: HP }), answers = useRef<Ans[]>([]), t0 = useRef(0), meEl = useRef<El | null>(null);
     const meRef = useRef<HTMLImageElement | null>(null), foeRef = useRef<HTMLImageElement | null>(null), rootRef = useRef<HTMLDivElement | null>(null);
     const timers = useRef<number[]>([]);
@@ -120,7 +137,12 @@ export default function Versus() {
     useEffect(() => {
         fc('pvp_open');
         try { const c = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase(); if (/^[A-Z2-9]{6}$/.test(c)) setInvite(c); } catch { /* 無い */ }
-        fetch('/quest/words.json').then(r => r.json()).then((d: { words: Word[] }) => { byId.current = new Map(d.words.map(x => [x.i, x])); setWords(d.words); }).catch(() => setWords([]));
+        Promise.all([fetch('/quest/words.json').then(r => r.json()), fetch('/battle/links.json').then(r => r.json()).catch(() => ({}))]).then(([d, l]: [{ words: Word[] }, Record<string, Link>]) => {
+            byId.current = new Map(d.words.map(x => [x.i, x])); links.current = new Map(Object.entries(l || {}));
+            // かえし技の言葉が 990語の外なら、x + 元の番号 で 言葉として持つ(相手の画面でも同じ番号で引ける)
+            for (const [i, e] of links.current) { const src = byId.current.get(i); if (src && e.a?.w && e.a.j) byId.current.set('x' + i, { i: 'x' + i, w: e.a.w, j: e.a.j, b: src.b }); }
+            setWords(d.words);
+        }).catch(() => setWords([]));
         (Object.keys(PARTNER) as El[]).forEach(e => { const i = new Image(); i.src = PARTNER[e].cut; });
         const look = () => { setLive(slotNow()); if (phaseRef.current === 'home') fetch('/duel-net/mon', { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.success) setWaiting(d.waiting); }).catch(() => { /* 次でまた見る */ }); };
         look(); const t = setInterval(look, 5000);
@@ -147,7 +169,22 @@ export default function Versus() {
 
     const ask = (k: number) => {
         const r = room.current, d = deal.current; if (!r || !d || phaseRef.current === 'end') return;
-        nRef.current = k; setN(k); setHand(d(r.who, k)); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
+        const hit = prevOf(answers.current, k, 1 - r.who), was = prevOf(answers.current, k, r.who);
+        const ant = hit ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(hit.word) : null;
+        const wasW = was?.word ? byId.current.get(was.word) : null;
+        const pal = wasW ? (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).filter((y): y is Word => !!y && BANDS.includes(y.b))[k % 3] || (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).find(y => !!y && BANDS.includes(y.b)) : null;
+        nRef.current = k; setN(k); setHand(d(r.who, k, pal && wasW ? { x: pal, from: wasW } : undefined, ant && hitW ? { x: ant, from: hitW } : undefined)); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
+    };
+    /** その言葉の 反対の意味の言葉(無ければ null) */
+    const antOf = (id?: string | null): Word | null => { const e = id ? links.current.get(id)?.a : null; if (!e) return null; return (e.i ? byId.current.get(e.i) : byId.current.get('x' + id)) || null; };
+    /** w が ターン k に出した技は かえし技か 連鎖か(2人の画面で同じ答えになるよう、答えの記録だけから決める) */
+    const kindAt = (k: number, w: number): 'counter' | 'chain' | undefined => {
+        const mine = answers.current.find(a => a.round === k && a.who === w); if (!mine?.word) return undefined;
+        const hit = prevOf(answers.current, k, 1 - w), ant = hit ? antOf(hit.word) : null;
+        if (ant && ant.i === mine.word) return 'counter';
+        const was = prevOf(answers.current, k, w);
+        if (was?.word && links.current.get(was.word)?.s?.includes(mine.word)) return 'chain';
+        return undefined;
     };
     /** 技を1つ選ぶ(選び直しはできない。そこが勝負) */
     const take = (m: Move) => {
@@ -203,14 +240,14 @@ export default function Versus() {
         if (!a0 || !a1) return;
         setPhase('show');
         const A = [a0, a1], tierOf = (id?: string | null) => { const x = id ? byId.current.get(id) : null; return x ? Math.max(0, BANDS.indexOf(x.b)) : 0; };
-        const { order, dmg, recoil, crit, strong } = judge([a0, a1], e, tierOf), P = PARTNER[e[r.who]], F = PARTNER[e[1 - r.who]];
+        const { order, dmg, recoil, crit, strong, kind } = judge([a0, a1], e, tierOf, w => kindAt(k, w)), P = PARTNER[e[r.who]], F = PARTNER[e[1 - r.who]];
         const sim = { ...hpRef.current }; let t = 350, over = false;
         for (const w of order) {
             const x = byId.current.get(A[w].word || ''); if (over || !x) continue;
             const mine = w === r.who, big = crit[w] || strong[w];
             if (mine) sim.foe = Math.max(0, sim.foe - dmg[w]); else sim.me = Math.max(0, sim.me - dmg[w]);
             const now = mine ? sim.foe : sim.me;
-            const msg = crit[w] && strong[w] ? 'きゅうしょ！ こうかは ばつぐんだ！' : crit[w] ? 'きゅうしょに あたった！' : strong[w] ? 'こうかは ばつぐんだ！' : '';
+            const msg = kind[w] === 'counter' ? `かえし技！ ${x.w.toUpperCase()} で 跳ね返した！` : kind[w] === 'chain' ? `連鎖！ 同じ意味で つないだ！` : crit[w] && strong[w] ? 'きゅうしょ！ こうかは ばつぐんだ！' : crit[w] ? 'きゅうしょに あたった！' : strong[w] ? 'こうかは ばつぐんだ！' : '';
             later(() => { setCut({ w: x, side: mine ? 'me' : 'foe' }); sfx('swing'); say(x.i); }, t);
             later(() => { sfx('strike'); rim('#fff', 260); }, t + 330);
             later(() => {
@@ -329,7 +366,7 @@ export default function Versus() {
                                 </button>); })}
                         </div>
                         {line && <div style={{ marginTop: 10, fontSize: 13, color: '#FCA5A5' }}>{line}</div>}
-                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
+                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />食らった技の<b style={{ color: '#7DD3FC' }}>反対の意味</b>で 跳ね返す。<b style={{ color: '#86EFAC' }}>同じ意味</b>で つなぐと 連鎖。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
                         <div data-vs-slot={live ? 'live' : ''} style={{ marginTop: 14, padding: '11px 12px', borderRadius: 14, background: live ? 'rgba(56,189,248,.16)' : 'rgba(255,255,255,.05)', border: `1px solid ${live ? '#38BDF8' : 'rgba(255,246,200,.2)'}` }}>
                             <span style={{ fontSize: 11, letterSpacing: 2, color: live ? '#7DD3FC' : GOLD }}>{live ? 'いま、とにおが席にいる' : 'とにおが席にいる時間'}</span>
                             <b style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{SLOT.label}</b>
@@ -403,10 +440,10 @@ export default function Versus() {
                                             <div style={{ textAlign: 'center', fontSize: 12.5, fontWeight: 800, color: '#E8D9A8', margin: '0 0 7px' }}>{phase === 'ask' ? 'どの技で行く？ 速く当てると きゅうしょ' : '時間切れ。技が出せなかった'}</div>
                                             <div style={{ display: 'grid', gap: 7 }}>
                                                 {hand.map(m => (
-                                                    <button key={m.x.i} data-vs-move={m.tier} data-vs-move-word={m.x.w} disabled={phase !== 'ask'} onClick={() => take(m)} className={`v-move v-move${m.tier}`} style={{ ['--c' as string]: P.color }}>
-                                                        <span className="v-move-tier">{TIER[m.tier]}</span>
+                                                    <button key={m.x.i + (m.kind || '')} data-vs-move={m.kind === 'counter' ? 'c' : m.tier} data-vs-kind={m.kind || ''} data-vs-move-word={m.x.w} disabled={phase !== 'ask'} onClick={() => take(m)} className={`v-move v-move${m.tier}${m.kind ? ' v-' + m.kind : ''}`} style={{ ['--c' as string]: P.color }}>
+                                                        <span className="v-move-tier">{m.kind === 'counter' ? <>かえし技<i>{m.from?.w} の反対</i></> : m.kind === 'chain' ? <>連鎖<i>{m.from?.w} と同じ</i></> : TIER[m.tier]}</span>
                                                         <b style={{ fontSize: m.x.w.length > 9 ? 21 : 25 }}>{m.x.w}</b>
-                                                        <span className="v-move-pow">威力 {POW[m.tier]}{m.tier === 2 && <em>外すと反動</em>}</span>
+                                                        <span className="v-move-pow">威力 {powOf(m)}{m.tier === 2 && !m.kind && <em>外すと反動</em>}</span>
                                                     </button>
                                                 ))}
                                             </div>
@@ -414,7 +451,7 @@ export default function Versus() {
                                     ) : (
                                         <>
                                             <button data-vs-word={mv.x.w} data-vs-tier={mv.tier} onClick={() => say(mv.x.i)} style={{ display: 'block', width: '100%', border: `2px solid ${mv.tier === 2 ? '#F87171' : P.color}`, borderRadius: 18, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: mv.x.w.length > 9 ? 32 : 40, padding: '4px 8px 8px', cursor: 'pointer', letterSpacing: 1 }}>
-                                                <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 11, letterSpacing: 2, color: mv.tier === 2 ? '#FCA5A5' : '#C9BB94' }}>{TIER[mv.tier]} ・ 威力 {POW[mv.tier]} ・ 意味は？</span>{mv.x.w}
+                                                <span style={{ display: 'block', fontFamily: 'inherit', fontSize: 11, letterSpacing: 2, color: mv.tier === 2 ? '#FCA5A5' : '#C9BB94' }}>{mv.kind === 'counter' ? `かえし技 ・ ${mv.from?.w} の反対` : mv.kind === 'chain' ? `連鎖 ・ ${mv.from?.w} と同じ` : TIER[mv.tier]} ・ 威力 {powOf(mv)} ・ 意味は？</span>{mv.x.w}
                                             </button>
                                             <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
                                                 {mv.choices.map(c => { const right = c === mv.x.j, mine = pick === c, done = phase !== 'ask', open = phase === 'show';
@@ -517,6 +554,11 @@ const CSS = `
 .v-move1 { border-color: var(--c); }
 .v-move2 { border-color: #F87171; background: linear-gradient(180deg, rgba(70,14,14,.96), rgba(24,6,6,.98)); box-shadow: 0 0 14px rgba(248,113,113,.35); }
 .v-move2 .v-move-tier { color: #FCA5A5; }
+.v-move-tier i { display: block; font-style: normal; font-size: 10px; letter-spacing: 0; color: inherit; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-counter { border-color: #38BDF8; background: linear-gradient(180deg, rgba(8,47,73,.97), rgba(4,20,32,.98)); box-shadow: 0 0 16px rgba(56,189,248,.45); animation: v-in .35s cubic-bezier(.2,1.5,.4,1) both; }
+.v-counter .v-move-tier { color: #7DD3FC; }
+.v-chain { border-color: #4ADE80; background: linear-gradient(180deg, rgba(5,46,22,.97), rgba(3,20,10,.98)); box-shadow: 0 0 16px rgba(74,222,128,.4); }
+.v-chain .v-move-tier { color: #86EFAC; }
 .v-quote { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px 13px; border-radius: 16px; border: 2px solid; background: rgba(14,11,5,.96); animation: v-in .3s cubic-bezier(.2,1.3,.4,1) both; }
 .v-quote b { font-family: ${serif}; font-size: 17px; line-height: 1.4; color: #FFFDF2; }
 .v-quote span:last-child { font-size: 12.5px; line-height: 1.6; color: #C9BB94; }
