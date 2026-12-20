@@ -59,9 +59,10 @@ const post = (body: unknown) => fetch('/duel-net/mon', { method: 'POST', headers
 const rngOf = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const smix = <T,>(a: T[], r: () => number) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 /** 技の手札。プレイヤーごとに 帯ごとの山を種で切っておき、ターン k に 各帯から1枚ずつ引く */
-function dealer(words: Word[], seed: number) {
+function dealer(words: Word[], seed: number, linked?: (id: string) => boolean) {
     const byI = (a: Word, b: Word) => (a.i < b.i ? -1 : 1);
-    const pools = BANDS.map(band => words.filter(x => x.b === band && x.w.length <= 11 && !x.w.includes(' ')).sort(byI));
+    // 山は「反対の言葉か 同じ意味の言葉を持つ言葉」から引く(かえし技と連鎖が よく起きるように)。足りなければ全部から
+    const pools = BANDS.map(band => { const all = words.filter(x => x.b === band && x.w.length <= 11 && !x.w.includes(' ')).sort(byI), on = linked ? all.filter(x => linked(x.i)) : all; return on.length >= 40 ? on : all; });
     const decks = [0, 1].map(who => {
         const r = rngOf(seed + who * 7919), easy = smix(pools[0].filter(x => EASY.has(x.w)), r).slice(0, 2);
         return pools.map((pool, t) => (t === 0 ? [...easy, ...smix(pool.filter(x => !easy.includes(x)), r)] : smix(pool, r)));
@@ -193,7 +194,7 @@ export default function Versus() {
     };
     const begin = (r: Room, hostEl: El, guestEl: El) => {
         if (room.current && phaseRef.current !== 'wait' && phaseRef.current !== 'home') return;
-        room.current = r; els.current = [hostEl, guestEl]; deal.current = dealer(words || [], r.seed); answers.current = [];
+        room.current = r; els.current = [hostEl, guestEl]; deal.current = dealer(words || [], r.seed, id => links.current.has(id)); answers.current = [];
         hpRef.current = { me: HP, foe: HP }; setHp({ me: HP, foe: HP }); setCode(r.code); setFoe(r.who === 0 ? guestEl : hostEl);
         setPhase('vs'); fc('pvp_match'); sfx('strike'); rim('#fff', 400);
         if (meEl.current) setLine(PARTNER[meEl.current].go);
