@@ -606,7 +606,7 @@ export default function Flick({ foe, team: teamIn, kind, bonus, sure, fresh, str
             }
             // 言葉の札
             if (live) for (const pl of S.plates) {
-                if (!pl.alive) continue; pl.t += 1 / 60;
+                if (!pl.alive) continue; pl.t += 1 / 60; cx.globalAlpha = 1;
                 const py = pl.y + Math.sin(S.t * 2.4 + pl.x) * 2.5 * k, fs = (pl.en.length > 18 ? 11 : 13.5) * k;
                 cx.font = `900 ${fs}px ${FONT}`; const tw = Math.min(150 * k, Math.max(74 * k, cx.measureText(pl.en.length > 22 ? pl.en.slice(0, 21) + '…' : pl.en).width + 22 * k)), th = 40 * k;
                 cx.globalCompositeOperation = 'lighter'; dot(pl.x, py, tw * .7, GLD, .35); cx.globalCompositeOperation = 'source-over';
