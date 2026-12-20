@@ -171,18 +171,21 @@ export default function Versus() {
     const ask = (k: number) => {
         const r = room.current, d = deal.current; if (!r || !d || phaseRef.current === 'end') return;
         const hit = prevOf(answers.current, k, 1 - r.who), was = prevOf(answers.current, k, r.who);
-        const ant = hit ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(hit.word) : null;
+        // かえし技は 1勝負に1回まで(2026-12-20: 当て続けると毎ターン撃ち合いになり すぐ終わった)
+        const ant = hit && !counterUsed(k, r.who) ? antOf(hit.word) : null, hitW = hit?.word ? byId.current.get(hit.word) : null;
         const wasW = was?.word ? byId.current.get(was.word) : null;
         const pal = wasW ? (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).filter((y): y is Word => !!y && BANDS.includes(y.b))[k % 3] || (links.current.get(wasW.i)?.s || []).map(i => byId.current.get(i)).find(y => !!y && BANDS.includes(y.b)) : null;
         nRef.current = k; setN(k); setHand(d(r.who, k, pal && wasW ? { x: pal, from: wasW } : undefined, ant && hitW ? { x: ant, from: hitW } : undefined)); mvRef.current = null; setMv(null); setQuote(null); setPick(null); setFoeDone(false); setLeft(1); setPhase('ask'); t0.current = performance.now();
     };
     /** その言葉の 反対の意味の言葉(無ければ null) */
     const antOf = (id?: string | null): Word | null => { const e = id ? links.current.get(id)?.a : null; if (!e) return null; return (e.i ? byId.current.get(e.i) : byId.current.get('x' + id)) || null; };
+    /** w が ターン k より前に かえし技を出したか */
+    const counterUsed = (k: number, w: number): boolean => { for (let j = 0; j < k; j++) if (kindAt(j, w) === 'counter') return true; return false; };
     /** w が ターン k に出した技は かえし技か 連鎖か(2人の画面で同じ答えになるよう、答えの記録だけから決める) */
     const kindAt = (k: number, w: number): 'counter' | 'chain' | undefined => {
         const mine = answers.current.find(a => a.round === k && a.who === w); if (!mine?.word) return undefined;
         const hit = prevOf(answers.current, k, 1 - w), ant = hit ? antOf(hit.word) : null;
-        if (ant && ant.i === mine.word) return 'counter';
+        if (ant && ant.i === mine.word && !counterUsed(k, w)) return 'counter';
         const was = prevOf(answers.current, k, w);
         if (was?.word && links.current.get(was.word)?.s?.includes(mine.word)) return 'chain';
         return undefined;
@@ -367,7 +370,7 @@ export default function Versus() {
                                 </button>); })}
                         </div>
                         {line && <div style={{ marginTop: 10, fontSize: 13, color: '#FCA5A5' }}>{line}</div>}
-                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />食らった技の<b style={{ color: '#7DD3FC' }}>反対の意味</b>で 跳ね返す。<b style={{ color: '#86EFAC' }}>同じ意味</b>で つなぐと 連鎖。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
+                        <div style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.9, color: '#C9BB94' }}>毎ターン、3つの技(英単語)から1つ選ぶ。意味を当てたら、相棒がその英語を叫んで撃つ。<br />むずかしい言葉ほど強い。ひっさつ技は 外すと反動。<br />食らった技の<b style={{ color: '#7DD3FC' }}>反対の意味</b>で 跳ね返す(1勝負に1回)。<b style={{ color: '#86EFAC' }}>同じ意味</b>で つなぐと 連鎖。<br />登録なし。無料。<br /><b data-vs-nocam style={{ color: '#FFF6C8' }}>顔出しなし。声もなし。相手とは文字のチャットだけ。</b></div>
                         <div data-vs-slot={live ? 'live' : ''} style={{ marginTop: 14, padding: '11px 12px', borderRadius: 14, background: live ? 'rgba(56,189,248,.16)' : 'rgba(255,255,255,.05)', border: `1px solid ${live ? '#38BDF8' : 'rgba(255,246,200,.2)'}` }}>
                             <span style={{ fontSize: 11, letterSpacing: 2, color: live ? '#7DD3FC' : GOLD }}>{live ? 'いま、とにおが席にいる' : 'とにおが席にいる時間'}</span>
                             <b style={{ display: 'block', marginTop: 2, fontSize: 15 }}>{SLOT.label}</b>
