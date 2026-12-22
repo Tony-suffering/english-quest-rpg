@@ -176,6 +176,8 @@ const K: Record<string, Row> = {
     m149: ['Glaciorn', '氷河の極光', 'Glacier Aurora', 'aurora', 'snow', 'p'],
     m150: ['Sealserpent', '奪い札の嵐', 'Stolen Card Storm', 'cardStorm', 'card', 'x'],
     m151: ['Starfluff', '星明かり', 'Starlight', 'starfall', 'star', 'f'],
+    // 第2部 声の国(koeDex.ts)
+    m152: ['Hushfang', '日食の遠吠え', 'Eclipse Howl', 'soundWave', 'star', 'p'],
 };
 
 export const kitOf = (id?: string): Kit | null => { const r = id ? K[id] : undefined; return r ? { en: r[0], sig: r[1], sigEn: r[2], form: r[3], shape: r[4], temper: r[5] } : null; };

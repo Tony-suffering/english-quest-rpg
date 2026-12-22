@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom';
 import { LvMeter, LvPop } from './LvMeter';
 import { TopBar } from './TopBar';
 import Fog, { type FogWin } from './Fog';
+import Koe from './Koe';
 import Encounter from './Encounter';
 import { fogToday } from './fogRules';
 import { fetchP5, noteP5, pickP5, typeRows, weakest } from './part5';
@@ -35,6 +36,7 @@ import { MONSTER_GAME } from '@/lib/monster-game';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import CHARM_JSON from '@/data/monster-charm.json';
+import { KOE_CHARM, KOE_DEX, KOE_LAND, NAKANUGA } from './koeDex';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
@@ -127,12 +129,12 @@ const PARTNERS: Record<El, { name: string; el: string; cls: string; en: string; 
 /** 図鑑151体(scripts/monster-dex で作る。名前は別のAIで直し、全ポケモン名と機械で照らし済み)。key = m001〜m151 */
 type DM = { id: string; no: number; name: string; type: string; land: number; line: number; stage: number; stages: number; rarity: string; art: string | null; old?: string };
 const D = DEX as unknown as { types: Record<string, { ja: string; color: string }>; mons: DM[] };
-const MON: Record<string, { n: string; el: string; c: string; m: DM }> = Object.fromEntries(D.mons.map(m => [m.id, { n: m.name, el: D.types[m.type].ja, c: D.types[m.type].color, m }]));
+const MON: Record<string, { n: string; el: string; c: string; m: DM }> = Object.fromEntries([...D.mons, ...KOE_DEX].map(m => [m.id, { n: m.name, el: D.types[m.type].ja, c: D.types[m.type].color, m }]));
 /** 前の記録(fire-1 など)を図鑑の番号へ */
 const OLD: Record<string, string> = Object.fromEntries(D.mons.filter(m => m.old).map(m => [m.old as string, m.id]));
 const mid = (k: string) => OLD[k] || k;
 /** 1体ずつの性格・クセ・図鑑の一言(scripts/duel-charm-generate.mjs) */
-const CHARM = CHARM_JSON as Record<string, { trait: string; quirk: string; dex: string }>;
+const CHARM = { ...CHARM_JSON, ...KOE_CHARM } as Record<string, { trait: string; quirk: string; dex: string }>;
 const charmOf = (k: string) => CHARM[mid(k)];
 /** ことばLv: 主人公の強さ = 覚えた語の数(2026-12-09 本人「990の言葉を覚えるとは、プレイヤーのレベルも上がるってことだよね？」)。10語で1つ、990語で Lv100 */
 const wordLv = (n: number) => Math.min(100, 1 + Math.floor(n / 10));
@@ -192,7 +194,7 @@ const tOf = (k: string) => MON[k]?.m.type || '';
 const edgeOf = (me: string, foe: string) => BEATS[tOf(me)]?.includes(tOf(foe)) ? 1 : BEATS[tOf(foe)]?.includes(tOf(me)) ? -1 : 0;
 const xpAt = (lv: number) => (lv - 1) * (lv - 1) * 12;
 /** 封じた子の最初のLv: 森1 / 港3 / 塔5 / 峠7 / 城9。上の土地の子ほど育っている */
-const startXp = (k: string) => xpAt(1 + 2 * Math.max(0, BANDS.indexOf(MON[k]?.m.land ?? 500)));
+const startXp = (k: string) => MON[k]?.m.land === KOE_LAND ? xpAt(12) : xpAt(1 + 2 * Math.max(0, BANDS.indexOf(MON[k]?.m.land ?? 500)));
 /** 1体ずつの経験。古い記録(相棒だけの xp)は先頭の子の経験とみなす */
 const xpIn = (s: Save, k: string) => s.mxp?.[k] ?? (k === s.party?.[0] ? s.xp || 0 : startXp(k));
 /** 祭壇(ガチャ)で出会った一族の星(0 = 出会っていない)。同じ一族の中でいちばん多い星 */
@@ -740,7 +742,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
-    useEffect(() => { want.current = mute || listening ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
+    /** 第2部「声の国」の開幕(Koe.tsx)。open = 声が消える夜〜遠吠え / after = 仲間にしたあとの引き */
+    const [koe, setKoe] = useState<null | { act: 'open' | 'after'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
+    useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);   // 矢印キーだけで歩く人にも 曲が鳴るように
@@ -817,7 +821,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ }
     };
     // 知らせの帯は1枚ずつ。出会い・仲間になる儀式・進化の間は ためておき、終わってから出す(儀式に3枚かぶっていた 2026-12-22)
-const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hush); hushNow.current = hush;
+const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = useRef(hush); hushNow.current = hush;
     const [bq, setBq] = useState<string[]>([]);
     const show = (t: string) => { if (hushNow.current) setBq(q => q.includes(t) ? q : [...q, t].slice(-4)); else setBanner({ t, k: Date.now() }); };   // 歩いているときの手ごたえは すぐ返す
     useEffect(() => { if (hush || !bq.length) return; const t = window.setTimeout(() => { setBanner({ t: bq[0], k: Date.now() }); setBq(q => q.slice(1)); }, banner ? Math.max(350, bannerSec(banner.t) * 1000 - (Date.now() - banner.k)) : 350); return () => window.clearTimeout(t); }, [bq, hush, banner]);
@@ -1340,6 +1344,14 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
         if (save.wlv === undefined) { persist({ ...save, wlv: lv }); return; }
         if (lv > save.wlv) setWlvUp({ from: save.wlv, to: lv, all });
     }, [view, save, wl, bt, sk, res, enc, talk, exam, badgeGot, wlvUp, book, daily]);   // eslint-disable-line react-hooks/exhaustive-deps
+    // 団長に勝った人が野原に立つと、声が消える夜が始まる(1度だけ自動。途中で離れたら、王城に立つコルリから)
+    const koeNight = () => { if (!save) return; const n = { ...save, land: 900 }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setArea(null); setPlay(null); setSheet(null); qc('q_koe_start'); setKoe({ act: 'open', night: !(n.seen || []).includes('koe_night') }); };
+    useEffect(() => {
+        if (koeAuto.current || view !== 'field' || !save || !(save.beat || []).includes('boss900') || (save.party || []).includes(NAKANUGA) || (save.seen || []).includes('koe_night') || koe || bt || sk || res || enc || talk || exam || badgeGot || wlvUp || book || daily || paper || papers || play || sheet) return;
+        const t = window.setTimeout(() => { koeAuto.current = true; koeNight(); }, 1400); return () => window.clearTimeout(t);
+    });   // 野原が落ち着くまで待つ
+    const koeDraw = useCallback(async () => { const { l } = await loadPacks(), d = save?.qdone || [], a = mix(l.p2); return [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))].slice(0, 5); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const koeWin = (n: number) => { if (!save) return; setKoe(null); cWord.current = null; qc(`q_koe_win_${n}`); settle(save, { key: NAKANUGA, win: true, at: Date.now() }, { kind: 'wild', land: 900, key: NAKANUGA }); setCst('done'); };
     const openTrial = (x: Omit<Exam, 'i' | 'ok' | 'pick'>, used: string[], more: Partial<Save> = {}) => {
         earSrc.current = '';
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
@@ -1665,6 +1677,9 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
             ); })()}
             {papers && save && <div data-papers={papers.land}><Flick mode="bonus" kind="rival" land={papers.land} foe={unitOf(DAN_MON, 4 + Math.max(0, BANDS.indexOf(papers.land)) * 2)} team={(save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))))} bonus={0} sure={false} fresh strip={[DAN_MON, ...(save.party || []).slice(0, 5)].map(id => ({ id, img: monImg(id) }))} bg={papers.land === 500 ? '/duel/arena/501.webp' : LAND_BG[papers.land]} prize={`石 +${JACK_STONES.jack}`} z={95} words={papers.words} sfx={sx} debug={process.env.NODE_ENV !== 'production'}
                 onWord={flickHit} onDone={papersDone} /></div>}
+            {koe && save && <Koe key={koe.act} act={koe.act} skipNight={!koe.night} draw={koeDraw} setQuiet={setKoeQuiet}
+                onSeen={() => markSeen('koe_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
+                onWin={koeWin} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
@@ -2054,6 +2069,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                     { t: `草むら・水辺・岩場で あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },
                     { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
+                    ...(cur === 900 && beaten('boss900') && !party.includes(NAKANUGA) ? [{ t: '声をのみこんだ狼に会う', s: '', done: false }] : []),
                 ].find(x => !x.done);
                 // 寄り道(手紙・鳴き声・白紙団)は地図の上の印で出す。札を目覚めさせるは相棒の頭の印(2026-12-11 下の札の列をやめた)
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
@@ -2093,10 +2109,11 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 ...(cur >= 600 && !beaten(`rival${cur}`) && caughtIn(cur) >= 1 ? [{ id: 'rival', at: 'rival' as const, look: 'kai' as const, label: who('kai'), alert: true, on: () => scene(`rival_${cur}`, `fight:rival:${cur}`, false) }] : []),
                                 ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
+                                ...(cur === 900 && beaten('boss900') && !party.includes(NAKANUGA) ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: koeNight }] : []),
                             ];
                             const has0 = (id: string) => npcs.some(n => n.id === id);
                             // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・ムクサがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
-                            const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
+                            const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : has0('kol') ? { at: 'boss', label: 'コルリ' } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             // 土地の中の場所。奥にいるときは、ジム・家・人は出さない(最初の場所にいる)
                             const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
                             const typeOf = (k: string) => MON[k]?.m.type || '';
@@ -2835,18 +2852,19 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                 const party = save.party || [];
                 const gg = gachaGot();   // 祭壇(ガチャ)で出会った子。仲間ではないが図鑑には載る
                 const met = (id: string) => !party.includes(id) && (gg[id] || 0) > 0;
-                const dexN = D.mons.filter(m => party.includes(m.id) || met(m.id)).length;
+                const koeOwn = KOE_DEX.filter(m => party.includes(m.id));   // 声の国の子は、会うまで図鑑に欄も出さない
+                const dexN = D.mons.filter(m => party.includes(m.id) || met(m.id)).length + koeOwn.length;
                 return (
                     <div style={col}>
                         <div style={bg('/study-monster/map.webp', .8)} />
                         {/* 上に もどる と数を貼りつけ、土地ごとに分ける(2026-12-11 151マスの一番下まで行かないと戻れなかった) */}
                         <div data-dex-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 10px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
                             <button data-dex-back onClick={() => setView('field')} style={BACK}>← 野原へ</button>
-                            <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>図鑑 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{dexN}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / 151</span></b>
+                            <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>図鑑 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{dexN}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / {D.mons.length + koeOwn.length}</span></b>
                             <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 48, padding: '0 14px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
                         </div>
                         {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', textAlign: 'center', marginBottom: 8 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
-                        {[...LANDS.map(l => ({ k: String(l.b), t: l.name, ms: D.mons.filter(m => m.land === l.b) })), { k: 'etc', t: 'そのほか', ms: D.mons.filter(m => !LANDS.some(l => l.b === m.land)) }].filter(g => g.ms.length).map(g => {
+                        {[...(koeOwn.length ? [{ k: String(KOE_LAND), t: '声の国', ms: koeOwn as DM[] }] : []), ...LANDS.map(l => ({ k: String(l.b), t: l.name, ms: D.mons.filter(m => m.land === l.b) })), { k: 'etc', t: 'そのほか', ms: D.mons.filter(m => !LANDS.some(l => l.b === m.land)) }].filter(g => g.ms.length).map(g => {
                             const n = g.ms.filter(m => party.includes(m.id) || met(m.id)).length;
                             return (
                                 <div key={g.k} data-dex-land={g.k} style={{ marginBottom: 16 }}>
@@ -2870,7 +2888,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 </div>
                             );
                         })}
-                        {dexPick && (() => { const m = D.mons.find(x => x.id === dexPick); if (!m) return null; const mt = met(m.id), got = party.includes(m.id) || mt, ch = charmOf(m.id), w = got ? wordOf(save.carve, m.id) : undefined, L = LANDS.find(x => x.b === m.land); return (
+                        {dexPick && (() => { const m = MON[dexPick]?.m; if (!m) return null; const mt = met(m.id), got = party.includes(m.id) || mt, ch = charmOf(m.id), w = got ? wordOf(save.carve, m.id) : undefined, L = LANDS.find(x => x.b === m.land); return (
                             <div data-dex-card onClick={() => setDexPick(null)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: 'rgba(6,5,2,.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, animation: 'q-fade .2s both' }}>
                                 <div onClick={e => e.stopPropagation()} style={{ width: 'min(380px, 100%)', borderRadius: 18, padding: '16px 18px 18px', textAlign: 'center', background: `radial-gradient(circle at 50% 22%, ${D.types[m.type].color}44, #120E07 70%)`, border: `2px solid ${got ? D.types[m.type].color : 'rgba(255,246,200,.25)'}`, boxShadow: '0 18px 50px rgba(0,0,0,.7)', animation: 'q-in .25s both' }}>
                                     <div style={{ fontSize: 11, color: '#C9BB94', display: 'flex', justifyContent: 'space-between' }}><span>No.{String(m.no).padStart(3, '0')}</span><span style={{ color: D.types[m.type].color, fontWeight: 900 }}>{D.types[m.type].ja}</span></div>
@@ -2896,7 +2914,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                 return (
                 <div data-catch style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center', overflow: 'hidden' }}>
                     {/* 戦った場所のまま 灯りだけが落ちる(前は 地図の絵へ飛んで 場面が切れていた) */}
-                    <div style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${arenaBg(fieldCur)})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
+                    <div style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${arenaBg(fieldCur)})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: caught.key === NAKANUGA ? 'brightness(.42) saturate(.7) hue-rotate(18deg)' : undefined }} />
                     <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 32%, ${col2}2E, rgba(8,7,4,.5) 40%, rgba(5,4,2,.93) 84%)`, animation: 'q-fade 1s ease-out both' }} />
                     <LandFx land={fieldCur} place={area} />
                     {cst !== 'done' && (
@@ -2938,7 +2956,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                             {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祭壇の縁で Lv +{altarStars(caught.key)}</p>}
                             {charmOf(caught.key) && <p data-catch-dex style={{ maxWidth: 340, margin: '0 auto 8px', fontSize: 13.5, lineHeight: 1.65, color: '#FFF6C8' }}><b style={{ color: M.c, marginRight: 6 }}>{charmOf(caught.key)!.trait}</b>{charmOf(caught.key)!.dex}</p>}
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cbonus > 0 ? `当たり 経験 +${cbonus}${gain ? ' ・ ' : ''}` : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
-                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : '野原へ戻る'}</button>
+                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; if (caught.key === NAKANUGA) { setKoe({ act: 'after', then: nx }); return; } const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : caught.key === NAKANUGA ? 'そのころ、海の向こうで' : '野原へ戻る'}</button>
                             <button className="q-ghost" data-share onClick={() => { qc('q_share'); const text = `${M.n}が仲間になった。TOEICの単語で戦うRPG`; const url = 'https://www.toniolab.com/word-duel/quest'; const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener'); }} style={{ marginTop: 10 }}>この札を見せる(X など)</button>
                         </div>
                     )}
