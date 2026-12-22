@@ -8,7 +8,7 @@ import { LVM_CSS } from './LvMeter';
 const GOLD = '#F6C85F', GREEN = '#4ADE80', num = 'Arial Black, Arial, sans-serif';
 export const GOALS = [470, 600, 730, 860, 990];
 
-export function TopBar({ total, thin, delta, left, place, wait, onScore, onGo, onToday }: { total: number; thin: boolean; delta: number; /** 判定までの残り */ left: number; place: string; /** 受け取れる物があるか */ wait: boolean; onScore: () => void; onGo?: () => void; onToday: () => void }) {
+export function TopBar({ total, thin, delta, left, place, lamps, wait, onScore, onGo, onToday }: { total: number; thin: boolean; delta: number; /** 判定までの残り */ left: number; place: string; /** 森めぐりで灯った数(検査が読む) */ lamps: number; /** 受け取れる物があるか */ wait: boolean; onScore: () => void; onGo?: () => void; onToday: () => void }) {
     const goal = GOALS.find(g => g > total) || 990, from = [10, ...GOALS].filter(g => g < goal).pop() || 10;
     const pct = Math.max(3, Math.min(100, ((total - from) / (goal - from)) * 100));
     const side: React.CSSProperties = { position: 'relative', flex: 'none', width: 56, borderRadius: 14, border: '1px solid rgba(255,246,200,.3)', background: 'rgba(11,9,7,.82)', color: '#FFF8E2', fontFamily: 'inherit', fontSize: 12, fontWeight: 900, cursor: 'pointer', pointerEvents: 'auto' };
@@ -30,7 +30,7 @@ export function TopBar({ total, thin, delta, left, place, wait, onScore, onGo, o
                 {delta > 0 && !thin && <span key={`d${total}`} data-score-up style={{ position: 'absolute', left: 78, top: 0, fontFamily: num, fontSize: 20, color: '#86EFAC', textShadow: '0 2px 0 #052E16', animation: 'lvm-plus 2.4s ease-out both', pointerEvents: 'none' }}>+{delta}</span>}
             </button>
             {/* 場所の名前は 移った時の大きな札と 行き先の表に出る。ここでは読み上げ用にだけ置く */}
-            <span data-place style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>{place}</span>
+            <span data-place data-round={lamps} style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }}>{place}</span>
             {onGo && <button data-go-open onClick={onGo} style={side}>行き先</button>}
             <button data-today-open data-wait={wait ? 1 : 0} onClick={onToday} style={side}>きょう{wait && <span aria-label="受け取れる物がある" style={{ position: 'absolute', right: 6, top: 6, width: 9, height: 9, borderRadius: '50%', background: GOLD, boxShadow: `0 0 8px ${GOLD}` }} />}</button>
         </div>
