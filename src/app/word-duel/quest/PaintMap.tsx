@@ -1,5 +1,6 @@
 'use client';
 
+import { loaded } from './warp';
 import Coin from './Coin';
 import { TUFT } from './Encounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -658,6 +659,7 @@ function route(G: string[][], a: P, b: P, block?: Set<string>): P[] {
 const POS_KEY = 'duel:quest:ppos:v1';
 const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
+const KEYS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 
 export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
@@ -722,6 +724,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const [goal, setGoal] = useState<P | null>(null);
     const [vw, setVw] = useState(360);
     const box = useRef<HTMLDivElement>(null);
+    const [ready, setReady] = useState(() => loaded.has(ART));
+    useEffect(() => { const t = window.setTimeout(() => setReady(true), 8000); return () => window.clearTimeout(t); }, []);
     const walking = useRef<P[]>([]);
     const timer = useRef<number | null>(null);
     const hold = useRef<number | null>(null);
@@ -896,8 +900,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const onLinkRef = useRef(onLink); onLinkRef.current = onLink; const onFindRef = useRef(onFind); onFindRef.current = onFind;
     const boxRef = useRef(boxes); boxRef.current = boxes; const onBoxRef = useRef(onBox); onBoxRef.current = onBox;
     const stepped = useRef(false); const onStepRef = useRef(onStep); onStepRef.current = onStep;
+    const held = useRef<[number, number] | null>(null);
     const tick = useCallback(() => {
-        const n = walking.current.shift();
+        let n = walking.current.shift();
+        if (!n && held.current) { const h = { x: posRef.current.x + held.current[0], y: posRef.current.y + held.current[1] }; if (walkable(G[h.y]?.[h.x])) n = h; }   // キーを押し続けている間は 止まらず歩く
         if (!n || frozen.current || pausedRef.current) { walking.current = []; timer.current = null; setGoal(null); return; }
         const c = posRef.current;
         if (n.x !== c.x) setFace(n.x > c.x ? 1 : -1);
@@ -914,7 +920,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         const d = destAt(n);
         if (d) { stop(); if (!d.locked) sfxRef.current?.('draw'); window.setTimeout(() => d.on(), 220); return; }
         const lk = links.find(l => l.x === n.x && l.y === n.y);
-        if (lk && onLinkRef.current) { stop(); frozen.current = true; sfxRef.current?.('draw'); window.setTimeout(() => onLinkRef.current?.(lk), 240); return; }
+        if (lk && onLinkRef.current) { stop(); frozen.current = true; sfxRef.current?.('draw'); window.setTimeout(() => onLinkRef.current?.(lk), 110); return; }
         const fd = finds.find(f => f.x === n.x && f.y === n.y && !((f.kind === 'pick' || f.kind === 'ore') && goneRef.current?.includes(f.id)));
         if (fd && fd.kind === 'pick') { sfxRef.current?.('heal'); onFindRef.current?.(fd); }
         else if (fd) { stop(); sfxRef.current?.('click'); onFindRef.current?.(fd); return; }
@@ -949,12 +955,13 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     }, [go]);
     useEffect(() => {
         const k = (e: KeyboardEvent) => {
-            const m: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+            const m = KEYS;
             if (pausedRef.current) return;
             const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-            const v = m[e.key]; if (!v) return; e.preventDefault(); nudge(v[0], v[1]);
+            const v = m[e.key]; if (!v) return; e.preventDefault(); held.current = v; if (!e.repeat || !timer.current) nudge(v[0], v[1]);
         };
-        window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+        const up = (e: KeyboardEvent) => { const v = KEYS[e.key]; if (v && held.current && v[0] === held.current[0] && v[1] === held.current[1]) held.current = null; }, off = () => { held.current = null; };
+        window.addEventListener('keydown', k); window.addEventListener('keyup', up); window.addEventListener('blur', off); return () => { window.removeEventListener('keydown', k); window.removeEventListener('keyup', up); window.removeEventListener('blur', off); };
     }, [nudge]);
 
     const tp: P | null = (() => {
@@ -992,8 +999,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     return (
         <div>
             <style>{CSS}</style>
-            <div ref={box} data-walkmap data-paint style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', ...(fill ? {} : { borderRadius: 18, border: '2px solid rgba(246,200,95,.75)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)' }), background: '#1D3A1E', touchAction: 'manipulation' }}>
-                <div style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, transform: `translate(${-camX}px, ${-camY}px)${bang ? ' scale(1.08)' : ''}`, transformOrigin: `${pos.x * TS + TS / 2}px ${pos.y * TS}px`, transition: bang ? 'transform .28s cubic-bezier(.2,1.4,.4,1)' : `transform ${STEP}ms linear` }}
+            <div ref={box} data-walkmap data-paint style={{ position: 'relative', isolation: 'isolate', width: '100%', height: VH, overflow: 'hidden', ...(fill ? {} : { borderRadius: 18, border: '2px solid rgba(246,200,95,.75)', boxShadow: '0 14px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.4)' }), background: ready ? '#1D3A1E' : '#0B0907', touchAction: 'manipulation' }}>
+                <div style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, transform: `translate(${-camX}px, ${-camY}px)${bang ? ' scale(1.08)' : ''}`, transformOrigin: `${pos.x * TS + TS / 2}px ${pos.y * TS}px`, transition: bang ? 'transform .28s cubic-bezier(.2,1.4,.4,1)' : `transform ${STEP}ms linear, opacity .45s ease-out`, opacity: ready ? 1 : 0 /* 絵が届くまで コインや札だけを浮かせない */ }}
                     onClick={e => {
                         const rc = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
                         const t = { x: Math.floor((e.clientX - rc.left) / TS), y: Math.floor((e.clientY - rc.top) / TS) };
@@ -1008,7 +1015,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         if (best) go(best);
                     }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
+                    <img ref={el => { if (el?.complete && el.naturalWidth) setReady(true); }} onLoad={() => setReady(true)} src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
                     {/* 画面いっぱいのとき、絵の上下の外は同じ絵を裏返して続ける(端で地面の色だけの帯が出ないように) */}
                     {fill && [-1, 1].map(d => <img key={`mir${d}`} src={ART} alt="" aria-hidden draggable={false} style={{ position: 'absolute', left: 0, top: d * worldH, width: worldW, height: worldH, display: 'block', transform: 'scaleY(-1)', filter: 'brightness(.8)', pointerEvents: 'none', userSelect: 'none' }} />)}
                     {/* 池のきらめき・滝のしぶき */}
@@ -1106,15 +1113,15 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     <div data-buddy style={{ ...stand(tail, TS * 1.35, TS * 1.35), ...inGrass(tail), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {G[tail.y]?.[tail.x] !== 'g' && shadow}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ""} drop-shadow(0 2px 2px rgba(0,0,0,.5))${onBuddy ? ' drop-shadow(0 0 6px #F6C85F)' : ''}` }} />
+                        <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transformOrigin: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ""} drop-shadow(0 2px 2px rgba(0,0,0,.5))${onBuddy ? ' drop-shadow(0 0 6px #F6C85F)' : ''}` }} />
                     </div>
-                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || tx('相棒', 'Buddy')} style={{ position: 'absolute', left: tail.x * TS + TS / 2 + TS * .62, top: tail.y * TS + TS * .1, translate: '-50% -50%', zIndex: 410, width: 44, height: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center', transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}><span style={{ width: 25, height: 25, borderRadius: '50% 50% 50% 4px', background: 'linear-gradient(180deg, #FFE9A8, #F6C85F)', border: '1.5px solid #4A2C08', boxSizing: 'border-box', color: '#4A2C08', fontFamily: 'Georgia, serif', fontSize: 15, lineHeight: '21px', fontWeight: 900, boxShadow: '0 2px 5px rgba(0,0,0,.45)', animation: 'pm-bob .9s ease-in-out infinite' }}>!</span></button>}
+                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || tx('相棒', 'Buddy')} style={{ position: 'absolute', left: tail.x * TS + TS / 2 + TS * .62 * (pos.x > tail.x ? -1 : 1) /* 主人公のいない側 */, top: tail.y * TS + TS * .1, translate: '-50% -50%', zIndex: 410, width: 44, height: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center', transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}><span style={{ width: 25, height: 25, borderRadius: pos.x > tail.x ? '50% 50% 4px 50%' : '50% 50% 50% 4px', background: 'linear-gradient(180deg, #FFE9A8, #F6C85F)', border: '1.5px solid #4A2C08', boxSizing: 'border-box', color: '#4A2C08', fontFamily: 'Georgia, serif', fontSize: 15, lineHeight: '21px', fontWeight: 900, boxShadow: '0 2px 5px rgba(0,0,0,.45)', animation: 'pm-bob .9s ease-in-out infinite' }}>!</span></button>}
                     {/* 主人公 */}
                     <div data-walker style={{ ...stand(pos, TS * 2.3, TS * 1.3), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {!onGrass && shadow}
-                        <div style={{ position: 'absolute', inset: 0, ...inGrass(pos) }}>
+                        <div style={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%', animation: 'pm-breath 2.6s ease-in-out infinite', ...inGrass(pos) }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ''} drop-shadow(0 2px 2px rgba(0,0,0,.55))` }} />
+                            <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transformOrigin: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ''} drop-shadow(0 2px 2px rgba(0,0,0,.55))` }} />
                         </div>
                         {bang && <div key={`gb${burst}`} aria-hidden style={{ position: 'absolute', left: '50%', bottom: TS * .2, width: 0, height: 0, zIndex: 4 }}>{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, d = TS * (1.1 + (i % 3) * .35); return <span key={i} style={{ position: 'absolute', left: -5, top: -3, width: 10, height: 6, borderRadius: '60% 0', background: i % 3 ? '#4CAF50' : '#A3E36B', ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d * .7 - TS * .6}px`, ['--r' as string]: `${i * 47}deg`, animation: 'pm-leaf .7s cubic-bezier(.15,.8,.3,1) both' } as React.CSSProperties} />; })}</div>}
                         {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: (picked.gold ? 20 : 15) + Math.min(8, picked.chain), color: picked.gold ? '#FFD34E' : '#FFF3CF', textShadow: '0 1px 0 #4A2C08, 0 -1px 0 #4A2C08, 1px 0 0 #4A2C08, -1px 0 0 #4A2C08, 0 3px 3px rgba(0,0,0,.45)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11 + Math.min(7, picked.chain), marginLeft: 4, color: picked.chain >= 5 ? '#FFE28A' : '#fff' }}>{tx(`${picked.chain}連`, `${picked.chain} chain`)}</span> : null}</div>}
@@ -1128,7 +1135,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         <div key={`lk${l.x},${l.y}`} data-link={l.to} style={{ position: 'absolute', left: l.x * TS + TS / 2, top: l.y * TS + TS / 2, width: 0, height: 0, zIndex: 420, pointerEvents: 'none' }}>
                             <div style={{ position: 'absolute', left: -TS * .8, top: -TS * .45, width: TS * 1.6, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.9), rgba(246,200,95,.35) 55%, transparent 72%)', animation: 'pm-pulse 1.4s ease-in-out infinite' }} />
                             {/* 札は絵の端からはみ出さない所に置く。ゆれは内側の箱で(外側の横ずらしを消さないように) */}
-                            <div style={{ ...tag, position: 'absolute', left: Math.max(-l.x * TS - TS / 2 + 70, Math.min((W - l.x) * TS - TS / 2 - 70, 0)), top: l.y <= 1 ? TS * .7 : -TS * 1.25, padding: 0, boxShadow: 'none', opacity: Math.abs(pos.x - l.x) + Math.abs(pos.y - l.y) <= 3 || l.y * TS + (l.y <= 1 ? TS * .7 : -TS * 1.25) - camY < pt + 14 ? 0 : 1, transition: 'opacity .3s' /* 来たばかりの時に 主人公の顔へかぶせない */ }}><div style={{ padding: '3px 11px', borderRadius: 99, fontSize: 11.5, whiteSpace: 'nowrap', background: 'rgba(11,9,7,.86)', color: '#FFE9A8', border: '1.5px solid #F6C85F', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.2s ease-in-out infinite' }}>{l.label}</div></div>
+                            <div style={{ ...tag, position: 'absolute', left: Math.max(-l.x * TS - TS / 2 + 70, Math.min((W - l.x) * TS - TS / 2 - 70, 0)), top: l.y <= 1 ? TS * .7 : -TS * 1.25, padding: 0, boxShadow: 'none', opacity: Math.abs(pos.x - l.x) + Math.abs(pos.y - l.y) <= 4 || l.y * TS + (l.y <= 1 ? TS * .7 : -TS * 1.25) - camY < pt + 14 ? 0 : 1, transition: 'opacity .3s' /* 来たばかりの時に 主人公の顔へかぶせない */ }}><div style={{ padding: '3px 11px', borderRadius: 99, fontSize: 11.5, whiteSpace: 'nowrap', background: 'rgba(11,9,7,.86)', color: '#FFE9A8', border: '1.5px solid #F6C85F', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob 1.2s ease-in-out infinite' }}>{l.label}</div></div>
                         </div>
                     ))}
                     {/* ひかり虫 */}
@@ -1266,8 +1273,8 @@ const CSS = `
 @keyframes pm-mist { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: .85; transform: scale(1.1); } }
 @keyframes pm-mote { 0%,100% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .9; } 60% { opacity: .5; transform: translate(14px, -26px); } }
 @keyframes pm-cloud { from { transform: translateX(0); } to { transform: translateX(260%); } }
-@keyframes pm-stepA { 0% { translate: 0 0; } 50% { translate: 0 -5px; } 100% { translate: 0 0; } }
-@keyframes pm-stepB { 0% { translate: 0 0; } 50% { translate: 0 -4px; } 100% { translate: 0 0; } }
+@keyframes pm-stepA { 0% { translate: 0 0; rotate: 0deg; } 45% { translate: 0 -5px; rotate: 2.6deg; scale: .985 1.02; } 85% { translate: 0 0; rotate: .6deg; scale: 1.02 .975; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes pm-stepB { 0% { translate: 0 0; rotate: 0deg; } 45% { translate: 0 -5px; rotate: -2.6deg; scale: .985 1.02; } 85% { translate: 0 0; rotate: -.6deg; scale: 1.02 .975; } 100% { translate: 0 0; rotate: 0deg; } }
 @keyframes pm-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
 @keyframes pm-ray { 0%,100% { opacity: .55; transform: scaleY(.92); transform-origin: 50% 100%; } 50% { opacity: 1; transform: scaleY(1.05); transform-origin: 50% 100%; } }
 @keyframes pm-ring { from { opacity: 1; scale: .6; } to { opacity: 0; scale: 1.5; } }
@@ -1304,6 +1311,10 @@ for (const sp of SPELLS) {
     if (hit) m.finds = [...(m.finds || []), { x: hit.x, y: hit.y, id: `kd_${sp.id}`, t: sp.before, kind: 'spell', name: sp.before }];
 }
 export const lordOf = (id: number) => MAPS[id]?.lord?.k || '';
+/** 場所の絵 */
+export const artOf = (id: number) => MAPS[id]?.art || '';
+/** となりの場所の絵(先に読んでおく) */
+export const nextArts = (id: number) => (MAPS[id]?.links || []).map(l => artOf(l.to)).filter(Boolean);
 export const areaName = (id: number) => MAPS[id]?.name || '';
 export const areasOf = (land: number) => Object.keys(MAPS).map(Number).filter(k => Math.floor(k / 100) * 100 === land).sort((a, b) => a - b);
 /** 検査用: 入口から、道・箱・読める物の全部に歩いて行けるか */

@@ -7,7 +7,8 @@ import WalkMap, { type Dest, type Npc } from './WalkMap';
 import { FishGame, MineGame, SpellGame, Talk as FolkTalk, Checker, folkMark, type Cell } from './ForestPlay';
 import { SPELLS, SPELL_FIRST, SPELL_DAILY, spellOf, spellFixed, spellGiftReady, spellImg } from './forest';
 import { BOUNTY, DEEDS, ROUND_FULL, loadRound, saveRound, type Deed, type Round, FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
-import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
+import { preload, warp } from './warp';
+import PaintMap, { artOf, nextArts, entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import { farFrom } from './wordNear';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
@@ -266,7 +267,7 @@ function LandFx({ land, place, front = false }: { land: number; /** 森の中の
     if (front && !air && (f.kind === 'mist' || f.kind === 'dust')) return null;
     const n = front ? 6 : f.n;
     return (
-        <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: front ? 6 : 0, overflow: 'hidden' }}>
+        <div data-landfx aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: front ? 6 : 0, overflow: 'hidden' }}>
             {Array.from({ length: n }, (_, i) => {
                 const a = rnd(i + (front ? 50 : 0), 1), d = rnd(i, 2), x = a * 100, dx = (rnd(i, 4) - .5) * 120;
                 let st: React.CSSProperties;
@@ -299,6 +300,7 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-flash { 0% { opacity: 0; } 12% { opacity: .95; } 100% { opacity: 0; } }
 @keyframes q-pop { 0% { opacity: 0; transform: scale(.5); } 25% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: translateY(-40px) scale(1); } }
 @keyframes q-glow { 0%,100% { box-shadow: 0 0 0 2px rgba(246,200,95,.5), 0 0 18px rgba(246,200,95,.25); } 50% { box-shadow: 0 0 0 3px rgba(246,200,95,.95), 0 0 34px rgba(246,200,95,.6); } }
+[data-warping] [data-landfx] { visibility: hidden; }
 @keyframes q-bin { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
 @keyframes q-bout { to { opacity: 0; } }
 .q-ban { text-wrap: balance; word-break: auto-phrase; }
@@ -632,6 +634,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 力だめしの1戦の前に出す説明(2026-12-11 本人「battle も説明がないとイミフ」) */
     const [judgeHow, setJudgeHow] = useState(false);
     const [save, setSave] = useState<Save | null>(null);
+    useEffect(() => { void preload(artOf(area || save?.land || 500)); }, [area, save?.land]);   // 表紙にいる間に いまの地図も読む
+    useEffect(() => { if (view !== 'field') return; const t = window.setTimeout(() => nextArts(area || save?.land || 500).forEach(s => void preload(s)), 1500); return () => window.clearTimeout(t); }, [view, area, save?.land]);   // となりの地図を先に読む
     // 記録を読み終えるまで はじめの画面を出さない(2026-12-18 本人「スタート画像が一瞬だけ映るバグ」: 旅の続きの人にも、読みこみの間 はじめの絵が見えていた)
     const [boot, setBoot] = useState(false);
     const live = useMeter();   // TOEIC の予想(サイト全体で同じ数字)
@@ -2039,10 +2043,15 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                             const fogLord = !deep && huntPlays() >= 2 ? fogToday(weak) : null;   // 土地の入口に 1日1体。勝つと その日は消える
                             const lordNow = lk && MON[lk] && !lordFree(mapId) ? { k: lk, img: monImg(lk), name: MON[lk].n } : bounty && !bounty.done && bounty.area === mapId ? { k: bounty.k, img: monImg(bounty.k), name: MON[bounty.k].n, tag: 'おたずね者', plain: true, at: bountySpot(mapId) || undefined } : fogLord && bountySpot(mapId) ? { k: fogLord.k, img: monImg(fogLord.k), name: MON[fogLord.k].n, tag: '霧の主', plain: true, mist: true, at: bountySpot(mapId) || undefined } : null;
                             const onLink = (l: Link) => {
-                                try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
                                 const first = l.to !== cur && !been.includes(l.to);
-                                if (first) { const nb = [...been, l.to]; setBeen(nb); try { localStorage.setItem(BEEN_KEY, JSON.stringify(nb)); } catch { /* 同上 */ } qc(`q_area_${l.to}`); sx('win'); earnStones(10); }
-                                setArea(l.to === cur ? null : l.to); setAreaCard({ id: l.to, first, k: Date.now() });
+                                void warp(document.querySelector<HTMLElement>('.q-map'), artOf(l.to), () => {
+                                    if (first) { const nb = [...been, l.to]; setBeen(nb); try { localStorage.setItem(BEEN_KEY, JSON.stringify(nb)); } catch { /* 同上 */ } qc(`q_area_${l.to}`); sx('win'); earnStones(10); }
+                                    setAreaCard({ id: l.to, first, k: Date.now() });
+                                }, () => moveTo(l, first));
+                            };
+                            const moveTo = (l: Link, first: boolean) => {
+                                try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
+                                setArea(l.to === cur ? null : l.to);
                                 if (bounty && !bounty.done) { let said = 0; try { said = Number(localStorage.getItem('duel:quest:bountysaid:v1')) || 0; } catch { /* 無い */ } if (said !== today()) { try { localStorage.setItem('duel:quest:bountysaid:v1', String(today())); } catch { /* 同上 */ } window.setTimeout(() => { sx('strike'); show(`今日の おたずね者: ${areaName(bounty.area)} に ${MON[bounty.k].n} が出た。倒すと 石 +${BOUNTY.stones}`); }, 5600); } }
                                 // 出来事: はじめてではない場所に入ったとき、3回に1回
                                 setEvt(null);

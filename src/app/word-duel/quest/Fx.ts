@@ -184,7 +184,7 @@ export function strike(from: Element | null, to: Element | null, el: FxEl, o: { 
         const bb = mid(to), root = o.root ?? document.querySelector('[data-fx-root]');
         glImpact(el, bb, power); punch(root, bb, power); if (power >= 3) { invert(70); radial(bb, rgb(c0)); }
         window.setTimeout(() => hitStop([to, from], 50 + 30 * power), 0);
-        burst(to, el, power, o.text);
+        burst(to, el, power, o.hurt ? undefined : o.text); if (o.hurt && o.text) word(bb.x, bb.y - bb.h * 1.75, o.text, '#FFE4E1', '#9F1D20', power);   // 自分が受けた時は 子のせりふの上に 赤で
         if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(2.2)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
         shake(o.root ?? document.querySelector('[data-fx-root]'), power);
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
