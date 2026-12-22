@@ -1,0 +1,23 @@
+// 森の中の場所ごとの「戦いの背景」を作る(2026-12-22 本人「森だけでいいからモリを完璧に」)。前は洞窟でも夜の花畑でも 昼の森の1枚だった。
+//   node scripts/duel-battle-bg.mjs 501,502,503,504,505,506    → public/duel/arena/<場所>.webp
+// 手本 = 今の戦いの背景(立ち位置・目線・画風をそろえる) + その場所の地図(色と物をそろえる)。鍵は .env.local の OPENAI_API_KEY。
+import fs from 'node:fs'; import path from 'node:path'; import sharp from 'sharp';
+for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
+const BASE = `Battle background for a monster RPG, portrait 2:3. The FIRST reference image fixes the camera and the composition: eye-level view, horizon at about 42% from the top, an open flat empty arena in the middle with a faint large round ring marking on the ground at the same place and size, framing elements only at the left and right sides and in the two bottom corners, clean anime-style painting with soft light and the same level of detail. The SECOND reference image is a top-down map of the place: use its materials, plants, objects and colours so the player feels they are standing inside that very spot. Paint the place seen from the ground. Keep the center (from 25% to 65% of the height) calm and free of objects, because a monster stands there. No people, no characters, no animals, no monsters, no text, no letters, no UI.`;
+const PLACE = {
+    501: 'Place: a sunlit mountain stream. Behind the arena a tall waterfall falls from a mossy cliff into a turquoise pool, a shallow river runs along the left side with wet stones, tall reeds at the right. The arena is a flat bank of short grass and pale pebbles. Bright midday light, fine water mist, sunbeams.',
+    502: 'Place: the deep old forest at the foot of a colossal ancient tree. Behind the arena the giant trunk and its arching roots fill the background with a small dark hollow doorway far away. Glowing teal mushrooms, blue flowers, a mossy stone lantern at one side. The arena is soft moss. Dim blue-green light with a few shafts of light, everything readable.',
+    503: 'Place: inside a cave lit by crystals. Behind the arena a glowing teal underground pool and tall blue and violet crystal clusters against dark rock walls, stalactites at the top. The arena is flat brown-grey stone. Tiny firefly lights. NO trees, NO sky, NO grass. Dark but clearly readable, cool glow.',
+    504: 'Place: inside the hollow of a colossal living tree. Curved walls of thick living bark and roots, a pool of glowing golden sap and a throne of woven branches far behind, hanging mushroom lanterns, small shelves grown out of the wood at the side. The arena is a smooth wooden floor with growth rings (the round marking IS the growth rings). Warm amber and green light. NO sky.',
+    505: 'Place: the edge of a deep gorge in late afternoon. Behind the arena a rope-and-plank suspension bridge and broken stone pillars cross a misty canyon, far cliffs glow orange. Tall golden grass at the left, grey rocks with purple crystal ore at the right. The arena is a flat rocky terrace with short dry grass. Warm low sunlight, long shadows.',
+    506: 'Place: a high plateau of softly glowing white and pale-blue moonflowers at night. Behind the arena a very large full moon low in the sky, a ring of tall ancient standing stones as silhouettes, silver pampas grass at the sides, two stone lanterns with warm yellow light. The arena is a round old stone pavement among the flowers. Bright moonlight, deep blue and silver, clearly readable.',
+};
+const OUT = path.join('public', 'duel', 'arena'); fs.mkdirSync(OUT, { recursive: true });
+const png = f => sharp(f).png().toBuffer(), ref = await png('public/study-monster/battle.webp');
+await Promise.all(process.argv[2].split(',').map(async id => {
+    const fd = new FormData(); fd.append('model', 'gpt-image-2'); fd.append('prompt', `${BASE}\n${PLACE[id]}`); fd.append('size', '1024x1536'); fd.append('quality', 'high'); fd.append('n', '1');
+    fd.append('image[]', new Blob([ref], { type: 'image/png' }), 'camera.png'); fd.append('image[]', new Blob([await png(`public/duel/map/${id}.webp`)], { type: 'image/png' }), 'place.png');
+    const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: fd }), j = await r.json();
+    if (!r.ok || !j.data?.[0]?.b64_json) { console.error(id, r.status, JSON.stringify(j).slice(0, 300)); process.exitCode = 1; return; }
+    await sharp(Buffer.from(j.data[0].b64_json, 'base64')).resize(1024, 1536, { fit: 'fill' }).webp({ quality: 84 }).toFile(path.join(OUT, `${id}.webp`)); console.log('saved', id, JSON.stringify(j.usage || {}));
+}));

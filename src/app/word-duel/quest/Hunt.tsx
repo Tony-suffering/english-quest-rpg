@@ -227,7 +227,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} low />}
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
-            {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 22%, rgba(70,6,10,.78) 85%)', animation: 'hu-in .5s both' }} />}
+            {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 30%, rgba(48,6,10,.6) 92%)', animation: 'hu-in .5s both' }} />}
 
             {flash && <div key={flash.k} data-hunt-flash={flash.t} style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 58px)', zIndex: 6, textAlign: 'center', pointerEvents: 'none', animation: 'hu-flash 1.1s ease-out both' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 4, color: flash.bad ? '#FCA5A5' : '#FFF6C8', WebkitTextStroke: '1px #1C1917', textShadow: flash.bad ? '0 3px 0 #000' : `0 0 26px ${GOLD}, 0 3px 0 #000` }}>{flash.t}</div>
@@ -292,7 +292,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                                 <img ref={meRef} src={me.img} alt="" style={{ width: 62, height: 62, objectFit: 'contain', transform: 'scaleX(-1)', flex: 'none', filter: me.shiny ? SHINY : undefined }} />
                                 <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
                                     <button data-sk-word onClick={() => say(q.id)} style={{ display: 'block', width: '100%', border: 'none', background: 'none', color: '#FFFDF2', fontFamily: serif, fontWeight: 900, fontSize: q.word.length > 14 ? 24 : q.word.length > 10 ? 29 : 35, cursor: 'pointer', padding: 0 }}>{q.word}</button>
-                                    {answered && <div style={{ fontSize: 13.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? q.ja : `${pick === null ? '時間切れ' : 'ちがう'} ・ ${q.ja}`}</div>}
+                                    {/* 外した時の正しい訳は すぐ下の緑の札にある。ここでも言うと 低い画面で その札が下へはみ出す */}
+                                    {answered && (ok || pick === null) && <div style={{ fontSize: 13.5, fontWeight: 800, color: ok ? '#86EFAC' : '#FCA5A5' }}>{ok ? q.ja : '時間切れ'}</div>}
                                     {answered && !ok && q.line && <div style={{ fontSize: 12, lineHeight: 1.45, color: '#E8D9A8' }}>{q.line}</div>}
                                 </div>
                                 <div style={{ flex: 'none', minWidth: 46, textAlign: 'center', fontFamily: num, fontSize: isBet ? 15 : 25, color: isBet ? '#FCA5A5' : GOLD }}>{isBet ? `石+${ask.pw}` : ask.pw}</div>
@@ -319,7 +320,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 1, whiteSpace: 'nowrap', textShadow: '0 2px 8px #000' }}>{bet ? 'もう1語 いくか？' : '追いつめた。ここで やめるか？'}</div>
                             {stones > 0 && <div style={{ marginTop: 2, fontSize: 14, fontWeight: 900, color: GOLD }}>いま 石 +{stones}</div>}
                             <button data-hunt-gamble onClick={gamble} className="hu-bet">
-                                <span style={{ fontSize: 19, fontWeight: 900, letterSpacing: 2 }}>難しい1語に 賭ける</span>
+                                <span style={{ fontFamily: serif, fontSize: 19, fontWeight: 900, letterSpacing: 2 }}>難しい1語に 賭ける</span>
                                 <span style={{ fontSize: 13, fontWeight: 800 }}>当てる: 石 +{BETS[bet].stones}{shiny ? '' : ` ・ 色違い ${Math.round(BETS[bet].shiny * 100)}%`}</span>
                                 <span style={{ fontSize: 13, fontWeight: 800, color: '#FECACA' }}>外す: {mon.had ? '石も経験も消える' : `${mon.name}に 逃げられる`}</span>
                             </button>
@@ -338,7 +339,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                                         <div key={g.w} data-star-word={g.to} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 900, color: g.to > g.from ? '#FFF8E2' : '#FCA5A5' }}>
                                             <span style={{ display: 'flex', gap: 3 }}>{Array.from({ length: STAR_MAX }, (_, i) => <i key={i} style={{ width: 9, height: 9, transform: 'rotate(45deg)', borderRadius: 1.5, background: i < g.to ? GOLD : 'rgba(255,255,255,.18)', boxShadow: i < g.to ? `0 0 6px ${GOLD}` : 'none' }} />)}</span>
                                             <span style={{ fontFamily: serif, fontSize: 16 }}>{g.w}</span>
-                                            <span style={{ fontSize: 11.5, color: g.to > g.from ? GOLD : '#FCA5A5' }}>{g.to < g.from ? '星が落ちた' : g.to >= STAR_MAX ? '極めた。いちばん強い' : g.to === 1 ? '君の言葉になった。あした当てると 星2つ' : 'あした当てると 極まる'}</span>
+                                            <span style={{ fontSize: 11.5, color: g.to > g.from ? GOLD : '#FCA5A5' }}>{g.to < g.from ? '星が落ちた' : g.to >= STAR_MAX ? '極めた。いちばん強い' : g.to === 1 ? '覚えた。あした当てると 星2つ' : 'あした当てると 極まる'}</span>
                                         </div>
                                     ))}
                                     <div style={{ fontSize: 11, color: '#C9BB94' }}>星つきの言葉 {starCount(stars).any} ・ 極めた言葉 {starCount(stars).full}</div>
@@ -363,7 +364,8 @@ const CSS = `
 .hu-card:disabled { filter: grayscale(1) brightness(.55); cursor: default }
 .hu-card.hu-empty { --c: rgba(255,246,200,.3); border-style: dashed; background: rgba(11,9,7,.45); justify-content: center; font-size: 12px; font-weight: 800; color: #C9BB94; cursor: default }
 .hu-word { font-family: Georgia, serif; font-weight: 900; line-height: 1.15; min-height: 38px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; animation: hu-word .3s both }
-.hu-bet { display: grid; gap: 3px; width: 100%; margin-top: 10px; padding: 12px; border-radius: 16px; border: 2px solid #FCA5A5; color: #fff; background: linear-gradient(180deg, #B91C1C, #5F0F14); cursor: pointer; font-family: inherit; animation: hu-pulse 1.3s ease-in-out infinite }
+.hu-bet { display: grid; gap: 3px; width: 100%; margin-top: 10px; padding: 12px; border-radius: 16px; border: 1.5px solid #E5797B; color: #FFF8E2; background: linear-gradient(180deg, rgba(92,18,22,.94), rgba(34,8,10,.96)); box-shadow: inset 0 1px 0 rgba(255,210,200,.22), 0 6px 18px rgba(0,0,0,.45); cursor: pointer; font-family: inherit }
+.hu-bet:hover { border-color: #FCA5A5 }
 .hu-take { width: 100%; min-height: 54px; margin-top: 10px; border-radius: 16px; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #FFE9A8, ${GOLD}); color: #2A1A02; font-weight: 900; font-size: 18px; letter-spacing: 3px; cursor: pointer; font-family: inherit }
 @media (max-height: 640px) { .hu-low { height: 250px } .hu-card { height: 208px } }
 @keyframes hu-chain { from { scale: 1.5 } to { scale: 1 } }

@@ -20,15 +20,18 @@ const blades = (seed: number, n: number, w: number, h: number) => Array.from({ l
 const FRONT = blades(3, 120, 1600, 200), MID = blades(21, 130, 1600, 170), BACK = blades(8, 150, 1600, 150);
 export const TUFT = blades(5, 15, 60, 30);
 
-const Shade = ({ id, top, low }: { id: string; top: string; low: string }) => <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={top} /><stop offset="1" stopColor={low} /></linearGradient></defs>;
+const Shade = ({ id, top, low }: { id: string; top: string; low: string }) => <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={top} /><stop offset="1" stopColor={low} /></linearGradient><linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={low} stopOpacity="0" /><stop offset=".7" stopColor={low} /></linearGradient></defs>;
 /** 手前の草。根もとから画面の下までは 同じ暗い色でつなぐ(切れ目を見せない) */
-const Grass = ({ cls, id, top, low, path, dur, at }: { cls: string; id: string; top: string; low: string; path: string[]; dur: string; at: string }) => <div className={`en-grass ${cls}`} style={{ animationDuration: `${dur}, .55s`, animationDelay: `0s, ${at}` }}><svg viewBox="0 0 1600 200" preserveAspectRatio="none"><Shade id={id} top={top} low={low} /><path d={path.join('')} fill={`url(#${id})`} /></svg><i style={{ background: `linear-gradient(180deg, ${low}, rgba(5,8,4,.96) 40%)` }} /></div>;
+const Grass = ({ cls, id, top, low, path, dur, at }: { cls: string; id: string; top: string; low: string; path: string[]; dur: string; at: string }) => <div className={`en-grass ${cls}`} style={{ animationDuration: `${dur}, .55s`, animationDelay: `0s, ${at}` }}><svg viewBox="0 0 1600 200" preserveAspectRatio="none"><Shade id={id} top={top} low={low} /><rect y="90" width="1600" height="111" fill={`url(#${id}b)`} /><path d={path.join('')} fill={`url(#${id})`} /></svg><i style={{ background: `linear-gradient(180deg, ${low}, rgba(5,8,4,.96) 40%)` }} /></div>;
 
-export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, out, onGone }: { mon: EncMon; bg: string; /** 草むら。無ければ 地面の光だけ */ grass: boolean; shy: boolean; /** 図鑑にまだいない */ fresh: boolean; prefix: string; long: boolean; out: boolean; onGone: () => void }) {
-    const root = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null), gone = useRef(onGone); gone.current = onGone;
-    const el = fxEl(mon.el), big = mon.rarity === 'legend' || mon.rarity === 'myth', T = long ? 1 : .8;   // 見たことのある相手は 2割 早く
+/** 奥・中・手前の [葉先, 根もと] */
+const TONE = { green: ['#2E6B3A', '#0C2213', '#4A9A48', '#0D2614', '#2B6B34', '#050E08'], gold: ['#8A6A2A', '#2A1B0A', '#D0A24A', '#33210C', '#8F6526', '#120B04'], silver: ['#5B76A8', '#101B38', '#C3D5F2', '#14203F', '#6C86B8', '#060B18'] };
+
+export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, out, onGone }: { mon: EncMon; bg: string; /** 草むらの色。空なら 地面の光だけ */ grass: '' | keyof typeof TONE; shy: boolean; /** 図鑑にまだいない */ fresh: boolean; prefix: string; long: boolean; out: boolean; onGone: () => void }) {
+    const root = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null), gone = useRef(onGone); gone.current = onGone;
+    const tn = TONE[grass || 'green'], el = fxEl(mon.el), big = mon.rarity === 'legend' || mon.rarity === 'myth', T = long ? 1 : .8;   // 見たことのある相手は 2割 早く
     useEffect(() => {
-        const t = window.setTimeout(() => { const r = img.current?.parentElement?.getBoundingClientRect(); if (!r) return; burst({ x: r.left + r.width / 2, y: r.bottom }, grass ? 'grass' : el, big ? 2 : 1); shake(root.current, big ? 2 : 1); }, 900 * T);
+        const t = window.setTimeout(() => { const r = img.current?.parentElement?.getBoundingClientRect(); if (!r) return; burst({ x: r.left + r.width / 2, y: r.bottom }, grass === 'green' ? 'grass' : el, big ? 2 : 1); shake(body.current, big ? 2 : 1); }, 900 * T);
         return () => window.clearTimeout(t);
     }, [T, big, el, grass]);
     useLayoutEffect(() => {
@@ -36,9 +39,10 @@ export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, ou
         const a = img.current, to = document.querySelector('[data-hunt-mon]'), r = root.current; let ms = 0;
         if (a && to) {
             const p = a.getBoundingClientRect(), q = to.getBoundingClientRect(); ms = 300;
-            a.getAnimations().forEach(x => x.finish());
+            a.getAnimations().forEach(x => x.finish()); a.style.transformOrigin = '50% 50%';   // 足もと中心のまま縮めると 行き先とずれて 二重に見える
             a.animate([{ translate: '0 0', scale: '1' }, { translate: `${q.left + q.width / 2 - p.left - p.width / 2}px ${q.top + q.height / 2 - p.top - p.height / 2}px`, scale: String(q.width / p.width) }], { duration: ms, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
         }
+        (to as HTMLElement | null)?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms });   // 動いている間 先に立っている絵は隠す
         r?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: ms, fill: 'forwards' });
         const t = window.setTimeout(() => gone.current(), ms + 210); return () => window.clearTimeout(t);
     }, [out]);
@@ -46,16 +50,18 @@ export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, ou
     return (
         <div ref={root} data-enc={out ? 'out' : 'in'} style={{ ...v, position: 'fixed', inset: 0, zIndex: 120, overflow: 'hidden', color: '#FFF8E2', animation: `en-iris ${d(.42)} cubic-bezier(.6,0,.2,1) both` }}>
             <style>{CSS}</style>
-            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', animation: `en-scene ${d(1.15)} cubic-bezier(.2,.7,.2,1) both` }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
+            {/* ゆれるのは中身だけ。背景は外へはみ出させて ゆれても ふちに地図を見せない */}
+            <div ref={body} style={{ position: 'absolute', inset: 0 }}>
+            <div style={{ position: 'absolute', inset: -24, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', animation: `en-scene ${d(1.15)} cubic-bezier(.2,.7,.2,1) both` }} />
+            <div style={{ position: 'absolute', inset: -24, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
             {/* 主役だけに落ちる光 */}
             <div style={{ position: 'absolute', left: '50%', top: '37%', width: 'min(620px, 150vw)', height: 'min(620px, 150vw)', translate: '-50% -50%', background: `radial-gradient(circle, ${big ? '#F6C85F' : mon.color}88, transparent 62%)`, opacity: 0, animation: `en-glow ${d(.6)} ${d(.62)} ease-out both` }} />
             <div className="en-stage">
-                {grass && <svg className="en-back" viewBox="0 0 1600 150" preserveAspectRatio="none" style={{ animationDelay: d(.7) }}><Shade id="en-g0" top="#2E6B3A" low="#0C2213" /><path d={BACK.join('')} fill="url(#en-g0)" /></svg>}
+                {grass && <svg className="en-back" viewBox="0 0 1600 150" preserveAspectRatio="none" style={{ animationDelay: d(.7) }}><Shade id="en-g0" top={tn[0]} low={tn[1]} /><path d={BACK.join('')} fill="url(#en-g0)" /></svg>}
                 <div className="en-shadow" style={{ animationDelay: d(.86) }} />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img ref={img} src={mon.img} alt="" className="en-mon" style={{ animationDuration: d(1.12) }} />
-                {grass ? <><Grass cls="en-mid" id="en-g1" top="#4A9A48" low="#0D2614" path={MID} dur={d(.19)} at={d(.62)} /><Grass cls="en-front" id="en-g2" top="#2B6B34" low="#050E08" path={FRONT} dur={d(.16)} at={d(.58)} /></>
+                {grass ? <><Grass cls="en-mid" id="en-g1" top={tn[2]} low={tn[3]} path={MID} dur={d(.19)} at={d(.62)} /><Grass cls="en-front" id="en-g2" top={tn[4]} low={tn[5]} path={FRONT} dur={d(.16)} at={d(.58)} /></>
                     : [0, 1].map(i => <span key={i} className="en-ring" style={{ borderColor: mon.color, animationDelay: d(.86 + i * .14) }} />)}
             </div>
             <div className="en-name">
@@ -68,6 +74,7 @@ export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, ou
                     {ROUGH[mon.rarity] && <b style={{ color: '#FFE9A8' }}>{ROUGH[mon.rarity]}</b>}
                     <span style={fresh ? { color: '#FFF8E2' } : { opacity: .75 }}>図鑑 {String(mon.no).padStart(3, '0')}{fresh ? ' はじめて' : ''}</span>
                 </div>
+            </div>
             </div>
         </div>
     );

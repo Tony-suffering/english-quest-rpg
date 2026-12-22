@@ -198,8 +198,9 @@ await run('bounty', { area: 501, pos: { x: 12, y: 10 }, been: [501], seed: { shi
     }
     if ((await st())?.phase === 'bet') await T.page.click('[data-hunt-take]');
     const e = await until(x => !x || x.phase === 'end'); const res = e ? await T.page.evaluate(() => document.querySelector('[data-hunt-end]')?.dataset.huntEnd) : '?';
-    await until(x => !x); await wait(4600); await T.shot('after'); const b = await T.bag(), t = await T.text();
-    return on === 'on' && /つぎの おすすめ/.test(next) && res === 'win' && b.bountyDay > 0 && b.bounties === 1 && /おたずね者を倒した/.test(t) && !await T.has('[data-lord]') && `${log.join(' ')} ・ 勝ち ・ 立て札が消えた`;
+    await until(x => !x); await wait(4600); await T.shot('after'); await T.page.evaluate(() => [...document.querySelectorAll('button')].find(x => /野原へ戻る|相棒のようす/.test(x.textContent))?.click()); let said = ''; for (let i = 0; i < 40; i++) { said += await T.page.evaluate(() => document.querySelector('[data-banner]')?.textContent || ''); await wait(200); } await T.shot('back');   // 知らせは 仲間になる場面が終わってから 1枚ずつ出る
+    const b = await T.bag(), t = await T.text();
+    return on === 'on' && /つぎの おすすめ/.test(next) && res === 'win' && b.bountyDay > 0 && b.bounties === 1 && /おたずね者を倒した/.test(said) && !await T.has('[data-lord]') && `${log.join(' ')} ・ 勝ち ・ 立て札が消えた`;
 });
 // 毎日の頼み: 頼みごとを全部すませた3人が、日替わりで1つ頼む
 for (const who of [['nagi', 501, { x: 6, y: 25 }, 'ArrowLeft'], ['tochi', 502, { x: 8, y: 24 }, 'ArrowLeft'], ['roku', 503, { x: 12, y: 6 }, 'ArrowLeft']])

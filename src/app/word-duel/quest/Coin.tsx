@@ -6,10 +6,10 @@
  */
 const L = 'ABCDEFGHIKLMNOPRSTUWY';
 export default function Coin({ id, gold, size, fast }: { id: number; gold: boolean; size: number; fast?: boolean }) {
-    const spin = fast ? 'cn-spin .26s linear infinite' : `cn-spin 2.6s ease-in-out ${-(id % 7) * .37}s infinite`;
+    const spin = fast ? 'cn-spin .26s linear infinite' : `cn-spin 3.4s ease-in-out ${-(id % 7) * .48}s infinite`;
     return (
         <svg width={size} height={size} viewBox="0 0 40 40" style={{ display: 'block', overflow: 'visible' }}>
-            <rect x="17" y="1.5" width="6" height="37" rx="2.6" fill={gold ? '#A8660C' : '#8A5A18'} stroke="#4A2C08" strokeWidth="1.8" />
+            <rect x="17" y="1.5" width="6" height="37" rx="2.6" fill={gold ? '#E09A1E' : '#C08A34'} stroke="#4A2C08" strokeWidth="1.8" />
             <g style={{ transformOrigin: '20px 20px', animation: spin }}>
                 <circle cx="20" cy="20" r="18.4" fill={gold ? '#F2AE1C' : '#D9A441'} stroke="#4A2C08" strokeWidth="2.2" />
                 <path d="M5.4 13.5A16 16 0 0 1 30 7.2" fill="none" stroke="#FFF6D0" strokeWidth="2.6" strokeLinecap="round" />

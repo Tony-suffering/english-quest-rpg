@@ -88,6 +88,10 @@ const PICK_KEY = 'duel:quest:picks:v1';
 const SEEK_KEY = 'duel:quest:seek:v1';
 const AREA_KEY = 'duel:quest:area:v1', BEEN_KEY = 'duel:quest:areas:v1', FOUND_KEY = 'duel:quest:finds:v1', PPOS_KEY = 'duel:quest:ppos:v1';
 /** 奥の場所に住む子の属性。その土地の最初の場所には ふつうの子だけが出て、少し珍しい子は奥にしかいない */
+/** 知らせの帯を出しておく秒数。長い文は 読み終わるまで待つ(4行の文も1.6秒で消えていた) */
+const bannerSec = (t: string) => Math.min(4.6, Math.max(1.6, .9 + t.length * .07));
+const GRASS_TONE: Record<number, 'gold' | 'silver'> = { 505: 'gold', 506: 'silver' };
+const ARENA = new Set([501, 502, 503, 504, 505, 506]);
 const AREA_TYPES: Record<number, string[]> = { 501: ['water', 'sky', 'earth', 'thunder'], 502: ['grass', 'dark', 'poison'], 503: ['earth', 'dark', 'thunder', 'poison'], 505: ['sky', 'earth', 'fire', 'thunder'], 506: ['dark', 'sky', 'water', 'grass'] };
 /** 野生の勝負を、前の3択(Skirmish)に戻しているか。メニューで切りかえる */
 const OLD_WILD = 'duel:quest:oldwild:v1';
@@ -252,9 +256,14 @@ const FX: Record<number, { kind: 'leaf' | 'mist' | 'dust' | 'snow' | 'gold'; n: 
 };
 const rnd = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 /** 降るもの・漂うもの。front は手前を通る大きな粒(数を絞る) */
-function LandFx({ land, front = false }: { land: number; front?: boolean }) {
-    const f = FX[land] || FX[500];
-    if (front && (f.kind === 'mist' || f.kind === 'dust')) return null;
+/** 森の中は 場所ごとに舞う物がちがう。洞窟や木の中で葉が降っていた(2026-12-22) */
+const AIR: Record<number, { kind: 'leaf' | 'dust'; c: string[] }> = {
+    502: { kind: 'dust', c: ['#99F6E4', '#2DD4BF'] }, 503: { kind: 'dust', c: ['#A5F3FC', '#818CF8'] }, 504: { kind: 'dust', c: ['#FFE7A8', '#F6C85F'] },
+    505: { kind: 'leaf', c: ['#E0A03A', '#C2702A'] }, 506: { kind: 'leaf', c: ['#F0F6FF', '#BFD7F7'] },
+};
+function LandFx({ land, place, front = false }: { land: number; /** 森の中の場所 */ place?: number | null; front?: boolean }) {
+    const air = place ? AIR[place] : undefined, f = { ...(FX[land] || FX[500]), ...(air ? { kind: air.kind } : {}) }, tint = air?.c || ['#86C33A', '#E0A03A'];
+    if (front && !air && (f.kind === 'mist' || f.kind === 'dust')) return null;
     const n = front ? 6 : f.n;
     return (
         <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: front ? 6 : 0, overflow: 'hidden' }}>
@@ -262,9 +271,9 @@ function LandFx({ land, front = false }: { land: number; front?: boolean }) {
                 const a = rnd(i + (front ? 50 : 0), 1), d = rnd(i, 2), x = a * 100, dx = (rnd(i, 4) - .5) * 120;
                 let st: React.CSSProperties;
                 if (f.kind === 'snow') { const w = front ? 9 + d * 7 : 2 + d * 5, dur = (front ? 5 : 9) + d * 7; st = { left: `${x}%`, top: 0, width: w, height: w, borderRadius: '50%', background: '#fff', opacity: front ? .75 : .45 + d * .5, filter: front ? 'blur(2px)' : d < .3 ? 'blur(1px)' : undefined, animation: `q-snow ${dur}s linear ${-rnd(i, 3) * dur}s infinite` }; }
-                else if (f.kind === 'leaf') { const w = front ? 20 + d * 10 : 9 + d * 8, dur = (front ? 7 : 11) + d * 8; st = { left: `${x}%`, top: 0, width: w, height: w * .55, borderRadius: '70% 0 70% 0', background: i % 3 ? '#86C33A' : '#E0A03A', opacity: front ? .8 : .7, filter: front ? 'blur(1.5px)' : undefined, animation: `q-leaf ${dur}s linear ${-rnd(i, 3) * dur}s infinite` }; }
+                else if (f.kind === 'leaf') { const w = 9 + d * 7, dur = (front ? 7 : 11) + d * 8; st = { left: `${x}%`, top: 0, width: w, height: w * .55, borderRadius: '70% 0 70% 0', background: `linear-gradient(100deg, ${tint[i % 3 ? 0 : 1]} 48%, rgba(0,0,0,.28) 50%, ${tint[i % 3 ? 0 : 1]} 53%)`, opacity: .82, boxShadow: front ? '0 5px 3px rgba(0,0,0,.16)' : undefined, animation: `q-leaf ${dur}s linear ${-rnd(i, 3) * dur}s infinite` }; }
                 else if (f.kind === 'mist') { const dur = 26 + d * 24; st = { left: `${x - 30}%`, top: `${35 + rnd(i, 5) * 55}%`, width: '70vw', height: '20vh', borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.22), transparent 70%)', filter: 'blur(12px)', animation: `q-mist ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite alternate` }; }
-                else if (f.kind === 'dust') { const w = 2 + d * 3, dur = 10 + d * 10; st = { left: `${x}%`, top: `${55 + rnd(i, 5) * 50}%`, width: w, height: w, borderRadius: '50%', background: '#FFE7A8', boxShadow: '0 0 6px #FCD34D', animation: `q-rise ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite` }; }
+                else if (f.kind === 'dust') { const w = 2 + d * 3, dur = 10 + d * 10; st = { left: `${x}%`, top: `${55 + rnd(i, 5) * 50}%`, width: w, height: w, borderRadius: '50%', background: air ? tint[0] : '#FFE7A8', boxShadow: `0 0 ${air ? 8 : 6}px ${air ? tint[1] : '#FCD34D'}`, animation: `q-rise ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite` }; }
                 else { const w = front ? 16 : 6 + d * 9, dur = 2 + d * 3; st = { left: `${x}%`, top: `${rnd(i, 5) * 95}%`, width: w, height: w, background: '#FFE9A8', clipPath: 'polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%)', filter: 'drop-shadow(0 0 4px #F6C85F)', animation: `q-twinkle ${dur}s ease-in-out ${-rnd(i, 3) * dur}s infinite` }; }
                 return <span key={i} style={{ position: 'absolute', ...st, ['--dx' as string]: `${dx}px`, ['--rot' as string]: `${(rnd(i, 6) - .5) * 900}deg`, ['--op' as string]: `${.5 + d * .5}` } as React.CSSProperties} />;
             })}
@@ -290,7 +299,9 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-flash { 0% { opacity: 0; } 12% { opacity: .95; } 100% { opacity: 0; } }
 @keyframes q-pop { 0% { opacity: 0; transform: scale(.5); } 25% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: translateY(-40px) scale(1); } }
 @keyframes q-glow { 0%,100% { box-shadow: 0 0 0 2px rgba(246,200,95,.5), 0 0 18px rgba(246,200,95,.25); } 50% { box-shadow: 0 0 0 3px rgba(246,200,95,.95), 0 0 34px rgba(246,200,95,.6); } }
-@keyframes q-banner { 0% { opacity: 0; transform: scaleX(.3); } 20% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes q-bin { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+@keyframes q-bout { to { opacity: 0; } }
+.q-ban { text-wrap: balance; word-break: auto-phrase; }
 .q-btn { display: block; width: 100%; box-sizing: border-box; border: 2px solid rgba(212,175,55,.75); background: rgba(20,16,10,.9); color: #FFF8E2; font-weight: 800; font-size: 16px; border-radius: 12px; padding: 13px 12px; cursor: pointer; text-align: center; font-family: inherit; transition: transform .1s, border-color .2s; }
 .q-btn:active { transform: scale(.97); }
 .q-btn:hover { border-color: ${GOLD}; }
@@ -576,6 +587,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [todayOpen, setTodayOpen] = useState(false);   // 上の帯から移した「きょう」の引き出し
     // 土地の中の場所(2026-12-13 森の奥)。area = いまいる場所(その土地の最初の場所なら null)。been = 着いたことのある場所、got = 読んでもらった物
     const [area, setArea] = useState<number | null>(() => { try { return Number(localStorage.getItem(AREA_KEY)) || null; } catch { return null; } });
+    /** 戦いの背景。森は 立っている場所ごとに ちがう絵 */
+    const arenaBg = (l: number) => l !== 500 ? LAND_BG[l] || LAND_BG[500] : area && ARENA.has(area) ? `/duel/arena/${area}.webp` : '/study-monster/battle.webp';
+    useEffect(() => { if (area && ARENA.has(area)) new Image().src = `/duel/arena/${area}.webp`; }, [area]);
     const [been, setBeen] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(BEEN_KEY) || '[]'); } catch { return []; } });
     // 森の奥の仕掛け: 今日拾ったきのこ(日が変わると生える)と、灯した水晶の順
     const [picked, setPicked] = useState<string[]>(() => { try { const o = JSON.parse(localStorage.getItem(PICK_KEY) || '{}'); return o.day === today() ? o.ids || [] : []; } catch { return []; } });
@@ -754,12 +768,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     localStorage.setItem(KEY, JSON.stringify(n)); setSave(n);
                     setGain({ ...g, daily: first });
                     if (c.win) dailyNote([...dailyAdd('win'), ...(kind === 'wild' && !had ? dailyAdd('catch') : [])], 2600);
-                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => setBanner({ t: `${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた！`, k: Date.now() }), 1500); }
+                    if (g.lv > g.lv0) { const ld = n.party?.[0] || '', nw = learned(tOf(g.evo ? g.evo.from : ld), g.lv0, g.lv); if (nw.length) window.setTimeout(() => show(`${MON[ld]?.n || '相棒'}は「${nw.join('」「')}」を覚えた！`), 1500); }
                     const after = ev ? 'view:evolve' : 'view:field';
                     if (kind === 'wild') { if (c.win && had) { setView(ev ? 'evolve' : 'field'); window.setTimeout(() => show(`${MON[key].n}に勝った ・ 経験 +${g.xp}${first ? '(今日の最初 3倍)' : ''}`), 60); } else if (c.win) { resetCatch(); setCaught({ ...c, key }); setView('catch'); } else { setFled(key); setView(ev ? 'evolve' : 'field'); } }
                     else {
                         setView('field');
-                        if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => setBanner({ t: `${who(`g${land}`)}に押し返された`, k: Date.now() }), 100); if (ev) setView('evolve'); } }
+                        if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => show(`${who(`g${land}`)}に押し返された`), 100); if (ev) setView('evolve'); } }
                         else if (kind === 'rival') setTalk({ id: c.win ? 'rival_win' : 'rival_lose', then: after });
                         else if (kind === 'dan') { if (c.win) givePaper(1, '白紙団が 落としていった'); if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: after }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
@@ -775,7 +789,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (mute) return;
         try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ }
     };
-    const show = (t: string) => setBanner({ t, k: Date.now() });
+    // 知らせの帯は1枚ずつ。出会い・仲間になる儀式・進化の間は ためておき、終わってから出す(儀式に3枚かぶっていた 2026-12-22)
+const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hush); hushNow.current = hush;
+    const [bq, setBq] = useState<string[]>([]);
+    const show = (t: string) => { if (hushNow.current) setBq(q => q.includes(t) ? q : [...q, t].slice(-4)); else setBanner({ t, k: Date.now() }); };   // 歩いているときの手ごたえは すぐ返す
+    useEffect(() => { if (hush || !bq.length) return; const t = window.setTimeout(() => { setBanner({ t: bq[0], k: Date.now() }); setBq(q => q.slice(1)); }, banner ? Math.max(350, bannerSec(banner.t) * 1000 - (Date.now() - banner.k)) : 350); return () => window.clearTimeout(t); }, [bq, hush, banner]);
     const [back, setBack] = useState<null | { w: string; j: string; n: number; fix?: { t: string; img: string }; k: number }>(null);   // 言葉を1つ取り戻した瞬間
     const card = judge[bi]?.[ci];
 
@@ -1567,7 +1585,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
-            {fog !== null && save && <Fog start={fog || null} mute={mute} bg={fieldCur === 500 ? '/study-monster/battle.webp' : LAND_BG[fieldCur] || LAND_BG[500]} me={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el || '' }} monOf={k => ({ name: MON[k]?.n || '', img: monImg(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, had: (save.party || []).includes(k) })} onWin={fogWin} onClose={fogClose} />}
+            {fog !== null && save && <Fog start={fog || null} mute={mute} bg={arenaBg(fieldCur)} me={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el || '' }} monOf={k => ({ name: MON[k]?.n || '', img: monImg(k), el: MON[k]?.el || '', color: MON[k]?.c || GOLD, had: (save.party || []).includes(k) })} onWin={fogWin} onClose={fogClose} />}
             {scoreOpen && live && <ScoreSheet onFog={() => { setScoreOpen(false); qc('q_fog_board'); setFog(''); }} live={live} land={fieldCur} start={save?.start || 500} got={starCount().any} norm={norm} today={newToday()} onNorm={n => { saveNorm(n); setNorm(n); qc(`q_norm_${n}`); }} onClose={() => setScoreOpen(false)} onWords={() => { setScoreOpen(false); openWords(); }} />}
             {back && (
                 <div key={back.k} data-word-back={back.w} onAnimationEnd={e => { if (e.animationName === 'q-back') setBack(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1001, pointerEvents: 'none', display: 'grid', placeItems: 'center', background: 'radial-gradient(circle at 50% 44%, #5A4514, #171106 46%, #0B0907 70%)', animation: 'q-back 3.6s both' }}>
@@ -1580,7 +1598,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     </div>
                 </div>
             )}
-            {banner && <div key={banner.k} style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 1000, pointerEvents: 'none', textAlign: 'center', animation: 'q-banner 1.6s forwards' }}><div style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: 'min(22px, 5.4vw)', letterSpacing: 2, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.5, color: '#FFF6C8' }}>{banner.t}</div></div>}
+            {banner && (() => { const [head, ...got] = banner.t.split(/ ・ (?=石)/); return (
+                <div key={banner.k} data-banner lang="ja" style={{ position: 'fixed', top: '30%', left: 0, right: 0, zIndex: 1000, pointerEvents: 'none', textAlign: 'center', animation: `q-bin .3s cubic-bezier(.2,.8,.3,1) both, q-bout .3s ${bannerSec(banner.t) - .3}s ease-in forwards` }}>
+                    <div className="q-ban" style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: head.length > 24 ? 'min(18px, 4.5vw)' : 'min(22px, 5.4vw)', letterSpacing: 1.5, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.55, color: '#FFF6C8' }}>{head}{got.map(x => <div key={x} style={{ marginTop: 2, fontSize: 15, letterSpacing: 1, color: GOLD }}>{x}</div>)}</div>
+                </div>
+            ); })()}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
@@ -1854,10 +1876,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* 出会いの場面: 野生を押すと、金の帯が走って影から姿が出る。そのあと本編の対戦へ */}
-            {enc && MON[enc.k] && <Encounter key={enc.k} out={!!enc.out} onGone={() => setEnc(null)} shy={enc.shy} long={!!enc.long} bg={(enc.land || cur) === 500 ? '/study-monster/battle.webp' : LAND_BG[enc.land || cur] || LAND_BG[500]} grass={(enc.land || cur) === 500 && !['water', 'earth'].includes(fxEl(MON[enc.k].el))}
+            {enc && MON[enc.k] && <Encounter key={enc.k} out={!!enc.out} onGone={() => setEnc(null)} shy={enc.shy} long={!!enc.long} bg={arenaBg(enc.land || cur)} grass={(enc.land || cur) === 500 && ![503, 504, 507].includes(area || 0) && !['water', 'earth'].includes(fxEl(MON[enc.k].el)) ? GRASS_TONE[area || 0] || 'green' : ''}
                 prefix={!(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た' : '野生の'} fresh={!(save?.party || []).some(p => MON[p]?.m.line === MON[enc.k].m.line)}
                 mon={{ name: MON[enc.k].n, img: monImg(enc.k), el: MON[enc.k].el, color: MON[enc.k].c, lv: lvOf(startXp(enc.k)), no: MON[enc.k].m.no, trait: charmOf(enc.k)?.trait, rarity: MON[enc.k].m.rarity }} />}
-            {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={bt.land === 500 ? '/study-monster/battle.webp' : LAND_BG[bt.land] || LAND_BG[500]} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
+            {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={arenaBg(bt.land)} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
             {res && save && (
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
                     <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
@@ -1921,9 +1943,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
-            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hot={sk.hunt.hot} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
-            {sk && !sk.hunt && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={sk.land === 500 ? '/study-monster/battle.webp' : LAND_BG[sk.land] || LAND_BG[500]} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
-            {view === 'field' && save && <LandFx key={`ffx${fieldCur}`} land={fieldCur} front />}
+            {sk?.hunt && save && MON[sk.k] && <Hunt mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hot={sk.hunt.hot} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={arenaBg(sk.land)} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
+            {sk && !sk.hunt && save && MON[sk.k] && <Skirmish mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={arenaBg(sk.land)} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
+            {view === 'field' && save && <LandFx key={`ffx${fieldCur}-${area}`} land={fieldCur} place={area} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
             {view === 'field' && save && (() => {
                 const party = save.party || [];
@@ -2597,7 +2619,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             {/* ── 進化 ── */}
             {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
-                    <div style={bg('/study-monster/battle.webp', .6)} />
+                    <div style={bg(arenaBg(fieldCur), .45)} />
                     <div data-evo ref={e => { if (e && !e.dataset.fx && gain.evo) { e.dataset.fx = '1'; const to = gain.evo.to; window.setTimeout(() => evolveFx(e, fxEl(tOf(to))), 30); } }} style={{ position: 'relative', width: 220, height: 220 }}>
                         <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s forwards' }} />
                         <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s forwards' }} />
@@ -2799,9 +2821,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const M = MON[caught.key], cw = cWord.current, col2 = M.c || GOLD;
                 return (
                 <div data-catch style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center', overflow: 'hidden' }}>
-                    <div style={{ ...bg(LAND_BG[fieldCur] || LAND_BG[500], .3), animation: 'q-kb 30s ease-in-out infinite alternate' }} />
-                    <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 34%, ${col2}33, rgba(6,5,2,.55) 42%, rgba(4,3,1,.92) 80%)`, transition: 'background .8s' }} />
-                    <LandFx land={fieldCur} />
+                    {/* 戦った場所のまま 灯りだけが落ちる(前は 地図の絵へ飛んで 場面が切れていた) */}
+                    <div style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${arenaBg(fieldCur)})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
+                    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 32%, ${col2}2E, rgba(8,7,4,.5) 40%, rgba(5,4,2,.93) 84%)`, animation: 'q-fade 1s ease-out both' }} />
+                    <LandFx land={fieldCur} place={area} />
                     {cst !== 'done' && (
                         <div style={{ position: 'absolute', top: '9%', left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
                             {/* その子の言葉: 抜かれかけて、宙に浮いている */}
@@ -2837,7 +2860,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                 </div>}
                             </div>
                             <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ ' : ''}NEW PARTNER</div>
-                            <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 26, letterSpacing: 3, margin: '6px 0 4px' }}>{M.n}が 仲間になった</p>
+                            <p style={{ fontFamily: serif, fontWeight: 900, fontSize: `min(26px, ${(84 / (M.n.length + 8.5)).toFixed(1)}vw)`, letterSpacing: 2, whiteSpace: 'nowrap', margin: '6px 0 4px' }}>{M.n}が 仲間になった</p>
                             {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祭壇の縁で Lv +{altarStars(caught.key)}</p>}
                             {charmOf(caught.key) && <p data-catch-dex style={{ maxWidth: 340, margin: '0 auto 8px', fontSize: 13.5, lineHeight: 1.65, color: '#FFF6C8' }}><b style={{ color: M.c, marginRight: 6 }}>{charmOf(caught.key)!.trait}</b>{charmOf(caught.key)!.dex}</p>}
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cbonus > 0 ? `当たり 経験 +${cbonus}${gain ? ' ・ ' : ''}` : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>

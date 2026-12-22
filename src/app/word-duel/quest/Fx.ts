@@ -116,8 +116,9 @@ export function burst(at: Element | { x: number; y: number }, el: FxEl = 'light'
 
 /** はねる文字(ダメージ・連続の数) */
 export function word(x: number, y: number, text: string, c0 = '#FFF6C8', c2 = '#B8841E', power = 1) {
+    { const fs = 26 + power * 8, half = [...text].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1.08 : .72), 0) * fs / 2 + 10, vw = window.innerWidth; x = half * 2 > vw ? vw / 2 : Math.max(half, Math.min(vw - half, x)); }   // 画面のはしで 字を切らない
     const l = layer(); if (!l) return;
-    y = Math.max(y, 78 + power * 10); x = Math.max(60, Math.min(window.innerWidth - 60, x));
+    y = Math.max(y, 78 + power * 10);
     const d = put(l, `transform-origin:50% 50%;font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-size:${Math.round(26 + power * 8)}px;line-height:1;letter-spacing:1px;color:${c0};white-space:nowrap;-webkit-text-stroke:2px ${c2};paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.65),0 0 16px ${c2}`,
         [{ transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.3) rotate(-10deg)`, opacity: 0 },
             { transform: `translate(${x}px,${y - 18}px) translate(-50%,-50%) scale(1.35) rotate(4deg)`, opacity: 1, offset: .22 },
@@ -562,14 +563,14 @@ export function grandEntry(at: Element | null, el: FxEl, root: Element | null): 
 /** 封じる(1.7秒): 当たった瞬間に白く光り、野生が光の粒になって札へ吸いこまれ、札が3回鼓動して、はじける */
 export function sealFx(mon: Element | null, card: Element | null, el: FxEl) {
     if (!mon || still()) return; const [c0, c1, c2] = C3(el), M = () => mid(mon), Cd = () => (card && card.isConnected ? mid(card) : M());
-    const m = M(); flash('#fff', 160); glRing(m.x, m.y, WHITE, m.w * 1.6, 420, 8); radial(m, c0, 28); sndVanish(0);
+    const m = M(); glRing(m.x, m.y, WHITE, m.w * 1.6, 420, 8); radial(m, c0, 28); sndVanish(0);
     for (let t = 0; t < 900; t += 40) later(t, () => {
         const a = M(), b = Cd();
         for (let i = 0; i < 9; i++) { const an = Math.random() * 6.28, d = a.w * (.5 + Math.random() * .7), x = b.x + Math.cos(an) * d, y = b.y + Math.sin(an) * d, life = .32 + Math.random() * .16, sp = d / life * 1.05, back = an * 57.3 + 180 + 24; emit({ x, y, n: 1, c: [c0, c1, WHITE], speed: [sp, sp], ang: [back, back], life: [life, life], size: [6, 14], drag: .99 }); }
     });
     [950, 1200, 1450].forEach((t, i) => later(t, () => { const b = Cd(); glRing(b.x, b.y, i === 2 ? WHITE : c1, b.w * (1.4 + i * .5), 380, 5); emit({ x: b.x, y: b.y, n: 12, c: [c0, WHITE], speed: [80, 280], life: [.2, .45], size: [2, 4], kind: 1 }); sndCharge(0); }));
     later(1680, () => {
-        const b = Cd(); sndBoom(0, 3); flash(PALETTE[el][0], 260); focusLines(b, PALETTE[el][0], 480);
+        const b = Cd(); sndBoom(0, 3); focusLines(b, PALETTE[el][0], 480);
         glRing(b.x, b.y, WHITE, b.w * 4, 700, 12); glRing(b.x, b.y, c1, b.w * 6, 950, 6); radial(b, c0, 44);
         emit({ x: b.x, y: b.y, n: 140, c: [c0, c1, c2, WHITE], speed: [200, 1200], life: [.5, 1.3], size: [2.5, 7], g: 600, drag: .965, kind: 1 });
         emit({ x: b.x, y: b.y, n: 40, c: [c0, c1, WHITE], speed: [40, 400], life: [.5, 1.1], size: [16, 40], grow: -20, drag: .9 });
