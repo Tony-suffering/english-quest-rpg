@@ -39,6 +39,7 @@ import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
 import Flick from './Flick';
+type PaperWord = { id: string; en: string; ja: string };
 import Showcase from './Showcase';
 import TitlePlay from './TitlePlay';
 import dynamic from 'next/dynamic';
@@ -326,6 +327,9 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-evo-out { 0% { opacity: 1; scale: 1; filter: brightness(1) } 14% { filter: brightness(7) } 14.1%,64% { filter: brightness(0) invert(1) drop-shadow(0 0 16px rgba(255,240,190,.95)) } 20% { scale: 1.08 } 26% { scale: .98 } 36% { scale: 1.12; opacity: 1 } 36.5%,41% { opacity: 0 } 41.5% { opacity: 1; scale: .98 } 49% { scale: 1.16; opacity: 1 } 49.5%,56% { opacity: 0 } 56.5% { opacity: 1; scale: 1 } 62.5% { scale: 1.2; opacity: 1 } 63%,100% { opacity: 0 } }
 @keyframes q-evo-in { 0%,36% { opacity: 0; scale: .92; filter: brightness(0) invert(1) drop-shadow(0 0 16px rgba(255,240,190,.95)) } 36.5%,41% { opacity: 1; scale: .96 } 41.5%,49% { opacity: 0 } 49.5%,56% { opacity: 1; scale: 1.02 } 56.5%,62.5% { opacity: 0 } 63% { opacity: 1; scale: 1.24 } 72% { scale: 1; filter: brightness(0) invert(1) drop-shadow(0 0 20px rgba(255,240,190,.95)) } 72.1% { filter: brightness(8) } 92%,100% { opacity: 1; scale: 1; filter: brightness(1) } }
 @keyframes q-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes q-pan { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes q-drain { from { filter: none; } to { filter: grayscale(1) brightness(.62) contrast(1.05); } }
+@keyframes q-colorback { from { filter: grayscale(1) brightness(.62) contrast(1.05); } to { filter: none; } }
 @keyframes q-back { 0% { opacity: 0; } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes q-back-w { from { opacity: 0; transform: scale(2.4); letter-spacing: .5em; } to { opacity: 1; transform: none; letter-spacing: 0; } }
 @keyframes q-sway { 0%,100% { transform: translateX(-46px); } 50% { transform: translateX(46px); } }
@@ -452,6 +456,10 @@ function Ask({ at }: { at: string }) {
 const TALK_BG: Record<string, string> = {};
 /** 場面の絵: 台本の art に [何行めから, 絵]。mp4 は動く絵(音なし) */
 const artAt = (id: string, i: number) => { let f = ''; for (const [n, a] of ST.art?.[id] || []) if (i >= n) f = a; return f ? `/duel/story/${f}` : ''; };
+/** 映画の字幕の形で見せる場面(絵の中に本人がいるので 立ち絵を重ねない)。絵の名前のうしろの #drain = 色が抜ける、#back = 色が戻る */
+/** 縦の画面では横が切れる。絵ごとに [地の文で見せる横の位置(%), 台詞で見せる位置]。話す人のほうへ 絵が動く。台本に @数字 があれば そちら */
+const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: [50, 50], m4: [16, 48], m5: [12, 4], m6: [40, 40] };
+const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_)/.test(id) || /m\d\.webp/.test(art));
 function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
@@ -466,15 +474,23 @@ function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     if (!line) return null;
     const [k, text] = line;
-    const art = artAt(id, i);
+    const [art0, tone] = artAt(id, i).split('#'), [art, at] = art0.split('@');
+    const film = isFilm(id, art);
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
     return (
         <div data-talk={id} data-talk-art={art || undefined} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: art ? '#0B0907' : TALK_BG[id] ? `linear-gradient(180deg, rgba(11,9,7,.25), rgba(11,9,7,.35) 45%, rgba(11,9,7,.92) 80%), center 40% / cover url(${TALK_BG[id]}), #0B0907` : 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: TALK_BG[id] ? undefined : 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             {art && (art.endsWith('.mp4')
                 ? <video key={art} src={art} poster={art.replace('.mp4', '.webp')} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .5s both' }} />
-                : <img key={art} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .6s both' }} />)}
+                : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% 50%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
             {art && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1), rgba(11,9,7,.15) 50%, rgba(11,9,7,.9) 86%)' }} />}
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%' }}>
+            {film && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 24px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.86) 46%, #0B0907)', textAlign: 'center' }}>
+                <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 118 }}>
+                    <div style={{ height: 22, fontSize: 12.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{k !== 'narr' ? who(k) : ''}</div>
+                    <div data-film-line style={{ fontSize: 'clamp(17px, 1.6vw + 8px, 23px)', lineHeight: 1.8, fontWeight: 700, color: '#FFF8E2', textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>{text.slice(0, shown)}<span style={{ opacity: 0 }}>{text.slice(shown)}</span></div>
+                </div>
+                <div style={{ fontSize: 11, color: GOLD, opacity: shown >= text.length ? 1 : 0, animation: 'q-hint 1.2s ease-in-out infinite' }}>▼</div>
+            </div>}
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%', display: film ? 'none' : undefined }}>
                 {FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 150, height: 'min(58%, calc(100% - 190px))', maxWidth: '90%', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
                 <div style={{ position: 'absolute', left: 12, right: 12, bottom: 18, minHeight: 112, padding: '18px 18px 16px', borderRadius: 16, background: 'rgba(14,11,7,.94)', border: `2px solid ${GOLD}`, boxShadow: '0 10px 30px rgba(0,0,0,.6)' }}>
                     {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{who(k)}</div>}
@@ -659,6 +675,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const seekMon = (k: string | null) => { setWantMon(k); try { if (k) localStorage.setItem('duel:quest:want:v1', k); else localStorage.removeItem('duel:quest:want:v1'); } catch { /* 同上 */ } };
     // 白い紙: 白紙団・回し台・ノルマの ごほうびは「まだ開いていない白い紙」。祠(祭壇)で開くと 言葉を抱えた子が出る(石10 = 紙1枚)
     const [paper, setPaper] = useState<{ n: number; why: string; k: number } | null>(null);
+    /** 散らばった白い紙: 白紙団に勝ったあとの 弾く場面 */
+    const [papers, setPapers] = useState<{ words: PaperWord[]; land: number; then?: string } | null>(null);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
     // 祠から戻った時: 新しく開いた紙があれば、その子の一族が 草むらに来ていると知らせる
     useEffect(() => {
@@ -721,7 +739,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     });
     const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
-    const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number } | null>(null);
+    const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
     useEffect(() => { want.current = mute || listening ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
@@ -783,10 +801,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         setView('field');
                         if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => show(`${who(`g${land}`)}に押し返された`), 100); if (ev) setView('evolve'); } }
                         else if (kind === 'rival') setTalk({ id: c.win ? 'rival_win' : 'rival_lose', then: after });
-                        else if (kind === 'dan') { if (c.win) givePaper(1, '白紙団が 落としていった'); if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: after }); else if (ev) setView('evolve'); }
+                        else if (kind === 'dan') { if (c.win) givePaper(1, '白紙団が 落としていった'); if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: land === 700 ? after : `papers:${land}>${after}` }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
                     }
     };
+    useEffect(() => { if (window.location.hostname === 'localhost') { const w = window as unknown as { __talk?: (id: string, then?: string) => void; __go?: (then: string) => void }; w.__talk = (id, then) => setTalk({ id, then }); w.__go = goNext; } });
     // 必殺技の詠唱に使う Part 5(自作模試8回分の240問から1問)
     useEffect(() => {
         if (view !== 'battle' || p5) return;
@@ -1062,11 +1081,13 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
         const L = cur.land, isNew = win && cur.kind === 'wild' && !party.includes(mid(cur.k));
         const cnt = caughtIn(L) + (isNew && MON[mid(cur.k)]?.m.land === L && !party.some(p => MON[p]?.m.line === MON[mid(cur.k)]?.m.line) ? 1 : 0);
         const hasBadge = (save.badges || []).includes(L);
-        const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '相棒を育てて、もう一度ジムへ')
+        const next = cur.kind === 'gym' ? (win ? '次は バッジ試験。受かればバッジ' : '草むらで勝つと 隊が育つ。強くなって、もう一度ジムへ')
             : hasBadge ? (L === 900 ? '次は 王城の奥へ' : '次は 道しるべから、次の土地へ')
                 : cnt < UNLOCK ? `次は 草むら・水辺・岩場で、あと${UNLOCK - cnt}種 仲間にする。そろったらジムに挑戦だ` : `次は ジムの${who(`g${L}`)}に挑戦だ`;
         const carve = save.carve;   // 刻んだ言葉は外した(古いセーブの値はそのまま持ち回るだけ)
         const go = () => { setRes(null); settle({ ...save, party: party2, mxp, carve, shiny: rows.reduce((sh, r) => (r.evo ? keepShiny(sh, r.id, r.evo) : sh), save.shiny) }, { key: cur.k, win, at: Date.now() }, { kind: cur.kind, land: cur.land, key: cur.k, shiny: cur.shy, amt: rows[0]?.add }); /* 刻んだ言葉は勝利の札の中で見せる */ };
+        // 結果の札を読んでいる間に閉じても、勝ちが消えないように先に書いておく(「つづける」で settle が上書きする 2026-12-22)
+        if (win && cur.kind !== 'wild') { try { localStorage.setItem(KEY, JSON.stringify({ ...save, party: party2, mxp: rows[0] && !rows[0].evo ? { ...mxp, [rows[0].id]: rows[0].x1 } : mxp, beat: [...new Set([...(save.beat || []), `${cur.kind}${cur.land}`])] })); } catch { /* 書けなくても続く */ } }
         setBt(null); setEnc(null);
         const near = !win && left <= .35 ? Math.max(1, Math.round(left * 100)) : undefined;
         const retry = !win ? () => { go(); setRefight({ k: cur.k, kind: cur.kind, land: cur.land, shy: cur.shy }); } : undefined;
@@ -1261,9 +1282,34 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
         } else if (a === 'exam') startExam(Number(b));
         else if (a === 'land' && save) { const n = { ...save, land: Number(b) }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); setPlay(null); }
         else if (a === 'wild') fight(b);
+        else if (a === 'papers') { void openPapers(Number(b), tail); return; }
+        else if (a === 'goto') window.setTimeout(() => document.querySelector<HTMLElement>('[data-goto]')?.click(), 500);   // 地図の「つぎ」へ そのまま歩きだす
         if (tail) goNext(tail);
     };
-    const endTalk = () => { const t = talk; setTalk(null); goNext(t?.then); };
+    /** 紙の言葉: その土地の語から5つ。前に外した語を先に、意味のかぶる語は入れない */
+    /** 弾く場面に出す言葉の札。間違えた語を3つまで先に、あとはその土地の語。日本語が重ならない10語 */
+    const flickWords = (all: NonNullable<typeof wl>, land: number): PaperWord[] => {
+        const cut = (j: string) => j.replace(/[（(][^）)]*[）)]/g, '').split(/[、,;；・]/).map(x => x.trim()).filter(Boolean), miss = new Set(save?.miss || []);
+        const pool = all.filter(x => x.b === land && x.w.length <= 13).sort(() => Math.random() - .5).sort((x, y) => Number(miss.has(y.i)) - Number(miss.has(x.i)));
+        const out: PaperWord[] = [], used = new Set<string>();
+        for (const x of pool) { const js = cut(x.j); if (!js.length || js.some(q => used.has(q)) || (miss.has(x.i) && out.length >= 3)) continue; js.forEach(q => used.add(q)); out.push({ id: x.i, en: x.w, ja: js[0] }); if (out.length === 10) break; }
+        return out;
+    };
+    const flickHit = (id: string) => { paperGot.current++; say(id); markWords([id], []); markStar(id, true); };
+    /** 白紙団に勝ったあとの 弾く場面。個人アプリの弾く場面(Flick)をそのまま使う(2026-12-22 本人「コードそのまま使えばいいじゃん」) */
+    const openPapers = async (land: number, then?: string) => {
+        let all = wl; if (!all) { try { all = (await fetch('/quest/words.json').then(x => x.json())).words as NonNullable<typeof wl>; setWl(all); } catch { goNext(then); return; } }
+        const out = flickWords(all, land); if (out.length < 3) { goNext(then); return; }
+        qc('q_papers'); paperGot.current = 0; setPapers({ words: out, land, then });
+    };
+    const paperGot = useRef(0);
+    // 弾く場面の絵は、手前の台詞の間に先に取っておく(始まった時に真っ黒だった 2026-12-22)
+    useEffect(() => {
+        const m = /^dan_(\d+)_win$/.exec(talk?.id || ''); if (!m) return; const L = +m[1];
+        [...['circle', 'gem', 'orb', 'pin', 'portal', 'ring', 'shield', 'weak', 'ice', 'sheet'].map(n => `/duel/flick/${n}.webp`), L === 500 ? '/duel/arena/501.webp' : LAND_BG[L], ...[DAN_MON, ...(save?.party || []).slice(0, 3)].map(monImg)].forEach(u => { new Image().src = u; });
+    }, [talk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    const papersDone = (r: CapRes) => { const p = papers, got = paperGot.current, st = JACK_STONES[r.slot] + got * 5; setPapers(null); earnStones(st); qc(`q_papers_${got}`); goNext(p?.then); window.setTimeout(() => show(got ? `言葉を ${got}つ 取り返した ・ 石 +${st}` : `石 +${st}`), 300); };
+    const endTalk = () => { const t = talk; if (t) qc(`q_story_${t.id}`); setTalk(null); goNext(t?.then); };
     /** 一度だけ見せる場面 */
     const seenIt = (k: string) => (save?.seen || []).includes(k);
     const markSeen = (k: string) => setSave(s => { if (!s) return s; const n = { ...s, seen: [...(s.seen || []), k] }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } return n; });
@@ -1388,7 +1434,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
             const land = fieldCur, lp = poolOf(land), i = Math.max(0, BANDS.indexOf(land));
             const k = lp[Math.floor(Math.random() * lp.length)];
             const team = (save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))));
-            if (k && team.length) window.setTimeout(() => setJack({ foe: unitOf(k, 3 + 2 * i), team, land }), 900);
+            if (k && team.length) window.setTimeout(() => setJack({ foe: unitOf(k, 3 + 2 * i), team, land, words: wl ? flickWords(wl, land) : undefined }), 900);
         }
         wasLoud.current = loud;
     };
@@ -1451,7 +1497,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
         } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
     };
     useEffect(() => { if (!badgeGot) return; const T = [window.setTimeout(() => { setBadgeStep(1); sx('ward'); }, 700), window.setTimeout(() => { setBadgeStep(2); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .4 }, 'light', 4); confetti('light', 90); }, 1900), window.setTimeout(() => setBadgeStep(3), 3000)]; return () => T.forEach(t => window.clearTimeout(t)); }, [badgeGot]);   // eslint-disable-line react-hooks/exhaustive-deps
-    const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: b.then }); };
+    const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: ST.scenes[`maku_${b.land}`] ? `talk:maku_${b.land}${b.then ? `>${b.then}` : ''}` : b.then }); };
     const [againArm, setAgainArm] = useState(false);
     useEffect(() => { if (!againArm) return; const t = window.setTimeout(() => setAgainArm(false), 4000); return () => window.clearTimeout(t); }, [againArm]);
     const again = () => { if (!againArm) { setAgainArm(true); return; } setAgainArm(false); try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
@@ -1555,9 +1601,15 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
     // 新しい土地に着いたら、その土地の空気を2行。ライバルと白紙団と住人は、地図の上に立っている(本人 2026-12-07「どんどんストーリーおもしろく」)
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
-        if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) scene(`arrive_${fieldCur}`);
+        if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) { scene(`arrive_${fieldCur}`); return; }
+        // 森: 結末(ホサクとムクサ、トワキの相棒の名前)の仕込み。入口を /first に変えてから、ここに出る人が だれにも会わないまま野原に立っていた(2026-12-22)
+        if (fieldCur !== 500 || papers || bt || sk || enc || badgeGot || wlvUp || (save.badges || []).length || beaten('gym500')) return;
+        const got = caughtIn(500);
+        if (!seenIt('first_500') && !seenIt('after_judge')) scene('first_500');
+        else if (!seenIt('kai_500') && !seenIt('after_judge') && save.caughtAt && got >= 1 && got < UNLOCK) scene('kai_500');
+        else if (!seenIt('gate_500') && got >= UNLOCK) scene('gate_500', 'goto');
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [view, fieldCur, talk]);
+    }, [view, fieldCur, talk, bt, sk, enc, badgeGot, wlvUp, save?.caughtAt]);
 
     const P = el ? PARTNERS[el] : null;
     const shell: React.CSSProperties = { position: 'fixed', inset: 0, overflow: 'auto', background: '#0B0907', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif', zIndex: 50 };
@@ -1611,6 +1663,8 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                     <div className="q-ban" style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: head.length > 24 ? 'min(18px, 4.5vw)' : 'min(22px, 5.4vw)', letterSpacing: 1.5, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.55, color: '#FFF6C8' }}>{head}{got.map(x => <div key={x} style={{ marginTop: 2, fontSize: 15, letterSpacing: 1, color: GOLD }}>{x}</div>)}</div>
                 </div>
             ); })()}
+            {papers && save && <div data-papers={papers.land}><Flick mode="bonus" kind="rival" land={papers.land} foe={unitOf(DAN_MON, 4 + Math.max(0, BANDS.indexOf(papers.land)) * 2)} team={(save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))))} bonus={0} sure={false} fresh strip={[DAN_MON, ...(save.party || []).slice(0, 5)].map(id => ({ id, img: monImg(id) }))} bg={papers.land === 500 ? '/duel/arena/501.webp' : LAND_BG[papers.land]} prize={`石 +${JACK_STONES.jack}`} z={95} words={papers.words} sfx={sx} debug={process.env.NODE_ENV !== 'production'}
+                onWord={flickHit} onDone={papersDone} /></div>}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
@@ -1944,8 +1998,9 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                         </div>
                         <div data-res-next style={{ margin: '10px 0 12px', padding: '9px 12px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(246,200,95,.1)', fontSize: 14, fontWeight: 900, lineHeight: 1.5 }}>{res.next}</div>
                         {res.near && <div data-res-near style={{ margin: '0 0 8px', padding: '8px 12px', borderRadius: 12, background: 'rgba(127,29,29,.45)', border: '1px solid #F87171', fontSize: 14, fontWeight: 900, textAlign: 'center' }}>あと一撃だった ・ 相手の体力 残り{res.near}%</div>}
+                        <div style={{ position: 'sticky', bottom: 0, margin: '0 -6px', padding: '10px 6px 4px', background: 'linear-gradient(180deg, rgba(20,16,10,0), #14100A 16px)' }}>
                         {res.retry && <button data-res-retry className="q-cta" onClick={res.retry} style={{ marginBottom: 8, background: res.near ? 'linear-gradient(180deg, #F87171, #B91C1C)' : undefined, color: res.near ? '#FFF8E2' : undefined }}>{res.near ? 'すぐにもう一度' : 'もう一度 挑む'}</button>}
-                        <button data-res-go className="q-cta" onClick={res.go} style={res.retry ? { background: 'rgba(11,9,7,.6)', color: '#FFF8E2', border: '1px solid rgba(255,246,200,.35)', boxShadow: 'none' } : undefined}>{res.retry ? '野原へ戻る' : 'つづける'}</button>
+                        <button data-res-go className="q-cta" onClick={res.go} style={res.retry ? { background: 'rgba(11,9,7,.6)', color: '#FFF8E2', border: '1px solid rgba(255,246,200,.35)', boxShadow: 'none' } : undefined}>{res.retry ? '野原へ戻る' : 'つづける'}</button></div>
                     </div>
                 </div>
             )}
@@ -1991,6 +2046,11 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 const nowStep = [
+                    // 下の行き先ボタンと同じ順で言う(上は「ジムに勝つ」、下は「白紙団」と食い違っていた 2026-12-22)
+                    ...(cur === 900 && gymDone && !beaten('boss900') ? [{ t: `団長${who('boss')}に会いに行く`, s: '', done: false }] : []),
+                    ...(examNow ? [{ t: 'バッジ試験を受ける', s: '', done: false }] : []),
+                    ...(!gymDone && cur <= 800 && ST.scenes[`dan_${cur}`] && !beaten(`dan${cur}`) && (cur === 500 ? caughtIn(500) >= 2 : beaten(`rival${cur}`)) ? [{ t: '白紙団を止める', s: '', done: false }] : []),
+                    ...(!gymDone && gymOk && cur >= 600 && !beaten(`rival${cur}`) ? [{ t: `${who('kai')}と勝負する`, s: '', done: false }] : []),
                     { t: `草むら・水辺・岩場で あと${Math.max(0, UNLOCK - caughtIn(cur))}種 仲間にする`, s: '', done: gymOk },
                     { t: `ジムの${who(`g${cur}`)}に勝つ`, s: '', done: gymDone },
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
@@ -2034,7 +2094,9 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                             ];
-                            const tgt: { at: Dest['at'] | 'grass'; label: string } = !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
+                            const has0 = (id: string) => npcs.some(n => n.id === id);
+                            // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・ムクサがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
+                            const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             // 土地の中の場所。奥にいるときは、ジム・家・人は出さない(最初の場所にいる)
                             const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
                             const typeOf = (k: string) => MON[k]?.m.type || '';
@@ -2128,7 +2190,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                             if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __bounty?: unknown }).__bounty = bounty; (window as unknown as { __evt?: (k: 'school' | 'shiny' | 'regrow') => void }).__evt = k => setEvt({ k, area: mapId }); (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
                             return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
-                                hint={party.length <= 2 ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
+                                hint={party.length <= 2 || (!gymOk && !examNow && !gymDone) ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = wantMon && pool.includes(wantMon) && !party.includes(wantMon) && Math.random() < .6 ? { k: wantMon, shy: forceShiny.current } : k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
                                 {play?.k === 'fish' && <FishGame onWord={(id, ok) => { markWords(ok ? [id] : [], ok ? [] : [id]); markStar(id, ok); }} spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
@@ -2527,7 +2589,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                 const long = q ? longOf(q) : false;
                 const reading = !!(exam.docs || exam.passage);
                 examKey.current = e => { if (!q || !reading) return; const j = '1234'.indexOf(e.key) >= 0 ? '1234'.indexOf(e.key) : 'abcd'.indexOf(e.key.toLowerCase()); if (!done && j >= 0 && j < q.c.length && e.key.length === 1) examPick(j); else if (done && e.key === 'Enter') examNext(); };   // 手紙と覚醒: 文を読んで選ぶ。はじかず、押して答える
-                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';
+                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : q?.au ? '声を聞いて、合う答えを選べ' : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';
                 // Part 6: 文の空所。答えた空所は正しい語で埋まる
                 const passage = exam.passage ? exam.passage.split(/§(\d+)§/).map((part, j) => {
                     if (j % 2 === 0) return <span key={j}>{part}</span>;
@@ -2570,7 +2632,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 ) : !done && <FlickPad choices={long ? ABCD.slice(0, q.c.length) : q.c} picked={exam.pick} right={exam.pick === null ? null : q.a} onPick={examPick}>
                                     <div style={{ width: 'min(560px, 92vw)', boxSizing: 'border-box', padding: q.ph ? 8 : 'min(20px, 2.4vh) 20px', borderRadius: 16, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', border: `3px solid ${GOLD}`, fontFamily: 'Georgia, serif', fontSize: 'clamp(17px, 2.5vh, 22px)', lineHeight: 1.6, boxShadow: '0 12px 30px rgba(0,0,0,.6)', animation: 'q-drop .5s cubic-bezier(.2,1.2,.4,1) both' }}>
                                         {q.ph && <img src={q.ph} alt="" draggable={false} style={{ display: 'block', width: '100%', maxHeight: '26vh', objectFit: 'cover', borderRadius: 8, pointerEvents: 'none' }} />}
-                                        {q.s && <div>{q.s}</div>}
+                                        {q.s && <div>{q.s.split(/(-{3,}|_{3,})/).map((x, j) => j % 2 ? <span key={j} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x)}</div>}
                                         {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入る語は</div>}
                                         {q.q && <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{q.q}</div>}
                                         {q.hide && !q.ph && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, textAlign: 'center', padding: '14px 0' }}>Mark your answer.</div>}
@@ -2614,17 +2676,15 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
 
             {/* ── 旅の終わり: 王城の大試験へ ── */}
             {view === 'end' && save && (
-                <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100vh', textAlign: 'center' }}>
-                    <div style={bg(LAND_BG[900], .45)} />
-                    <div style={{ animation: 'q-in .6s both' }}>
-                        <div className="q-lbl">THE GRAND EXAM</div>
-                        <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 3, margin: '8px 0 12px', textShadow: '0 2px 14px #000' }}>王城の大試験</h2>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 14 }}>
-                            {BANDS.map(b => <span key={b} style={{ width: 38, height: 38, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: serif, fontWeight: 900, background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #D4AF37 55%, #8A6A1C)', color: '#2A1F08', boxShadow: `0 0 14px ${GOLD}` }}>{BADGE[b]}</span>)}
-                        </div>
-                        <p style={{ fontSize: 14, lineHeight: 1.9, color: '#E8D9A8', margin: '0 0 22px', textShadow: '0 1px 6px #000' }}>図鑑 {(save.party || []).length} / 151 ・ 相棒 Lv {lvOf(save.xp || 0)}<br />本番形式の200問。ここで出た点が、今の実力。</p>
-                        <a className="q-cta" href="/english/scorepass/10" style={{ marginBottom: 10 }}>大試験に挑む(200問・2時間)</a>
-                        <button className="q-ghost" onClick={() => setView('field')}>旅を続ける(図鑑を埋める)</button>
+                <div data-end style={{ position: 'fixed', inset: 0, zIndex: 60, overflow: 'auto', background: '#0B0907' }}>
+                    <img src="/duel/story/m6.webp" alt="" style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '64% 50%', animation: 'q-pan 24s ease-out both' }} />
+                    <div style={{ position: 'fixed', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1) 30%, rgba(11,9,7,.82) 68%, #0B0907)' }} />
+                    <div style={{ position: 'relative', minHeight: '100%', boxSizing: 'border-box', maxWidth: 460, margin: '0 auto', padding: '24px 20px calc(env(safe-area-inset-bottom) + 28px)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', animation: 'q-in 1s .6s both' }}>
+                        <h2 style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 4, margin: '0 0 6px', textShadow: '0 2px 14px #000' }}>言葉は、戻った。</h2>
+                        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 8, margin: '6px 0 2px', textShadow: '0 2px 10px #000' }}><span style={{ fontSize: 13, fontWeight: 800, color: '#E8D9A8' }}>自分の言葉にしたのは</span><b data-end-words style={{ fontSize: 44, lineHeight: 1.1, color: GOLD }}>{starCount().any}</b><span style={{ fontSize: 15, fontWeight: 900, color: '#E8D9A8' }}>/ 990</span></div>
+                        <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 16px' }}>{(save.party || []).slice(0, 3).map(k => <img key={k} src={monImg(k)} alt={MON[k]?.n || ''} width={84} height={84} style={{ width: 84, height: 84, objectFit: 'contain', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.7))' }} />)}</div>
+                        <button data-end-on className="q-cta" onClick={() => setView('field')} style={{ marginBottom: 12 }}>この子たちと 旅を続ける</button>
+                        <a data-end-exam href="/english/scorepass/10" target="_blank" rel="noreferrer" style={{ display: 'inline-block', padding: '13px 0', color: '#E8D9A8', fontSize: 13.5, fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 4 }}>塔のてっぺんで腕だめし(本番と同じ200問・2時間)</a>
                     </div>
                 </div>
             )}
@@ -2661,7 +2721,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
                                 bar={<TourBar title="単語帳" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `覚えた ${d} / ${n}語${due ? ` ・ 復習 ${due}語` : ''}`; })()} next="← 野原へ" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />}
                             {jack && <div data-own-sfx data-slot-jack style={{ position: 'absolute', inset: 0, zIndex: 900 }}>
-                                <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} sfx={sx} onDone={jackDone} />
+                                <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} words={jack.words} onWord={flickHit} sfx={sx} onDone={jackDone} />
                             </div>}
                         </div>
                     </div>
@@ -2918,7 +2978,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 {got ? <img src={`/duel/quest/badge-${x.b}.webp`} alt="" style={{ width: 34, height: 34, objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: 'rgba(255,246,200,.35)' }}>{x.b}</span>}
                             </div>); })}
                     </div>
-                    <p style={{ position: 'relative', fontSize: 14.5, fontWeight: 800, color: '#FFF6C8', margin: '0 0 18px', minHeight: 22, opacity: badgeStep >= 3 ? 1 : 0, transition: 'opacity .5s' }}>{nx ? `${nx.name}への道が ひらいた` : '王城の大試験へ 進める'}</p>
+                    <p style={{ position: 'relative', fontSize: 14.5, fontWeight: 800, color: '#FFF6C8', margin: '0 0 18px', minHeight: 22, opacity: badgeStep >= 3 ? 1 : 0, transition: 'opacity .5s' }}>{nx ? `${nx.name}への道が ひらいた` : '城の外で ムクサが 待っている'}</p>
                     <button className="q-cta" data-badge-ok onClick={e => { e.stopPropagation(); badgeClose(); }} style={{ position: 'relative', maxWidth: 320, opacity: badgeStep >= 3 ? 1 : 0, pointerEvents: badgeStep >= 3 ? 'auto' : 'none', transition: 'opacity .4s' }}>受け取る</button>
                 </div>); })()}
 

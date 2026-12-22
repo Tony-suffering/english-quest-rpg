@@ -8,7 +8,7 @@ const b = await puppeteer.launch({ headless: 'shell', args: ['--mute-audio'] });
 const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('console', m => { if (m.type() === 'error') errs.push('c: ' + m.text().slice(0, 160)); });
 await p.setViewport({ width: 1519, height: 880 });
 await p.evaluateOnNewDocument((d) => {
-    localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 300, m010: 0 }, day: 0, full: true }));
+    localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 300, m010: 0 }, day: 0, full: true }));
     localStorage.setItem('duel:quest:area:v1', '501'); localStorage.setItem('duel:quest:areas:v1', '[501]'); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ 501: { x: 5, y: 24 } }));
     localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d)); localStorage.setItem('duel:quest:mute:v1', '1');
 }, day);

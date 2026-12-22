@@ -9,7 +9,7 @@
  *   - 本人の返事(よい / 直して と一言)は /duel-studio の v:<id> と v:<id>.note に残る。統括は作業の前にそれを読む
  *   - id は付けたら変えない(本人の返事がずれる)
  */
-export const DESK_DATE = '2026-12-13';
+export const DESK_DATE = '2026-12-22';
 
 export type Site = 'tonio' | 'mine';
 export const SITE: Record<Site, { name: string; color: string; base: string }> = {
@@ -30,6 +30,19 @@ export type Look = {
 };
 
 export const LOOKS: Look[] = [
+    {
+        id: 'quest-to-the-end-1222', date: '12/22', site: 'tonio',
+        title: '旅: 森から結末まで 物語でつなぐ・白紙団のあとに弾く場面',
+        path: '/word-duel/quest',
+        see: [
+            '本人:「最後の物語はいい感じだね しっかりそこまでユーザーをつれていけるか」「モンストの結構いい機能も俺の個人のにはあるよね」「コードそのまま使えばいいじゃん」',
+            '森に着くとホサク、1体つかまえるとトワキ、3体で門が開いて そのままジムへ歩く',
+            'バッジを取るたびに 1分の幕間(ムクサとホサク)。最後の一つの言葉の謎を結末まで引っぱる',
+            '白紙団に勝つと、俺のサイトと同じ 弾く場面。言葉の札に当てると声が鳴って星が付く',
+            '終わりは「言葉は、戻った。」と 取り戻した言葉の数',
+        ],
+        not: '人が最初から結末まで続けて遊んだ確かめはまだ(場面ごとに自動で通した)。物語を足してジムに挑む人が増えたかは、足あとが溜まってから',
+    },
     {
         id: 'quest-uiux-1222', date: '12/22', site: 'tonio',
         title: '旅: PCの戦いの並び・戻るボタン・コイン・霧の主・進化',

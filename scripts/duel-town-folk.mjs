@@ -5,7 +5,7 @@ const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.arg
 const BASE = arg('--base') || 'http://localhost:3043', OUT = arg('--out');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const day = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
-const SEED = { el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 30, m010: 0 }, day: 0, full: true };
+const SEED = { el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 30, m010: 0 }, day: 0, full: true };
 // だれに、どのマスから、どの向きで。spell = 先に直してある物、want = そのとき 話に出るはずの言葉
 const CASES = [
     { id: 'gen', from: { x: 9, y: 5 }, key: 'ArrowUp', spells: [], want: /出発/ },

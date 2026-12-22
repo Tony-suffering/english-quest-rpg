@@ -4,7 +4,7 @@ import fs from 'fs'; import os from 'os'; import path from 'path'; import puppet
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://localhost:3061'), OUT = arg('--out', path.join(os.tmpdir(), 'duel-fog')), ONLY = arg('--only', ''); fs.mkdirSync(OUT, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
+const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
 const resp = Object.fromEntries(Array.from({ length: 34 }, (_, i) => ['tw' + String(i * 9 + 1).padStart(3, '0'), i % 3 ? [1, 0] : [0, 1]]));
 const T = ['品詞', '前置詞', '接続詞', '代名詞・限定詞', '動詞形', '語彙', '関係詞'];
 const CASES = [

@@ -7,7 +7,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const dayNo = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
 const miss = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['tw' + String(i + 60).padStart(3, '0'), [0, 1]]));
 const stars = Object.fromEntries(Array.from({ length: 34 }, (_, i) => ['tw' + String(i + 1).padStart(3, '0'), [dayNo - 3]]));
-const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
+const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
 const browser = await puppeteer.launch({ headless: 'shell', args: ['--mute-audio'] });
 let bad = 0;
 await Promise.all([['sp', 390, 844], ['small', 360, 640], ['pc', 1440, 800]].map(async ([n, w, h]) => {

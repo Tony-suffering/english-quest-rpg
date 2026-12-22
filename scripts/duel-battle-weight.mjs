@@ -13,7 +13,7 @@ import puppeteer from 'puppeteer';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg('--base', 'http://localhost:3033'), PROD = arg('--prod', 'https://www.toniolab.com');
-const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 60 } };
+const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 60 } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const kindOf = u => /\.(webp|png|jpe?g|gif|avif|svg)(\?|$)/i.test(u) ? '絵' : /\.(mp3|ogg|wav|m4a)(\?|$)/i.test(u) ? '音' : /\.(glb|gltf)(\?|$)/i.test(u) ? '3D' : /\.(json)(\?|$)/i.test(u) ? 'データ' : /\.(js|css)(\?|$)/i.test(u) || /_next\//.test(u) ? 'コード' : 'ほか';
 

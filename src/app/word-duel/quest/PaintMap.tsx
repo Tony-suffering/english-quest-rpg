@@ -689,7 +689,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     /** 道に落ちている ことばの粒 を拾った(経験の数) */
     onPick?: (xp: number) => void;
     npcs?: Npc[];
-    target?: Dest['at'] | 'grass';
+    target?: Dest['at'] | 'grass' | Npc['at'];
     targetLabel?: string;
     paused?: boolean;
     land: number;
@@ -942,7 +942,9 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const go = useCallback((b: P) => {
         if (frozen.current || pausedRef.current) return;
         if (b.x === posRef.current.x && b.y === posRef.current.y) { const d = destAt(b); if (d) { sfxRef.current?.('draw'); d.on(); } return; }
-        const r = route(G, posRef.current, b, new Set((npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`)));
+        // 立っている主もよけて歩く。よけると着けない時だけ、まっすぐ(ジムへ行くはずが 毎回 霧の主に当たっていた 2026-12-22)
+        const men = (npcRef.current || []).map(n => `${SPOTS[n.at].x},${SPOTS[n.at].y}`), ld = lordRef.current, near = ld && !(b.x === ld.x && b.y === ld.y) ? route(G, posRef.current, b, new Set([...men, `${ld.x},${ld.y}`])) : [];
+        const r = near.length ? near : route(G, posRef.current, b, new Set(men));
         if (!r.length) return;
         walking.current = r; setGoal(b);
         if (!timer.current) timer.current = window.setTimeout(tick, 10);
@@ -966,7 +968,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
 
     const tp: P | null = (() => {
         if (!target) return null;
-        if (target !== 'grass') return dests[target] ? PTS[target] : null;
+        if (target !== 'grass') return (npcs || []).some(n => n.at === target) ? SPOTS[target as Npc['at']] : dests[target as Dest['at']] ? PTS[target as Dest['at']] : null;
         let best: P | null = null, bd = 1e9;
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'g') { const d = Math.abs(x - pos.x) + Math.abs(y - pos.y); if (d < bd) { bd = d; best = { x, y }; } }
         return best;

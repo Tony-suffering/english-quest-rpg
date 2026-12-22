@@ -11,7 +11,7 @@ for (const [name, vp] of [['sp', { width: 390, height: 844, isMobile: true, hasT
     const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport(vp);
     await p.evaluateOnNewDocument((d) => {
         if (localStorage.getItem('duel:quest:v1')) return;
-        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 30, m010: 0 }, day: 0, full: true }));
+        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 30, m010: 0 }, day: 0, full: true }));
         localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d)); localStorage.setItem('duel:quest:mute:v1', '1');
     }, day);
     const shot = async n => { if (OUT) await p.screenshot({ path: `${OUT}/go-${name}-${n}.jpg`, type: 'jpeg', quality: 72 }); };

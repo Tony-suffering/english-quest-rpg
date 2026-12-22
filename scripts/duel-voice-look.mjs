@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer';
 const out = process.argv[2], party = (process.argv[3] || 'm004,m010').split(',');
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const SEED = { el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party, land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: Object.fromEntries(party.map(k => [k, 30])), day: 0, full: true };
+const SEED = { el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party, land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: Object.fromEntries(party.map(k => [k, 30])), day: 0, full: true };
 const b = await puppeteer.launch({ headless: 'shell', args: ['--mute-audio'] }); const p = await b.newPage();
 await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 await p.evaluateOnNewDocument(seed => {

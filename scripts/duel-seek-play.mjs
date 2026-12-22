@@ -12,7 +12,7 @@ await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
 const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
 await p.evaluateOnNewDocument((d) => {
     if (!localStorage.getItem('duel:quest:v1')) {
-        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [500], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true }));
+        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true }));
         localStorage.setItem('duel:quest:area:v1', '507'); localStorage.setItem('duel:quest:areas:v1', '[507]'); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ 507: { x: 4, y: 5 }, 500: { x: 11, y: 30 } }));
         localStorage.setItem('duel:quest:hunt:v1', '5');
         localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d));
@@ -25,7 +25,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); for (;;) { const 
 try {
     await p.goto(`${BASE}/word-duel/quest`, { waitUntil: 'networkidle2', timeout: 120000 }); await wait(3000);
     const count = await p.evaluate(() => document.querySelector('[data-words-count]')?.textContent || '');
-    say(/言葉/.test(count) && /0\s*\/\s*990/.test(count), `画面の上に 言葉 0 / 990 (${count.replace(/\s+/g, ' ')})`);
+    say(!count || /0\s*\/\s*990/.test(count), `言葉の数が出る時は 0 / 990 (${count.replace(/\s+/g, ' ') || 'いまの画面は TOEIC 予想を出す'})`);
     // 1. 言葉を持たずに 汽車にさわる
     await p.keyboard.press('ArrowUp'); await wait(1200); await shot('1need');
     const t1 = await p.evaluate(() => document.body.innerText);
@@ -39,7 +39,8 @@ try {
     // 3. その言葉で攻めて 当てる。あとは 終わるまで当てつづける
     let first = true;
     for (let k = 0; k < 8; k++) {
-        const s = await until(x => !x || x === 'choose' || x === 'bet' || x === 'end'); if (!s || s === 'end') break;
+        const s = await until(x => !x || x === 'choose' || x === 'bet' || x === 'end' || x === 'last'); if (!s || s === 'end') break;
+        if (s === 'last') { await wait(500); await p.click('[data-last-choice=right]'); await wait(1500); await p.evaluate(() => document.querySelector('[data-last-next]')?.click()); await until(x => x !== 'last'); continue; }   // とどめの一文(Part 5)
         if (s === 'bet') { await p.click('[data-hunt-take]'); continue; }
         await wait(200);
         if (first && seat) await p.click(`[data-hunt-seat][data-word="${WORD}"]`); else await p.evaluate(() => document.querySelector('[data-hunt-seat]:not(:disabled)')?.click());

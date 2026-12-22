@@ -9,7 +9,7 @@ const FEVER = process.argv.includes('--fever');
 const BASE = arg('--base', 'http://localhost:3027'), OUT = arg('--out', path.join(os.tmpdir(), 'duel-screens'));
 const ONLY = arg('--only', '');   // 例: --only field,book で場面をしぼる
 const SIZES = [[360, 640], [390, 844], [1008, 548], [1366, 657], [1920, 950]];
-const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
+const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro'], mxp: { m001: 400, m010: 120, m063: 80 }, day: 0, full: true };
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 // 場面: 名前と、開き方(ページの中で走らせる)
 const SCENES = [
