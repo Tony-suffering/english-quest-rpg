@@ -84,10 +84,10 @@ const proof = (tr: string, n: string) => {
     return null;
 };
 
-export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
+export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
     act: 'open' | 'after'; skipNight?: boolean;
     /** 会話3本(3問ずつ) */ draw: () => Promise<RaiSet[]>;
-    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; setQuiet: (v: boolean) => void;
+    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(オトヌキ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'down' | 'trial' | 'lost' | 'trap' | 'roar' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'light' | 'hear' | 'rev'>('wait');
@@ -332,7 +332,8 @@ export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     <img src={RAY} alt="" style={{ position: 'absolute', left: '50%', top: '16vh', width: 'min(96vw, 62vh)', marginLeft: 'calc(min(96vw, 62vh) / -2)', filter: 'brightness(.12) contrast(1.5) drop-shadow(0 0 9px rgba(140,225,255,.95))', animation: 'ra-ray .35s .3s cubic-bezier(.1,.8,.2,1) both' }} />
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(20px, 5.4vw, 30px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>音より速いものが、</span><span style={{ display: 'inline-block' }}>空を切った。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: GOLD, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
-                    <button data-rai-close className="ra-go" onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ライゴクと、旅を続ける</button>
+                    {onNext && <button data-rai-chase className="ra-go" onClick={onNext} style={{ position: 'relative', marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>白い線を、追いかける</button>}
+                    <button data-rai-close className={onNext ? 'ra-sub' : 'ra-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ライゴクと、旅を続ける</button>
                 </div>
             )}
         </div>

@@ -179,6 +179,7 @@ const K: Record<string, Row> = {
     // 第2部 声の国(koeDex.ts)
     m152: ['Hushfang', '日食の遠吠え', 'Eclipse Howl', 'soundWave', 'star', 'p'],
     m153: ['Stormgaol', '千年遅れの雷', 'Late Thunder', 'boltDrop', 'star', 'x'],
+    m154: ['Machanta', '音置き去り', 'Leave Sound Behind', 'dash', 'feather', 'f'],
 };
 
 export const kitOf = (id?: string): Kit | null => { const r = id ? K[id] : undefined; return r ? { en: r[0], sig: r[1], sigEn: r[2], form: r[3], shape: r[4], temper: r[5] } : null; };

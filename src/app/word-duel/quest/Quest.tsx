@@ -19,6 +19,7 @@ import { TopBar } from './TopBar';
 import Fog, { type FogWin } from './Fog';
 import Koe from './Koe';
 import Rai from './Rai';
+import Oto, { type OtoQ } from './Oto';
 import Encounter from './Encounter';
 import { fogToday } from './fogRules';
 import { fetchP5, noteP5, pickP5, typeRows, weakest } from './part5';
@@ -37,7 +38,7 @@ import { MONSTER_GAME } from '@/lib/monster-game';
 import { DuelCard, DUEL_CSS, primeDuelArt, playSfx, loadSfx, setBgm } from '@/app/english/duel/DuelGame';
 import DEX from '@/data/monster-dex-lite.json';
 import CHARM_JSON from '@/data/monster-charm.json';
-import { KOE_CHARM, KOE_DEX, KOE_LAND, NAKANUGA, RAIGOKU } from './koeDex';
+import { KOE_CHARM, KOE_DEX, KOE_LAND, koeNext, KOE_STORY, NAKANUGA, OTONUKI, RAIGOKU, type KoeAct } from './koeDex';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import type { CapRes } from './Capture';
@@ -744,7 +745,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
     /** 第2部「声の国」の開幕(Koe.tsx)。open = 声が消える夜〜遠吠え / after = 仲間にしたあとの引き */
-    const [koe, setKoe] = useState<null | { act: 'open' | 'after' | 'rai' | 'raiAfter'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
+    const [koe, setKoe] = useState<null | { act: KoeAct | 'after' | 'raiAfter' | 'otoAfter'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
     useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
@@ -1346,16 +1347,21 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (lv > save.wlv) setWlvUp({ from: save.wlv, to: lv, all });
     }, [view, save, wl, bt, sk, res, enc, talk, exam, badgeGot, wlvUp, book, daily]);   // eslint-disable-line react-hooks/exhaustive-deps
     // 団長に勝った人が野原に立つと、声が消える夜が始まる(1度だけ自動。途中で離れたら、王城に立つコルリから)
-    const koeNight = (rai = false) => { if (!save) return; koeAuto.current = true; const n = { ...save, land: 900 }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setArea(null); setPlay(null); setSheet(null); qc(rai ? 'q_rai_start' : 'q_koe_start'); setKoe({ act: rai ? 'rai' : 'open', night: !(n.seen || []).includes(rai ? 'rai_night' : 'koe_night') }); };
+    const koeNight = (act: KoeAct = 'open') => { if (!save) return; koeAuto.current = true; const n = { ...save, land: 900 }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setArea(null); setPlay(null); setSheet(null); const s = KOE_STORY.find(x => x.act === act)!; qc(`q_${s.qc}_start`); setKoe({ act, night: !(n.seen || []).includes(s.seen) }); };
     useEffect(() => {
         if (koeAuto.current || view !== 'field' || !save || !(save.beat || []).includes('boss900') || koe || bt || sk || res || enc || talk || exam || badgeGot || wlvUp || book || daily || paper || papers || play || sheet) return;
-        const has = (k: string) => (save.party || []).includes(k), old = (k: string) => (save.seen || []).includes(k), rai = has(NAKANUGA);   // ナカヌガがいれば、次に開いた時は ライゴクの夜
-        if (rai ? has(RAIGOKU) || old('rai_night') : old('koe_night')) return;
-        const t = window.setTimeout(() => koeNight(rai), 1400); return () => window.clearTimeout(t);
+        const s = koeNext(save.party); if (!s || (save.seen || []).includes(s.seen)) return;   // まだ見ていない次の話があれば、開いた時に始まる
+        const t = window.setTimeout(() => koeNight(s.act), 1400); return () => window.clearTimeout(t);
     });   // 野原が落ち着くまで待つ
     const koeDraw = useCallback(async () => { const { l } = await loadPacks(), d = save?.qdone || [], a = mix(l.p2); return [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))].slice(0, 5); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
     const raiDraw = useCallback(async () => { const { l } = await loadPacks(), d = save?.qdone || [], a = mix(l.p34); return [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))].slice(0, 3); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
-    const koeWin = (n: number, key = NAKANUGA) => { if (!save) return; setKoe(null); cWord.current = null; qc(`q_${key === RAIGOKU ? 'rai' : 'koe'}_win_${n}`); settle(save, { key, win: true, at: Date.now() }, { kind: 'wild', land: 900, key }); setCst('done'); };
+    const otoDraw = useCallback(async () => {
+        const all: OtoQ[] = await fetch('/quest/oto.json').then(r => r.json()), d = save?.qdone || [], a = mix(all), pool = [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))];
+        // 短い文から始めて、だんだん長く。同じ音からは1つだけ
+        const list: OtoQ[] = []; for (const [lo, hi, n] of [[4, 5, 3], [6, 7, 1], [6, 9, 2]]) { let k = 0; for (const x of pool) { if (k >= n) break; if (x.w.length < lo || x.w.length > hi || list.some(y => y.au === x.au)) continue; list.push(x); k++; } }
+        return { list, noise: mix([...new Set(all.filter(x => !list.includes(x)).flatMap(x => x.w))].filter(x => /^[a-z']{2,7}$/.test(x))).slice(0, 60) };
+    }, [save?.qdone]);
+    const koeWin = (n: number, key = NAKANUGA) => { if (!save) return; setKoe(null); cWord.current = null; qc(`q_${KOE_STORY.find(s => s.id === key)?.qc}_win_${n}`); settle(save, { key, win: true, at: Date.now() }, { kind: 'wild', land: 900, key }); setCst('done'); };
     const openTrial = (x: Omit<Exam, 'i' | 'ok' | 'pick'>, used: string[], more: Partial<Save> = {}) => {
         earSrc.current = '';
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
@@ -1683,10 +1689,13 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 onWord={flickHit} onDone={papersDone} /></div>}
             {koe && save && (koe.act === 'rai' || koe.act === 'raiAfter') && <Rai key={koe.act} act={koe.act === 'rai' ? 'open' : 'after'} skipNight={!koe.night} draw={raiDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('rai_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
-                onWin={n => koeWin(n, RAIGOKU)} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
+                onWin={n => koeWin(n, RAIGOKU)} onNext={koe.then === 'view:field' && !(save.party || []).includes(OTONUKI) ? () => { goNext(koe.then); koeNight('oto'); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
+            {koe && save && (koe.act === 'oto' || koe.act === 'otoAfter') && <Oto key={koe.act} act={koe.act === 'oto' ? 'open' : 'after'} skipNight={!koe.night} draw={otoDraw} setQuiet={setKoeQuiet}
+                onSeen={() => markSeen('oto_dawn')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
+                onWin={n => koeWin(n, OTONUKI)} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
             {koe && save && (koe.act === 'open' || koe.act === 'after') && <Koe key={koe.act} act={koe.act} skipNight={!koe.night} draw={koeDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('koe_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
-                onWin={n => koeWin(n)} onNext={koe.then === 'view:field' && !(save.party || []).includes(RAIGOKU) ? () => { goNext(koe.then); koeNight(true); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
+                onWin={n => koeWin(n)} onNext={koe.then === 'view:field' && !(save.party || []).includes(RAIGOKU) ? () => { goNext(koe.then); koeNight('rai'); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
             {talk && <Talk key={talk.id + (talk.then || '')} id={talk.id} onEnd={endTalk} />}
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
@@ -2078,6 +2087,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     cur === 900 ? { t: `団長${who('boss')}を倒す`, s: '', done: beaten('boss900') } : { t: `道しるべから ${LANDS[BANDS.indexOf(cur) + 1].name}へ`, s: '', done: !!nextB && caughtIn(nextB) > 0 },
                     ...(cur === 900 && beaten('boss900') && !party.includes(NAKANUGA) ? [{ t: '声をのみこんだ狼に会う', s: '', done: false }] : []),
                     ...(cur === 900 && party.includes(NAKANUGA) && !party.includes(RAIGOKU) ? [{ t: '城の下の、音のしない雷を追う', s: '', done: false }] : []),
+                    ...(cur === 900 && koeNext(party)?.act === 'oto' ? [{ t: '空の白い線を、追いかける', s: '', done: false }] : []),
                 ].find(x => !x.done);
                 // 寄り道(手紙・鳴き声・白紙団)は地図の上の印で出す。札を目覚めさせるは相棒の頭の印(2026-12-11 下の札の列をやめた)
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
@@ -2118,7 +2128,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                 ...(danOn ? [{ id: 'dan', at: 'dan' as const, look: 'dan' as const, label: '白紙団', alert: true, red: true, on: () => scene(`dan_${cur}`, `fight:dan:${cur}`, false) }] : []),
                                 ...(cur === 900 && badges.includes(900) && !beaten('boss900') ? [{ id: 'boss', at: 'boss' as const, look: 'boss' as const, label: who('boss'), alert: true, red: true, on: () => scene('boss_900', 'fight:boss:900', false) }] : []),
                                 ...(cur === 900 && beaten('boss900') && !party.includes(NAKANUGA) ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: () => koeNight() }] : []),
-                                ...(cur === 900 && party.includes(NAKANUGA) && !party.includes(RAIGOKU) ? [{ id: 'isa', at: 'boss' as const, look: 'isa' as const, label: 'イサリ', alert: true, on: () => koeNight(true) }] : []),
+                                ...(cur === 900 && party.includes(NAKANUGA) && !party.includes(RAIGOKU) ? [{ id: 'isa', at: 'boss' as const, look: 'isa' as const, label: 'イサリ', alert: true, on: () => koeNight('rai') }] : []),
+                                ...(cur === 900 && koeNext(party)?.act === 'oto' ? [{ id: 'isa', at: 'boss' as const, look: 'isa' as const, label: 'イサリ', alert: true, on: () => koeNight('oto') }] : []),
                             ];
                             const has0 = (id: string) => npcs.some(n => n.id === id);
                             // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・ムクサがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
@@ -2965,7 +2976,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祭壇の縁で Lv +{altarStars(caught.key)}</p>}
                             {charmOf(caught.key) && <p data-catch-dex style={{ maxWidth: 340, margin: '0 auto 8px', fontSize: 13.5, lineHeight: 1.65, color: '#FFF6C8' }}><b style={{ color: M.c, marginRight: 6 }}>{charmOf(caught.key)!.trait}</b>{charmOf(caught.key)!.dex}</p>}
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cbonus > 0 ? `当たり 経験 +${cbonus}${gain ? ' ・ ' : ''}` : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
-                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; if (caught.key === NAKANUGA || caught.key === RAIGOKU) { setKoe({ act: caught.key === RAIGOKU ? 'raiAfter' : 'after', then: nx }); return; } const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : caught.key === NAKANUGA ? 'そのころ、海の向こうで' : caught.key === RAIGOKU ? '夜が、明ける前に' : '野原へ戻る'}</button>
+                            <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const ks = KOE_STORY.find(s => s.id === caught.key); if (ks) { setKoe({ act: ks.act === 'open' ? 'after' : `${ks.act}After`, then: nx }); return; } const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : caught.key === NAKANUGA ? 'そのころ、海の向こうで' : caught.key === RAIGOKU ? '夜が、明ける前に' : caught.key === OTONUKI ? 'そのころ、女王は' : '野原へ戻る'}</button>
                             <button className="q-ghost" data-share onClick={() => { qc('q_share'); const text = `${M.n}が仲間になった。TOEICの単語で戦うRPG`; const url = 'https://www.toniolab.com/word-duel/quest'; const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> }; if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener'); }} style={{ marginTop: 10 }}>この札を見せる(X など)</button>
                         </div>
                     )}
