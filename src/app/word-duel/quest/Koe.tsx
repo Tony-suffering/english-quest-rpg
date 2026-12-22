@@ -13,10 +13,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 
 export type KoeQ = { k: string; au: string; p: string; c: string[]; a: number; n: string };
-type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa';
+type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa' | 'old';
 /** cut = その文字数で声が途切れ、文字が飛び散る / gone = 口は動くが声にならない / hold = その間は送れない(ミリ秒) */
-export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark' | 'dawn' | 'sky'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' | 'smash' | 'needle' };
-const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ' };
+export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark' | 'dawn' | 'sky'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' | 'smash' | 'needle' | 'ray' | 'bell'; /** 後ろに敷く動く場面(ChikuScene) */ sc?: string };
+const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ', old: 'レコードの声' };
 const ART: Partial<Record<Who, string>> = { kai: '/study-monster/rival.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp' };
 const WOLF = '/monster/m152.webp', BOLT = '/duel/koe/s03.webp';
 const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif', num = '"Arial Black", Arial, sans-serif';

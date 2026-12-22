@@ -70,10 +70,10 @@ const wav = (b: AudioBuffer, from: number, to: number) => {
     return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
 };
 
-export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
+export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
     act: 'open' | 'after'; skipNight?: boolean;
     /** 文6つ(短い順)と、まぎれこむ語 */ draw: () => Promise<{ list: OtoQ[]; noise: string[] }>;
-    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; setQuiet: (v: boolean) => void;
+    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(チクオンジ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'up' | 'trial' | 'lost' | 'call' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'got' | 'miss'>('wait');
@@ -281,7 +281,8 @@ export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     <img src={HORN} alt="" style={{ position: 'absolute', left: '50%', top: '9vh', width: 'min(92vw, 55vh)', marginLeft: 'calc(min(92vw, 55vh) / -2)', filter: 'brightness(.1) contrast(1.5) drop-shadow(0 0 9px rgba(255,176,84,.85))', animation: 'ko-in 2s both' }} />
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(20px, 5.4vw, 30px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>女王の声が、</span><span style={{ display: 'inline-block' }}>回りはじめた。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: '#FFC98A', margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
-                    <button data-oto-close className="ot-go" onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>オトヌキと、旅を続ける</button>
+                    {onNext && <button data-oto-seek className="ot-go" onClick={onNext} style={{ position: 'relative', marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>あの音屋を、さがす</button>}
+                    <button data-oto-close className={onNext ? 'ot-sub' : 'ot-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>オトヌキと、旅を続ける</button>
                 </div>
             )}
         </div>
