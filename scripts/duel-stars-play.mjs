@@ -9,7 +9,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const day = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
 const SEED = { el: 'grass', start: 600, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m001: 100, m010: 60, m063: 40 }, day: 0, full: true };
 const browser = await puppeteer.launch({ headless: 'shell', protocolTimeout: 240000, args: ['--mute-audio'] });
-const page = await browser.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
+const page = await browser.newPage(); const errs = []; setInterval(() => page.evaluate(() => (document.querySelector('[data-last-next]') || document.querySelector('[data-hunt-take]') || document.querySelector('[data-last-choice=right]:not(:disabled)') || document.querySelector('[data-smash=charge] [data-smash-skip]'))?.click()).catch(() => {}), 900).unref(); /* とどめの一文と岩割りは 当てて進める */ page.on('pageerror', e => errs.push(e.message));
 await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 await page.evaluateOnNewDocument(seed => {
     if (!localStorage.getItem('duel:quest:v1')) { localStorage.setItem('duel:quest:v1', JSON.stringify(seed)); localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:hunt:v1', '5'); }
@@ -44,7 +44,7 @@ try {
     await page.evaluate(() => { [...document.querySelectorAll('button')].find(x => /野原へ出る|つづきから/.test(x.textContent || ''))?.click(); }); await wait(2400);
     // 1. 星なしで始めて、当てる → 星1
     const a = await fight('a', s => s.find(x => x.tier === 0) || s[0], 'right'); const s1 = await stars();
-    say(a.first.every(x => x.stars === 0) && (s1[a.used.id] || []).length === 1 && /君の言葉になった/.test(a.endText), `当てて星1 | ${a.used.w} 強さ ${a.used.pw} | 記録 ${Object.keys(s1).length}語 | ${a.endText.slice(0, 70)}`);
+    say(a.first.every(x => x.stars === 0) && (s1[a.used.id] || []).length === 1 && /覚えた。あした当てると/.test(a.endText), `当てて星1 | ${a.used.w} 強さ ${a.used.pw} | 記録 ${Object.keys(s1).length}語 | ${a.endText.slice(0, 70)}`);
     // 2. きのう・おとといに当てたことにする → 星2の言葉が配られて強い → 当てて極める
     await page.evaluate(d => { const s = JSON.parse(localStorage.getItem('duel:quest:stars:v1')); for (const k in s) s[k] = [d - 2, d - 1]; localStorage.setItem('duel:quest:stars:v1', JSON.stringify(s)); }, day);
     const b = await fight('b', s => s.find(x => x.stars === 2), 'right'); const s2 = await stars();
