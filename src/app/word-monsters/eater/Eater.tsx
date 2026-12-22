@@ -11,6 +11,7 @@
  *   - 外したら解説 (和訳・正解の根拠・選んだ答えが違う理由) を読んでから次へ
  * 問題は public/duel/eater/p5.json (scripts/eater-items.cjs が模試から書き出す)。
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { p3 } from '@/components/toeic/toeicIrt';
 import { logItem, measure, record } from '@/components/toeic/scoreMeter';
@@ -171,7 +172,7 @@ export default function Eater() {
             <div style={{ position: 'relative', maxWidth: 480, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px)' }}>
                 {/* 上の帯 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40 }}>
-                    <a href="/word-duel/quest" style={chip}>旅へ</a>
+                    <a href="/word-duel/quest" style={BACK}>← 旅へ</a>
                     {view === 'play' && <>
                         <span style={{ fontFamily: serif, fontSize: 15, fontWeight: 900, color: GOLD, whiteSpace: 'nowrap' }}>{floor}階</span>
                         <span data-hearts style={{ display: 'flex', gap: 3 }}>{Array.from({ length: HEARTS }, (_, i) => <Heart key={i} on={i < hearts} />)}</span>
@@ -184,7 +185,7 @@ export default function Eater() {
                             {!meter.thin && meter.d !== 0 && <b key={'d' + meter.n} style={{ fontSize: 11, color: meter.d > 0 ? GREEN : RED, animation: 'eaterRise .9s ease-out' }}>{meter.d > 0 ? '+' : '−'}{Math.abs(meter.d)}</b>}
                         </a>
                     )}
-                    <button onClick={toggleMute} style={{ ...chip, cursor: 'pointer' }}>{mute ? '音なし' : '音あり'}</button>
+                    <button onClick={toggleMute} style={{ ...chip, minHeight: 48, padding: '0 14px', borderRadius: 14, fontSize: 13, cursor: 'pointer' }}>{mute ? '音なし' : '音あり'}</button>
                 </div>
 
                 {view === 'title' && (

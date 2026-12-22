@@ -7,7 +7,7 @@ export const CSS = `
 .dg-near { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 90px 110px rgba(124,58,237,.85), inset 0 0 70px rgba(76,29,149,.8); }
 .dg-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 0; max-width: 620px; margin: 0 auto; pointer-events: none; }
 .dg-row { display: flex; gap: 7px; align-items: center; }
-.dg-row button { pointer-events: auto; min-height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid rgba(255,246,200,.35); background: rgba(11,9,7,.72); color: #E8D9A8; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.dg-row button { pointer-events: auto; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1px solid rgba(255,246,200,.35); background: rgba(11,9,7,.72); color: #E8D9A8; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .dg-depth { font-family: ${num}; font-size: 33px; line-height: 1; min-width: 92px; text-shadow: 0 3px 0 #1A1206, 0 0 14px #000; }
 .dg-depth small { font-size: 16px; margin-left: 2px; }
 .dg-gauge { position: relative; flex: 1; height: 24px; border-radius: 12px; border: 2px solid rgba(255,246,200,.6); background: rgba(11,9,7,.75); overflow: hidden; }

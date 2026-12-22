@@ -14,6 +14,7 @@
  *   めくった1枚で相棒の経験 +4、テストで当てた1語 +6、章を1周すると +150。経験は とじる ときにまとめて渡す
  * 本の状態は BOOK_KEY。ことばLv(覚えた語)は戦いで当てた語だけを数えるので、ここでは増えない
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ForecastCard from './ForecastCard';
 
@@ -249,13 +250,13 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
             {/* 頭 */}
             <div style={{ ...W, display: 'flex', alignItems: 'center', gap: 8 }}>
                 {screen === 'menu'
-                    ? <button data-book-close onClick={close} style={ghost}>とじる</button>
-                    : <button data-book-menu onClick={toMenu} style={ghost}>目次</button>}
+                    ? <button data-book-close onClick={close} style={BACK}>とじる</button>
+                    : <button data-book-menu onClick={toMenu} style={BACK}>目次</button>}
                 <div style={{ flex: 1, textAlign: 'center' }}>
-                    <div style={{ fontSize: 9.5, letterSpacing: 4, color: '#C9BB94' }}>WORD BOOK ・ TOEIC {band}</div>
+                    <div style={{ fontSize: 9.5, letterSpacing: 2, whiteSpace: 'nowrap', color: '#C9BB94' }}>WORD BOOK ・ TOEIC {band}</div>
                     <div style={{ fontFamily: serif, fontSize: 15, fontWeight: 900, letterSpacing: 2, color: GOLD }}>{screen === 'menu' ? `${band}章 ・ 第${lapNow}周` : review ? '今日の復習' : `No.${pad(sec * RUN + 1)}〜${pad(sec * RUN + cur.length)}`}</div>
                 </div>
-                <button data-book-voice onClick={() => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* 保存できなくても切りかわる */ } }} style={{ ...ghost, padding: '5px 10px', fontSize: 11, color: voice ? GOLD : '#9C9072' }}>声 {voice ? 'あり' : 'なし'}</button>
+                <button data-book-voice onClick={() => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* 保存できなくても切りかわる */ } }} style={{ ...ghost, minHeight: 48, borderRadius: 14, padding: '0 12px', fontSize: 13, color: voice ? GOLD : '#9C9072' }}>声 {voice ? 'あり' : 'なし'}</button>
             </div>
 
             {/* 目次: 章 → 区切り → やり方 */}
@@ -274,7 +275,7 @@ export default function WordBook({ words, band: band0, say, sfx, onDone, onClose
                         </button>;
                     })()}
                     <div style={{ display: 'flex', gap: 4 }}>
-                        {BANDS.map(b => <button key={b} data-book-band={b} onClick={() => setBand(b)} style={{ flex: 1, padding: '7px 0', borderRadius: 10, border: `1px solid ${b === band ? GOLD : 'rgba(255,246,200,.22)'}`, background: b === band ? 'rgba(120,90,20,.75)' : 'rgba(11,9,7,.6)', color: '#FFF8E2', fontFamily: serif, fontWeight: 900, fontSize: 14, cursor: 'pointer' }}>{b}</button>)}
+                        {BANDS.map(b => <button key={b} data-book-band={b} onClick={() => setBand(b)} style={{ flex: 1, minHeight: 46, padding: 0, borderRadius: 12, border: `1px solid ${b === band ? GOLD : 'rgba(255,246,200,.22)'}`, background: b === band ? 'rgba(120,90,20,.75)' : 'rgba(11,9,7,.6)', color: '#FFF8E2', fontFamily: serif, fontWeight: 900, fontSize: 16, cursor: 'pointer' }}>{b}</button>)}
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#E8D9A8' }}>
                         <span>知ってる {knownAll} / {chapter.length}語</span>

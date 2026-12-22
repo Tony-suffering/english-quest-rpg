@@ -1,5 +1,6 @@
 'use client';
 
+import { BACK } from '@/app/word-duel/backBtn';
 import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
@@ -319,8 +320,11 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-orb.on { border-color: ${GOLD}; transform: scale(1.12) !important; box-shadow: 0 0 0 3px rgba(246,200,95,.6), 0 0 30px rgba(246,200,95,.8); }
 .q-orb.right { border-color: #4ADE80; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(22,101,52,.95) 60%); box-shadow: 0 0 34px rgba(74,222,128,.9); }
 .q-orb.wrong { border-color: #F87171; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.3), rgba(127,29,29,.95) 60%); animation: q-shake .4s !important; }
-@keyframes q-evo-out { 0% { opacity: 1; filter: brightness(1); } 20%,30%,40%,50%,60% { filter: brightness(4); } 25%,45% { opacity: .2; } 35%,55% { opacity: 1; } 70% { opacity: 0; filter: brightness(6); } 100% { opacity: 0; } }
-@keyframes q-evo-in { 0%,60% { opacity: 0; transform: scale(.6); filter: brightness(6); } 85% { opacity: 1; transform: scale(1.1); filter: brightness(2); } 100% { opacity: 1; transform: none; filter: none; } }
+/* 進化: 体が白い影になり、脈を打つたびに 次の姿が 影のまま一瞬のぞく。はじけた瞬間に入れ替わり、色が戻る(2026-12-22。前は 薄く透けて消えるだけだった) */
+.q-evo-dark { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(circle at 50% 42%, rgba(10,8,26,.55), rgba(4,3,14,.94) 60%); animation: q-evo-dark 3s linear both }
+@keyframes q-evo-dark { 0% { opacity: 0 } 16%,62% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes q-evo-out { 0% { opacity: 1; scale: 1; filter: brightness(1) } 14% { filter: brightness(7) } 14.1%,64% { filter: brightness(0) invert(1) drop-shadow(0 0 16px rgba(255,240,190,.95)) } 20% { scale: 1.08 } 26% { scale: .98 } 36% { scale: 1.12; opacity: 1 } 36.5%,41% { opacity: 0 } 41.5% { opacity: 1; scale: .98 } 49% { scale: 1.16; opacity: 1 } 49.5%,56% { opacity: 0 } 56.5% { opacity: 1; scale: 1 } 62.5% { scale: 1.2; opacity: 1 } 63%,100% { opacity: 0 } }
+@keyframes q-evo-in { 0%,36% { opacity: 0; scale: .92; filter: brightness(0) invert(1) drop-shadow(0 0 16px rgba(255,240,190,.95)) } 36.5%,41% { opacity: 1; scale: .96 } 41.5%,49% { opacity: 0 } 49.5%,56% { opacity: 1; scale: 1.02 } 56.5%,62.5% { opacity: 0 } 63% { opacity: 1; scale: 1.24 } 72% { scale: 1; filter: brightness(0) invert(1) drop-shadow(0 0 20px rgba(255,240,190,.95)) } 72.1% { filter: brightness(8) } 92%,100% { opacity: 1; scale: 1; filter: brightness(1) } }
 @keyframes q-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes q-back { 0% { opacity: 0; } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes q-back-w { from { opacity: 0; transform: scale(2.4); letter-spacing: .5em; } to { opacity: 1; transform: none; letter-spacing: 0; } }
@@ -1085,7 +1089,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
         if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
         return { vw, vh, out };
     }; }, []);
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -1611,7 +1615,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
             {movie && (
                 <div data-movie-on onClick={() => setMovie(false)} style={{ position: 'fixed', inset: 0, zIndex: 95, background: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 12 }}>
                     <video src="/duel/anthem/anthem.mp4" poster="/duel/anthem/poster.jpg" autoPlay controls playsInline onClick={e => e.stopPropagation()} onEnded={() => setMovie(false)} style={{ width: '100%', maxWidth: 860, aspectRatio: '16 / 9', background: '#000', borderRadius: 8 }} />
-                    <button className="q-ghost" onClick={() => setMovie(false)} style={{ width: 'auto', padding: '8px 22px' }}>閉じる</button>
+                    <button className="q-ghost" onClick={() => setMovie(false)} style={{ ...BACK, width: 'auto' }}>とじる</button>
                 </div>
             )}
             {flash > 0 && <div key={flash} style={{ position: 'fixed', inset: 0, background: '#FFF6C8', zIndex: 79, pointerEvents: 'none', animation: 'q-flash .9s forwards' }} />}
@@ -2158,17 +2162,17 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 {goBoard && (() => {
                                     const WHAT: Record<number, string> = { 500: '野生のいる草むら・ジム・こわれた荷車', 501: '釣り(ナギが ざおをくれる)・光る岩・水車', 502: 'きのこ摘み・大樹の池・祠', 503: '採掘・水晶の扉・地底の池', 504: '森の3人に認められると開く', 505: '落ち橋の番人(はしごが要る)', 506: 'つきみ草・月の池・花壇', 507: '駅と汽車・学校・銀行・役場・市場・パン屋・球場' };
                                     const HOW: Record<number, string> = { 502: '渓流の奥から', 503: '渓流の 東の穴から', 504: '大樹の根もとから', 505: '渓流の南。なわばしごで降りる', 506: '大樹の奥から' };
-                                    return <div data-go-board onClick={() => setGoBoard(false)} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.62)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
+                                    return createPortal(<div data-go-board onClick={() => setGoBoard(false)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', animation: 'q-fade .2s both', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }}>
                                         <div onClick={e => e.stopPropagation()} style={{ width: 'min(430px, 100%)', maxHeight: '86vh', overflowY: 'auto', borderRadius: 16, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, #1c140a, #0b0907)', padding: '14px 14px 12px' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 3, color: '#FFF8E2' }}>行き先</div><button data-go-close onClick={() => setGoBoard(false)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid #6b5a33', background: 'transparent', color: '#E8D9A8', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>とじる</button></div>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 3, color: '#FFF8E2' }}>行き先</div><button data-go-close onClick={() => setGoBoard(false)} style={BACK}>とじる</button></div>
                                             {places.map(id => { const here = id === mapId, can = id === cur || id === 501 || id === 507 || been.includes(id); return (
                                                 <div key={id} data-go-row={id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 2px', borderTop: '1px solid rgba(246,200,95,.18)' }}>
-                                                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 14.5, color: here ? GOLD : '#FFF8E2' }}>{areaName(id) || land.name}{here ? ' ・ いまここ' : ''}</div><div style={{ fontSize: 11.5, fontWeight: 700, color: '#CDBE95', marginTop: 2, lineHeight: 1.5 }}>{WHAT[id] || ''}{!can && HOW[id] ? ` ・ ${HOW[id]}` : ''}</div></div>
-                                                    {!here && can && <button data-go={id} onClick={() => { setGoBoard(false); onLink({ x: 0, y: 0, to: id, at: entryOf(id), label: '' }); }} style={{ flex: 'none', padding: '9px 14px', borderRadius: 10, border: 'none', background: 'linear-gradient(180deg, #F6C85F, #C9962C)', color: '#1a1206', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>行く</button>}
+                                                    <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 14.5, color: here ? GOLD : '#FFF8E2' }}>{areaName(id) || land.name}{here ? ' ・ いまここ' : ''}</div><div style={{ fontSize: 11.5, fontWeight: 700, color: '#CDBE95', marginTop: 2, lineHeight: 1.5 }}>{(WHAT[id] || '').split('・').map((t, i, l) => <span key={i} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{t}{i < l.length - 1 ? '・' : ''}</span>)}{!can && HOW[id] && <span style={{ display: 'block', color: '#A3946C' }}>{HOW[id]}</span>}</div></div>
+                                                    {!here && can && <button data-go={id} onClick={() => { setGoBoard(false); onLink({ x: 0, y: 0, to: id, at: entryOf(id), label: '' }); }} style={{ flex: 'none', minWidth: 84, minHeight: 46, borderRadius: 14, border: '1.5px solid #FFF6C8', background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontFamily: 'inherit', fontWeight: 900, fontSize: 15, letterSpacing: 1, cursor: 'pointer' }}>行く</button>}
                                                     {!here && !can && <span style={{ flex: 'none', fontSize: 11, fontWeight: 800, color: '#8d7f5d' }}>歩いて見つける</span>}
                                                 </div>); })}
                                         </div>
-                                    </div>;
+                                    </div>, document.body);
                                 })()}
                                 {areaCard && (
                                     <div key={areaCard.k} data-area-card={areaCard.id} style={{ position: 'fixed', left: 0, right: 0, top: '26%', zIndex: 60, pointerEvents: 'none', textAlign: 'center', animation: 'q-area 2.6s ease-out both' }}>
@@ -2202,11 +2206,11 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                         <TopBar total={live ? (live.m.thin ? save.start : live.m.total) : save.start} thin={!live || live.m.thin} delta={live?.delta || 0} left={live ? Math.max(1, 15 - live.m.words - live.m.exam) : 15} place={area && Math.floor(area / 100) * 100 === cur && areaName(area) ? areaName(area) : land.name} lamps={round.lit.length} wait={chestsWaiting() > 0 || near.some(x => x.hot)}
                                             onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} onGo={areasOf(cur).length > 1 && !play ? () => { sx('click'); setGoBoard(true); } : undefined} onToday={() => { qc('q_today_open'); sx('click'); setTodayOpen(true); }} />
                                         <LvPop all={words} lvOf={wordLv} title={wlvTitle} onOpen={openWords} day={{ got: newToday(), norm }} />
-                                        {nowStep && !todayOpen && <button data-next-line onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep.t); }} style={{ alignSelf: 'flex-start', maxWidth: '100%', minHeight: 30, padding: '2px 6px', border: 'none', background: 'none', color: '#FFF8E2', fontFamily: 'inherit', fontSize: 13, fontWeight: 900, textAlign: 'left', textShadow: '0 1px 2px #000, 0 0 8px rgba(0,0,0,.9)', cursor: 'pointer', pointerEvents: 'auto' }}><span style={{ color: GOLD, marginRight: 8 }}>つぎは</span>{nowStep.t}</button>}
+                                        {nowStep && !todayOpen && <button data-next-line onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep.t); }} style={{ alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, padding: '0 34px 0 12px', border: 'none', borderRadius: 12, background: 'linear-gradient(90deg, rgba(11,9,7,.78), rgba(11,9,7,.6) 70%, rgba(11,9,7,0))', color: '#FFF8E2', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 900, textAlign: 'left', textShadow: '0 1px 2px #000', cursor: 'pointer', pointerEvents: 'auto' }}><span style={{ color: GOLD, marginRight: 8 }}>つぎは</span>{nowStep.t}</button>}
                                         {todayOpen && createPortal(
                                             <div data-today-sheet onClick={() => setTodayOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pointerEvents: 'auto', animation: 'q-fade .2s both' }}>
                                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2, color: '#FFF8E2' }}>きょう</b><button data-today-close onClick={() => setTodayOpen(false)} style={{ minWidth: 56, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button></div>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2, color: '#FFF8E2' }}>きょう</b><button data-today-close onClick={() => setTodayOpen(false)} style={BACK}>とじる</button></div>
                             <div data-hud-old key={`hud${cur}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px 5px 8px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(11,9,7,.74), rgba(11,9,7,.5))', border: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(3px)', boxShadow: '0 4px 14px rgba(0,0,0,.3)', pointerEvents: 'auto' }}>
                                 <img src={`/duel/quest/badge-${cur}.webp`} alt="" width={30} height={30} style={{ width: 30, height: 30, objectFit: 'contain', flex: 'none', filter: badges.includes(cur) ? `drop-shadow(0 0 5px ${GOLD})` : 'grayscale(.85) brightness(.8)' }} />
                                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -2223,7 +2227,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                             </div>
                                 <LvMeter all={words} lvOf={wordLv} title={wlvTitle} onOpen={() => { setTodayOpen(false); openWords(); }} day={{ got: newToday(), norm }} />
                                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { setTodayOpen(false); const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
+                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { setTodayOpen(false); const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 46, padding: '5px 14px 5px 6px', borderRadius: 14, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
                                     <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setTodayOpen(false); setDaily(true); }} /></div>
                                 </div>
                                                     <NextRewards items={near} wrap />
@@ -2284,7 +2288,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                                         <b style={{ fontFamily: serif, fontSize: 18, letterSpacing: 2 }}>手持ち</b>
-                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={BACK}>とじる</button>
                                     </div>
                         {/* 相棒と隊 */}
                         <div style={{ marginBottom: 10 }}>
@@ -2295,7 +2299,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontFamily: serif, fontSize: 21 }}>{MON[lead].n} <span style={{ fontSize: 12, color: MON[lead].c }}>{MON[lead].el}</span></b><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15, color: GOLD }}>Lv {lv} <span style={{ fontSize: 11, color: '#FCA5A5' }}>体力 {20 + lv * 5}</span></span></div>
                                         <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,.1)', overflow: 'hidden', marginTop: 4 }}><div style={{ width: `${Math.min(100, ((xp - have) / Math.max(1, need - have)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${MON[lead].c}, #FFF6C8)` }} /></div>
                                         {charmOf(lead) && <div data-lead-charm style={{ fontSize: 12, lineHeight: 1.5, color: '#E8D9A8', marginTop: 4 }}><b style={{ color: MON[lead].c, marginRight: 5 }}>{charmOf(lead)!.trait}</b>{charmOf(lead)!.quirk}</div>}
-                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD }}>今日の初勝利は 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
+                                        <div style={{ fontSize: 10.5, color: '#C9BB94', marginTop: 3 }}>{nextStage(lead) && EVO[MON[lead].m.stage] ? lv >= EVO[MON[lead].m.stage] ? <b style={{ color: '#FFF6C8' }}>つぎに勝つと 進化する</b> : `Lv ${EVO[MON[lead].m.stage]} で進化` : '最後の姿'} ・ {save.day !== today() ? <b style={{ color: GOLD, display: 'inline-block' }}>今日の初勝利は 経験3倍</b> : '強い相手ほど 経験が多い'}</div>
                                         {/* いま使える技と、次に覚える技。技は属性で決まる */}
                                         <div data-moves style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 5 }}>
                                             {movesOf(tOf(lead), lv, wordOf(save.carve, lead), lead).map(mv => <span key={mv.id} title={mv.note} style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 7px', borderRadius: 99, border: `1px solid ${mv.type === 'none' ? 'rgba(255,246,200,.35)' : MON[lead].c}`, color: '#FFF8E2', background: 'rgba(255,255,255,.06)' }}>{mv.name}{mv.pow > 0 ? <span style={{ color: GOLD, marginLeft: 4 }}>{mv.pow}</span> : null}</span>)}
@@ -2324,9 +2328,9 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 <div style={{ display: 'flex', gap: 6, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
                                     <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#C9BB94', flex: 'none', width: '100%' }}>控え(押して隊の子と入れ替え)</span>
                                     {party.slice(3).map(k => (
-                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を手持ちに入れる`} style={{ position: 'relative', width: 38, height: 38, padding: 0, borderRadius: '50%', background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
-                                            <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={34} height={34} style={{ width: 34, height: 34, objectFit: 'contain', filter: shinyF(k) }} />
-                                            <span style={{ position: 'absolute', right: -4, bottom: -4, padding: '0 3px', borderRadius: 6, background: '#0B0907', border: `1px solid ${GOLD}`, fontSize: 9, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
+                                        <button key={k} data-member={k} onClick={() => setResPick(resPick === k ? null : k)} title={`${MON[k]?.n}を手持ちに入れる`} style={{ position: 'relative', width: 58, height: 58, padding: 0, borderRadius: 14, background: resPick === k ? 'rgba(246,200,95,.3)' : 'rgba(255,255,255,.08)', border: `${resPick === k ? 2 : 1}px solid ${resPick === k ? '#FFF6C8' : MON[k]?.c || GOLD}`, cursor: 'pointer' }}>
+                                            <img src={`/monster/s/${k}.webp`} alt={MON[k]?.n} width={48} height={48} style={{ width: 48, height: 48, objectFit: 'contain', filter: shinyF(k) }} />
+                                            <span style={{ position: 'absolute', right: 3, bottom: 2, padding: '0 4px', borderRadius: 6, background: 'rgba(11,9,7,.85)', fontSize: 11, fontWeight: 900, color: GOLD, fontFamily: 'Arial, sans-serif' }}>{lvOf(xpIn(save, k))}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -2341,7 +2345,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                                         <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>{land.name}の子 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD, fontSize: 18 }}>{caughtIn(cur)}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / {pool.length + (leg ? 1 : 0)}</span></b>
-                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 56, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={BACK}>とじる</button>
                                     </div>
                         {/* この土地の子: 仲間にした子は絵、まだの子は影絵(2026-12-11 真っ黒の四角では何がいるかわからない) */}
                         <div data-landdex>
@@ -2405,7 +2409,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                                         <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 3 }}>{land.name}</b>
-                                        <button data-sheet-close onClick={() => setSheet(null)} style={{ minWidth: 44, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
+                                        <button data-sheet-close onClick={() => setSheet(null)} style={BACK}>とじる</button>
                                     </div>
                         {(() => {
                             // この土地でやること 3行。いまの行だけ金色(2026-12-11 本人「最初から最後までUIUXしっかりわかりやすく」)
@@ -2603,7 +2607,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                                 <button className="q-ghost" onClick={() => { setExam(null); setView(gain?.evo ? 'evolve' : 'field'); }}>いったん野原へ</button>
                             </div>
                         )}
-                        {q && !done && <button className="q-ghost" onClick={() => { setExam(null); setView('field'); }} style={{ marginTop: 'auto', width: 'auto', alignSelf: 'center', minHeight: 40, padding: '8px 18px', fontSize: 12.5 }}>やめて野原へ</button>}
+                        {q && !done && <button className="q-ghost" onClick={() => { setExam(null); setView('field'); }} style={{ ...BACK, width: 'auto', marginTop: 'auto', alignSelf: 'center' }}>やめて野原へ</button>}
                     </div>
                 );
             })()}
@@ -2629,9 +2633,10 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
             {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && (
                 <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
                     <div style={bg(arenaBg(fieldCur), .45)} />
+                    <div className="q-evo-dark" />
                     <div data-evo ref={e => { if (e && !e.dataset.fx && gain.evo) { e.dataset.fx = '1'; const to = gain.evo.to; window.setTimeout(() => evolveFx(e, fxEl(tOf(to))), 30); } }} style={{ position: 'relative', width: 220, height: 220 }}>
-                        <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s forwards' }} />
-                        <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s forwards' }} />
+                        <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s linear forwards' }} />
+                        <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s linear forwards' }} />
                     </div>
                     <div style={{ animation: 'q-in .6s 2.6s both' }}>
                         <div className="q-lbl">EVOLVED ・ Lv {gain.lv}</div>
@@ -2700,7 +2705,7 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                     <div style={col}>
                         <div style={bg('/study-monster/map.webp', .82)} />
                         <div data-words-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 12px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
-                            <button data-words-back onClick={() => { setView('field'); window.scrollTo(0, 0); }} style={{ minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>← 野原へ</button>
+                            <button data-words-back onClick={() => { setView('field'); window.scrollTo(0, 0); }} style={BACK}>← 野原へ</button>
                             <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>ことば帳</b>
                             <span style={{ fontSize: 11.5, color: '#E8D9A8', textAlign: 'right', lineHeight: 1.3 }}>金の絵札<br /><b style={{ color: GOLD, fontSize: 14 }}>{total}</b> / {all.length || 990}</span>
                         </div>
@@ -2776,9 +2781,9 @@ const hush = !!enc || view === 'catch' || view === 'evolve', hushNow = useRef(hu
                         <div style={bg('/study-monster/map.webp', .8)} />
                         {/* 上に もどる と数を貼りつけ、土地ごとに分ける(2026-12-11 151マスの一番下まで行かないと戻れなかった) */}
                         <div data-dex-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 10px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
-                            <button data-dex-back onClick={() => setView('field')} style={{ minHeight: 40, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>← 野原へ</button>
+                            <button data-dex-back onClick={() => setView('field')} style={BACK}>← 野原へ</button>
                             <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>図鑑 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{dexN}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / 151</span></b>
-                            <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 40, padding: '0 10px', borderRadius: 12, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
+                            <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 48, padding: '0 14px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
                         </div>
                         {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', textAlign: 'center', marginBottom: 8 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
                         {[...LANDS.map(l => ({ k: String(l.b), t: l.name, ms: D.mons.filter(m => m.land === l.b) })), { k: 'etc', t: 'そのほか', ms: D.mons.filter(m => !LANDS.some(l => l.b === m.land)) }].filter(g => g.ms.length).map(g => {

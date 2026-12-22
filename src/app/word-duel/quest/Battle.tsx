@@ -1,5 +1,6 @@
 'use client';
 
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { burst, confetti, cast, aura, vanish, summon, encounter, ready, ail, victory, ambient, grandEntry, type FxEl, type Air } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
@@ -613,7 +614,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     </button>
                                 );
                             })}
-                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={{ ...btn, textAlign: 'center', minHeight: 44, padding: '5px 12px', fontSize: 13, fontWeight: 800 }}>{en('もどる')}</button>}
+                            {phase === 'team' && <button data-bt-back onClick={toMenu} style={BACK}>{en('もどる')}</button>}
                         </div>
                     )}
                     {phase === 'ask' && q && (

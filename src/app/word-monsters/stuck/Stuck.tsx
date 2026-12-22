@@ -10,6 +10,7 @@
  *   - その語が模試 (SCOREPASS 10〜23回) の Part 5 にあれば、その問題でも出す
  *   - 答えは toeic:stuck:v1 と toeic:items:v1 に残り、TOEIC 予想 (スコアメーター) が動く
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { logItem, measure, record } from '@/components/toeic/scoreMeter';
 import { syncLater } from '@/components/toeic/scoreSync';
@@ -167,8 +168,8 @@ export default function Stuck() {
             <div style={{ maxWidth: 520, margin: '0 auto', padding: '14px 16px 60px' }}>
                 {/* 上の帯: 戻る・音・TOEIC 予想 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, whiteSpace: 'nowrap' }}>
-                    <a href="/word-duel/quest" style={{ color: SUB, textDecoration: 'none' }}>旅へ</a>
-                    <button onClick={toggleMute} data-mute style={{ background: 'none', border: `1px solid rgba(255,246,200,.25)`, borderRadius: 8, color: SUB, fontSize: 11, padding: '3px 8px', cursor: 'pointer', fontFamily: 'inherit' }}>{mute ? '音なし' : '音あり'}</button>
+                    <a href="/word-duel/quest" style={BACK}>← 旅へ</a>
+                    <button onClick={toggleMute} data-mute style={{ background: 'none', border: `1px solid rgba(255,246,200,.25)`, borderRadius: 14, color: SUB, fontSize: 13, minHeight: 48, padding: '0 14px', cursor: 'pointer', fontFamily: 'inherit' }}>{mute ? '音なし' : '音あり'}</button>
                     {meter && !meter.thin && (
                         <a href="/score" data-meter style={{ marginLeft: 'auto', textDecoration: 'none', color: INK, display: 'flex', alignItems: 'baseline', gap: 5, flexShrink: 0 }}>
                             <span style={{ fontSize: 10, color: SUB }}>TOEIC 予想 <span style={{ color: DIM }}>試作</span></span>

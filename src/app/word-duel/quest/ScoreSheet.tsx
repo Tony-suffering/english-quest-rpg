@@ -5,6 +5,7 @@
  *   なにをどうすれば何点換算になるとか、見た目のいいグラフで示してあげないと」
  * 数字は全部 scoreMeter.ts(サイト全体で同じ予想)。ここは見せ方だけ。
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useMemo, useState } from 'react';
 import { bandOfId, loadHistory, measure, record, signature, type Meter } from '@/components/toeic/scoreMeter';
 import { estimate, wordItem, type Response } from '@/components/toeic/toeicIrt';
@@ -56,7 +57,7 @@ export function ScoreSheet({ onFog, live, land, start, onClose, onWords, got, no
             <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '94dvh', overflow: 'auto', padding: '16px 16px 20px', borderRadius: '20px 20px 0 0', border: `1.5px solid ${GOLD}`, borderBottom: 'none', background: 'linear-gradient(180deg, #1F1708, #0B0907)', color: '#FFF8E2', animation: 'q-in .3s both' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>いまの実力</span>
-                    <button data-score-close onClick={onClose} style={{ minHeight: 40, padding: '0 16px', borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: '#FFF6C8', fontFamily: 'inherit', fontWeight: 800, cursor: 'pointer' }}>とじる</button>
+                    <button data-score-close onClick={onClose} style={BACK}>とじる</button>
                 </div>
                 {/* 点 */}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2 }}>

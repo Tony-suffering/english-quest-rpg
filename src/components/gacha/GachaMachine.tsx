@@ -7,6 +7,7 @@
  *   引く:   単発は Reveal、10連は TenReveal。天井の印がたまったら好きな子と交換(Reveal)
  *   背後の群れ: crowd(fx) を渡すと、台の後ろと演出の中に出す。群れは図鑑に入った瞬間に1体増える
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useMemo, useState } from 'react';
 import { CEILING, COST, RARITY_COLOR, draw, exchange, type Force, type Mon, type Pull, type Save } from '../../lib/gacha';
 import { CREAM, GACHA_CSS, GLOW, GOLD, NIGHT, serif } from './css';
@@ -88,7 +89,7 @@ export default function GachaMachine({ mons, save, onSave, force, onForceUsed, c
             <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', padding: '14px 16px 16px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {back && (back.on ? <button data-back className="gc-btn" onClick={() => { sfx.tap(); back.on?.(); }} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} onClick={() => sfx.tap()} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
+                    {back && (back.on ? <button data-back className="gc-btn" onClick={() => { sfx.tap(); back.on?.(); }} style={{ ...BACK, minWidth: 0, padding: '0 13px' }}>← {back.label}</button> : <a data-back href={back.href} onClick={() => sfx.tap()} style={{ ...BACK, minWidth: 0, padding: '0 13px' }}>← {back.label}</a>)}
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: sound ? 2 : 4, color: GOLD, whiteSpace: 'nowrap' }}>{WORDS.sub}</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: sound ? 17 : 19, letterSpacing: sound ? 1 : 2, lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{WORDS.title}</div>
@@ -176,7 +177,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
             <div onClick={e => e.stopPropagation()} style={{ maxWidth: 460, margin: '0 auto', padding: '16px 14px 10px', minHeight: '100%' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, letterSpacing: 3, color: CREAM }}>{title}</div>
-                    <button className="gc-btn" onClick={() => { sfx.tap(); onClose(); }} style={{ ...chip, color: CREAM }}>{WORDS.close}</button>
+                    <button className="gc-btn" onClick={() => { sfx.tap(); onClose(); }} style={BACK}>{WORDS.close}</button>
                 </div>
                 {children}
             </div>

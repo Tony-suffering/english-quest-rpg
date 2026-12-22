@@ -15,8 +15,8 @@ export function Bar({ title, sub, next, onNext, onSkip, flow, skip = 'とばす'
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 16, letterSpacing: 1, lineHeight: 1.3, color: '#FFF6C8', textShadow: `0 0 12px ${GOLD}` }}>{title}</div>
                 {sub && <div style={{ fontSize: 11.5, fontWeight: 800, lineHeight: 1.4, color: GOLD, marginTop: 2 }}>{sub}</div>}
             </div>
-            {next && onNext && <button data-tour-next onClick={onNext} style={{ flex: 'none', minHeight: 44, padding: '0 14px', borderRadius: 12, border: '2px solid #FFF6C8', background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, color: '#2A1A02', fontWeight: 900, fontSize: 14, letterSpacing: 1, cursor: 'pointer', animation: 'q-glow 1.6s ease-in-out infinite' }}>{next}</button>}
-            {onSkip && <button data-tour-skip onClick={onSkip} style={{ flex: 'none', minHeight: 44, padding: '0 10px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(0,0,0,.4)', color: '#E8D9A8', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>{skip}</button>}
+            {next && onNext && <button data-tour-next onClick={onNext} style={{ flex: 'none', minHeight: 48, padding: '0 16px', borderRadius: 14, border: '2px solid #FFF6C8', background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, color: '#2A1A02', fontWeight: 900, fontSize: 15, letterSpacing: 1, cursor: 'pointer', animation: 'q-glow 1.6s ease-in-out infinite' }}>{next}</button>}
+            {onSkip && <button data-tour-skip onClick={onSkip} style={{ flex: 'none', minHeight: 48, padding: '0 12px', borderRadius: 14, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(0,0,0,.4)', color: '#E8D9A8', fontWeight: 800, fontSize: 13.5, cursor: 'pointer' }}>{skip}</button>}
         </div>
     );
 }

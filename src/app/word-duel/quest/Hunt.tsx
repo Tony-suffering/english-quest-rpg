@@ -1,5 +1,6 @@
 'use client';
 
+import { BACK } from '@/app/word-duel/backBtn';
 import Shout from './Shout';
 import Smash, { type SmashResult } from './Smash';
 import { micClose } from './voiceMic';
@@ -226,16 +227,16 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             {last && <LastLine key={last.q.k} q={last.q} again={last.again} color={last.color} onDone={last.on} />}
             {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} low />}
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
-            {(phase === 'bet' || isBet) && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 30%, transparent 30%, rgba(48,6,10,.6) 92%)', animation: 'hu-in .5s both' }} />}
+            <div className="hu-shade" />
+            {(phase === 'bet' || isBet) && <div className="hu-red" />}
 
             {flash && <div key={flash.k} data-hunt-flash={flash.t} style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 58px)', zIndex: 6, textAlign: 'center', pointerEvents: 'none', animation: 'hu-flash 1.1s ease-out both' }}>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 30, letterSpacing: 4, color: flash.bad ? '#FCA5A5' : '#FFF6C8', WebkitTextStroke: '1px #1C1917', textShadow: flash.bad ? '0 3px 0 #000' : `0 0 26px ${GOLD}, 0 3px 0 #000` }}>{flash.t}</div>
                 <div style={{ fontSize: 14, fontWeight: 900, color: '#FFF8E2', textShadow: '0 1px 6px #000' }}>{flash.s}</div>
             </div>}
             <div ref={rootRef} className="hu-root">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}>
-                    <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
+                <div className="hu-top">
+                    <button data-sk-flee disabled={phase !== 'choose'} onClick={() => finish(false, '逃げた', `${mon.name}は 草むらへ消えた`, { stones: 0, shiny: false }, 900)} style={{ ...BACK, visibility: phase === 'choose' ? 'visible' : 'hidden' }}>逃げる</button>
                     <div data-hunt-chain={chain.n} key={`c${chain.n}`} style={{ display: 'flex', alignItems: 'baseline', gap: 4, padding: '4px 12px', borderRadius: 99, visibility: chain.n || hot || chain.best ? 'visible' : 'hidden', background: chain.n >= 5 ? 'linear-gradient(180deg, #F97316, #B91C1C)' : 'rgba(11,9,7,.7)', border: `1.5px solid ${chain.n >= 5 ? '#FDE68A' : chain.n >= 1 ? GOLD : 'rgba(255,246,200,.25)'}`, boxShadow: chain.n >= 5 ? '0 0 16px rgba(249,115,22,.8)' : 'none', animation: chain.n ? 'hu-chain .35s cubic-bezier(.2,1.6,.4,1) both' : undefined }}>
                         <b style={{ fontFamily: num, fontSize: 15 + Math.min(9, chain.n), lineHeight: 1, color: chain.n ? '#FFF8E2' : '#8d7f5d' }}>{chain.n}</b><span style={{ fontSize: 11.5, fontWeight: 900, color: chain.n >= 5 ? '#FFF8E2' : '#E8D9A8' }}>連</span>
                         {hot ? <span data-hunt-hot={hot} style={{ fontSize: 10.5, fontWeight: 900, color: '#FFF6C8', marginLeft: 3 }}>言葉 {hot}点級</span> : chain.best > chain.n && <span style={{ fontSize: 10, fontWeight: 800, color: '#C9BB94', marginLeft: 2 }}>最高 {chain.best}</span>}
@@ -247,12 +248,12 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 </div>
 
                 {/* 野生 */}
-                <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="hu-foe">
                     <div style={{ animation: end ? (end.win ? 'hu-down .8s ease-in both' : 'hu-away .9s ease-in both') : phase === 'bet' ? 'hu-dizzy 1.4s ease-in-out infinite' : 'hu-float 3s ease-in-out infinite' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img ref={monRef} data-hunt-mon src={mon.img} alt="" style={{ display: 'block', width: 'min(230px, 26vh)', height: 'min(230px, 26vh)', objectFit: 'contain', filter: monF, transition: 'filter .7s' }} />
+                        <img ref={monRef} data-hunt-mon src={mon.img} alt="" className="hu-mon" style={{ display: 'block', objectFit: 'contain', filter: monF, transition: 'filter .7s' }} />
                     </div>
-                    <div style={{ width: 'min(300px, 80%)', marginTop: 6, padding: '6px 12px 8px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: `1px solid ${mon.color}` }}>
+                    <div className="hu-hp" style={{ marginTop: 6, padding: '6px 12px 8px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: `1px solid ${mon.color}` }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 13, fontWeight: 800 }}>
                             <span>{shiny ? <span style={{ color: GOLD }}>色違いの</span> : null}{mon.name}</span><span style={{ color: mon.color }}>{mon.el}</span><span style={{ fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
                             <span data-hunt-hp={hp} style={{ marginLeft: 'auto', fontFamily: num, fontSize: 17 }}>{hp}</span>
@@ -272,7 +273,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                                     <button key={u.id} data-hunt-seat={k} data-tier={s.tier} data-word={s.q.id} data-stars={sn} disabled={s.down} onClick={() => choose(k)} className="hu-card" style={{ ['--c' as string]: u.color, borderColor: kill || sn >= STAR_MAX ? '#FFF6C8' : u.color, boxShadow: kill ? `0 0 22px ${GOLD}` : sn >= STAR_MAX ? `0 0 16px ${GOLD}, inset 0 0 18px rgba(246,200,95,.35)` : undefined, animationDelay: `${k * .06}s`, position: 'relative' }}>
                                         {seek === s.q.id && <span data-hunt-seek style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%)', whiteSpace: 'nowrap', padding: '2px 8px', borderRadius: 99, background: GOLD, color: '#1a1206', fontSize: 10, fontWeight: 900, letterSpacing: .5, boxShadow: `0 0 10px ${GOLD}` }}>さがしている言葉</span>}
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} />
+                                        <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} className="hu-my" />
                                         <span key={s.q.id} className="hu-word" style={{ fontSize: `min(${s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18}px, ${(40 / Math.max(...s.q.word.split(' ').map(x => x.length))).toFixed(2)}vw)`, color: sn >= STAR_MAX ? '#FFF6C8' : undefined, textShadow: sn >= STAR_MAX ? `0 0 10px ${GOLD}` : undefined }}>{s.q.word}</span>
                                         <span aria-label={`星 ${sn}`} style={{ display: 'flex', justifyContent: 'center', gap: 3, height: 9 }}>{sn > 0 && Array.from({ length: STAR_MAX }, (_, i) => <i key={i} style={{ width: 8, height: 8, transform: 'rotate(45deg)', borderRadius: 1.5, background: i < sn ? GOLD : 'rgba(255,255,255,.18)', boxShadow: i < sn ? `0 0 6px ${GOLD}` : 'none' }} />)}</span>
                                         <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><b style={{ fontFamily: num, fontSize: 25, lineHeight: 1, color: s.tier === 2 ? '#FCA5A5' : s.tier === 1 ? GOLD : '#FFF8E2' }}>{pw}</b></span>
@@ -358,6 +359,12 @@ const CSS = `
 .hu-line b { font-size: 10.5px; letter-spacing: 1px; flex: none; }
 .hu-root { position: relative; max-width: 460px; height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden }
 .hu-low { flex: none; height: 268px }
+.hu-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95)) }
+.hu-red { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, transparent 30%, rgba(48,6,10,.6) 92%); animation: hu-in .5s both }
+.hu-top { display: flex; align-items: center; justify-content: space-between; flex: none }
+.hu-foe { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center }
+.hu-mon { width: min(230px, 26vh); height: min(230px, 26vh) }
+.hu-hp { width: min(300px, 80%) }
 .hu-card { flex: 1 1 0; min-width: 0; max-width: 144px; height: 226px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 5px 8px; border: 2px solid var(--c); border-radius: 14px; color: #FFF8E2; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 48%, #14100a), #14100a 62%); cursor: pointer; font-family: inherit; text-align: center; animation: hu-word .3s cubic-bezier(.2,1.3,.4,1) both; transition: translate .15s }
 .hu-card:hover:not(:disabled) { translate: 0 -5px }
 .hu-card:active:not(:disabled) { translate: 0 2px }
@@ -368,6 +375,20 @@ const CSS = `
 .hu-bet:hover { border-color: #FCA5A5 }
 .hu-take { width: 100%; min-height: 54px; margin-top: 10px; border-radius: 16px; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #FFE9A8, ${GOLD}); color: #2A1A02; font-weight: 900; font-size: 18px; letter-spacing: 3px; cursor: pointer; font-family: inherit }
 @media (max-height: 640px) { .hu-low { height: 250px } .hu-card { height: 208px } }
+/* PC: 左に自分の札と問題、右に相手を大きく。スマホの縦並びを真ん中に置いただけで、相手と問題が離れ、問題は下に張りついていた(2026-12-22 本人「レイアウト」) */
+@media (min-width: 900px) {
+  .hu-root { max-width: min(1180px, 92vw); padding: 22px 0 26px; display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 40px }
+  .hu-top { grid-column: 1 / -1 }
+  .hu-low { grid-column: 1; grid-row: 2; align-self: center; height: auto; min-height: 350px }
+  .hu-foe { grid-column: 2; grid-row: 2 }
+  .hu-mon { width: min(440px, 56vh, 36vw); height: min(440px, 56vh, 36vw) }
+  .hu-hp { width: min(360px, 90%) }
+  .hu-card { height: 290px; max-width: 170px; padding: 12px 8px }
+  .hu-my { height: 120px !important }
+  .hu-shade { background: linear-gradient(90deg, rgba(8,6,2,.82), rgba(8,6,2,.62) 34%, rgba(8,6,2,0) 62%), linear-gradient(180deg, rgba(8,6,2,.35), rgba(8,6,2,0) 16%, rgba(8,6,2,0) 70%, rgba(8,6,2,.5)) }
+  .hu-red { background: radial-gradient(circle at 72% 45%, transparent 30%, rgba(48,6,10,.6) 92%) }
+  .hu-low [data-sk-choice] { min-height: 56px !important; font-size: 17px !important }
+}
 @keyframes hu-chain { from { scale: 1.5 } to { scale: 1 } }
 @keyframes hu-flash { 0% { opacity: 0; scale: .5 } 14% { opacity: 1; scale: 1.15 } 28% { scale: 1 } 75% { opacity: 1 } 100% { opacity: 0; translate: 0 -24px } }
 @keyframes hu-critglow { 0%,92% { box-shadow: 0 0 26px rgba(246,200,95,.95), inset 0 0 22px rgba(246,200,95,.28) } 100% { box-shadow: none } }

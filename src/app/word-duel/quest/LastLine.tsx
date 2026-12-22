@@ -29,6 +29,15 @@ export function ScoreMove({ from, to, size = 30 }: { from: number; to: number; s
     );
 }
 
+const CSS = `
+.ll { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; max-width: 520px; max-height: 74%; overflow-y: auto; margin: 0 auto; box-sizing: border-box; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); border-radius: 20px 20px 0 0 }
+.ll-s { margin: 8px 0 12px; font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.6 }
+@media (min-width: 900px) {
+  .ll { left: max(4vw, calc(50% - 590px)); right: auto; top: calc(50% + 20px); bottom: auto; translate: 0 -50%; width: min(520px, 46vw); max-height: 82vh; margin: 0; padding: 24px 24px 24px; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.55) !important }
+  .ll-s { margin: 14px 0 20px; font-size: 21px }
+  .ll [data-ll-c] { min-height: 58px !important; font-size: 17px !important }
+}`;
+
 export default function LastLine({ q, again, color, onDone }: { q: P5; again: boolean; color: string; onDone: (r: { ok: boolean; word: string; back: boolean }) => void }) {
     const [pick, setPick] = useState<number | null | undefined>(undefined);   // null = 時間切れ
     const [move, setMove] = useState<{ from: number; to: number; thin: boolean } | null>(null), back = useRef(false), gone = useRef(false);
@@ -43,16 +52,17 @@ export default function LastLine({ q, again, color, onDone }: { q: P5; again: bo
     const ref = useRef(choose); ref.current = choose;
     useEffect(() => { if (done) return; let left = LAST_SEC * 10; const t = window.setInterval(() => { if (!document.hidden && --left <= 0) { window.clearInterval(t); ref.current(null); } }, 100); return () => window.clearInterval(t); }, [done]);
     return (
-        <div data-last-line={done ? (ok ? 'right' : 'wrong') : 'ask'} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 8, maxWidth: 520, maxHeight: '74%', overflowY: 'auto', margin: '0 auto', boxSizing: 'border-box', padding: '16px 16px calc(env(safe-area-inset-bottom) + 16px)', borderRadius: '20px 20px 0 0', background: '#FBF6E9', color: '#2B2113', borderTop: `4px solid ${done ? (ok ? '#16A34A' : '#DC2626') : color}`, boxShadow: '0 -14px 40px rgba(0,0,0,.6)', animation: 'hu-word .35s cubic-bezier(.2,1.2,.4,1) both' }}>
+        <div className="ll" data-last-line={done ? (ok ? 'right' : 'wrong') : 'ask'} style={{ background: '#FBF6E9', color: '#2B2113', borderTop: `4px solid ${done ? (ok ? '#16A34A' : '#DC2626') : color}`, boxShadow: '0 -14px 40px rgba(0,0,0,.6)', animation: 'hu-word .35s cubic-bezier(.2,1.2,.4,1) both' }}>
+            <style>{CSS}</style>
             {!done && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 4, background: 'rgba(43,33,19,.12)' }}><div style={{ height: '100%', background: '#B8941E', transformOrigin: '0 50%', animation: `hu-time ${LAST_SEC}s linear both`, animationPlayState: 'running' }} /></div>}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 11.5, fontWeight: 900, color: '#8A6A1C' }}>
                 <span>{again ? '前に外した文が また来た' : 'とどめの一文'}</span><span>{done ? q.t : 'TOEIC Part 5'}</span>
             </div>
-            <p style={{ margin: '8px 0 12px', fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 17, lineHeight: 1.6 }}>
+            <p className="ll-s">
                 {a}<span data-gap style={{ display: 'inline-block', minWidth: 70, padding: '0 6px', borderBottom: `2px solid ${done ? '#16A34A' : '#8A6A1C'}`, textAlign: 'center', fontWeight: 800, color: '#15803D', lineHeight: 1.3, animation: done ? 'hu-word .35s cubic-bezier(.2,1.6,.4,1) both' : undefined }}>{done ? q.c[q.a] : ' '}</span>{b}
             </p>
             {!done && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {q.c.map((c, i) => <button key={i} data-last-choice={process.env.NODE_ENV !== 'production' ? (i === q.a ? 'right' : 'wrong') : undefined} onClick={() => choose(i)} style={{ minHeight: 50, minWidth: 0, padding: '6px 10px', borderRadius: 12, border: '1.5px solid #CDB982', background: '#FFFFFF', color: '#2B2113', fontFamily: 'inherit', fontSize: 15, fontWeight: 800, textAlign: 'left', cursor: 'pointer', overflowWrap: 'anywhere' }}><span style={{ marginRight: 7, fontSize: 11.5, color: '#8A6A1C' }}>{L[i]}</span>{c}</button>)}
+                {q.c.map((c, i) => <button key={i} data-ll-c data-last-choice={process.env.NODE_ENV !== 'production' ? (i === q.a ? 'right' : 'wrong') : undefined} onClick={() => choose(i)} style={{ minHeight: 50, minWidth: 0, padding: '6px 10px', borderRadius: 12, border: '1.5px solid #CDB982', background: '#FFFFFF', color: '#2B2113', fontFamily: 'inherit', fontSize: 15, fontWeight: 800, textAlign: 'left', cursor: 'pointer', overflowWrap: 'anywhere' }}><span style={{ marginRight: 7, fontSize: 11.5, color: '#8A6A1C' }}>{L[i]}</span>{c}</button>)}
             </div>}
             {done && <>
                 <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>{q.jp}</div>

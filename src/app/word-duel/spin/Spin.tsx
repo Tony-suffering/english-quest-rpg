@@ -1,5 +1,6 @@
 'use client';
 
+import { BACK } from '@/app/word-duel/backBtn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
 import { playSfx, loadSfx } from '@/app/english/duel/DuelGame';
@@ -184,7 +185,7 @@ export default function Spin({ journey }: { journey?: Journey }) {
             <div style={{ position: 'relative', maxWidth: 460, margin: '0 auto', padding: '10px 14px 26px', boxSizing: 'border-box' }}>
                 {/* 上: 帯・図鑑・音 */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {journey ? <button data-exit disabled={phase === 'spin'} onClick={() => { if (phase !== 'spin') journey.onExit(); }} style={{ ...chip, borderColor: GOLD, color: GOLD, opacity: phase === 'spin' ? .45 : 1 }}>{journey.exitLabel || '野原へ戻る'}</button> : (
+                    {journey ? <button data-exit disabled={phase === 'spin'} onClick={() => { if (phase !== 'spin') journey.onExit(); }} style={{ ...BACK, opacity: phase === 'spin' ? .45 : 1 }}>{journey.exitLabel || '野原へ戻る'}</button> : (
                         <div style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0 }}>
                             {BANDS.map(b => <button key={b} onClick={() => setBand(b)} style={{ flex: 1, minWidth: 0, border: `1px solid ${b === save.band ? GOLD : 'rgba(255,246,200,.25)'}`, background: b === save.band ? 'rgba(246,200,95,.22)' : 'rgba(0,0,0,.35)', color: b === save.band ? GOLD : '#C9BB94', borderRadius: 99, padding: '5px 0', fontSize: 12, fontWeight: 900, cursor: 'pointer', fontFamily: 'inherit' }}>{b}</button>)}
                         </div>

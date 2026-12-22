@@ -95,7 +95,7 @@ export function DailyChip({ onOpen }: { onOpen: () => void }) {
     useEffect(() => { const h = () => tick(t => t + 1); window.addEventListener('duel-daily', h); window.addEventListener('focus', h); return () => { window.removeEventListener('duel-daily', h); window.removeEventListener('focus', h); }; }, []);
     const s = read(), done = s.ids.filter(id => (s.prog[id] || 0) >= missionOf(id).n).length, wait = chestsWaiting();
     return (
-        <button data-daily-open onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px 5px 6px', borderRadius: 99, border: `2px solid ${wait ? GOLD : 'rgba(255,246,200,.35)'}`, background: wait ? 'linear-gradient(180deg, #6B4A12, #3A2708)' : 'rgba(11,9,7,.82)', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', boxShadow: wait ? `0 0 14px rgba(246,200,95,.6)` : '0 4px 10px rgba(0,0,0,.4)', animation: wait ? 'dl-pulse 1.4s ease-in-out infinite' : undefined }}>
+        <button data-daily-open onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 46, padding: '5px 12px 5px 8px', borderRadius: 14, border: `1.5px solid ${wait ? GOLD : 'rgba(255,246,200,.35)'}`, background: wait ? 'linear-gradient(180deg, #6B4A12, #3A2708)' : 'rgba(11,9,7,.82)', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', boxShadow: wait ? `0 0 14px rgba(246,200,95,.6)` : '0 4px 10px rgba(0,0,0,.4)', animation: wait ? 'dl-pulse 1.4s ease-in-out infinite' : undefined }}>
             <Chest gold={done === 3} size={26} shut />
             <span style={{ textAlign: 'left', lineHeight: 1.15 }}>
                 <span style={{ display: 'block', fontSize: 10.5, fontWeight: 900, color: GOLD }}>今日の依頼 {done}/3</span>

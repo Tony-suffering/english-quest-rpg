@@ -488,7 +488,7 @@ export function ail(at: Element | null, k: 'burn' | 'poison' | 'para' | 'frozen'
 export function evolveFx(at: Element | null, el: FxEl) {
     if (!at || still()) return; const [c0, c1, c2] = C3(el), P = () => mid(at);
     sndEvolve();
-    dim('rgba(4,3,14,1)', 3000, .7);
+    // 暗くするのは場面の側(Quest.tsx の q-evo-dark)。ここで上から幕をかけると、進化する体まで暗くなる
     // 渦を巻いて集まる(だんだん速く、近く)
     for (let t = 0; t < 1560; t += 60) later(t, () => {
         const p = P(), k = t / 1560, n = 5 + Math.round(k * 10);
@@ -501,7 +501,7 @@ export function evolveFx(at: Element | null, el: FxEl) {
     later(1640, () => {
         const p = P();
         flash(PALETTE[el][0], 320); focusLines(p, PALETTE[el][0], 520);
-        const l = layer(); if (l) put(l, `width:${p.w * 1.1}px;height:${window.innerHeight * 1.2}px;margin:0 0 0 -${p.w * .55}px;background:linear-gradient(90deg,transparent,${PALETTE[el][1]} 22%,#fff 50%,${PALETTE[el][1]} 78%,transparent);mix-blend-mode:screen;transform-origin:50% 100%`,
+        const l = layer(); if (l) put(l, `width:${p.w * 1.1}px;height:${window.innerHeight * 1.2}px;margin:0 0 0 -${p.w * .55}px;background:linear-gradient(90deg,transparent,${PALETTE[el][1]} 22%,#fff 50%,${PALETTE[el][1]} 78%,transparent);mix-blend-mode:screen;transform-origin:50% 100%;-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent 99%);mask-image:linear-gradient(180deg,#000 74%,transparent 99%)`,
             [{ transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.1)`, opacity: 0 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(1)`, opacity: .95, offset: .18 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.7)`, opacity: .7, offset: .6 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(0)`, opacity: 0 }], 900, { easing: 'linear' });
         glRing(p.x, p.y, WHITE, p.w * 3, 700, 12); glRing(p.x, p.y, c1, p.w * 4.2, 950, 6); glRing(p.x, p.y + p.h * .42, c0, p.w * 2.6, 800, 6, .3);
         radial(p, c0, 48);

@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Battle, { baseOf, type BUnit, type BQ, type Mods } from '../quest/Battle';
 import { playSfx, loadSfx } from '@/app/english/duel/DuelGame';
@@ -313,7 +314,7 @@ export default function Forest() {
         return (
             <div style={{ minHeight: '100%', padding: '18px 14px 40px', boxSizing: 'border-box', maxWidth: 520, margin: '0 auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <a href="/word-duel/quest" style={{ color: 'rgba(255,248,226,.7)', fontSize: 12, textDecoration: 'none' }}>旅へ戻る</a>
+                    <a href="/word-duel/quest" style={BACK}>← 旅へ</a>
                     <button onClick={() => { const v = !mute; setMute(v); try { localStorage.setItem(MUTE, v ? '1' : '0'); } catch { /* 切りかえだけ */ } }} style={{ background: 'none', border: '1px solid rgba(255,248,226,.3)', borderRadius: 99, color: '#FFF8E2', fontSize: 11, padding: '4px 10px' }}>{mute ? '音 OFF' : '音 ON'}</button>
                 </div>
                 <div style={{ textAlign: 'center', marginTop: 10 }}>

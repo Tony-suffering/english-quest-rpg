@@ -10,6 +10,7 @@
  *   広い画面(820px〜)では横に広げる。細い画面は縦1列
  *   操作: 1 = 1回、0 = 10連、←→ = 祭壇を替える
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CEILING, COST, RARITY_COLOR, draw, exchange, rank, type Force, type Mon, type Pull, type Save } from '../../../lib/gacha';
 import { GACHA_CSS } from '../css';
@@ -216,15 +217,15 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
             <div style={{ position: 'relative', zIndex: 3, height: '100%', display: 'flex', flexDirection: 'column', padding: wide ? '18px 26px 22px' : '12px 14px 14px' }}>
                 {/* 上: 名前と数 */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    {back && (back.on ? <button data-back className="g2-btn" onClick={() => { play('tap'); back.on?.(); }} style={{ ...chip, color: CREAM, flex: 'none' }}>{back.label}</button> : <a data-back href={back.href} onClick={() => play('tap')} style={{ ...chip, textDecoration: 'none', color: CREAM, flex: 'none' }}>{back.label}</a>)}
+                    {back && (back.on ? <button data-back className="g2-btn" onClick={() => { play('tap'); back.on?.(); }} style={{ ...BACK, minWidth: 0, padding: wide ? '0 20px' : '0 13px' }}>← {back.label}</button> : <a data-back href={back.href} onClick={() => play('tap')} style={{ ...BACK, minWidth: 0, padding: wide ? '0 20px' : '0 13px' }}>← {back.label}</a>)}
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 9.5, fontWeight: 900, letterSpacing: '.3em', color: GOLD, whiteSpace: 'nowrap' }}>{wide ? `${W2.sub} ・ ${W2.rite}` : W2.rite}</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: wide ? 24 : 16.5, letterSpacing: wide ? '.12em' : '.06em', lineHeight: 1.15, whiteSpace: 'nowrap', background: `linear-gradient(180deg, #FFF6C8, ${GOLD} 60%, #B8941E)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{W2.title}</div>
                     </div>
                     <div style={{ display: 'flex', gap: 6 }}>
-                        <button data-dexbtn className="g2-btn" onClick={() => { play('tap'); setDexOpen(true); }} style={chip}>{W2.dex} <b style={{ color: CREAM }}>{ownedSet.size}</b>{wide && <span style={{ opacity: .5 }}>/{mons.length}</span>}</button>
-                        <div data-stones style={{ ...chip, gap: 6 }}><Stone /> <b style={{ color: CREAM, fontVariantNumeric: 'tabular-nums' }}>{save.stones.toLocaleString()}</b></div>
-                        {sound && <button data-sound className="g2-btn" aria-label={sound.on ? WORDS.mute : WORDS.unmute} onClick={() => sound.toggle()} style={{ ...chip, flex: 'none', padding: '0 10px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>{WORDS.sound}</button>}
+                        <button data-dexbtn className="g2-btn" onClick={() => { play('tap'); setDexOpen(true); }} style={{ ...chip, minHeight: 46, borderRadius: 14, fontSize: 13 }}>{W2.dex} <b style={{ color: CREAM }}>{ownedSet.size}</b>{wide && <span style={{ opacity: .5 }}>/{mons.length}</span>}</button>
+                        <div data-stones style={{ ...chip, gap: 6, minHeight: 46, boxSizing: 'border-box', borderRadius: 14, fontSize: 13 }}><Stone /> <b style={{ color: CREAM, fontVariantNumeric: 'tabular-nums' }}>{save.stones.toLocaleString()}</b></div>
+                        {sound && <button data-sound className="g2-btn" aria-label={sound.on ? WORDS.mute : WORDS.unmute} onClick={() => sound.toggle()} style={{ ...chip, flex: 'none', minWidth: 44, minHeight: 46, justifyContent: 'center', borderRadius: 14, fontSize: 13, padding: '0 10px', color: sound.on ? GOLD : 'rgba(255,246,200,.45)', textDecoration: sound.on ? 'none' : 'line-through' }}>{WORDS.sound}</button>}
                     </div>
                 </div>
 
@@ -233,7 +234,7 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
                     {LANDS.map(l => {
                         const on = l === land, open = jr.open.includes(l);
                         return (
-                            <button key={l} data-shrine={l} data-open={open} className="g2-btn" onClick={() => choose(l)} style={{ flex: 'none', padding: wide ? '7px 18px' : '6px 12px', borderRadius: 99, fontFamily: serif, fontWeight: 900, fontSize: wide ? 14 : 12.5, letterSpacing: '.1em', whiteSpace: 'nowrap', color: on ? '#2A1A02' : open ? CREAM : 'rgba(255,246,200,.32)', background: on ? `linear-gradient(180deg, #FFF3B0, ${GOLD} 60%, #C9A12A)` : 'rgba(14,10,24,.66)', border: `1px solid ${on ? '#FFF6C8' : open ? 'rgba(246,200,95,.4)' : 'rgba(255,246,200,.14)'}`, boxShadow: on ? '0 0 16px rgba(246,200,95,.6)' : undefined, backdropFilter: 'blur(4px)' }}>
+                            <button key={l} data-shrine={l} data-open={open} className="g2-btn" onClick={() => choose(l)} style={{ flex: 'none', minHeight: 44, padding: wide ? '0 20px' : '0 14px', borderRadius: 14, fontFamily: serif, fontWeight: 900, fontSize: wide ? 15 : 13.5, letterSpacing: '.1em', whiteSpace: 'nowrap', color: on ? '#2A1A02' : open ? CREAM : 'rgba(255,246,200,.32)', background: on ? `linear-gradient(180deg, #FFF3B0, ${GOLD} 60%, #C9A12A)` : 'rgba(14,10,24,.66)', border: `1px solid ${on ? '#FFF6C8' : open ? 'rgba(246,200,95,.4)' : 'rgba(255,246,200,.14)'}`, boxShadow: on ? '0 0 16px rgba(246,200,95,.6)' : undefined, backdropFilter: 'blur(4px)' }}>
                                 {!open && <span style={{ marginRight: 5, fontSize: '.8em', opacity: .8 }}>{W2.sealMark}</span>}{SHRINES[l].place}
                             </button>
                         );
@@ -313,7 +314,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
             <div onClick={e => e.stopPropagation()} style={{ maxWidth: 760, margin: '0 auto', padding: '16px 14px 10px', minHeight: '100%' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, letterSpacing: '.18em', color: CREAM }}>{title}</div>
-                    <button className="g2-btn" onClick={() => { play('tap'); onClose(); }} style={{ ...chip, color: CREAM, padding: '7px 16px' }}>{W2.close}</button>
+                    <button className="g2-btn" onClick={() => { play('tap'); onClose(); }} style={BACK}>{W2.close}</button>
                 </div>
                 {children}
             </div>

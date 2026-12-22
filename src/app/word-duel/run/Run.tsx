@@ -4,6 +4,7 @@
  * 流れ: 階の入口(小・大・主の3戦と主の掟) → 戦い(手札から出す → 意味を当てる → 力 x 倍 を数える) → 勝てば報酬 → 店 → 次の戦い。
  * 外した単語は旅の記録(duel:progress:v1:toeic-500)に「外した」で残り、単語帳の復習に回る。
  */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
 import { playSfx, loadSfx, DuelCard, DUEL_CSS, primeDuelArt } from '@/app/english/duel/DuelGame';
@@ -534,7 +535,7 @@ export default function Run({ meta }: { meta: Meta }) {
     const coin = (n: number) => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 900, color: '#FDE68A', fontFamily: '"Arial Black", Arial, sans-serif' }}><span style={{ width: 16, height: 16, borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #FFF6C8, #D4AF37 55%, #8A6A1C)', boxShadow: '0 1px 2px rgba(0,0,0,.5)' }} />{n}</span>;
     const top = save && (
         <div style={{ ...glass, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 900, color: INK, padding: '6px 8px', borderRadius: 14 }}>
-            <a href="/word-duel/quest" style={{ minHeight: 34, display: 'inline-flex', alignItems: 'center', padding: '0 10px', borderRadius: 10, border: '1px solid rgba(255,246,200,.3)', color: INK, textDecoration: 'none', fontSize: 12 }}>旅へ</a>
+            <a href="/word-duel/quest" style={{ ...BACK, minWidth: 0, padding: '0 14px' }}>← 旅へ</a>
             <span style={{ fontFamily: serif, fontSize: 17, color: GOLD, letterSpacing: 1 }}>{save.floor + 1}階 <span style={{ fontSize: 13, color: save.stage === 2 ? '#FCA5A5' : INK }}>{STAGE_NAME[save.stage]}</span></span>
             <span style={{ display: 'flex', gap: 3, marginLeft: 6 }}>{Array.from({ length: FLOORS }).map((_, k) => <i key={k} style={{ width: 6, height: 6, borderRadius: 2, background: k < save.floor ? GOLD : k === save.floor ? '#fff' : 'rgba(255,246,200,.2)' }} />)}</span>
             <span style={{ marginLeft: 'auto' }}>{coin(save.money)}</span>
@@ -590,7 +591,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 <div style={{ display: 'grid', gap: 10, maxWidth: 320, margin: '0 auto' }}>
                     {save && <button data-run-cont onClick={() => start(false)} style={btn(true, GOLD)}>続きから({save.floor + 1}階 ・ {STAGE_NAME[save.stage]})</button>}
                     <button data-run-new onClick={() => start(true)} style={btn(true, save ? '#E8D9A8' : GOLD)}>{save ? '最初から登る' : '登る'}</button>
-                    <a href="/word-duel/quest" style={{ color: '#CFC3A0', fontSize: 13, padding: 10 }}>旅にもどる</a>
+                    <a href="/word-duel/quest" style={BACK}>← 旅へ</a>
                 </div>
             </div>
         );
@@ -779,7 +780,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
                 )}
                 <div style={{ display: 'grid', gap: 10, maxWidth: 320, margin: '18px auto 0' }}>
                     <button data-run-again onClick={() => { setSave(null); start(true); }} style={btn(true, GOLD)}>もう一度登る</button>
-                    <a href="/word-duel/quest" style={{ color: '#CFC3A0', fontSize: 13, padding: 10 }}>旅にもどる</a>
+                    <a href="/word-duel/quest" style={BACK}>← 旅へ</a>
                 </div>
             </div>
         );

@@ -21,7 +21,7 @@ export default function ForecastCard({ words, onStudy }: { words: BookWord[]; on
                 <span style={{ fontSize: 9.5, letterSpacing: 3, color: '#C9BB94' }}>TOEIC 予想<span style={{ letterSpacing: 0, marginLeft: 3, fontSize: 9, color: '#9C9072' }}>試作</span></span>
                 <span data-forecast-total style={{ fontFamily: serif, fontSize: 30, fontWeight: 900, color: GOLD, lineHeight: 1 }}>{thin ? '—' : f.total}</span>
                 <span style={{ fontSize: 11, color: '#C9BB94' }}>{thin ? '見積もり中' : `${f.totalLow}〜${f.totalHigh}`}</span>
-                <a href="/score" target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', fontSize: 10, color: '#9C9072', textAlign: 'right', lineHeight: 1.4, textDecoration: 'none' }}>言葉 {f.words}語<br />模試 {f.exam}問 ›</a>
+                <a href="/score" target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', minHeight: 44, minWidth: 64, display: 'grid', alignContent: 'center', fontSize: 11, color: '#C9BB94', textAlign: 'right', lineHeight: 1.4, textDecoration: 'none' }}>言葉 {f.words}語<br />模試 {f.exam}問 ›</a>
             </div>
             {/* 10〜990 の帯。予想の幅と 730 の線 */}
             <div style={{ position: 'relative', height: 10, borderRadius: 99, background: 'rgba(255,255,255,.08)' }}>
@@ -38,8 +38,8 @@ export default function ForecastCard({ words, onStudy }: { words: BookWord[]; on
                         : <>730 を越えた。いまの予想の幅の下の端 ({f.totalLow}) も 730 を越えたら本物。</>}
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-                {next.length > 0 && <button data-forecast-study onClick={() => onStudy(next)} style={{ flex: 1, padding: '8px 0', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>次の20語をめくる</button>}
-                <a href="/english/scorepass/12" target="_blank" rel="noreferrer" style={{ flex: 1, padding: '8px 0', borderRadius: 10, border: '1px solid rgba(255,246,200,.3)', color: '#FFF8E2', fontWeight: 800, fontSize: 12.5, textAlign: 'center', textDecoration: 'none' }}>模試で確かめる</a>
+                {next.length > 0 && <button data-forecast-study onClick={() => onStudy(next)} style={{ flex: 1, minHeight: 48, padding: 0, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>次の20語をめくる</button>}
+                <a href="/english/scorepass/12" target="_blank" rel="noreferrer" style={{ flex: 1, minHeight: 48, boxSizing: 'border-box', display: 'grid', placeItems: 'center', borderRadius: 14, border: '1px solid rgba(255,246,200,.3)', color: '#FFF8E2', fontWeight: 800, fontSize: 14, textAlign: 'center', textDecoration: 'none' }}>模試で確かめる</a>
             </div>
         </div>
     );

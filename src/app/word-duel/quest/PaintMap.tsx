@@ -1069,7 +1069,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         </div>
                     )}
                     {/* ことばの粒 */}
-                    {gems.filter(g => !npcAt(g)).map(g => { const w = g.gold ? 25 : 19; return (
+                    {gems.filter(g => !npcAt(g)).map(g => { const w = g.gold ? 44 : 33; return (
                         <div key={g.id} data-gem={g.gold ? 'gold' : ''} style={{ position: 'absolute', left: g.x * TS + TS / 2 - w / 2, top: g.y * TS + TS * .5 - w / 2, width: w, height: w, zIndex: z(g.y) - 1, pointerEvents: 'none' }}>
                             <span style={{ position: 'absolute', left: '12%', right: '12%', bottom: -5, height: 6, borderRadius: '50%', background: 'rgba(30,18,4,.42)', filter: 'blur(1px)' }} />
                             {g.gold && <span style={{ position: 'absolute', inset: -9, borderRadius: '50%', background: 'radial-gradient(rgba(255,226,130,.75), transparent 68%)' }} />}
@@ -1078,7 +1078,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {/* 拾った所: コインが くるくる回りながら跳ね上がり、小さな光が4つ残る */}
                     {bursts.map(b => (
                         <div key={b.k} data-gem-burst style={{ position: 'absolute', left: b.x * TS + TS / 2, top: b.y * TS + TS / 2, width: 0, height: 0, zIndex: 900, pointerEvents: 'none' }}>
-                            <span style={{ position: 'absolute', left: -10, top: -10, animation: 'pm-coinup .55s both' }}><Coin id={b.id} gold={b.gold} size={20} fast /></span>
+                            <span style={{ position: 'absolute', left: -17, top: -17, animation: 'pm-coinup .55s both' }}><Coin id={b.id} gold={b.gold} size={34} fast /></span>
                             {(b.gold ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3]).map(i => { const an = (i + .5) / (b.gold ? 6 : 4) * Math.PI * 2, s = b.gold ? 15 : 11; return <svg key={i} width={s} height={s} viewBox="0 0 10 10" style={{ position: 'absolute', left: Math.cos(an) * TS * .62 - s / 2, top: Math.sin(an) * TS * .5 - TS * .3 - s / 2, animation: `pm-twk .4s ${.1 + i * .035}s ease-out both` }}><path d="M5 0Q5.4 4.6 10 5Q5.4 5.4 5 10Q4.6 5.4 0 5Q4.6 4.6 5 0Z" fill={i % 2 ? '#fff' : '#FFE28A'} /></svg>; })}
                         </div>
                     ))}
@@ -1262,7 +1262,9 @@ const CSS = `
 @keyframes pm-bugfx { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -10px; } }
 @keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.15); } }
-@keyframes cn-spin { 0%, 72% { transform: scaleX(1); } 79% { transform: scaleX(.05); } 86% { transform: scaleX(1); } 93% { transform: scaleX(.05); } 100% { transform: scaleX(1); } }
+@keyframes cn-spin { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+@keyframes cn-tilt { 0%,100% { transform: perspective(120px) rotateY(-24deg); } 50% { transform: perspective(120px) rotateY(24deg); } }
+@keyframes cn-shine { 0%,55% { transform: translateX(-130%) skewX(-18deg); } 85%,100% { transform: translateX(330%) skewX(-18deg); } }
 @keyframes pm-glow { 0%,55%,100% { opacity: 0; scale: .3; rotate: -20deg; } 72% { opacity: 1; scale: 1.1; rotate: 0deg; } 86% { opacity: 0; scale: .5; } }
 @keyframes pm-coinup { 0% { translate: 0 0; opacity: 1; animation-timing-function: cubic-bezier(.1,.7,.4,1); } 60% { translate: 0 -44px; opacity: 1; } 100% { translate: 0 -36px; opacity: 0; scale: .6; } }
 @keyframes pm-twk { 0% { opacity: 0; scale: .2; rotate: -30deg; } 40% { opacity: 1; scale: 1; rotate: 0deg; } 100% { opacity: 0; scale: .3; } }

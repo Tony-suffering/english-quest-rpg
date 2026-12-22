@@ -1,6 +1,7 @@
 'use client';
 
 /** 叫んで掘れの画面: はじめの画面 → 掘る → 結び。中身は engine.ts(遊びの説明もそこ) */
+import { BACK } from '@/app/word-duel/backBtn';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import DEX from '@/data/monster-dex-lite.json';
 import { earnStones } from '@/lib/gacha/store';
@@ -240,7 +241,7 @@ export default function Dig() {
                     {fail ? <button className="dg-go" onClick={loadWords}>読みこみ直す</button> : <button className="dg-go" data-dig-start disabled={words.length < 100 || !me} onClick={start}>{words.length < 100 ? '準備中' : '飛びこむ'}</button>}
                     <button className={`dg-mic ${mic}`} data-dig-mic={mic} onClick={() => void turnMic()}><b>{mic === 'on' ? 'マイク ON。自分の声で壊せる' : mic === 'ng' ? 'マイクが使えない。長押しで遊べる' : 'マイクを入れて 声で壊す'}</b><span>声は録らない・送らない</span></button>
                     <div className="dg-rec">{rec.best > 0 ? <>自己最高 <b>{rec.best}m</b> ・ 取り戻した言葉 <b>{rec.got.length}</b>/990</> : '地の底に 990の言葉が沈んでいる'}</div>
-                    <a href="/word-duel/quest">旅へ</a>
+                    <a href="/word-duel/quest" style={{ ...BACK, margin: '10px auto 0' }}>← 旅へ</a>
                 </div></div>
             )}
             {view === 'end' && end && (

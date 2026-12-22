@@ -1,6 +1,7 @@
 'use client';
 // 森の遊びの画面(2026-12-13): 釣り / 採掘 / 奥の3人(頼みごと・作る) / 森のチェッカー(5×5 の表)。
 // 数字と文は forest.ts。Quest.tsx からは <FishGame> <MineGame> <Talk> <Checker> を重ねるだけ。
+import { BACK } from '@/app/word-duel/backBtn';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Smash from './Smash';
@@ -360,7 +361,7 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
                         <div style={{ fontSize: 11.5, fontWeight: 800, color: GOLD, letterSpacing: 2 }}>{folk.role}</div>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 22, letterSpacing: 2 }}>{folk.name}</div>
                     </div>
-                    <button data-talk-close onClick={onClose} style={{ ...ghost, minHeight: 40, alignSelf: 'flex-start' }}>とじる</button>
+                    <button data-talk-close onClick={onClose} style={{ ...BACK, alignSelf: 'flex-start' }}>とじる</button>
                 </div>
                 <div data-talk-text style={{ margin: '10px 0 12px', padding: '12px 14px', borderRadius: 14, background: 'rgba(255,255,255,.05)', border: '1px solid rgba(255,246,200,.18)', fontSize: 14.5, lineHeight: 1.75 }}>{text}</div>
                 {fin ? (
@@ -419,7 +420,7 @@ export function Checker({ cells, bag, lines, onClose, next, bounty, lamps }: { c
             <div onClick={e => e.stopPropagation()} style={{ ...card, maxWidth: 560, maxHeight: '90vh', borderRadius: '20px 20px 0 0', borderBottom: 'none', animation: 'q-in .25s both' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                     <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>森のチェッカー <span data-checker-pct={pct} style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{pct}%</span></b>
-                    <button data-sheet-close onClick={onClose} style={{ ...ghost, minHeight: 44 }}>とじる</button>
+                    <button data-sheet-close onClick={onClose} style={BACK}>とじる</button>
                 </div>
                 {lamps && (() => { const n = lamps.filter(l => l.on).length; return (
                     <div data-lamps={n} style={{ padding: '8px 10px', marginBottom: 8, borderRadius: 12, border: `1.5px solid ${n >= lamps.length ? GOLD : 'rgba(253,224,71,.45)'}`, background: 'rgba(120,90,20,.22)' }}>
