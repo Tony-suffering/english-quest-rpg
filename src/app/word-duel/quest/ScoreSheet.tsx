@@ -33,7 +33,7 @@ export function useMeter(): Live | null {
 
 const x = (s: number) => Math.max(0, Math.min(100, ((s - 10) / 980) * 100));
 
-export function ScoreSheet({ live, land, start, onClose, onWords, got, norm, today, onNorm }: { live: Live; land: number; /** はじめの判定で出た出発点 */ start: number; onClose: () => void; onWords: () => void; /** 取り戻した言葉の数 / 1日のノルマ / きょうの分 */ got: number; norm: number; today: number; onNorm: (n: number) => void }) {
+export function ScoreSheet({ onFog, live, land, start, onClose, onWords, got, norm, today, onNorm }: { /** 霧の七主の表へ */ onFog: () => void; live: Live; land: number; /** はじめの判定で出た出発点 */ start: number; onClose: () => void; onWords: () => void; /** 取り戻した言葉の数 / 1日のノルマ / きょうの分 */ got: number; norm: number; today: number; onNorm: (n: number) => void }) {
     const { m } = live;
     // Part 5 の型ごとの成績と、まだ取り返していない文
     const [p5, setP5] = useState<P5[]>([]);
@@ -93,6 +93,7 @@ export function ScoreSheet({ live, land, start, onClose, onWords, got, norm, tod
                     <div style={{ marginTop: 16, fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>Part 5 の型</div>
                     <TypeTable rows={rows} weak={weak} />
                     <div style={{ fontSize: 11.5, lineHeight: 1.6, color: '#C9BB94', marginTop: 6 }}>{weak ? `いまの弱点は「${weak}」。野生のとどめに 多めに出る。` : '野生を追いつめると、とどめに Part 5 が1問出る。'}</div>
+                    <button data-fog-open onClick={onFog} style={{ width: '100%', minHeight: 50, marginTop: 10, borderRadius: 14, border: '1.5px solid #C4B5FD', background: 'linear-gradient(180deg, rgba(76,29,149,.7), rgba(20,14,38,.9))', color: '#FFF8E2', fontFamily: 'inherit', fontWeight: 900, fontSize: 14.5, letterSpacing: 1, cursor: 'pointer' }}>型ごとの「見る所」を 霧の七主から うばう</button>
                     {lost.length > 0 && <details data-p5-lost={lost.length} style={{ marginTop: 8, padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,.05)' }}>
                         <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 900 }}>まだ取り返していない文 {lost.length}</summary>
                         {lost.slice(0, 12).map(q => <div key={q.k} style={{ marginTop: 10, fontSize: 13, lineHeight: 1.6 }}><div style={{ fontFamily: 'Georgia, serif', fontSize: 14.5 }}>{q.s.split(/-{3,}/)[0]}<b style={{ color: GREEN }}>{q.c[q.a]}</b>{q.s.split(/-{3,}/)[1]}</div><div style={{ color: '#C9BB94' }}>{q.jp}</div></div>)}

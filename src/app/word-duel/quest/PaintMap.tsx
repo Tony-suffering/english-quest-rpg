@@ -672,7 +672,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     fixed?: string[];
     words?: Record<string, string>;
     /** ぬしがまだいるとき、その子の絵と名前。触れたら onLord */
-    lord?: { k: string; img: string; name: string; /** 札の頭の言葉(無ければ「ぬし」) */ tag?: string; /** 色違いの色にしない */ plain?: boolean; /** 立つ所(無ければ その場所の ぬしの所) */ at?: { x: number; y: number } } | null;
+    lord?: { k: string; img: string; name: string; /** 札の頭の言葉(無ければ「ぬし」) */ tag?: string; /** 色違いの色にしない */ plain?: boolean; /** 霧をまとう(霧の主) */ mist?: boolean; /** 立つ所(無ければ その場所の ぬしの所) */ at?: { x: number; y: number } } | null;
     /** 道にいる ひかり虫の数。近づくと逃げ、6歩逃げると息切れする。つかまえたら onBug */
     bugs?: number;
     onBug?: () => void;
@@ -1139,10 +1139,11 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {/* ぬし: 色違いの大きな姿で道をふさぐ */}
                     {lordAt && lord && (
                         <div data-lord={lord.k} style={{ ...stand(lordAt, TS * 2.5, TS * 2.5), zIndex: z(lordAt.y) + 1 }}>
-                            <div style={{ position: 'absolute', left: '-12%', right: '-12%', bottom: -TS * .25, height: TS * 1.2, borderRadius: '50%', background: 'radial-gradient(rgba(246,200,95,.7), transparent 68%)', animation: 'pm-pulse 1.5s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '-12%', right: '-12%', bottom: -TS * .25, height: TS * 1.2, borderRadius: '50%', background: lord.mist ? 'radial-gradient(rgba(221,214,254,.85), transparent 68%)' : 'radial-gradient(rgba(246,200,95,.7), transparent 68%)', animation: 'pm-pulse 1.5s ease-in-out infinite' }} />
+                            {lord.mist && [0, 1, 2].map(i => <div key={i} style={{ position: 'absolute', left: `${-45 + i * 38}%`, bottom: `${-12 + i % 2 * 30}%`, width: '110%', height: '62%', zIndex: 1, borderRadius: '50%', background: 'radial-gradient(rgba(237,233,254,.6), transparent 66%)', animation: `pm-mist ${2.6 + i * .7}s ease-in-out ${i * .5}s infinite` }} />)}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={lord.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: lord.plain ? 'drop-shadow(0 0 8px #F87171) drop-shadow(0 4px 4px rgba(0,0,0,.6))' : 'hue-rotate(150deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 8px #F6C85F) drop-shadow(0 4px 4px rgba(0,0,0,.6))', animation: 'pm-breath 2.2s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', ...(lord.plain ? { background: 'linear-gradient(180deg, #FECACA, #EF4444)', color: '#fff' } : {}) }}>{lord.tag || 'ぬし'} {lord.name}</div>
+                            <img src={lord.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: lord.mist ? 'brightness(.35) drop-shadow(0 0 10px #C4B5FD)' : lord.plain ? 'drop-shadow(0 0 8px #F87171) drop-shadow(0 4px 4px rgba(0,0,0,.6))' : 'hue-rotate(150deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 8px #F6C85F) drop-shadow(0 4px 4px rgba(0,0,0,.6))', animation: 'pm-breath 2.2s ease-in-out infinite' }} />
+                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', zIndex: 2, ...(lord.mist ? { background: 'linear-gradient(180deg, #DDD6FE, #7C3AED)', color: '#fff' } : lord.plain ? { background: 'linear-gradient(180deg, #FECACA, #EF4444)', color: '#fff' } : {}) }}>{lord.tag || 'ぬし'} {lord.name}</div>
                         </div>
                     )}
                     {/* 読める物: 足もとの小さな光(札や祠は絵に描いてある) */}
