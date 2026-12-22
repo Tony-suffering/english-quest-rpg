@@ -1,11 +1,11 @@
-// 旅と対戦で出す「読む問題」の束を、新しい模試(SCOREPASS 10〜23)から作る。前の束(模試 01〜08)は public/duel/reading-v1.json に残す。
+// 旅と対戦で出す「読む問題」の束を、新しい模試(SCOREPASS 11〜23)から作る。前の束(模試 01〜08)は public/duel/reading-v1.json に残す。
 //   npx tsx scripts/duel-reading-build.mts
 import fs from 'node:fs';
 import type { ToeicTest, ToeicExplain, Choice } from '../src/data/english/toeic-types';
 const L = 'ABCD';
 const c = (x: Choice[]) => x.map(y => y.text), a = (x: string) => L.indexOf(x);
 const out = { v: Date.now(), p5: [] as unknown[], p6: [] as unknown[], p7: [] as unknown[] };
-for (let n = 10; n <= 23; n++) {
+for (let n = 11; n <= 23; n++) {
     const id = String(n);
     const t = (await import(`../src/data/english/toeic-test-${id}.ts`)).default as ToeicTest;
     let ex: ToeicExplain | null = null; try { ex = (await import(`../src/data/english/toeic-explain-${id}.ts`)).default as ToeicExplain; } catch { /* 解説の無い回 */ }

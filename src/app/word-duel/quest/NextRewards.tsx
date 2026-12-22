@@ -6,10 +6,10 @@
 const GOLD = '#F6C85F';
 export type Near = { k: string; t: string; sub: string; pct: number; hot?: boolean; on: () => void };
 
-export function NextRewards({ items }: { items: Near[] }) {
+export function NextRewards({ items, wrap }: { items: Near[]; /** 引き出しの中では 折り返して全部見せる */ wrap?: boolean }) {
     if (!items.length) return null;
     return (
-        <div data-near style={{ display: 'flex', gap: 6, overflowX: 'auto', pointerEvents: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
+        <div data-near style={{ display: 'flex', gap: 6, flexWrap: wrap ? 'wrap' : undefined, overflowX: wrap ? undefined : 'auto', pointerEvents: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }}>
             <span style={{ flex: 'none', alignSelf: 'center', padding: '4px 8px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: '1px solid rgba(255,246,200,.3)', color: '#E8D9A8', fontSize: 10.5, fontWeight: 900 }}>もうすぐ</span>
             {items.map(it => (
                 <button key={it.k} data-near-item={it.k} onClick={it.on} style={{ flex: 'none', position: 'relative', overflow: 'hidden', minHeight: 40, padding: '4px 12px 7px', borderRadius: 12, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.25, border: `1.5px solid ${it.hot ? GOLD : 'rgba(255,246,200,.28)'}`, background: it.hot ? 'linear-gradient(180deg, #FFE9A0, #F6C85F)' : 'rgba(11,9,7,.86)', color: it.hot ? '#2A1F08' : '#FFF8E2', boxShadow: it.hot ? '0 0 14px rgba(246,200,95,.6)' : '0 2px 8px rgba(0,0,0,.4)', animation: it.hot ? 'q-hint 1.2s ease-in-out infinite' : undefined }}>

@@ -185,7 +185,7 @@ if (bugOk) bad = bad0;
 await run('bounty-note', { area: 500, pos: { x: 22, y: 21 }, been: [501], seed: { shiny: ['m116'] } }, async T => { await T.key('ArrowRight'); await wait(7000); await T.shot('note'); const t = await T.text(); return /今日の おたずね者: こもれび渓流 に/.test(t) && (t.match(/今日の おたずね者:[^\n]*/) || [''])[0].slice(0, 44); });
 await run('bounty', { area: 501, pos: { x: 12, y: 10 }, been: [501], seed: { shiny: ['m116'] }, bag: { items: { whistle: 1 } } }, async T => {
     await T.shot('map'); const tag = await T.page.evaluate(() => document.querySelector('[data-lord]')?.textContent || ''); if (!/おたずね者/.test(tag)) return false;
-    await T.click('[data-checker-open]'); await wait(500); await T.shot('board'); const on = await T.attr('[data-bounty]', 'data-bounty'), next = await T.page.evaluate(() => document.querySelector('[data-next]')?.textContent || ''); await T.page.keyboard.press('Escape'); await T.page.evaluate(() => [...document.querySelectorAll('button')].find(x => /とじる/.test(x.textContent || ''))?.click()); await wait(500);
+    await T.click('[data-today-open]'); await wait(400); await T.click('[data-checker-open]'); await wait(500); await T.shot('board'); const on = await T.attr('[data-bounty]', 'data-bounty'), next = await T.page.evaluate(() => document.querySelector('[data-next]')?.textContent || ''); await T.page.keyboard.press('Escape'); await T.page.evaluate(() => [...document.querySelectorAll('button')].find(x => /とじる/.test(x.textContent || ''))?.click()); await wait(500);
     await T.key('ArrowUp'); await T.key('ArrowUp'); await T.page.waitForSelector('[data-hunt]', { timeout: 12000 });
     const st = () => T.page.evaluate(() => { const d = document.querySelector('[data-hunt]'); return d ? { phase: d.dataset.hunt, hp: d.querySelector('[data-hunt-hp]')?.dataset.huntHp, turns: d.querySelector('[data-hunt-turns]')?.dataset.huntTurns } : null; });
     const until = async (f, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await st(); if (f(s)) return s; await wait(60); } throw new Error('待っても来ない ' + JSON.stringify(await st())); };
@@ -230,7 +230,7 @@ await run('round', { area: 502, pos: { x: 8, y: 22 }, bag: { rod: 1, bait: 6 } }
     const s0 = await stones(); await T.find('502kinoko0'); await wait(1500); await T.shot('one'); const a = await lampN(T), t1 = await T.attr('[data-rd-toast]', 'data-rd-toast');
     await T.find('502kinoko1'); await wait(900); const b = await lampN(T);
     await T.find('502fish'); const w = await T.fish('right'); await wait(1400); await T.shot('two'); const c2 = await lampN(T); await T.page.evaluate(() => [...document.querySelectorAll('button')].find(x => /やめる/.test(x.textContent || ''))?.click()); await wait(500);
-    await T.click('[data-checker-open]'); await wait(500); await T.shot('board'); const lamps = await T.attr('[data-lamps]', 'data-lamps'); const s1 = await stones();
+    await T.click('[data-today-open]'); await wait(400); await T.click('[data-checker-open]'); await wait(500); await T.shot('board'); const lamps = await T.attr('[data-lamps]', 'data-lamps'); const s1 = await stones();
     return a === '1' && t1 === '1' && b === '1' && (w === 'wild' || (c2 === '2' && lamps === '2')) && `灯り ${a} → ${b} → ${c2} ・ 表 ${lamps} ・ 石 ${s0} → ${s1}`;
 });
 await run('round-full', { area: 502, pos: { x: 8, y: 22 }, bag: { _round: ['fish', 'mine', 'bug', 'win', 'open', 'bounty'] } }, async T => {
@@ -254,13 +254,13 @@ await run('round-lose', { area: 500, pos: { x: 11, y: 30 }, bag: { _round: ['fis
 });
 // チェッカー
 await run('checker', { area: 500, pos: { x: 11, y: 30 }, been: [501, 502, 503], bag: { rod: 1, pick: 1, bait: 4, items: { kinoko: 3, crystal: 2, scale: 1 }, fish: { f1: { n: 3, max: 31.2 }, f4: { n: 1, max: 44 } }, q: { nagi: 3 }, doors: 1, got: ['mined'] } }, async T => {
-    await wait(200); const banner = await T.has('[data-ck-toast]') ? 'チェッカー' : ''; await T.shot('banner'); await T.click('[data-checker-open]'); await T.shot('sheet');
+    await wait(200); const banner = await T.has('[data-ck-toast]') ? 'チェッカー' : ''; await T.shot('banner'); await T.click('[data-today-open]'); await wait(400); await T.click('[data-checker-open]'); await T.shot('sheet');
     const pct = Number(await T.attr('[data-checker-pct]', 'data-checker-pct')), on = await T.page.evaluate(() => document.querySelectorAll('[data-cell-ok="1"]').length);
     await T.click('[data-cell=f6]'); await T.shot('cell'); const b = await T.bag();
     if (!(/チェッカー/.test(banner) && on === 7 && pct === 28)) console.log('   確かめ', /チェッカー/.test(banner), on, pct, b.got);
     return on === 7 && pct === 28 && b.got.filter(x => x.startsWith('c:')).length === 7 && `${on}マス ${pct}% 列 ${b.got.filter(x => x.startsWith('l:')).length}`;
 });
-await run('checker-pc', { area: 501, pos: { x: 8, y: 16 }, size: [1366, 657], bag: { rod: 1, fish: { f1: { n: 1, max: 20 } } } }, async T => { await wait(1500); await T.shot('map'); await T.click('[data-checker-open]'); await T.shot('sheet'); return true; });
+await run('checker-pc', { area: 501, pos: { x: 8, y: 16 }, size: [1366, 657], bag: { rod: 1, fish: { f1: { n: 1, max: 20 } } } }, async T => { await wait(1500); await T.shot('map'); await T.click('[data-today-open]'); await wait(400); await T.click('[data-checker-open]'); await T.shot('sheet'); return true; });
 // 追い風の笛: 手ごわい相手で 4手
 await run('whistle', { area: 500, pos: { x: 11, y: 30 }, bag: { items: { whistle: 1 } } }, async T => { await T.page.evaluate(() => window.__meet('m116')); await wait(4500); await T.shot('hunt'); const n = await T.attr('[data-hunt-turns]', 'data-hunt-turns'); const b = await T.bag(); return n === '4' && !b.items.whistle && 'あと4手'; });
 await browser.close(); console.log('だめ', bad); process.exit(bad ? 1 : 0);

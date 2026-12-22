@@ -4,6 +4,9 @@ import Shout from './Shout';
 import Smash, { type SmashResult } from './Smash';
 import { micClose } from './voiceMic';
 import { lineOf, type Mood } from './voice';
+import LastLine, { ScoreMove } from './LastLine';
+import { fetchP5, pickP5, type P5 } from './part5';
+import { measure } from '@/components/toeic/scoreMeter';
 import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl, rim, shake, levelFx } from './Fx';
 import type { SkQ } from './Skirmish';
@@ -30,6 +33,8 @@ const GOLD = '#F6C85F';
 const CRIT_MS = 2000, CHAIN_KEY = 'duel:quest:chain:v1', CHAIN_STONES = 2;
 const loadChain = (): { n: number; best: number } => { try { const v = JSON.parse(localStorage.getItem(CHAIN_KEY) || '{}'); return { n: Number(v.n) || 0, best: Number(v.best) || 0 }; } catch { return { n: 0, best: 0 }; } };
 const saveChain = (c: { n: number; best: number }) => { try { localStorage.setItem(CHAIN_KEY, JSON.stringify(c)); } catch { /* 書けなくても続く */ } };
+/** 外した文を取り返した時の石 / 一文を外した時に戻る体力 */
+const BACK_STONES = 5, LINE_BACK = 40;
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
@@ -63,7 +68,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     const [turns, setTurns] = useState(TURNS + plus);
     const [ask, setAsk] = useState<Ask | null>(null);
     const [pick, setPick] = useState<string | null | undefined>(undefined);   // undefined = まだ / null = 時間切れ
-    const [phase, setPhase] = useState<'choose' | 'ask' | 'bet' | 'end'>('choose');
+    const [phase, setPhase] = useState<'choose' | 'ask' | 'last' | 'bet' | 'end'>('choose');
     const [bet, setBet] = useState(0);           // 当てた賭けの数
     const [stones, setStones] = useState(0);
     const [shiny, setShiny] = useState(!!mon.shiny);
@@ -87,6 +92,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
 
     const finish = (win: boolean, t: string, s: string, extra: HuntExtra, ms: number) => {
         if (done.current) return; done.current = true;
+        { const m = measure(); if (!m.thin && !score0.thin && m.total > score0.total) setScore1(m.total); }
         setPhase('end'); setEnd({ win, t, s });
         sfx(win ? 'win' : 'end');
         later(() => onDone(win, used.current, right.current, wrong.current, { ...extra, stones: extra.stones + bonus.current, dug: dug.current }), ms);
@@ -101,8 +107,13 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     };
 
     /** とどめの一語: 覚えた英語を 自分の声(か長押し)で言って、相手を閉じこめた岩ごと割る(2026-12-17)。1つの勝負に1回だけ */
-    const [fin, setFin] = useState<{ q: SkQ; color: string; go: (r: SmashResult) => void } | null>(null), dug = useRef(0);
+    const [fin, setFin] = useState<{ word: string; color: string; go: (r: SmashResult) => void } | null>(null), dug = useRef(0);
     useEffect(() => () => micClose(), []);
+    /** とどめの一文(2026-12-22): 追いつめたら TOEIC Part 5 が1問。はじめの2回は、勝負の形を覚えるまで出さない。1つの勝負に1回だけ */
+    const p5 = useRef<P5[]>([]), lined = useRef(plays < 2);
+    const [last, setLast] = useState<{ q: P5; again: boolean; color: string; on: (r: { ok: boolean; word: string; back: boolean }) => void } | null>(null);
+    const [score0] = useState(() => measure()), [score1, setScore1] = useState<number | null>(null);
+    useEffect(() => { if (!lined.current) fetchP5().then(q => { p5.current = q; }).catch(() => { /* 取れなければ 前の形のまま とどめへ */ }); }, []);
     const [shout, setShout] = useState<{ id: string; img: string; word: string; color: string; stars: number; k: number } | null>(null);
     const [line, setLine] = useState(''); const lineN = useRef(Math.floor(Math.random() * 9));
     const speak = (id: string, m: Mood) => setLine(lineOf(id, m, lineN.current++));
@@ -145,11 +156,30 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
             const now = Math.max(0, hp - pw);
             if (fast) rim(GOLD, 500);   // 会心の字は 当たった数字のほうに出す(まんなかにも出すと 技の絵・数字・字の3つが重なって読めなかった)
             if (now <= 0) {
-                setFin({ q: ask.q, color: unit.color, go: r => {
-                    setFin(null); setHp(0); dug.current += r.dug; locked.current = false;
-                    if (left > 0) { setAsk(null); setPhase('bet'); return; }
-                    finish(true, '勝利', mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones: 0, shiny }, 900);
-                } });
+                const smash = (word: string) => {
+                    setPhase('ask');
+                    setFin({ word, color: unit.color, go: r => {
+                        setFin(null); setHp(0); dug.current += r.dug; locked.current = false;
+                        if (left > 0) { setAsk(null); setPhase('bet'); return; }
+                        finish(true, '勝利', mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones: 0, shiny }, 900);
+                    } });
+                };
+                const line = lined.current ? null : pickP5(p5.current);
+                if (!line) { smash(ask.q.word); return; }
+                lined.current = true; sfx('strike');
+                strike(meRef.current, monRef.current, fxEl(unit.el), { power: 3, text: fast ? `会心 ${pw}` : String(pw), root });
+                later(() => setHp(1), 420);
+                const seat = ask.seat;
+                later(() => { setPhase('last'); setLast({ ...line, color: unit.color, on: r => {
+                    setLast(null);
+                    if (r.ok) { if (r.back) { bonus.current += BACK_STONES; pop('取り返した', `石 +${BACK_STONES}`); } smash(r.word); return; }
+                    // 外した: 相手が息を吹き返す。手が残っていなければ 1手だけ足す(ここで負けにはしない)
+                    sfx('die'); setHp(Math.min(hp0, LINE_BACK)); if (left <= 0) setTurns(1);
+                    pop('息を吹き返した', `体力 ${Math.min(hp0, LINE_BACK)}`, true);
+                    locked.current = false;
+                    setSeats(a => a.map((s, k) => { if (k !== seat) return s; const tier = nextTier(a.filter((x, j) => j !== seat && !x.down).map(x => x.tier)); return { tier, q: draw(tier), down: false }; }));
+                    setAsk(null); setPhase('choose');
+                } }); }, 1000);
                 return;
             }
             setShout({ id: unit.id, img: unit.img, word: ask.q.word, color: unit.color, stars: ch.to, k: Date.now() }); later(() => setShout(null), 820);   // 当てた英語を その子が叫ぶ
@@ -192,7 +222,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     return (
         <div data-skirmish data-hunt={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'hu-in .25s ease-out both' }}>
             <style>{CSS}</style>
-            {fin && <Smash word={fin.q.word} color={fin.color} foe={mon.img} gems={2} sfx={sfx} onDone={fin.go} />}
+            {fin && <Smash word={fin.word} color={fin.color} foe={mon.img} gems={2} sfx={sfx} onDone={fin.go} />}
+            {last && <LastLine key={last.q.k} q={last.q} again={last.again} color={last.color} onDone={last.on} />}
             {shout && <Shout key={shout.k} id={shout.id} img={shout.img} word={shout.word} color={shout.color} stars={shout.stars} low />}
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.5), rgba(8,6,2,0) 14%, rgba(8,6,2,0) 44%, rgba(8,6,2,.85) 72%, rgba(8,6,2,.95))' }} />
@@ -253,8 +284,8 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     </>}
 
                     {/* 答える */}
-                    {phase === 'ask' && q && (
-                        <div style={{ position: 'relative', animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
+                    {(phase === 'ask' || phase === 'last') && q && (
+                        <div style={{ position: 'relative', visibility: phase === 'last' ? 'hidden' : undefined, animation: 'hu-word .28s cubic-bezier(.2,1.3,.4,1) both' }}>
                             {line && !isBet && <div key={line} data-hunt-line className="hu-line" style={{ borderColor: me.color }}><b style={{ color: me.color }}>{me.name}</b>{line}</div>}
                             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, minHeight: 84, padding: '8px 12px 12px', borderRadius: 16, background: 'linear-gradient(180deg, rgba(34,26,10,.96), rgba(14,11,5,.97))', border: `2px solid ${isBet ? '#EF4444' : me.color}`, animation: !answered && !isBet ? `hu-critglow ${CRIT_MS}ms linear .25s both` : undefined }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -300,6 +331,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                         <div style={{ textAlign: 'center', paddingTop: 26, animation: 'hu-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
                             <div data-hunt-end={end.win ? 'win' : 'lose'} style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 5, color: end.win ? '#FFF6C8' : '#E8D9A8', textShadow: end.win ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end.t}</div>
                             <div style={{ marginTop: 6, fontSize: 14, fontWeight: 800, color: '#E8D9A8' }}>{end.s}</div>
+                            {score1 !== null && <div style={{ marginTop: 12 }}><ScoreMove from={score0.total} to={score1} /></div>}
                             {grew.length > 0 && (
                                 <div data-hunt-stars style={{ display: 'inline-grid', gap: 4, marginTop: 12, padding: '8px 14px', borderRadius: 14, background: 'rgba(11,9,7,.78)', border: '1px solid rgba(246,200,95,.5)', textAlign: 'left' }}>
                                     {grew.slice(-4).map(g => (

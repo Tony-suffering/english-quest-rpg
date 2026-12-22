@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 
 const GOLD = '#F6C85F';
 const SEEN = 'duel:quest:lvseen:v1';
-const CSS = `
+export const LVM_CSS = `
 @keyframes lvm-bump { 0% { transform: scale(1); } 30% { transform: scale(1.7); color: #FFFFFF; } 100% { transform: scale(1); } }
 @keyframes lvm-plus { 0% { opacity: 0; transform: translateY(8px) scale(.6); } 20% { opacity: 1; transform: translateY(0) scale(1.25); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px) scale(1); } }
 @keyframes lvm-shine { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
@@ -35,7 +35,7 @@ export function LvMeter({ all, lvOf, title, onOpen, score, onScore, day }: { all
             {score.delta > 0 && !score.thin && <span key={`d${score.total}`} data-score-up style={{ position: 'absolute', left: '50%', top: -16, marginLeft: -30, width: 60, fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 18, color: '#86EFAC', textShadow: '0 2px 0 #052E16', animation: 'lvm-plus 2.2s ease-out both', pointerEvents: 'none' }}>+{score.delta}点</span>}
         </button>}
         <button data-wordcount data-lv-meter={n} onClick={onOpen} title="ことば帳を開く" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, padding: '6px 12px 6px 8px', borderRadius: 14, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(74,54,12,.95), rgba(14,11,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto', boxShadow: '0 4px 14px rgba(0,0,0,.4)', animation: plus ? 'lvm-flash .9s ease-out' : undefined }}>
-            <style>{CSS}</style>
+            <style>{LVM_CSS}</style>
             <span style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 4, minWidth: 54 }}>
                 <span style={{ fontSize: 11, fontWeight: 900, color: GOLD, letterSpacing: 1 }}>Lv</span>
                 <span data-wlv key={lv} style={{ display: 'inline-block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 30, lineHeight: 1, textShadow: `0 0 12px ${GOLD}, 0 2px 0 #3A2A08`, animation: plus ? 'lvm-bump .7s cubic-bezier(.2,1.5,.4,1)' : undefined }}>{lv}</span>
@@ -56,4 +56,16 @@ export function LvMeter({ all, lvOf, title, onOpen, score, onScore, day }: { all
         </button>
         </div>
     );
+}
+
+/** 言葉が増えて野原に戻った時だけ、数秒 ことばLv の帯を出す(いつもは「きょう」の引き出しの中。2026-12-22) */
+export function LvPop(p: Parameters<typeof LvMeter>[0]) {
+    const seen = () => { try { const n = Number(sessionStorage.getItem(SEEN)); return n > 0 ? n : p.all; } catch { return p.all; } };
+    const [on, setOn] = useState(() => seen() < p.all);
+    useEffect(() => {
+        let n = 0; try { n = Number(sessionStorage.getItem(SEEN)); if (!(n > 0)) sessionStorage.setItem(SEEN, String(p.all)); } catch { return; }
+        if (n > 0 && n < p.all) setOn(true);
+    }, [p.all]);
+    useEffect(() => { if (!on) return; const t = window.setTimeout(() => setOn(false), 5200); return () => window.clearTimeout(t); }, [on, p.all]);
+    return on ? <div data-lv-pop style={{ animation: 'q-in .3s both' }}><LvMeter {...p} /></div> : null;
 }

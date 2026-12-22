@@ -10,6 +10,8 @@ import { bandOfId, loadHistory, measure, record, signature, type Meter } from '@
 import { estimate, wordItem, type Response } from '@/components/toeic/toeicIrt';
 import { TW_BANDS } from '@/data/english/toeic-bands';
 import { NORMS } from './wordStars';
+import { TypeTable } from './LastLine';
+import { fetchP5, loadP5, typeRows, weakest, type P5 } from './part5';
 
 const GOLD = '#F6C85F', GREEN = '#4ADE80';
 const BANDS = [500, 600, 700, 800, 900];
@@ -33,6 +35,10 @@ const x = (s: number) => Math.max(0, Math.min(100, ((s - 10) / 980) * 100));
 
 export function ScoreSheet({ live, land, start, onClose, onWords, got, norm, today, onNorm }: { live: Live; land: number; /** はじめの判定で出た出発点 */ start: number; onClose: () => void; onWords: () => void; /** 取り戻した言葉の数 / 1日のノルマ / きょうの分 */ got: number; norm: number; today: number; onNorm: (n: number) => void }) {
     const { m } = live;
+    // Part 5 の型ごとの成績と、まだ取り返していない文
+    const [p5, setP5] = useState<P5[]>([]);
+    useEffect(() => { fetchP5().then(setP5).catch(() => { /* 取れなければ この段は出ない */ }); }, []);
+    const rows = useMemo(() => typeRows(p5), [p5, m]), weak = weakest(rows), lost = useMemo(() => { const l = loadP5(); return p5.filter(q => l.miss[q.k] !== undefined); }, [p5, m]);   // eslint-disable-line react-hooks/exhaustive-deps
     const hist = useMemo(() => { const h = loadHistory(); return Object.keys(h.days).sort().slice(-14).map(d => ({ d, t: h.days[d] })); }, []);
     const have = useMemo(() => { const o: Record<number, number> = {}; for (const id of m.known) { const b = bandOfId(id); if (b) o[b] = (o[b] || 0) + 1; } return o; }, [m]);
     // 何をすると何点か: その土地の言葉を あと10語 取り戻したとき
@@ -83,6 +89,15 @@ export function ScoreSheet({ live, land, start, onClose, onWords, got, norm, tod
                     ))}
                 </div>
                 <div style={{ fontSize: 11.5, lineHeight: 1.6, color: '#C9BB94', marginTop: 6 }}>見積もりの数字。答えた数が少ないうちは 大きく動く。上の土地の言葉ほど 1語が重い。外した言葉を 当て直しても上がる。模試(SCOREPASS)を解くと いちばん正確になる。</div>
+                {p5.length > 0 && <>
+                    <div style={{ marginTop: 16, fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>Part 5 の型</div>
+                    <TypeTable rows={rows} weak={weak} />
+                    <div style={{ fontSize: 11.5, lineHeight: 1.6, color: '#C9BB94', marginTop: 6 }}>{weak ? `いまの弱点は「${weak}」。野生のとどめに 多めに出る。` : '野生を追いつめると、とどめに Part 5 が1問出る。'}</div>
+                    {lost.length > 0 && <details data-p5-lost={lost.length} style={{ marginTop: 8, padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,.05)' }}>
+                        <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 900 }}>まだ取り返していない文 {lost.length}</summary>
+                        {lost.slice(0, 12).map(q => <div key={q.k} style={{ marginTop: 10, fontSize: 13, lineHeight: 1.6 }}><div style={{ fontFamily: 'Georgia, serif', fontSize: 14.5 }}>{q.s.split(/-{3,}/)[0]}<b style={{ color: GREEN }}>{q.c[q.a]}</b>{q.s.split(/-{3,}/)[1]}</div><div style={{ color: '#C9BB94' }}>{q.jp}</div></div>)}
+                    </details>}
+                </>}
                 {/* ノルマ */}
                 <div style={{ marginTop: 16, fontSize: 11, fontWeight: 900, letterSpacing: 3, color: GOLD }}>1日のノルマ(新しく取り戻す言葉)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginTop: 8 }}>

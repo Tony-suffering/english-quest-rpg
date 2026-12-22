@@ -11,13 +11,17 @@ import PaintMap, { entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_
 import Skirmish, { type SkQ } from './Skirmish';
 import { farFrom } from './wordNear';
 import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
-import { LvMeter } from './LvMeter';
+import { createPortal } from 'react-dom';
+import { LvMeter, LvPop } from './LvMeter';
+import { TopBar } from './TopBar';
+import { fetchP5, noteP5, pickP5 } from './part5';
+import { logItem } from '@/components/toeic/scoreMeter';
 import { ScoreSheet, useMeter } from './ScoreSheet';
 import { knowChance } from './forecast';
 import { NextRewards, type Near } from './NextRewards';
 import { loadStars, starsIn, starCount, markStar, growable, greetOnce, newToday, loadNorm, saveNorm, canGrow } from './wordStars';
 import { HP as HUNT_HP, huntPlays, type Tier } from './huntRules';
-import Daily, { DailyChip, dailyAdd, takeCharm, charms, type Reward } from './Daily';
+import Daily, { DailyChip, chestsWaiting, dailyAdd, takeCharm, charms, type Reward } from './Daily';
 import WordBook, { readBook, dueIds, markBook, slotOrder, BOOK_XP, LAP_XP, type BookResult } from './WordBook';
 import Battle, { learned, nextMove, movesOf, baseOf, type BUnit, type BQ } from './Battle';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
@@ -167,7 +171,7 @@ const who = (k: string) => ST.cast[k]?.name || '';
 type Reading = { p5: P5[]; p6: { k: string; type: string; p: string; jp?: string; q: { no: number; c: string[]; a: number; t: string; n: string }[] }[]; p7: { k: string; kind: string; type: string; docs: { h?: string; b: string }[]; q: { q: string; c: string[]; a: number; n: string; jp?: string }[] }[] };
 type Listen = { p1: { k: string; au: string; ph: string; c: string[]; a: number; n: string }[]; p2: { k: string; au: string; p: string; c: string[]; a: number; n: string }[]; p34: { k: string; kind: string; ctx: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] }[] };
 /** 旅で出す1問。s = 穴埋めの文 / q = 設問 / au = 音 / ph = 写真 / hide = 選択肢を答えるまで見せない(Part 1・2 は音だけで答える) / p = Part 2 の問いかけ(答えたあとに見せる) / no = Part 6 の空所の番号 */
-type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number; jp?: string };
+type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number; jp?: string; /** Part 5 の難しさ。ある問題は TOEIC 予想に入れる */ item?: [number, number, number] };
 /** 試練: badge = ジムのバッジの試験 / cry = 草むらの鳴き声(聞いて当てると封じられる) / letter = 住人からの手紙(Part 7) / awake = 相棒の覚醒(Part 6) */
 type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; i: number; ok: number; pick: number | null; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string; jp?: string; kind?: string; hist?: boolean[] };
 const ABCD = ['A', 'B', 'C', 'D'];
@@ -566,6 +570,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [landsOpen, setLandsOpen] = useState(false);
     /** 野原の引き出し(2026-12-09 本人「画面ごちゃごちゃしすぎ」): 地図を主役にして、ほかはボタンの奥へ */
     const [sheet, setSheet] = useState<null | 'team' | 'dex' | 'menu' | 'checker'>(null);
+    const [todayOpen, setTodayOpen] = useState(false);   // 上の帯から移した「きょう」の引き出し
     // 土地の中の場所(2026-12-13 森の奥)。area = いまいる場所(その土地の最初の場所なら null)。been = 着いたことのある場所、got = 読んでもらった物
     const [area, setArea] = useState<number | null>(() => { try { return Number(localStorage.getItem(AREA_KEY)) || null; } catch { return null; } });
     const [been, setBeen] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(BEEN_KEY) || '[]'); } catch { return []; } });
@@ -1265,9 +1270,11 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         const x = freshOf(l.p2); return { k: x.k, q: { k: x.k, au: x.au, c: x.c, a: x.a, n: x.n, hide: true, p: x.p } };
     };
     // バッジの試験: ジムリーダーの最後の技。500 = Part 5 ×3 / 600 = Part 5 ×2 + 問いかけ(Part 2)×2 / 700〜 = Part 5 ×2 + リーダーの語り(Part 3・4 の1組 = 3問)。6割で合格
+    // Part 5 は 模試11〜23 から、いまの実力と弱い型に合わせて選ぶ(2026-12-22 本人「11以降のつかって」)。答えは TOEIC 予想に入る
     const startExam = (land: number) => {
-        loadPacks().then(({ r, l }) => {
-            const p5 = mix((r.p5 || []).filter(q => q.s.length < 190)).slice(0, land === 500 ? EXAM_N[500] : 2);
+        Promise.all([loadPacks(), fetchP5()]).then(([{ l }, bank]) => {
+            const p5: XQ[] = []; const rest = [...bank];
+            while (p5.length < (land === 500 ? EXAM_N[500] : 2)) { const x = pickP5(rest); if (!x) break; const q = x.q; rest.splice(rest.indexOf(q), 1); p5.push({ k: q.k, s: q.s, c: q.c, a: q.a, n: q.why, jp: q.jp, item: q.p }); }
             const qs: XQ[] = [...p5];
             const used: string[] = p5.map(q => q.k);
             if (land === 600) for (let j = 0; j < 2; j++) { const c = cryQ({ ...l, p1: [] }, 900); if (!used.includes(c.k)) { qs.push(c.q); used.push(c.k); } }
@@ -1389,7 +1396,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         else show(x.ok >= 2 ? `覚醒 ・ 経験 +${add}${lvUp}` : `光が消えた ・ 経験 +${add}`);
     };
     const examPick = (i: number) => { if (exam && exam.pick === null) sx(i === exam.qs[exam.i]?.a ? 'hit' : 'die'); pickExam(i); };
-    const pickExam = (i: number) => { setPeek(null); setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0), hist: [...(x.hist || []), i === x.qs[x.i].a] } : x); };
+    const pickExam = (i: number) => { const cq = exam && exam.pick === null ? exam.qs[exam.i] : null; if (cq?.item) { logItem(cq.k, cq.item, i === cq.a); noteP5(cq.k, i === cq.a); } setPeek(null); setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0), hist: [...(x.hist || []), i === x.qs[x.i].a] } : x); };
     const [peek, setPeek] = useState<number | null>(null);   // 読む試練: 選択肢に指を置くと、空所にその語が仮に入る
     const examKey = useRef<(e: KeyboardEvent) => void>(() => { /* 試練のあいだだけ中身が入る */ });
     useEffect(() => { const f = (e: KeyboardEvent) => examKey.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -2123,7 +2130,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     </button>
                                 )}
                                 {/* 場所の名前: 移るたびに大きく出す。はじめての場所は、見つけた数も */}
-                                {places.length > 1 && !play && <button data-go-open onClick={() => { sx('click'); setGoBoard(true); }} style={{ position: 'fixed', left: 10, top: padT + 6, zIndex: 40, padding: '7px 14px', borderRadius: 999, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontWeight: 900, fontSize: 12.5, letterSpacing: 1, cursor: 'pointer', boxShadow: '0 3px 10px rgba(0,0,0,.5)' }}>行き先</button>}
                                 {goBoard && (() => {
                                     const WHAT: Record<number, string> = { 500: '野生のいる草むら・ジム・こわれた荷車', 501: '釣り(ナギが ざおをくれる)・光る岩・水車', 502: 'きのこ摘み・大樹の池・祠', 503: '採掘・水晶の扉・地底の池', 504: '森の3人に認められると開く', 505: '落ち橋の番人(はしごが要る)', 506: 'つきみ草・月の池・花壇', 507: '駅と汽車・学校・銀行・役場・市場・パン屋・球場' };
                                     const HOW: Record<number, string> = { 502: '渓流の奥から', 503: '渓流の 東の穴から', 504: '大樹の根もとから', 505: '渓流の南。なわばしごで降りる', 506: '大樹の奥から' };
@@ -2152,27 +2158,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                         })()}
                         <div ref={fieldTop} data-field-top style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 20, padding: 'calc(8px + env(safe-area-inset-top)) 8px 0', pointerEvents: 'none', animation: 'q-fade .4s both' }}>
                             <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            <div data-hud key={`hud${cur}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px 5px 8px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(11,9,7,.74), rgba(11,9,7,.5))', border: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(3px)', boxShadow: '0 4px 14px rgba(0,0,0,.3)', pointerEvents: 'auto' }}>
-                                <img src={`/duel/quest/badge-${cur}.webp`} alt="" width={30} height={30} style={{ width: 30, height: 30, objectFit: 'contain', flex: 'none', filter: badges.includes(cur) ? `drop-shadow(0 0 5px ${GOLD})` : 'grayscale(.85) brightness(.8)' }} />
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 1.5, lineHeight: 1.1, color: '#FFF8E2', whiteSpace: 'nowrap' }}>{land.name}{area && Math.floor(area / 100) * 100 === cur && areaName(area) ? <span style={{ fontSize: 11.5, letterSpacing: .5, color: GOLD, marginLeft: 7 }}>{areaName(area)}</span> : null}</div>
-                                    <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>{BANDS.map(b => <img key={b} data-badge={b} src={`/duel/quest/badge-${b}.webp`} alt="" width={13} height={13} title={BADGE_NAME[b]} style={{ width: 13, height: 13, objectFit: 'contain', opacity: badges.includes(b) ? 1 : .35, filter: badges.includes(b) ? `drop-shadow(0 0 3px ${GOLD})` : 'grayscale(1)' }} />)}</div>
-                                </div>
-                                {(() => { const sc = starCount(); return (
-                                    <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any} ・ 自分の言葉(星3つ) ${sc.full}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
-                                        {/* 最初の勝負の「取り戻した言葉 3 / 990」と同じ数を出す(自分の言葉=星3つ の数で出すと、森に入ったとたん 0 に戻って見えた) */}
-                                        <span style={{ display: 'block', fontSize: 10, fontWeight: 900, color: GOLD }}>取り戻した言葉</span><span key={Math.max(sc.any, wordsGot.all)} style={{ display: 'inline-block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 20, lineHeight: 1.1, textShadow: `0 0 10px ${GOLD}`, animation: 'q-in .4s both' }}>{Math.max(sc.any, wordsGot.all)}<span style={{ fontSize: 11, color: '#CDBE95', textShadow: 'none' }}> / 990</span></span>
-                                        <span data-round={round.lit.length} style={{ display: 'flex', gap: 2, justifyContent: 'center', marginTop: 2 }}>{DEEDS.map(d => <span key={d.id} style={{ width: 4, height: 4, borderRadius: '50%', background: round.lit.includes(d.id) ? '#FDE047' : 'rgba(255,255,255,.22)', boxShadow: round.lit.includes(d.id) ? '0 0 4px #FDE047' : 'none' }} />)}</span>
-                                    </button>
-                                ); })()}
-                            </div>
-                                <LvMeter all={Math.max(wordsGot.all, starCount().any)} lvOf={wordLv} title={wlvTitle} onOpen={openWords} score={live ? { total: live.m.thin ? save.start : live.m.total, thin: live.m.thin, delta: live.delta } : null} onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} day={{ got: newToday(), norm }} />
-                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
-                                    <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setDaily(true); }} /></div>
-                                </div>
                                 {(() => {
-                                    // もうすぐ: いちばん近い ごほうび(石 → 祭壇、ノルマ、土地の子の段、きょう育つ言葉)
+                            // もうすぐ: いちばん近い ごほうび(石 → 祭壇、ノルマ、土地の子の段、きょう育つ言葉)
                                     const st = readGacha().stones, nt = newToday(), tot = pool.length + (leg ? 1 : 0), got = caughtIn(cur), gr = growable();
                                     const stepAt = [Math.ceil(tot / 3), Math.ceil(tot * 2 / 3), tot], stepSt = [30, 60, 150];
                                     const si = stepAt.findIndex((_, i) => !seenIt(`col${cur}_${i}`));
@@ -2180,12 +2167,45 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                                     const toAltar = () => { qc('q_near_altar'); window.location.href = '/word-duel/gacha'; };
                                     if (!seenIt('slot_first')) near.push({ k: 'slot', t: '回し台を 回す', sub: '台の下に 白い紙が1枚 はさまっている', pct: 1, hot: true, on: () => { qc('q_near_slot'); openSlot(); } });
                                     if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祠で 白い紙を10枚 開ける' : `祠で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `石 ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
-                                    if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `石 +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setSheet('dex'); } });
+                                    if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `石 +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
                                     if (nt < norm) near.push({ k: 'norm', t: `きょうのノルマ あと${norm - nt}語`, sub: '越えると 白い紙2枚', pct: nt / norm, on: () => { qc('q_near_norm'); openSlot(); } });
                                     if (st < 10) near.push({ k: 'stone', t: `石 あと${10 - st}で 白い紙1枚`, sub: '言葉を1つ当てると 石1つ', pct: st / 10, on: () => { qc('q_near_stone'); openSlot(); } });
-                                    if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと 石 +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setSheet('dex'); } });
+                                    if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと 石 +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
                                     if (gr > 0) near.push({ k: 'grow', t: `きょう育つ言葉 ${gr}`, sub: '当てると 星が1つ増える', pct: .5, on: () => { qc('q_near_grow'); openSlot(); } });
-                                    return <NextRewards items={near.slice(0, 4)} />;
+                                    const words = Math.max(wordsGot.all, starCount().any);
+                                    return <>
+                                        <TopBar total={live ? (live.m.thin ? save.start : live.m.total) : save.start} thin={!live || live.m.thin} delta={live?.delta || 0} left={live ? Math.max(1, 15 - live.m.words - live.m.exam) : 15} place={area && Math.floor(area / 100) * 100 === cur && areaName(area) ? areaName(area) : land.name} wait={chestsWaiting() > 0 || near.some(x => x.hot)}
+                                            onScore={() => { qc('q_score_open'); sx('click'); setScoreOpen(true); }} onGo={areasOf(cur).length > 1 && !play ? () => { sx('click'); setGoBoard(true); } : undefined} onToday={() => { qc('q_today_open'); sx('click'); setTodayOpen(true); }} />
+                                        <LvPop all={words} lvOf={wordLv} title={wlvTitle} onOpen={openWords} day={{ got: newToday(), norm }} />
+                                        {nowStep && !todayOpen && <button data-next-line onClick={() => { const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep.t); }} style={{ alignSelf: 'flex-start', maxWidth: '100%', minHeight: 30, padding: '2px 6px', border: 'none', background: 'none', color: '#FFF8E2', fontFamily: 'inherit', fontSize: 13, fontWeight: 900, textAlign: 'left', textShadow: '0 1px 2px #000, 0 0 8px rgba(0,0,0,.9)', cursor: 'pointer', pointerEvents: 'auto' }}><span style={{ color: GOLD, marginRight: 8 }}>つぎは</span>{nowStep.t}</button>}
+                                        {todayOpen && createPortal(
+                                            <div data-today-sheet onClick={() => setTodayOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 88, background: 'rgba(8,6,2,.7)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pointerEvents: 'auto', animation: 'q-fade .2s both' }}>
+                                                <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '86vh', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px 22px', borderRadius: '20px 20px 0 0', background: 'linear-gradient(180deg, #1C160B, #0B0907)', borderTop: `2px solid ${GOLD}`, animation: 'q-in .25s both' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 2, color: '#FFF8E2' }}>きょう</b><button data-today-close onClick={() => setTodayOpen(false)} style={{ minWidth: 56, minHeight: 44, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button></div>
+                            <div data-hud-old key={`hud${cur}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 6px 5px 8px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(11,9,7,.74), rgba(11,9,7,.5))', border: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(3px)', boxShadow: '0 4px 14px rgba(0,0,0,.3)', pointerEvents: 'auto' }}>
+                                <img src={`/duel/quest/badge-${cur}.webp`} alt="" width={30} height={30} style={{ width: 30, height: 30, objectFit: 'contain', flex: 'none', filter: badges.includes(cur) ? `drop-shadow(0 0 5px ${GOLD})` : 'grayscale(.85) brightness(.8)' }} />
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 15, letterSpacing: 1.5, lineHeight: 1.1, color: '#FFF8E2', whiteSpace: 'nowrap' }}>{land.name}{area && Math.floor(area / 100) * 100 === cur && areaName(area) ? <span style={{ fontSize: 11.5, letterSpacing: .5, color: GOLD, marginLeft: 7 }}>{areaName(area)}</span> : null}</div>
+                                    <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>{BANDS.map(b => <img key={b} data-badge={b} src={`/duel/quest/badge-${b}.webp`} alt="" width={13} height={13} title={BADGE_NAME[b]} style={{ width: 13, height: 13, objectFit: 'contain', opacity: badges.includes(b) ? 1 : .35, filter: badges.includes(b) ? `drop-shadow(0 0 3px ${GOLD})` : 'grayscale(1)' }} />)}</div>
+                                </div>
+                                {(() => { const sc = starCount(); return (
+                                    <button data-checker-open data-words-count={sc.full} data-words-held={sc.any} title={`取り戻した言葉 ${sc.any} ・ 自分の言葉(星3つ) ${sc.full}`} onClick={() => { if (cur === 500) { qc('q_checker_open'); setTodayOpen(false); setSheet('checker'); } else show(`自分の言葉 ${sc.full} / 990 ・ 取り戻した言葉 ${sc.any}。日をまたいで 3回当てると 自分の言葉になる`); }} style={{ flex: 'none', minHeight: 40, padding: '3px 8px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg, rgba(60,42,10,.94), rgba(11,9,7,.95))', color: '#FFF8E2', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.1 }}>
+                                        {/* 最初の勝負の「取り戻した言葉 3 / 990」と同じ数を出す(自分の言葉=星3つ の数で出すと、森に入ったとたん 0 に戻って見えた) */}
+                                        <span style={{ display: 'block', fontSize: 10, fontWeight: 900, color: GOLD }}>取り戻した言葉</span><span key={Math.max(sc.any, wordsGot.all)} style={{ display: 'inline-block', fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 20, lineHeight: 1.1, textShadow: `0 0 10px ${GOLD}`, animation: 'q-in .4s both' }}>{Math.max(sc.any, wordsGot.all)}<span style={{ fontSize: 11, color: '#CDBE95', textShadow: 'none' }}> / 990</span></span>
+                                        <span data-round={round.lit.length} style={{ display: 'flex', gap: 2, justifyContent: 'center', marginTop: 2 }}>{DEEDS.map(d => <span key={d.id} style={{ width: 4, height: 4, borderRadius: '50%', background: round.lit.includes(d.id) ? '#FDE047' : 'rgba(255,255,255,.22)', boxShadow: round.lit.includes(d.id) ? '0 0 4px #FDE047' : 'none' }} />)}</span>
+                                    </button>
+                                ); })()}
+                            </div>
+                                <LvMeter all={words} lvOf={wordLv} title={wlvTitle} onOpen={() => { setTodayOpen(false); openWords(); }} day={{ got: newToday(), norm }} />
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                                    <div data-now style={{ flex: 1, minWidth: 0, display: 'flex' }}><button onClick={() => { setTodayOpen(false); const g = document.querySelector<HTMLElement>('[data-goto]'); if (g) { sx('click'); g.click(); } else show(nowStep ? nowStep.t : 'この土地はひととおり終わった'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', minHeight: 40, padding: '5px 14px 5px 5px', borderRadius: 99, background: 'rgba(11,9,7,.86)', border: `1.5px solid ${GOLD}`, boxShadow: `0 3px 12px rgba(0,0,0,.45), 0 0 12px rgba(246,200,95,.35)`, backdropFilter: 'blur(3px)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', pointerEvents: 'auto' }}><span style={{ flex: 'none', padding: '4px 10px', borderRadius: 99, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F)', color: '#2A1F08', fontSize: 12, fontWeight: 900, animation: 'q-hint 1.4s ease-in-out infinite' }}>つぎは</span><span style={{ minWidth: 0, fontSize: 14, fontWeight: 900, lineHeight: 1.3, color: '#FFF8E2' }}>{nowStep ? nowStep.t : 'この土地はひととおり終わった'}</span></button></div>
+                                    <div style={{ flex: 'none', pointerEvents: 'auto' }}><DailyChip onOpen={() => { qc('q_daily'); setTodayOpen(false); setDaily(true); }} /></div>
+                                </div>
+                                                    <NextRewards items={near} wrap />
+                                                </div>
+                                            </div>, document.body
+                                        )}
+                                    </>;
                                 })()}
                             </div>
                         </div>

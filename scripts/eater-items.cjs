@@ -12,6 +12,7 @@ for (const [f, m] of Object.entries(measured ? JSON.parse(measured[1]) : {})) if
 const L = ['A', 'B', 'C', 'D'];
 const out = [];
 for (const f of fs.readdirSync(R('src/data/english')).filter(f => /^toeic-test-\d+\.ts$/.test(f)).sort()) {
+    if (+f.match(/\d+/)[0] < 11) continue;   // 10 は使わない(2026-12-22 本人「11以降のつかって」)
     const n = f.match(/\d+/)[0], t = json('src/data/english/' + f), id = `toeic-test-${n}`;
     const ex = fs.existsSync(R(`src/data/english/toeic-explain-${n}.ts`)) ? json(`src/data/english/toeic-explain-${n}.ts`) : null;
     const exq = new Map(); for (const s of ex?.sets || []) for (const q of s.questions || []) exq.set(q.no, q);
