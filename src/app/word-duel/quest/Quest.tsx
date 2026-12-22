@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { LvMeter, LvPop } from './LvMeter';
 import { TopBar } from './TopBar';
 import Fog, { type FogWin } from './Fog';
+import Encounter from './Encounter';
 import { fogToday } from './fogRules';
 import { fetchP5, noteP5, pickP5, typeRows, weakest } from './part5';
 import { logItem } from '@/components/toeic/scoreMeter';
@@ -504,7 +505,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
     const [view, setView] = useState<'title' | 'pick' | 'battle' | 'result' | 'field' | 'catch' | 'evolve' | 'dex' | 'exam' | 'end' | 'words' | 'slot' | 'tour'>('title');
     // 旅立ちの祝福: 物語の前に、祭壇の10連と言の葉スロットを先に遊ばせる(2026-12-10 本人「最初から盛沢山で全部経験させてからストーリー」)
-    const [enc, setEnc] = useState<{ k: string; shy: boolean } | null>(null);   // 野生を押した瞬間の、出会いの場面
+    const [enc, setEnc] = useState<{ k: string; shy: boolean; land?: number; long?: boolean; /** 次の画面が立った。立ち位置へ動いて消える */ out?: boolean } | null>(null);   // 野生を押した瞬間の、出会いの場面
     /** ことば帳: 990語の表(開いたときだけ読む)、いま見ている帯、開いている語 */
     const [wl, setWl] = useState<{ i: string; w: string; j: string; b: number; p: string; l: string; lj: string }[] | null>(null);
     const [wTab, setWTab] = useState(500);
@@ -1145,7 +1146,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         if (seek && starsIn(loadStars(), seek) === 0) { const sp = SPELLS.find(x => x.w === seek); if (sp) window.setTimeout(() => show(`この野生が 「${sp.before}」を動かす言葉を 抱えている`), 300); }
         const had = (save?.party || []).includes(k);
         const unseen = !(save?.party || []).some(p => MON[p]?.m.line === MON[k]?.m.line);   // 系統ごと図鑑にまだいない
-        sx('strike'); if (unseen) window.setTimeout(() => sx('win'), 450); setEnc({ k, shy });
+        sx('strike'); setEnc({ k, shy, land, long: unseen });
         setTimeout(() => {
 // 草むらの野生は、前の短い勝負(先に2問)。本人 2026-12-08「野生のバトルは前の方がよかった」。技と入れ替えの戦いは、ジム・ライバル・白紙団・団長・伝説だけ
             // 名無しの子(2026-12-09): 森で、まだ封じていない子との2回目の勝負から。名前を呼べるまで出る
@@ -1157,12 +1158,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                 const team = (save.party || []).slice(0, 3).map(x => ({ id: x, name: MON[x]?.n || '', img: monImg(x), el: MON[x]?.el || '', color: MON[x]?.c || GOLD, lv: lvOf(xpIn(save, x)), edge: edgeOf(x, k), shiny: (save.shiny || []).includes(x) }));
                 let plus = 0;
                 if (team.length && land === 500 && (shy || tough || MON[k]?.m.rarity !== 'common')) { const b = loadBag(); if (has(b, 'whistle') > 0) { plus = 1; const nb = give(b, { whistle: -1 }); setKit(nb); saveBag(nb); } }   // 追い風の笛: 手ごわい相手にだけ吹く
-                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hot: hot > wb(land) ? hot : undefined, hp: tough ? BOUNTY.hp : huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc(null); return; }
+                if (team.length) { writeProg(); qc('q_fight'); setSk({ k, shy, land, qs: [], need: 0, hunt: { draw, team, plus, hot: hot > wb(land) ? hot : undefined, hp: tough ? BOUNTY.hp : huntPlays() < 2 || team.length < 3 ? HUNT_HP.first : had ? HUNT_HP.had : MON[k]?.m.rarity === 'common' ? HUNT_HP.fresh : HUNT_HP.rare } }); setEnc({ k, shy, land, long: unseen, out: true }); return; }
             }
             const qs = buildQs(land, had ? 1 : nl ? 5 : 3);
-            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc(null); }
+            if (qs.length >= (had ? 1 : 3)) { writeProg(); qc(nl ? 'q_nameless' : 'q_fight'); setSk({ k, shy, land, qs, need: had ? 1 : nl ? 3 : 2, nl }); setEnc({ k, shy, land, long: unseen, out: true }); }
             else fight(k, 'wild', land, shy);
-        }, unseen ? 1900 : 1300);
+        }, unseen ? 2150 : 1500);
     };
     /** 森めぐり: 森で何かをやりとげた。はじめての種類なら灯りがつく。灯りの数だけ石を上乗せ */
     const deed = (k: Deed) => {
@@ -1853,28 +1854,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
             )}
 
             {/* 出会いの場面: 野生を押すと、金の帯が走って影から姿が出る。そのあと本編の対戦へ */}
-            {enc && MON[enc.k] && (
-                <div data-enc style={{ position: 'fixed', inset: 0, zIndex: 120, overflow: 'hidden' }}>
-                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,6,2,.84)', animation: 'q-fade .18s both' }} />
-                    <div style={{ position: 'absolute', inset: 0, background: '#FFF8E2', animation: 'q-flash .5s .05s both' }} />
-                    <div style={{ position: 'absolute', left: '-30%', width: '160%', top: '16%', height: '13vh', background: `linear-gradient(90deg, transparent, ${GOLD} 28%, #FFF6C8 50%, ${GOLD} 72%, transparent)`, opacity: .85, animation: 'q-barl .45s cubic-bezier(.7,0,.3,1) both' }} />
-                    <div style={{ position: 'absolute', left: '-30%', width: '160%', bottom: '16%', height: '13vh', background: `linear-gradient(90deg, transparent, ${GOLD} 28%, #FFF6C8 50%, ${GOLD} 72%, transparent)`, opacity: .85, animation: 'q-barr .45s .08s cubic-bezier(.7,0,.3,1) both' }} />
-                    <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', transform: 'translateY(-50%)', textAlign: 'center' }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={monImg(enc.k)} alt="" width={220} height={220} style={{ width: 'min(220px, 52vw)', height: 'min(220px, 52vw)', objectFit: 'contain', animation: 'q-encmon .75s .2s cubic-bezier(.2,1.3,.4,1) both' }} />
-                        <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(26px, 6.2vw)', letterSpacing: 2, color: '#FFF8E2', textShadow: `0 0 16px ${GOLD}, 0 2px 0 #000`, marginTop: 6, animation: 'q-in .35s .6s both', whiteSpace: 'nowrap' }}><span style={{ fontSize: '.62em', letterSpacing: 1 }}>{enc.shy ? '色違いの' : !(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た ' : '野生の'}</span>{MON[enc.k].n}<div style={{ fontSize: '.62em', letterSpacing: 3, marginTop: 2 }}>が あらわれた</div></div>
-                        {(() => {   // 図鑑にまだいない子は大きく知らせる。集める楽しみは「見たことない」から始まる(2026-12-09 面白さの係)
-                            const m = MON[enc.k].m, unseen = !(save?.party || []).some(p => MON[p]?.m.line === m.line), rare = m.rarity === 'rare' ? 'RARE' : m.rarity === 'legend' ? 'LEGEND' : m.rarity === 'myth' ? 'MYTH' : m.rarity === 'uncommon' ? 'UNCOMMON' : '';
-                            return <div data-enc-dex={unseen ? 'new' : 'got'} style={{ marginTop: 8, display: 'flex', justifyContent: 'center', gap: 6, flexWrap: 'wrap', animation: 'q-in .35s .85s both' }}>
-                                {unseen ? <span style={{ padding: '4px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 2, boxShadow: `0 0 18px ${GOLD}` }}>NEW ・ 図鑑 No.{String(m.no).padStart(3, '0')} 未登録</span>
-                                    : <span style={{ padding: '3px 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.4)', color: '#C9BB94', fontWeight: 800, fontSize: 11.5 }}>図鑑 No.{String(m.no).padStart(3, '0')} ・ 登録ずみ</span>}
-                                {rare && rare !== 'UNCOMMON' && <span style={{ padding: '4px 12px', borderRadius: 99, background: '#7C3AED', color: '#F5F3FF', fontWeight: 900, fontSize: 12, letterSpacing: 2 }}>{rare}</span>}
-                            </div>;
-                        })()}
-                        <div style={{ fontSize: 13, color: '#E8D9A8', marginTop: 4, animation: 'q-in .35s .75s both' }}><span style={{ color: MON[enc.k].c, fontWeight: 900 }}>{MON[enc.k].el}</span> ・ Lv {lvOf(startXp(enc.k))}{charmOf(enc.k) ? <> ・ <b style={{ color: '#FFF6C8' }}>{charmOf(enc.k)!.trait}</b></> : null}</div>
-                    </div>
-                </div>
-            )}
+            {enc && MON[enc.k] && <Encounter key={enc.k} out={!!enc.out} onGone={() => setEnc(null)} shy={enc.shy} long={!!enc.long} bg={(enc.land || cur) === 500 ? '/study-monster/battle.webp' : LAND_BG[enc.land || cur] || LAND_BG[500]} grass={(enc.land || cur) === 500 && !['water', 'earth'].includes(fxEl(MON[enc.k].el))}
+                prefix={!(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た' : '野生の'} fresh={!(save?.party || []).some(p => MON[p]?.m.line === MON[enc.k].m.line)}
+                mon={{ name: MON[enc.k].n, img: monImg(enc.k), el: MON[enc.k].el, color: MON[enc.k].c, lv: lvOf(startXp(enc.k)), no: MON[enc.k].m.no, trait: charmOf(enc.k)?.trait, rarity: MON[enc.k].m.rarity }} />}
             {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={bt.land === 500 ? '/study-monster/battle.webp' : LAND_BG[bt.land] || LAND_BG[500]} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
             {res && save && (
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>

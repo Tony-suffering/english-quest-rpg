@@ -1,5 +1,7 @@
 'use client';
 
+import Coin from './Coin';
+import { TUFT } from './Encounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
 import DEX from '@/data/monster-dex-lite.json';
@@ -878,12 +880,12 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         const five = c.n % 5 === 0, xp = (g.gold ? 5 : 1) + (five ? 5 : 0);
         setGems(gs => gs.filter(x => x.id !== g.id));
         setPicked({ k: Date.now(), t: `+${xp}`, chain: c.n, gold: g.gold || five });
-        setBursts(b => [...b.slice(-5), { k: gid.current++, x: g.x, y: g.y, gold: g.gold || five, n: Math.min(14, 6 + c.n) }]);
+        setBursts(b => [...b.slice(-5), { k: gid.current++, x: g.x, y: g.y, gold: g.gold, id: g.id }]);
         sfxRef.current?.(g.gold || five ? 'heal' : 'click'); try { navigator.vibrate?.(g.gold || five ? [10, 20, 30] : 8); } catch { /* 震えない端末 */ }
         onPickRef.current?.(xp);
     };
     useEffect(() => { if (!picked) return; const t = window.setTimeout(() => setPicked(null), 900); return () => window.clearTimeout(t); }, [picked]);
-    const [bursts, setBursts] = useState<{ k: number; x: number; y: number; gold: boolean; n: number }[]>([]);
+    const [bursts, setBursts] = useState<{ k: number; x: number; y: number; gold: boolean; id: number }[]>([]);
     useEffect(() => { if (!bursts.length) return; const t = window.setTimeout(() => setBursts([]), 700); return () => window.clearTimeout(t); }, [bursts]);
 
     const goneRef = useRef(gone); goneRef.current = gone;
@@ -1056,16 +1058,17 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         </div>
                     )}
                     {/* ことばの粒 */}
-                    {gems.filter(g => !npcAt(g)).map(g => (
-                        <div key={g.id} data-gem={g.gold ? 'gold' : ''} style={{ position: 'absolute', left: g.x * TS + TS / 2 - (g.gold ? 9 : 6), top: g.y * TS + TS * .5 - (g.gold ? 9 : 6), width: g.gold ? 18 : 12, height: g.gold ? 18 : 12, zIndex: z(g.y) - 1, pointerEvents: 'none', animation: 'pm-gem 1.4s ease-in-out infinite', animationDelay: `${(g.id % 5) * .2}s` }}>
-                            <div style={{ position: 'absolute', inset: 0, rotate: '45deg', borderRadius: 3, background: g.gold ? 'linear-gradient(135deg, #FFF6C8, #F6C85F 50%, #B8841E)' : 'linear-gradient(135deg, #fff, #A7F3D0 55%, #34D399)', border: '1.5px solid #fff', boxShadow: `0 0 ${g.gold ? 14 : 8}px ${g.gold ? '#F6C85F' : '#6EE7B7'}` }} />
-                        </div>
-                    ))}
-                    {/* 粒を拾った所で 光の輪と かけらが はじける。連が続くほど かけらが増える */}
+                    {gems.filter(g => !npcAt(g)).map(g => { const w = g.gold ? 25 : 19; return (
+                        <div key={g.id} data-gem={g.gold ? 'gold' : ''} style={{ position: 'absolute', left: g.x * TS + TS / 2 - w / 2, top: g.y * TS + TS * .5 - w / 2, width: w, height: w, zIndex: z(g.y) - 1, pointerEvents: 'none' }}>
+                            <span style={{ position: 'absolute', left: '12%', right: '12%', bottom: -5, height: 6, borderRadius: '50%', background: 'rgba(30,18,4,.42)', filter: 'blur(1px)' }} />
+                            {g.gold && <span style={{ position: 'absolute', inset: -9, borderRadius: '50%', background: 'radial-gradient(rgba(255,226,130,.75), transparent 68%)' }} />}
+                            <span style={{ position: 'absolute', inset: 0, animation: `pm-gem 1.8s ease-in-out ${(g.x + g.y) % 6 * -.3}s infinite` }}><Coin id={g.id} gold={g.gold} size={w} /></span>
+                        </div>); })}
+                    {/* 拾った所: コインが くるくる回りながら跳ね上がり、小さな光が4つ残る */}
                     {bursts.map(b => (
                         <div key={b.k} data-gem-burst style={{ position: 'absolute', left: b.x * TS + TS / 2, top: b.y * TS + TS / 2, width: 0, height: 0, zIndex: 900, pointerEvents: 'none' }}>
-                            <span style={{ position: 'absolute', left: -TS * .5, top: -TS * .5, width: TS, height: TS, borderRadius: '50%', border: `3px solid ${b.gold ? '#F6C85F' : '#A7F3D0'}`, boxSizing: 'border-box', animation: 'pm-burst-ring .45s ease-out both' }} />
-                            {Array.from({ length: b.n }, (_, i) => { const an = i / b.n * Math.PI * 2 + b.k, d = TS * (.7 + (i % 3) * .28); return <span key={i} style={{ position: 'absolute', left: -3, top: -3, width: i % 2 ? 6 : 4, height: i % 2 ? 6 : 4, rotate: '45deg', borderRadius: 1, background: b.gold ? (i % 2 ? '#FFF6C8' : '#F6C85F') : (i % 2 ? '#fff' : '#6EE7B7'), boxShadow: `0 0 6px ${b.gold ? '#F6C85F' : '#6EE7B7'}`, ['--bx' as string]: `${Math.cos(an) * d}px`, ['--by' as string]: `${Math.sin(an) * d - TS * .35}px`, animation: `pm-burst-bit ${.42 + (i % 4) * .06}s cubic-bezier(.2,.7,.3,1) both` }} />; })}
+                            <span style={{ position: 'absolute', left: -10, top: -10, animation: 'pm-coinup .55s both' }}><Coin id={b.id} gold={b.gold} size={20} fast /></span>
+                            {(b.gold ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3]).map(i => { const an = (i + .5) / (b.gold ? 6 : 4) * Math.PI * 2, s = b.gold ? 15 : 11; return <svg key={i} width={s} height={s} viewBox="0 0 10 10" style={{ position: 'absolute', left: Math.cos(an) * TS * .62 - s / 2, top: Math.sin(an) * TS * .5 - TS * .3 - s / 2, animation: `pm-twk .4s ${.1 + i * .035}s ease-out both` }}><path d="M5 0Q5.4 4.6 10 5Q5.4 5.4 5 10Q4.6 5.4 0 5Q4.6 4.6 5 0Z" fill={i % 2 ? '#fff' : '#FFE28A'} /></svg>; })}
                         </div>
                     ))}
                     {/* 行き先の印 */}
@@ -1087,11 +1090,11 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             {/* 岩場: 足もとの土ぼこり */}
                             {zr === 'r' && [0, 1, 2].map(i => <span key={`ds${i}`} style={{ position: 'absolute', left: `${18 + i * 26}%`, bottom: '6%', width: '24%', height: '18%', zIndex: 2, borderRadius: '50%', background: 'radial-gradient(rgba(214,196,160,.85), transparent 70%)', animation: `pm-dust 1.4s ease-out ${i * .35}s infinite` }} />)}
                             {/* 草むら: 足もとで揺れる草(ここに何かいる合図) */}
-                            {zr === 'g' && <div style={{ position: 'absolute', left: '8%', right: '8%', bottom: '14%', height: '30%', zIndex: 2, animation: 'pm-rustle .9s ease-in-out infinite', transformOrigin: '50% 100%' }}>{[0, 1, 2, 3, 4].map(i => <span key={i} style={{ position: 'absolute', bottom: 0, left: `${8 + i * 19}%`, width: '16%', height: `${70 + (i % 2) * 30}%`, borderRadius: '60% 60% 0 0', background: 'linear-gradient(180deg, #8EDB62, #2F7A34)', transform: `rotate(${(i - 2) * 9}deg)`, transformOrigin: '50% 100%' }} />)}</div>}
+                            {zr === 'g' && <svg viewBox="0 0 60 30" preserveAspectRatio="none" style={{ position: 'absolute', left: '2%', width: '96%', bottom: '10%', height: '40%', zIndex: 2, overflow: 'visible', animation: 'pm-rustle .9s ease-in-out infinite', transformOrigin: '50% 100%' }}><defs><linearGradient id="pm-tuft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6FBF57" /><stop offset=".55" stopColor="#2F7A34" /><stop offset="1" stopColor="#1D5A2A" stopOpacity="0" /></linearGradient></defs><path d={TUFT.join('')} fill="url(#pm-tuft)" /></svg>}
                             {r.dark && <div style={{ position: 'absolute', left: '50%', top: -6, marginLeft: -9, width: 18, height: 20, zIndex: 3, borderRadius: '50% 50% 50% 3px', background: 'rgba(11,9,7,.85)', border: `1.5px solid ${glow}`, color: glow, fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 13, lineHeight: '18px', textAlign: 'center', animation: 'pm-bob 1.4s ease-in-out infinite' }}>?</div>}
                             <div style={{ position: 'absolute', inset: 0, clipPath: zr === 'r' ? undefined : zr === 's' ? 'inset(0 0 30% 0)' : 'inset(0 0 22% 0)' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? `brightness(0) invert(18%) sepia(40%) saturate(500%) hue-rotate(60deg) drop-shadow(0 0 3px rgba(255,246,200,.95)) drop-shadow(0 0 8px ${glow})` : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
+                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) drop-shadow(0 0 1.5px rgba(255,246,200,.9)) drop-shadow(0 0 5px rgba(255,246,200,.45))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
                             </div>
                         </div>
                     ); })}
@@ -1101,7 +1104,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={walker} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${-(pos.x !== tail.x ? Math.sign(pos.x - tail.x) : face)})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `drop-shadow(0 2px 2px rgba(0,0,0,.5))${onBuddy ? ' drop-shadow(0 0 6px #F6C85F)' : ''}` }} />
                     </div>
-                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || tx('相棒', 'Buddy')} style={{ position: 'absolute', left: tail.x * TS + TS / 2, top: Math.min(tail.y * TS + TS - TS * 1.35, pos.y * TS + TS - TS * 2.3) - 6, translate: '-50% -100%', zIndex: 410, display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px 3px 4px', borderRadius: 99, border: '1.5px solid #FFF6C8', background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 11, fontWeight: 900, whiteSpace: 'nowrap', cursor: 'pointer', boxShadow: '0 0 14px rgba(246,200,95,.9)', transition: `left ${STEP}ms linear, top ${STEP}ms linear`, animation: 'pm-bob .9s ease-in-out infinite' }}><span style={{ width: 16, height: 16, borderRadius: '50%', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontSize: 12, lineHeight: '16px', textAlign: 'center' }}>!</span>{buddyLabel || tx('札が光っている', 'Your card is glowing')}</button>}
+                    {onBuddy && <button data-buddy-mark onClick={e => { e.stopPropagation(); onBuddy(); }} aria-label={buddyLabel || tx('相棒', 'Buddy')} style={{ position: 'absolute', left: tail.x * TS + TS / 2 + TS * .62, top: tail.y * TS + TS * .1, translate: '-50% -50%', zIndex: 410, width: 44, height: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center', transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}><span style={{ width: 25, height: 25, borderRadius: '50% 50% 50% 4px', background: 'linear-gradient(180deg, #FFE9A8, #F6C85F)', border: '1.5px solid #4A2C08', boxSizing: 'border-box', color: '#4A2C08', fontFamily: 'Georgia, serif', fontSize: 15, lineHeight: '21px', fontWeight: 900, boxShadow: '0 2px 5px rgba(0,0,0,.45)', animation: 'pm-bob .9s ease-in-out infinite' }}>!</span></button>}
                     {/* 主人公 */}
                     <div data-walker style={{ ...stand(pos, TS * 2.3, TS * 1.3), transition: `left ${STEP}ms linear, top ${STEP}ms linear` }}>
                         {!onGrass && shadow}
@@ -1110,7 +1113,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55))' }} />
                         </div>
                         {bang && <div key={`gb${burst}`} aria-hidden style={{ position: 'absolute', left: '50%', bottom: TS * .2, width: 0, height: 0, zIndex: 4 }}>{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, d = TS * (1.1 + (i % 3) * .35); return <span key={i} style={{ position: 'absolute', left: -5, top: -3, width: 10, height: 6, borderRadius: '60% 0', background: i % 3 ? '#4CAF50' : '#A3E36B', ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d * .7 - TS * .6}px`, ['--r' as string]: `${i * 47}deg`, animation: 'pm-leaf .7s cubic-bezier(.15,.8,.3,1) both' } as React.CSSProperties} />; })}</div>}
-                        {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: (picked.gold ? 20 : 15) + Math.min(8, picked.chain), color: picked.gold ? '#F6C85F' : '#A7F3D0', WebkitTextStroke: '1px #1C1917', textShadow: '0 2px 0 rgba(0,0,0,.5)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11 + Math.min(7, picked.chain), marginLeft: 4, color: picked.chain >= 5 ? '#FFE28A' : '#fff' }}>{tx(`${picked.chain}連`, `${picked.chain} chain`)}</span> : null}</div>}
+                        {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: (picked.gold ? 20 : 15) + Math.min(8, picked.chain), color: picked.gold ? '#FFD34E' : '#FFF3CF', textShadow: '0 1px 0 #4A2C08, 0 -1px 0 #4A2C08, 1px 0 0 #4A2C08, -1px 0 0 #4A2C08, 0 3px 3px rgba(0,0,0,.45)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11 + Math.min(7, picked.chain), marginLeft: 4, color: picked.chain >= 5 ? '#FFE28A' : '#fff' }}>{tx(`${picked.chain}連`, `${picked.chain} chain`)}</span> : null}</div>}
                         {bang && <div style={{ position: 'absolute', left: '50%', top: -30, marginLeft: -14, width: 28, height: 32, borderRadius: '50% 50% 50% 4px', background: '#FFF6C8', color: '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 22, lineHeight: '32px', textAlign: 'center', boxShadow: '0 3px 8px rgba(0,0,0,.5)', animation: 'pm-bang .3s cubic-bezier(.2,1.6,.4,1) both' }}>!</div>}
                     </div>
                     {/* 人の名札 */}
@@ -1143,7 +1146,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             {lord.mist && [0, 1, 2].map(i => <div key={i} style={{ position: 'absolute', left: `${-45 + i * 38}%`, bottom: `${-12 + i % 2 * 30}%`, width: '110%', height: '62%', zIndex: 1, borderRadius: '50%', background: 'radial-gradient(rgba(237,233,254,.6), transparent 66%)', animation: `pm-mist ${2.6 + i * .7}s ease-in-out ${i * .5}s infinite` }} />)}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={lord.img} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: lord.mist ? 'brightness(.35) drop-shadow(0 0 10px #C4B5FD)' : lord.plain ? 'drop-shadow(0 0 8px #F87171) drop-shadow(0 4px 4px rgba(0,0,0,.6))' : 'hue-rotate(150deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 8px #F6C85F) drop-shadow(0 4px 4px rgba(0,0,0,.6))', animation: 'pm-breath 2.2s ease-in-out infinite' }} />
-                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 900, color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', border: '1.5px solid #FFFDF2', boxShadow: '0 2px 6px rgba(0,0,0,.5)', zIndex: 2, ...(lord.mist ? { background: 'linear-gradient(180deg, #DDD6FE, #7C3AED)', color: '#fff' } : lord.plain ? { background: 'linear-gradient(180deg, #FECACA, #EF4444)', color: '#fff' } : {}) }}>{lord.tag || 'ぬし'} {lord.name}</div>
+                            <div style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', padding: '3px 10px', borderRadius: 99, whiteSpace: 'nowrap', fontSize: 10.5, fontWeight: 900, color: '#FFF8E2', background: 'rgba(11,9,7,.86)', border: `1.5px solid ${lord.mist ? '#C4B5FD' : lord.plain ? '#F87171' : '#F6C85F'}`, boxShadow: '0 2px 6px rgba(0,0,0,.5)', zIndex: 2 }}><span style={{ color: lord.mist ? '#C4B5FD' : lord.plain ? '#FCA5A5' : '#F6C85F' }}>{lord.tag || 'ぬし'}</span> {lord.name}</div>
                         </div>
                     )}
                     {/* 読める物: 足もとの小さな光(札や祠は絵に描いてある) */}
@@ -1200,7 +1203,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         </div>
                     ) : <div key={f.id} data-find={f.id} style={{ position: 'absolute', left: f.x * TS + TS * .5 - 5, top: f.y * TS + TS * .5 - 5, width: 10, height: 10, borderRadius: '50%', background: '#FFFDF2', boxShadow: '0 0 12px 4px rgba(255,246,200,.9)', zIndex: 6, pointerEvents: 'none', animation: 'pm-pulse 1.3s ease-in-out infinite' }} />)}
                     {signs.map(s => (
-                        <div key={s.at} data-dest={s.at} style={{ ...tag, left: fitX(s.p.x * TS + TS / 2, s.p.y * TS, s.d.label + (s.d.sub ? ' ' + s.d.sub : ''), 11.5), top: Math.max(6, s.p.y * TS + (s.at === 'gym' ? -3.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS)), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
+                        <div key={s.at} data-dest={s.at} style={{ ...tag, visibility: Math.max(6, s.p.y * TS - TS * (s.at === 'gym' || s.at === 'house' ? 3.2 : s.at === 'legend' ? 1.6 : s.at === 'town' ? 1.3 : 1)) - camY < pt - 4 ? 'hidden' : 'visible',   /* 上の帯の裏から はみ出す札は出さない */ left: fitX(s.p.x * TS + TS / 2, s.p.y * TS, s.d.label + (s.d.sub ? ' ' + s.d.sub : ''), 11.5), top: Math.max(6, s.p.y * TS + (s.at === 'gym' ? -3.2 * TS : s.at === 'house' ? -3.2 * TS : s.at === 'legend' ? -1.6 * TS : s.at === 'town' ? -1.3 * TS : -TS)), padding: '3px 10px', fontSize: 11.5, background: s.d.locked ? 'rgba(11,9,7,.72)' : s.at === 'legend' ? 'linear-gradient(180deg, #F6C85F, #B8941E)' : 'linear-gradient(180deg, rgba(40,28,10,.95), rgba(11,9,7,.92))', color: s.d.locked ? 'rgba(255,246,200,.6)' : s.at === 'legend' ? '#2A1F08' : '#FFF8E2', border: `1.5px solid ${s.d.locked ? 'rgba(255,246,200,.3)' : s.at === 'cry' ? '#86EFAC' : '#F6C85F'}` }}>
                             {s.d.label}{s.d.sub && <span style={{ fontWeight: 700, opacity: .75, marginLeft: 5 }}>{s.d.sub}</span>}
                         </div>
                     ))}
@@ -1245,9 +1248,10 @@ const tag: React.CSSProperties = { position: 'absolute', transform: 'translateX(
 const CSS = `
 @keyframes pm-bugfx { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -10px; } }
 @keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
-@keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.4); } }
-@keyframes pm-burst-ring { 0% { scale: .2; opacity: 1; } 100% { scale: 1.9; opacity: 0; } }
-@keyframes pm-burst-bit { 0% { translate: 0 0; opacity: 1; scale: 1.3; } 100% { translate: var(--bx) var(--by); opacity: 0; scale: .3; } }
+@keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.15); } }
+@keyframes cn-spin { 0%, 46% { transform: scaleX(1); } 60% { transform: scaleX(.03); } 74% { transform: scaleX(1); } 87% { transform: scaleX(.03); } 100% { transform: scaleX(1); } }
+@keyframes pm-coinup { 0% { translate: 0 0; opacity: 1; animation-timing-function: cubic-bezier(.1,.7,.4,1); } 60% { translate: 0 -44px; opacity: 1; } 100% { translate: 0 -36px; opacity: 0; scale: .6; } }
+@keyframes pm-twk { 0% { opacity: 0; scale: .2; rotate: -30deg; } 40% { opacity: 1; scale: 1; rotate: 0deg; } 100% { opacity: 0; scale: .3; } }
 @keyframes pm-pick { 0% { opacity: 0; translate: -50% 10px; scale: .5; } 20% { opacity: 1; translate: -50% -4px; scale: 1.25; } 40% { scale: 1; } 100% { opacity: 0; translate: -50% -30px; } }
 @keyframes pm-pop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
 @keyframes pm-breath { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.018); } }
@@ -1325,7 +1329,8 @@ export const bountySpot = (id: number) => {
     for (let y = 2; y < m.G.length - 2; y++) for (let x = 2; x < m.G[y].length - 2; x++) if (m.G[y][x] === '.' && !used.has(`${x},${y}`) && !near(x, y)) cand.push({ x, y, d: Math.abs(x - from.x) + Math.abs(y - from.y) });
     cand.sort((a, b) => a.d - b.d);
     const wide = (x: number, y: number) => [-1, 0, 1].every(dy => [-1, 0, 1].every(dx => walkable(m.G[y + dy]?.[x + dx])));   // まわり8マスが空いている = わきを通れる
-    const hit = cand.find(p => p.d >= 2 && wide(p.x, p.y) && safe(p.x, p.y)) || cand.find(p => p.d >= 2 && safe(p.x, p.y));
+    const far = id < 1000 && id % 100 === 0 ? 6 : 2;   // 土地の入口では、出発点の真ん前をふさがない(霧の主)
+    const hit = cand.find(p => p.d >= far && wide(p.x, p.y) && safe(p.x, p.y)) || cand.find(p => p.d >= 2 && safe(p.x, p.y));
     return (spotMemo[id] = hit ? { x: hit.x, y: hit.y } : null);
 };
 /** その場所の読める物・拾い物・水晶 */

@@ -22,7 +22,7 @@ export function TopBar({ total, thin, delta, left, place, lamps, wait, onScore, 
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' }}>
-                        <span style={{ color: '#C9BB94' }}>次は {goal}点</span>
+                        {!thin && <span style={{ color: '#C9BB94' }}>次は {goal}点</span>}
                         <span>{thin ? `判定まで ${left}語` : <>あと <b style={{ fontSize: 14, color: '#FFFFFF' }}>{goal - total}</b></>}</span>
                     </span>
                     <span style={{ display: 'block', height: 8, marginTop: 6, borderRadius: 99, background: 'rgba(255,255,255,.14)', overflow: 'hidden' }}><span style={{ display: 'block', width: `${pct}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, #15803D, ${GREEN})`, transition: 'width .9s cubic-bezier(.2,.9,.3,1)' }} /></span>
