@@ -381,6 +381,7 @@ const CSS = `
   .hu-top { grid-column: 1 / -1 }
   .hu-low { grid-column: 1; grid-row: 2; align-self: center; height: auto; min-height: 350px }
   .hu-foe { grid-column: 2; grid-row: 2 }
+  .hu-low { animation: hu-side .45s .12s cubic-bezier(.2,.9,.3,1) both }
   .hu-mon { width: min(440px, 56vh, 36vw); height: min(440px, 56vh, 36vw) }
   .hu-hp { width: min(360px, 90%) }
   .hu-card { height: 290px; max-width: 170px; padding: 12px 8px }
@@ -389,6 +390,9 @@ const CSS = `
   .hu-red { background: radial-gradient(circle at 72% 45%, transparent 30%, rgba(48,6,10,.6) 92%) }
   .hu-low [data-sk-choice] { min-height: 56px !important; font-size: 17px !important }
 }
+/* 相手は Encounter.tsx が立ち位置(.hu-mon)を測って運ぶ。ここで .hu-foe を動かすと測りがずれる */
+
+@keyframes hu-side { from { opacity: 0; transform: translateX(-60px) } to { opacity: 1; transform: none } }
 @keyframes hu-chain { from { scale: 1.5 } to { scale: 1 } }
 @keyframes hu-flash { 0% { opacity: 0; scale: .5 } 14% { opacity: 1; scale: 1.15 } 28% { scale: 1 } 75% { opacity: 1 } 100% { opacity: 0; translate: 0 -24px } }
 @keyframes hu-critglow { 0%,92% { box-shadow: 0 0 26px rgba(246,200,95,.95), inset 0 0 22px rgba(246,200,95,.28) } 100% { box-shadow: none } }

@@ -220,7 +220,7 @@ const CSS = `
 @media (min-width: 900px) {
   .fg-fight { max-width: min(1180px, 92vw); padding: 22px 0 26px; display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr); column-gap: 40px }
   .fg-top { grid-column: 1 / -1; grid-row: 1 }
-  .fg-stage { grid-column: 2; grid-row: 2 / 7 }
+  .fg-stage { grid-column: 2; grid-row: 2 / 7; animation: fg-glide .6s cubic-bezier(.3,.9,.3,1) both }
   .fg-breath { grid-column: 1; grid-row: 3 } .fg-line { grid-column: 1; grid-row: 4; font-size: 21px; padding: 18px 20px 20px } .fg-choices { grid-column: 1; grid-row: 5; align-self: start }
   .fg-me { width: 150px; height: 150px } .fg-stage > img:first-child { max-height: 560px }
 }
@@ -240,5 +240,6 @@ const CSS = `
 @keyframes fg-rise { from { opacity: 0; transform: translateY(30px) scale(.9); filter: brightness(0) } to { opacity: 1; transform: none } }
 @keyframes fg-pop { from { opacity: 0; transform: translateY(6px) scale(.94) } to { opacity: 1; transform: none } }
 @keyframes fg-clear { 0% { filter: blur(7px) brightness(1.8); background: #DCD3FA; box-shadow: 0 0 18px rgba(167,139,250,.95); scale: 1.12 } 45% { filter: blur(0); background: #FFF3BF; box-shadow: 0 0 14px rgba(246,200,95,.8) } 100% { filter: none; background: transparent; box-shadow: none; scale: 1 } }
+@keyframes fg-glide { from { transform: translateX(-24vw) scale(.7) } to { transform: none } }
 @keyframes fg-tick { from { transform: scale(1.35) } to { transform: none } }
 `;
