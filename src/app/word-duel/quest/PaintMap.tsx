@@ -634,7 +634,7 @@ const ZONE_GLOW: Record<Zone, string> = { g: '#86EFAC', s: '#7DD3FC', r: '#FCD34
 /** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
 export const PAINTED = new Set(Object.keys(MAPS).map(Number));
 /** 立っている人。住人(elder)は土地ごとの絵 /quest/v<土地>.webp(2026-12-11 描いた) */
-const STAND: Record<string, string> = { elder: '/quest/v500.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp', kol: '/duel/koe/c01.webp' };
+const STAND: Record<string, string> = { elder: '/quest/v500.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp', kol: '/duel/koe/c01.webp', isa: '/duel/koe/c03.webp' };
 const HERO = '/study-monster/hero.webp';
 
 const walkable = (t: string | undefined) => t === '.' || t === 'g' || t === 's' || t === 'r';

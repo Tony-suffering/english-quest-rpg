@@ -13,11 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 
 export type KoeQ = { k: string; au: string; p: string; c: string[]; a: number; n: string };
-type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi';
+type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa';
 /** cut = その文字数で声が途切れ、文字が飛び散る / gone = 口は動くが声にならない / hold = その間は送れない(ミリ秒) */
-type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' };
-const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ' };
-const ART: Partial<Record<Who, string>> = { kai: '/study-monster/rival.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp' };
+export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' };
+const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ' };
+const ART: Partial<Record<Who, string>> = { kai: '/study-monster/rival.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp' };
 const WOLF = '/monster/m152.webp', BOLT = '/duel/koe/s03.webp';
 const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif', num = '"Arial Black", Arial, sans-serif';
 const ICE = '#B9C8FF', PALE = '#F3F1FF', WARM = '#FFD98A';
@@ -58,7 +58,7 @@ const AFTER: L[] = [
 /** 1本届くたびに分かること */
 const TELL = ['狼が、顔を上げた。', 'のどの奥に、声がある。ひとりじゃない。何千人もだ。', ''];
 
-const CSS = `
+export const CSS = `
 @keyframes ko-in{from{opacity:0}to{opacity:1}}
 @keyframes ko-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes ko-side{from{opacity:0;transform:translateX(46px)}to{opacity:1;transform:none}}
@@ -84,10 +84,10 @@ const CSS = `
 `;
 
 /** 昼の城の絵を、月夜にする */
-const Night = () => <><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #16225E, #2C3A86 46%, #1A2050)', mixBlendMode: 'multiply' }} /><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 80% 9%, #FFFDF0 0 24px, rgba(255,250,220,.42) 27px, rgba(190,205,255,.2) 92px, transparent 230px)' }} /></>;
+export const Night = () => <><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #16225E, #2C3A86 46%, #1A2050)', mixBlendMode: 'multiply' }} /><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 80% 9%, #FFFDF0 0 24px, rgba(255,250,220,.42) 27px, rgba(190,205,255,.2) 92px, transparent 230px)' }} /></>;
 
 /** 会話の1行。film の場面と同じ、下に大きく出す形 */
-function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
+export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
     const [i, setI] = useState(0), [n, setN] = useState(0), [lost, setLost] = useState(false), born = useRef(0);
     const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length;
     useEffect(() => { setN(0); setLost(false); born.current = performance.now(); onLine?.(l, i); if (l.gone) return; const t = window.setInterval(() => setN(v => { if (v >= len) { window.clearInterval(t); return v; } return v + 1; }), 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,10 +106,10 @@ function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?:
             {bg !== 'dark' && <img src="/quest/bg900.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', transition: 'filter 1.4s', filter: bg === 'grey' || lost ? 'grayscale(1) brightness(.3) contrast(1.15)' : 'brightness(1) saturate(.8)' }} />}
             {bg === 'castle' && <Night />}
             {l.fx === 'bolt' && <img src={BOLT} alt="" style={{ position: 'absolute', left: '50%', top: '8%', width: 'min(92vw, 58vh)', marginLeft: 'calc(min(92vw, 58vh) / -2)', filter: 'brightness(.16) contrast(1.5) drop-shadow(0 0 16px #FFE9A8)', animation: 'ko-bolt 3.4s .7s linear infinite both' }} />}
-            {art && <img key={art} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${bg === 'grey' || lost ? 'grayscale(1) brightness(.6) ' : l.k === 'moz' ? 'brightness(.62) contrast(1.1) ' : ''}drop-shadow(0 0 26px ${l.k === 'unk' || l.k === 'kol' ? 'rgba(255,217,138,.35)' : l.k === 'moz' ? 'rgba(220,38,60,.5)' : 'rgba(120,140,255,.35)'})`, transition: 'filter 1s', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
+            {art && <img key={art} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${bg === 'grey' || lost ? 'grayscale(1) brightness(.6) ' : l.k === 'moz' ? 'brightness(.62) contrast(1.1) ' : ''}drop-shadow(0 0 26px ${l.k === 'unk' || l.k === 'kol' || l.k === 'isa' ? 'rgba(255,217,138,.35)' : l.k === 'moz' ? 'rgba(220,38,60,.5)' : 'rgba(120,140,255,.35)'})`, transition: 'filter 1s', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '96px 24px calc(env(safe-area-inset-bottom) + 30px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.88) 44%, #05050E)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 122 }}>
-                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: l.k === 'moz' ? '#FF8E9B' : l.k === 'kol' || l.k === 'unk' ? WARM : ICE }}>{NAME[l.k]}</div>
+                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: l.k === 'moz' ? '#FF8E9B' : l.k === 'kol' || l.k === 'unk' || l.k === 'isa' ? WARM : ICE }}>{NAME[l.k]}</div>
                     <div data-koe-text style={{ fontSize: 'clamp(17px, 1.6vw + 8px, 23px)', lineHeight: 1.8, fontWeight: 700, color: PALE, textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>
                         {l.gone ? [...l.t].map((c, k) => <span key={k} style={{ display: 'inline-block', minWidth: c === '　' ? '1em' : undefined, opacity: 0, animation: `ko-ghost 1s ${(k * .09).toFixed(2)}s both` }}>{c}</span>)
                             : lost ? [...l.t.slice(0, n)].map((c, k) => <span key={k} style={{ display: 'inline-block', ['--x' as string]: `${Math.round(Math.sin(k * 7.3) * 120)}px`, ['--y' as string]: `${-60 - (k * 53) % 170}px`, ['--r' as string]: `${(k * 67) % 180 - 90}deg`, animation: `ko-fly 1.1s ${((l.t.length - k) * .012).toFixed(2)}s ease-in both` }}>{c}</span>)
@@ -139,10 +139,10 @@ const Bottle = ({ s, st }: { s: number; st: 'full' | 'lit' | 'ok' | 'ng' }) => {
 type Cut = Record<string, [number, number][]>;
 type Ring = { t: number; c: string; w: number; v: number };
 
-export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
+export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
     act: 'open' | 'after'; /** 夜の話を もう見た人は、狼の前から */ skipNight?: boolean;
     /** 新しい瓶の中身を5本 */ draw: () => Promise<KoeQ[]>;
-    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void;
+    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(ライゴク)へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'meet' | 'trial' | 'lost' | 'howl' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
@@ -353,7 +353,8 @@ export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     <img src={BOLT} alt="" aria-hidden style={{ position: 'absolute', left: '50%', top: '9vh', width: 'min(94vw, 56vh)', marginLeft: 'calc(min(94vw, 56vh) / -2)', filter: 'brightness(1.5)', animation: 'ko-bolt 5s 1.6s linear infinite both' }} />
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(20px, 5.4vw, 30px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both', textWrap: 'balance' }}><span style={{ display: 'inline-block' }}>千年黙っていた雷が、</span><span style={{ display: 'inline-block' }}>目をあけた。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: ICE, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
-                    <button data-koe-close className="ko-go" onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ナカヌガと、旅を続ける</button>
+                    {onNext && <button data-koe-down className="ko-go" onClick={onNext} style={{ position: 'relative', marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>このまま、城の下へ</button>}
+                    <button data-koe-close className={onNext ? 'ko-sub' : 'ko-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ナカヌガと、旅を続ける</button>
                 </div>
             )}
         </div>

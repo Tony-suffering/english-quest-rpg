@@ -16,7 +16,7 @@ type P = { x: number; y: number };
 export type Wild = { k: string; img: string; dark: boolean };
 type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
 /** 地図に立つ人。ぶつかると on(台詞や対戦)。alert = まだ話していない */
-export type Npc = { id: string; at: 'rival' | 'dan' | 'elder' | 'boss'; look: Look | 'kol'; label: string; alert?: boolean; red?: boolean; on: () => void };
+export type Npc = { id: string; at: 'rival' | 'dan' | 'elder' | 'boss'; look: Look | 'kol' | 'isa'; label: string; alert?: boolean; red?: boolean; on: () => void };
 export type Dest = { at: 'gym' | 'house' | 'exit' | 'cry' | 'legend' | 'town'; label: string; sub?: string; img?: string; lit?: boolean; locked?: boolean; on: () => void };
 
 const W = 18, H = 26;

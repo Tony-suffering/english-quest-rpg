@@ -13,3 +13,10 @@ for (const x of JSON.parse(fs.readFileSync('public/quest/listen.json', 'utf8')).
 }
 fs.writeFileSync('public/quest/koe-cut.json', JSON.stringify(out));
 console.log(Object.keys(out).length, '本 / だめ', bad);
+// ライゴクの場面: 会話の前の案内(Questions 32 through 34 ...)を飛ばす場所 → public/quest/rai-cut.json
+const rai = {};
+for (const x of JSON.parse(fs.readFileSync('public/quest/listen.json', 'utf8')).p34) {
+    const r = spawnSync('ffmpeg', ['-hide_banner', '-i', `public${x.au}`, '-af', 'silencedetect=noise=-38dB:d=0.8', '-t', '9', '-f', 'null', '-'], { encoding: 'utf8' }).stderr, m = r.match(/silence_end: ([\d.]+)/);
+    if (!m || +m[1] < 3 || +m[1] > 8) { console.log('案内の終わりが分からない', x.k, m?.[1]); continue; } rai[x.k] = +(+m[1]).toFixed(2);
+}
+fs.writeFileSync('public/quest/rai-cut.json', JSON.stringify(rai)); console.log(Object.keys(rai).length, '本(会話)');
