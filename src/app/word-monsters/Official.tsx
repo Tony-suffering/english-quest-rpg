@@ -301,7 +301,7 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <div className="wm-hero-cta">
                         <a className="wm-cta wm-cta-lg" href={G.play}>無料で旅に出る</a>
                         <a className="wm-ghost" data-dig-link href="/word-monsters/dig">1分で遊ぶ: 叫んで掘れ</a>
-                        <span className="wm-hero-note">登録なし ・ インストールなし ・ スマホでもPCでも</span>
+                        <span className="wm-hero-note">ベータ版 ・ テスター募集中 ・ 登録なし ・ スマホでもPCでも</span>
                     </div>
                 </div>
                 <div className="wm-band" aria-hidden><div>{tick.repeat(6)}</div></div>
@@ -472,6 +472,21 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <dl className="wm-spec wm-in" style={{ textAlign: 'left' }}>
                         {SPEC.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
                     </dl>
+                </div>
+            </section>
+
+            {/* ベータ版のお願い。トップ(/english/home)と同じ言葉 */}
+            <section className="wm-sec" id="beta" style={{ background: 'linear-gradient(180deg, #0B0812, #120C18)', color: '#F1EADA' }}>
+                <div className="wm-wrap wm-center">
+                    <div className="wm-in">
+                        <div className="wm-label" style={{ color: '#4FBF9A' }}>BETA ・ テスター募集</div>
+                        <h2 className="wm-h2" style={{ color: '#FFF6DC' }}>ベータ版です。<br />でも、人生をかけて本気で作っています。</h2>
+                        <p style={{ margin: '1.4em auto 0', maxWidth: '30em', lineHeight: 2.1, color: '#CFC8B8' }}>ゴールは、TOEIC を受ける 100万人全員に使ってもらうこと。<br />一人で作っていても、何も起きません。<br />3分遊んで、一言ください。「ここでやめた」が、いちばん助かります。</p>
+                        <div style={{ marginTop: '2em', display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <a className="wm-cta wm-cta-lg" href={G.play}>3分だけ遊ぶ</a>
+                            <a data-beta-feedback href="/word-duel/feedback?from=official" style={{ padding: '.9em 1.6em', borderRadius: 999, border: '1.5px solid #4FBF9A', color: '#4FBF9A', fontWeight: 800, textDecoration: 'none' }}>感想を送る</a>
+                        </div>
+                    </div>
                 </div>
             </section>
 
