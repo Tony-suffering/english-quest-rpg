@@ -25,6 +25,8 @@ import Chiku, { type Disc } from './Chiku';
 import Garan, { type Look } from './Garan';
 import Hino, { hinoPick, type Reply } from './Hino';
 import Kori, { koriPick, type Cast } from './Kori';
+import KoeTale from './KoeTale';
+import { taleLeft } from './KoeStory';
 import Awake from './Awake';
 import Trial, { type TrialMon } from './Trial';
 import { readPack } from './pack';
@@ -726,7 +728,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
     /** 第2部「声の国」の開幕(Koe.tsx)。open = 声が消える夜〜遠吠え / after = 仲間にしたあとの引き */
-    const [koe, setKoe] = useState<null | { act: KoeAct | 'after' | 'raiAfter' | 'otoAfter' | 'chikuAfter' | 'garanAfter' | 'hinoAfter' | 'koriAfter'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
+    const [koe, setKoe] = useState<null | { act: KoeAct | 'after' | 'raiAfter' | 'otoAfter' | 'chikuAfter' | 'garanAfter' | 'hinoAfter' | 'koriAfter' | 'tale'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
     useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'exam' ? (exam?.mode === 'badge' ? 'battle-3' : exam?.mode === 'awake' ? 'battle-7' : 'home') : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
@@ -1682,6 +1684,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             {koe && save && (koe.act === 'kori' || koe.act === 'koriAfter') && <Kori key={koe.act} act={koe.act === 'kori' ? 'open' : 'after'} skipNight={!koe.night} draw={koriDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('kori_sea')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
                 onWin={n => koeWin(n, KOORINOSUKE)} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
+            {koe && save && koe.act === 'tale' && <KoeTale onEnd={() => setKoe(null)} onLeave={() => setKoe(null)} setQuiet={setKoeQuiet} />}
             {koe && save && (koe.act === 'open' || koe.act === 'after') && <Koe key={koe.act} act={koe.act} skipNight={!koe.night} draw={koeDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('koe_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
                 onWin={n => koeWin(n)} onNext={koe.then === 'view:field' && !(save.party || []).includes(RAIGOKU) ? () => { goNext(koe.then); koeNight('rai'); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
@@ -2090,6 +2093,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     ...(cur === 900 && koeNext(party)?.act === 'garan' ? [{ t: '夜中に、戸をたたく音', s: '', done: false }] : []),
                     ...(cur === 900 && koeNext(party)?.act === 'hino' ? [{ t: '沈まない夕日を見に行く', s: '', done: false }] : []),
                     ...(cur === 900 && koeNext(party)?.act === 'kori' ? [{ t: '嵐へ向かう船を止める', s: '', done: false }] : []),
+                    ...(cur === 900 && !koeNext(party) && taleLeft() ? [{ t: '狐のもとへ行く', s: '', done: false }] : []),
                 ].find(x => !x.done);
                 // 寄り道(手紙・鳴き声・白紙団)は地図の上の印で出す。札を目覚めさせるは相棒の頭の印(2026-12-11 下の札の列をやめた)
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
@@ -2136,6 +2140,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                 ...(cur === 900 && koeNext(party)?.act === 'garan' ? [{ id: 'isa', at: 'boss' as const, look: 'isa' as const, label: 'イサリ', alert: true, on: () => koeNight('garan') }] : []),
                                 ...(cur === 900 && koeNext(party)?.act === 'hino' ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: () => koeNight('hino') }] : []),
                                 ...(cur === 900 && koeNext(party)?.act === 'kori' ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: () => koeNight('kori') }] : []),
+                                ...(cur === 900 && !koeNext(party) && taleLeft() ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: () => setKoe({ act: 'tale' }) }] : []),
                             ];
                             const has0 = (id: string) => npcs.some(n => n.id === id);
                             // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・シオンがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)

@@ -13,9 +13,10 @@ import Chiku from '../quest/Chiku';
 import Garan from '../quest/Garan';
 import Hino from '../quest/Hino';
 import Kori from '../quest/Kori';
+import KoeTale from '../quest/KoeTale';
 
 type Voice = 'koe' | 'rai' | 'oto' | 'chiku' | 'garan' | 'hino' | 'kori';
-type Chap = { id: string; t: string; /** この章の話を 1行で(初めての人が 迷わないように) */ s?: string; img: string; pos?: string; talk?: string[]; voice?: Voice };
+type Chap = { id: string; t: string; /** この章の話を 1行で(初めての人が 迷わないように) */ s?: string; img: string; pos?: string; talk?: string[]; voice?: Voice; /** 第2部の続き(KoeTale) */ tale?: boolean };
 const has = (STORY as unknown as { scenes: Record<string, unknown[]> }).scenes;
 const land = (b: number, x: string[]) => x.map(k => k.replace('*', String(b))).filter(k => has[k]?.length);
 export const CHAPS: Chap[] = [
@@ -31,6 +32,7 @@ export const CHAPS: Chap[] = [
     { id: 'garan', t: '海は、静かですか', img: '/duel/garan/girl.webp', pos: '55% 45%', voice: 'garan' },
     { id: 'hino', t: '百回ぶんの返事', img: '/duel/hino/two.webp', pos: '64% 40%', voice: 'hino' },
     { id: 'kori', t: '四十年おそい放送', img: '/duel/kori/stand.webp', pos: '49% 30%', voice: 'kori' },
+    { id: 'tale', t: '狼の耳の女王', s: '第2部の おわりまで。声の王の底にいる女王を、迎えに行く', img: '/duel/koe/c02.webp', pos: '50% 10%', tale: true },
 ];
 
 /** はじめての人への手引き(2026-12-23 本人「はじめての人に丁寧に説明するプロセスがたりない」)。一覧の上に あらすじ・人物・この世界の言葉 */
@@ -107,6 +109,7 @@ export default function Story() {
                 </div>
             )}
             {c?.talk && <Talk key={c.talk[at![1]]} id={c.talk[at![1]]} onEnd={next} />}
+            {c && c.tale && <KoeTale auto onEnd={() => setAt(null)} onLeave={() => setAt(null)} setQuiet={nop} />}
             {c && V && <V key={`${c.id}${at![1]}`} auto act={at![1] ? 'after' : 'open'} draw={never} onSeen={nop} onUsed={nop} onWin={next} onLeave={() => setAt(null)} onAfter={next} setQuiet={nop} />}
             {c && <button data-story-list onClick={() => setAt(null)} style={{ position: 'fixed', zIndex: 120, left: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: '#FFF8E2', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>← 一覧</button>}
             {c && <button data-story-next onClick={next} style={{ position: 'fixed', zIndex: 120, right: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: '#FFF8E2', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>つぎの場面 →</button>}
