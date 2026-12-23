@@ -133,7 +133,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
                 </div>}
                 {done && <div className="aw-title end">
                     <small>{won ? '覚醒' : ''}</small><h2>{won ? name : 'まだ 目を覚まさない。'}</h2><p>{won ? `経験 +${xp}` : `経験 +${xp} ・ つぎは 破れる`}</p>
-                    <button className="aw-go" data-awake-out onClick={leave}>{won ? `${name}と 行く` : '野原へ'}</button>
+                    <button className="aw-go" data-awake-out onClick={leave}>{won ? '旅を つづける' : '野原へ'}</button>
                     <button className="aw-all" onClick={() => setAll(true)}>読んだ文を 訳つきで見る</button>
                 </div>}
             </div>

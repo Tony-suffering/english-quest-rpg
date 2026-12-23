@@ -196,7 +196,7 @@ export function FishGame({ spot, bag, onBag, draw, earn, onWild, onClose, sfx, b
                                     <div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 26, color: GOLD, marginTop: 2 }}>{res.cm}<span style={{ fontSize: 13 }}> cm</span></div>
                                     <div style={{ fontSize: 12, color: '#C9BB94', margin: '4px 0 8px' }}>{RARE_NAME[fish.rare]} ・ {fish.t}</div>
                                     <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-                                        <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{res.stones}</span>
+                                        <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>ことだま +{res.stones}</span>
                                         {res.scale && <Chip id="scale" n={1} />}
                                     </div>
                                 </>
@@ -267,7 +267,7 @@ export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, s
                     <button data-spell-close onClick={onClose} style={{ marginTop: 2, minHeight: 40, padding: '0 20px', borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: '#C9BB94', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>あとにする</button>
                 </>}
                 {fixed && <div style={{ animation: 'q-in .4s .5s both' }}>
-                    <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 14, border: '1px solid rgba(246,200,95,.6)', background: 'rgba(11,9,7,.85)', fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}><b style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: '#F6C85F' }}>{right.word}</b> = {right.ja}<br />石 +{SPELL_FIRST} ・ あしたから 毎日 石をくれる</div>
+                    <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 14, border: '1px solid rgba(246,200,95,.6)', background: 'rgba(11,9,7,.85)', fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}><b style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: '#F6C85F' }}>{right.word}</b> = {right.ja}<br />ことだま +{SPELL_FIRST} ・ あしたから 毎日 石をくれる</div>
                     <button data-spell-ok onClick={onClose} style={{ display: 'block', width: '100%', minHeight: 56, marginTop: 12, border: 'none', borderRadius: 16, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 18, fontWeight: 900, letterSpacing: 3, cursor: 'pointer', boxShadow: '0 4px 0 #7A5A14' }}>もどる</button>
                 </div>}
             </div>
@@ -369,7 +369,7 @@ export function Talk({ folk, bag, checks, onBag, earn, onClose, sfx }: { folk: F
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                             {fin.tool && <Chip id={fin.tool === 'pick' ? 'pick' : 'rod'} n={1} />}
                             {Object.entries(fin.gift || {}).map(([k, n]) => <Chip key={k} id={k} n={n} />)}
-                            {!!fin.stones && <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{fin.stones}</span>}
+                            {!!fin.stones && <span style={{ padding: '2px 10px', borderRadius: 99, background: 'rgba(246,200,95,.16)', border: `1px solid ${GOLD}`, fontSize: 12.5, fontWeight: 900, color: GOLD }}>ことだま +{fin.stones}</span>}
                         </div>
                         <button data-talk-next onClick={() => setFin(null)} style={big}>つづき</button>
                     </>
@@ -424,14 +424,14 @@ export function Checker({ cells, bag, lines, onClose, next, bounty, lamps }: { c
                 </div>
                 {lamps && (() => { const n = lamps.filter(l => l.on).length; return (
                     <div data-lamps={n} style={{ padding: '8px 10px', marginBottom: 8, borderRadius: 12, border: `1.5px solid ${n >= lamps.length ? GOLD : 'rgba(253,224,71,.45)'}`, background: 'rgba(120,90,20,.22)' }}>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDE047' }}>今日の 森めぐり</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15 }}>{n}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {lamps.length}</span></span>{n > 0 && <span style={{ fontSize: 11.5, fontWeight: 900, color: GOLD }}>いま 何をしても 石 +{n}</span>}</div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: '#FDE047' }}>今日の 森めぐり</span><span style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 15 }}>{n}<span style={{ fontSize: 11, color: '#C9BB94' }}> / {lamps.length}</span></span>{n > 0 && <span style={{ fontSize: 11.5, fontWeight: 900, color: GOLD }}>いま 何をしても ことだま +{n}</span>}</div>
                         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${lamps.length}, 1fr)`, gap: 4, margin: '7px 0 6px' }}>
                             {lamps.map(l => <div key={l.t} title={l.how} style={{ textAlign: 'center' }}>
                                 <span style={{ display: 'block', width: 16, height: 16, margin: '0 auto 3px', borderRadius: '50%', background: l.on ? 'radial-gradient(#FFFBEB, #FDE047 55%, #F59E0B)' : 'rgba(255,255,255,.1)', boxShadow: l.on ? '0 0 10px 2px rgba(253,224,71,.8)' : 'inset 0 0 0 1.5px rgba(255,255,255,.25)' }} />
                                 <span style={{ fontSize: 9.5, fontWeight: 800, color: l.on ? '#FFF8E2' : '#9CA3AF', whiteSpace: 'nowrap' }}>{l.t}</span>
                             </div>)}
                         </div>
-                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.5 }}>ちがうことをするたび 灯りが1つ。灯りの数だけ 石が上乗せ。野生に負けると 1つ消える。7つそろうと 石 +50 と かおり袋。あしたの朝 0 から</div>
+                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.5 }}>ちがうことをするたび 灯りが1つ。灯りの数だけ 石が上乗せ。野生に負けると 1つ消える。7つそろうと ことだま +50 と かおり袋。あしたの朝 0 から</div>
                     </div>
                 ); })()}
                 {bounty && (
@@ -440,12 +440,12 @@ export function Checker({ cells, bag, lines, onClose, next, bounty, lamps }: { c
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 2, color: bounty.done ? '#86EFAC' : '#FCA5A5' }}>今日の おたずね者{bounty.done ? ' ・ 倒した' : ''}</div>
                             <div style={{ fontSize: 14, fontWeight: 900 }}>{bounty.name} <span style={{ fontSize: 12, color: '#E8D9A8' }}>── {bounty.where}</span></div>
-                            {!bounty.done && <div style={{ fontSize: 11, color: '#C9BB94' }}>ふつうより手ごわい。倒すと 石 +25 と素材 3つ。あしたは 別の子が 別の場所に出る</div>}
+                            {!bounty.done && <div style={{ fontSize: 11, color: '#C9BB94' }}>ふつうより手ごわい。倒すと ことだま +25 と素材 3つ。あしたは 別の子が 別の場所に出る</div>}
                         </div>
                     </div>
                 )}
                 {next && <div data-next style={{ padding: '7px 10px', marginBottom: 8, borderRadius: 12, background: 'rgba(246,200,95,.12)', border: '1px solid rgba(246,200,95,.45)', fontSize: 12.5, fontWeight: 800 }}><span style={{ color: GOLD }}>つぎの おすすめ</span> ・ {next.t}{next.hint && <span style={{ color: '#E8D9A8', fontWeight: 700 }}> ── {next.hint}</span>}</div>}
-                <div style={{ fontSize: 12, color: '#C9BB94', marginBottom: 8 }}>マスを開けるたび 石 +10。たて・よこ・ななめが そろうと 石 +50({lines}/12 列)。半分で +100、ぜんぶで +300</div>
+                <div style={{ fontSize: 12, color: '#C9BB94', marginBottom: 8 }}>マスを開けるたび ことだま +10。たて・よこ・ななめが そろうと ことだま +50({lines}/12 列)。半分で +100、ぜんぶで +300</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 5 }}>
                     {cells.map((c, i) => (
                         <button key={c.id} data-cell={c.id} data-cell-ok={c.ok ? 1 : 0} onClick={() => setSel(c)} style={{ aspectRatio: '1', borderRadius: 10, border: `1.5px solid ${sel?.id === c.id ? '#fff' : c.ok ? GOLD : 'rgba(255,246,200,.2)'}`, background: c.ok ? 'linear-gradient(135deg, #FFE9A0, #C8962E)' : 'rgba(255,255,255,.04)', color: c.ok ? '#2A1F08' : '#8E8363', fontSize: 10.5, fontWeight: 800, lineHeight: 1.25, padding: 3, cursor: 'pointer', fontFamily: 'inherit', overflow: 'hidden', animation: c.ok ? `q-in .3s ${i * 12}ms both` : 'none' }}>{c.t}</button>

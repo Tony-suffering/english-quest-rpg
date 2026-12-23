@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { snd } from '../quest/FxSound';
 
 /**
  * 章の終わりの判定(2026-12-23 本人「トーイックの点数を測定したり 上がっていく演出をうまく取りこまないと、わくわく感と上達感がない」)。
@@ -14,8 +15,8 @@ const x = (s: number) => Math.max(0, Math.min(100, (s - 10) / 980 * 100));
 export default function Score({ before, after, reading, heard, words, ch, onNext, low, high, n: asked }: { /** 見積もりの幅と、材料になった答えの数。少ないうちは幅が広い */ low: number; high: number; n: number; before: number | null; after: number; reading: number; heard?: [number, number]; words: number; ch: number; onNext: () => void }) {
     const from = before ?? Math.max(10, after - 180), up = before !== null && after > before, [n, setN] = useState(from), [done, setDone] = useState(false);
     useEffect(() => {
-        const t0 = performance.now() + 700, ms = 1500; let f = 0;
-        const run = (t: number) => { const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - (1 - k) ** 3; setN(Math.round((from + (after - from) * e) / 5) * 5); if (k < 1) f = requestAnimationFrame(run); else { setN(after); setDone(true); } };
+        const t0 = performance.now() + 700, ms = 1500; let f = 0, step = 0;   // step = 20点きざみで いくつ越えたか(越えるたびに 小さく鳴らす)
+        const run = (t: number) => { const k = Math.max(0, Math.min(1, (t - t0) / ms)), e = 1 - (1 - k) ** 3; const s = Math.floor(Math.abs(after - from) * e / 20); if (s > step) { step = s; snd('tick', 0, { vol: .3, rate: .8 + e * .6 }); } setN(Math.round((from + (after - from) * e) / 5) * 5); if (k < 1) f = requestAnimationFrame(run); else { setN(after); setDone(true); if (after > from) snd('super', 0, { vol: .6 }); else snd('chime', 0, { vol: .5 }); } };
         f = requestAnimationFrame(run); return () => cancelAnimationFrame(f);
     }, [from, after]);
     const next = MARKS.find(m => m > after), listening = Math.max(5, after - reading);
@@ -33,7 +34,7 @@ export default function Score({ before, after, reading, heard, words, ch, onNext
                     <div><small>聞く</small><b>{listening}</b><span>{heard && heard[1] ? `聞き取れた声 ${heard[0]} / ${heard[1]}` : 'まだ測っていない。読む力からの推定'}</span></div>
                 </div>
                 <div className="sc-next">{next ? <>つぎの目印 <b>{next}</b> まで あと <b>{next - after}</b></> : <>860 を こえた。あとは 満点まで</>}</div>
-                <button data-score-next className="sc-go" onClick={onNext}>つぎへ</button>
+                <button data-score-next data-own-sfx className="sc-go" onClick={() => { snd('ok'); onNext(); }}>つぎへ</button>
                 <div className="sc-note" data-score-range>答え {asked} 問からの見積もり。いまの幅は {low}〜{high}。答えるほど 狭くなる</div>
             </div>
         </div>

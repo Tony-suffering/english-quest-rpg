@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { burst, fxEl, shake } from './Fx';
+import { snd } from './FxSound';
 
 export type EncMon = { name: string; img: string; el: string; color: string; lv: number; no: number; trait?: string; rarity: string };
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
@@ -31,7 +32,7 @@ export default function Encounter({ mon, bg, grass, shy, fresh, prefix, long, ou
     const root = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), img = useRef<HTMLImageElement>(null), gone = useRef(onGone); gone.current = onGone;
     const tn = TONE[grass || 'green'], el = fxEl(mon.el), big = mon.rarity === 'legend' || mon.rarity === 'myth', T = long ? 1 : .8;   // 見たことのある相手は 2割 早く
     useEffect(() => {
-        const t = window.setTimeout(() => { const r = img.current?.parentElement?.getBoundingClientRect(); if (!r) return; burst({ x: r.left + r.width / 2, y: r.bottom }, grass === 'green' ? 'grass' : el, big ? 2 : 1); shake(body.current, big ? 2 : 1); }, 900 * T);
+        const t = window.setTimeout(() => { const r = img.current?.parentElement?.getBoundingClientRect(); if (!r) return; burst({ x: r.left + r.width / 2, y: r.bottom }, grass === 'green' ? 'grass' : el, big ? 2 : 1); shake(body.current, big ? 2 : 1); snd('stomp'); snd('grass-hit', 40, { vol: .6 }); /* 着地の音(前は無音で跳び出していた) */ }, 900 * T);
         return () => window.clearTimeout(t);
     }, [T, big, el, grass]);
     useLayoutEffect(() => {

@@ -158,13 +158,15 @@ export function EvoScene({ from, to, nextStage, lv, nextLv, onDone }: EvoScenePr
                 {cut ? <img className="dl-cut" src={cutSrc} alt="" onError={() => setCut(false)} style={{ objectPosition: `${CUT[to.id]} 40%` }} /> : <><div className="dl-deep hot" /><i className="dl-rays" /><img className="dl-ghost" src={to.img} alt="" /><i className="dl-swirl" /><i className="dl-swirl b" /><img className="dl-mon" src={to.img} alt="" /></>}
                 <i className="dl-speed" /><i className="dl-shade" />
             </div>}
+            {/* 顔の大写しだけだと 体が見えない(本人 2026-12-23)。全身を前に立たせる */}
+            {ph === 'show' && cut && <img data-evo-body src={to.img} alt="" style={{ position: 'absolute', left: '50%', top: '37%', width: 'min(62vw, 36vh)', height: 'min(62vw, 36vh)', objectFit: 'contain', translate: '-50% -50%', zIndex: 3, filter: 'drop-shadow(0 0 3px #fff) drop-shadow(0 0 26px var(--c)) drop-shadow(0 14px 12px rgba(0,0,0,.6))', animation: 'dl-bodyin .55s .75s cubic-bezier(.2,1.4,.4,1) both', pointerEvents: 'none' }} />}
             {ph === 'show' && <><i className="dl-flash" /><div className={`dl-evotext${tease ? '' : ' last'}`}>
                 <span className="dl-evolv">Lv {lv}　進化</span>
                 <div className="dl-evoname"><Slam t={to.name} d={330} gap={60} style={{ fontSize: fit(to.name, 88, 128, 15) }} /></div>
                 {sig && <div className="dl-sig" style={{ fontSize: fit(sig, 70, 38) }}><i /><span>{sig}</span></div>}
             </div></>}
             {ph === 'next' && nextStage && <><Shadow img={nextStage.img} c={c} />{nextLv ? <p className="dl-tease" style={{ animationDelay: '.5s' }}><b>Lv {nextLv}</b> で、この姿へ</p> : null}</>}
-            {go && <Go on={end}>{ph === 'next' ? 'つづける' : `${to.name}と 行く`}</Go>}
+            {go && <Go on={end}>{ph === 'next' ? 'つづける' : '旅を つづける'}</Go>}
         </Shell>);
 }
 
@@ -362,6 +364,7 @@ export const DELUXE_CSS = `
 .dl-go:active { transform: translateY(3px); box-shadow: 0 2px 0 #7A5A14; }
 .dl-go:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes dl-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dl-bodyin { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
 .dl-flash { position: absolute; inset: 0; z-index: 25; background: #fff; pointer-events: none; animation: dl-flash .5s ease-out both; }
 
 @keyframes dl-breath { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }

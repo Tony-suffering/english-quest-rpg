@@ -41,7 +41,7 @@ const GUIDES: Record<'gacha' | 'slot' | 'pool', Guide> = {
     gacha: { no: 1, name: '名呼びの儀', catch: 'まずは、仲間の候補に出会う', pic: '/gacha/altar.webp',
         what: '石を捧げて、モンスターを呼び出す祭壇。光の色が強いほど珍しい子が来る',
         why: 'ここで出会った一族は、野原で見つかりやすくなる。図鑑にも名前が残る',
-        todo: '石100個を贈った。下の「10連」を押して、10体まとめて呼ぶ', go: '祭壇へ' },
+        todo: 'ことだま100個を贈った。下の「10連」を押して、10体まとめて呼ぶ', go: '祭壇へ' },
     slot: { no: 2, name: '言の葉スロット', catch: '単語を見て、まわす', pic: '/slot/sym/7g.webp',
         what: '大きい札に TOEIC の英単語が出る。知ってたら大きいボタンで回す。知らなかったら左の「まだ」',
         why: '野原では毎日の「単語帳」になる。知らなかった単語は復習に回り、そろえばその土地のモンスターが仲間になる',
@@ -140,7 +140,7 @@ export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; t
             <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
                 {step === 'gacha' && g && (
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
-                        <Bar flow title={ten ? `${met.length || 10}体と出会った` : '1 / 3 名呼びの儀'} sub={ten ? '出会った一族は、野原で見つかりやすくなる' : '贈った石100個で「10連」を押そう'}
+                        <Bar flow title={ten ? `${met.length || 10}体と出会った` : '1 / 3 名呼びの儀'} sub={ten ? '出会った一族は、野原で見つかりやすくなる' : '贈ったことだま100個で「10連」を押そう'}
                             next={ten ? '次: スロット' : undefined} onNext={() => go('slot')} onSkip={skip} />
                         <div data-own-sfx style={{ flex: 1, minHeight: 0 }}>
                             <Altar mons={GMONS} save={g} onSave={s => { writeGacha(s); setG(s); }} height="100%" glowTen={!ten} story={journey(null)}

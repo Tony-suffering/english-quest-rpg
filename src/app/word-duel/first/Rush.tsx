@@ -99,7 +99,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     useEffect(() => {
         alive.current = true; fc('f_open'); ch2.current = /[?&]ch2\b/.test(window.location.search); try { setHas(!!localStorage.getItem(KEY)); } catch { /* 無い */ } setRail(readRail());
         fetch('/quest/words.json').then(r => r.json()).then((d: { words: Word[] }) => { words.current = d.words; }).catch(() => { /* 押したあとに待つ */ });
-        const on = () => { sndWarm(); if (!muted()) setTune(tune.current); };
+        const on = () => { sndWarm(['ok', 'summon', 'chime', 'weak', 'shatter', 'pop']); sndWarm(); if (!muted()) setTune(tune.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);
         const air = window.setInterval(() => { if (!root.current?.querySelector('[data-film-id], [data-rush-land], [data-rush-card], [data-rush-cut]')) ambient('leaf'); }, 420);
         return () => { alive.current = false; window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
@@ -127,7 +127,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
             setPick(c || a); const sec = (performance.now() - at) / 1000; const re = redo.current.has(x.i); if (c && !auto.current && !re) note(`q2-${x.i}`, x.b, c === a);
             if (c === a) {
                 if (!auto.current) { markStar(x.i, true, false); gotRef.current = [...gotRef.current, x]; setGot(gotRef.current); /* 2択は まぐれが半分ある。同じ帯で 2つ続けて当てて 1段上がる。戻ってきた言葉では上げない(前は 速く当てると1問で1段上がり、だれでも 900 に着いていた) */ if (!re) skill.current = Math.min(4, skill.current + (sec < 5 ? .5 : .25)); if (gotRef.current.length % 10 === 0) { setWup(1 + gotRef.current.length / 10); snd('level', 200); window.setTimeout(() => setWup(0), 1500); } }
-                setFly({ w: x, k: Date.now() }); snd('chime', 0, { rate: 1 + Math.min(8, n) * .05 }); return x;
+                setFly({ w: x, k: Date.now() }); snd('chime', 0, { vol: .55, rate: [1, 1.125, 1.25, 1.5, 1.667][n % 5] }); return x;
             }
             again.current.push(x); missAt.current[x.i] = asked.current;
             if (!c) { o.late?.(); await wait(900); continue; }
@@ -145,7 +145,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const smash = async (w: string, id: string, kind: 'paper' | 'rock' | 'glass' | 'ice') => { setQ(null); setCombo(0); await new Promise<void>(ok => setSm({ w, id, kind, ok })); setSm(null); if (!alive.current) throw new Error('left'); };
     /** 押す所を1つだけ出して待つ */
     const press = async (t: string) => { setBtn({ t, k: Date.now() }); const v = auto.current ? (await wait(700), 0) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; setBtn(null); if (!alive.current) throw new Error('left'); return v; };
-    const level = async (n: number) => { setLv(n); setUp(n); snd('level'); levelFx($('[data-ally="0"]')); await wait(620); setUp(0); };
+    const level = async (n: number) => { setLv(n); setUp(n); if (n >= 6) snd('level', 0, { vol: .7 }); levelFx($('[data-ally="0"]')); await wait(900); setUp(0); };
     /** なかまになる: 絵を画面いっぱいに見せて、列に入る */
     const join = async (id: string) => {
         const f = $(`[data-foe="${id}"]`); vanish(f, el(id)); setFoes(a => a.filter(x => x.id !== id)); await wait(180);
@@ -177,7 +177,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         const hit = cast('big', $(`[data-foe="${BOSS}"]`), $('[data-ally="0"]'), 'dark', { mon: BOSS, name: nameOf(BOSS), img: img(BOSS), power: 3, hurt: true, root: root.current }); await wait(hit + 120); setDown(true); snd('shatter'); shake(root.current, 3); await wait(1100);
         setLine({ who: L.a, t: L.down }); await wait(500); setCall(true); fc('f_down');
         if (!auto.current) await new Promise<void>(r => { called.current = r; }); called.current = null; if (!alive.current) throw new Error('left');
-        setCall(false); setLine(null); snd('charge'); fc('f_call'); setEvo(1); await wait(90); evolveFx($('[data-evo-img]'), fxEl(L.kind)); await wait(1660); setEvo(2); setLv(5); team = [L.b, ...team.slice(1)]; setAllies(team); setDown(false); confetti(fxEl(L.kind), 60); fc('f_evo'); await wait(2300); setEvo(0);
+        setCall(false); setLine(null); fc('f_call'); setEvo(1); await wait(90); evolveFx($('[data-evo-img]'), fxEl(L.kind)); await wait(1660); setEvo(2); setLv(5); team = [L.b, ...team.slice(1)]; setAllies(team); setDown(false); snd('kill', 0, { vol: .6 }); snd('stomp', 420); shake(root.current, 2); fc('f_evo'); await wait(2300); setEvo(0);
         music('battle-7'); setLine({ who: L.b, t: L.back }); await wait(1300); setLine(null);
         // 8連打。撃つのを待たずに 次の言葉が来る
         for (let n = 0; n < RUSH; n++) {
@@ -216,13 +216,13 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         setFoes([{ id: G, key: G, hp: 5, max: 5 }]); await wait(60); const t = grandEntry($(`[data-foe="${G}"]`), o.fx, root.current); await wait(Math.max(900, Math.min(1800, t || 0)));
         for (let n = 0; n < list.length; n++) { const x = list[n], o = [...own, ...rest].filter(y => y.i !== x.i && y.w !== x.w); await fill(x, n, (o.find(y => y.p === x.p) || o[0]).w); setFoes(a => a.map(f => ({ ...f, hp: 4 - n }))); setCombo(n + 1); volley(G, x, team, false); await wait(1250); }
         const x = list[list.length - 1]; await smash(x.w, G, 'glass'); await wait(120); const b2 = cast('big', $('[data-ally="0"]'), $(`[data-foe="${G}"]`), fxEl(LEAD[e].kind), { mon: team[0], name: nameOf(team[0]), img: img(team[0]), power: 3, tier: 3, crit: true, kill: true, text: x.w.toUpperCase(), root: root.current }); await wait(b2 + 1000); setFoes([]); music('victory'); confetti('light', 90);
-        await level(o.lv); setBadgeN(o.badge); setBadge(true); snd('spirit-cast'); await wait(420); burst({ x: innerWidth / 2, y: innerHeight * .4 }, 'light', 4); snd('kill'); await wait(2500); setBadge(false);
+        await level(o.lv); setBadgeN(o.badge); setBadge(true); snd('whoosh-l'); await wait(420); burst({ x: innerWidth / 2, y: innerHeight * .4 }, 'light', 4); snd('stomp', 280); snd('super', 430, { vol: .6 }); await wait(2500); setBadge(false);
         if (o.badge === 500) { setTease(true); snd('rumble'); await wait(2300); setTease(false); } else if (o.post) { music('home'); await show(o.post); }
     };
     /** 名前を呼ぶたびに、名前の字が消えていく */
     const steal = async () => {
-        warm('/duel/rail/whale.webp'); setBgi('/duel/arena/506.webp'); music('r-steal'); snd('wind'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
-        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
+        warm('/duel/rail/whale.webp'); setBgi('/duel/arena/506.webp'); music('r-steal'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
+        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { if (!l) music(''); await press(t); await wait(520); snd('vanish', 0, l ? (t.includes('ク') ? { vol: .8 } : { vol: .5, rate: .85 }) : { vol: .3, rate: .7 }); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
         rim('#fff', 900); await wait(700); setDown(false); await show('rail_vow');
     };
     /* ---- 第二章 港町(2026-12-23 本人「一本道で」「奥の話を 最初の方に」「点数が上がっていく演出」)。昼は言葉を取り戻す、夜は その言葉が覚えている ホサクとシオンの昔、章の終わりに判定。第2部(声の国)は ここに混ぜない(本人「2部とまぜちゃだめ」) ---- */
@@ -248,7 +248,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     /** 章の判定。英語をとばした人と、材料が足りない人には出さない */
     const judge = async (ch: number) => {
         if (auto.current) return; const m = measure(); if (m.thin) return;
-        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch, low: m.totalLow, high: m.totalHigh, n: m.n }); snd('level'); snd('chime', 2200, { vol: .7 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
+        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch, low: m.totalLow, high: m.totalHigh, n: m.n }); snd('whoosh-l', 0, { vol: .5 }); snd('stomp', 700, { vol: .6 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
     };
     /** 港の章が終わった記録。森の終わりで作った記録(land 600)の人だけ 時計塔へ進める */
     const finish2 = (e: El, team: string[]) => {

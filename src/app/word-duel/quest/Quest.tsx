@@ -62,6 +62,7 @@ const loadTour = () => import('./Tour'), loadSlot = () => import('./DeluxeSlot')
 const Tour = dynamic(loadTour, { ssr: false });
 const DeluxeSlot = dynamic(loadSlot, { ssr: false });
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
+import Okaeri, { okaeriDue } from './Okaeri';
 import { starsOf } from '@/lib/gacha/engine';
 
 /**
@@ -487,7 +488,7 @@ function Bar({ v, max, color, label }: { v: number; max: number; color: string; 
 const HOW: { t: string; d: string }[] = [
     { t: '歩いて、野生と出会う', d: '地図の行きたい所を押すか、下の矢印で歩く。草むら・水辺・岩場では、そこに住む野生が飛び出す。' },
     { t: '野生を追いつめる', d: '隊の3体が英単語を1枚ずつ持つ。数字が攻めの強さで、大きいほど難しい言葉。1枚選んで意味を当てると決まる。3手で倒せないと逃げられる。外した子は、その勝負では倒れる。' },
-    { t: '賭ける', d: '手を余らせて倒すと、仲間にするか、もう1語に賭けるかを選べる。当てれば石が増え、色違いに変わることもある。外すと逃げられる。' },
+    { t: '賭ける', d: '手を余らせて倒すと、仲間にするか、もう1語に賭けるかを選べる。当てれば ことだまが増え、色違いに変わることもある。外すと逃げられる。' },
     { t: 'ジムやライバルとの戦い', d: '隊の先頭から3体で戦う。技を選ぶと英単語が1問出る。当てると技が決まり、外すと不発。相手の一撃が重くなる。強い技ほど問いも難しい。入れ替えは1手使う。相手を全部たおせば勝ち。ジムは3体、ライバルと白紙団は2体。' },
     { t: '技を覚える', d: 'Lv 3 で変化技(やけど・回復・しびれなど、属性ごとに違う)、Lv 7 で大技、Lv 12 でさらに強い技を覚える。戦いに出た子にも経験が入る。' },
     { t: '勝ったら仲間にする', d: '追いつめた子は、白い札で仲間になる。図鑑が1つ埋まる。' },
@@ -647,6 +648,9 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [paper, setPaper] = useState<{ n: number; why: string; k: number } | null>(null);
     /** 散らばった白い紙: 白紙団に勝ったあとの 弾く場面 */
     const [papers, setPapers] = useState<{ words: PaperWord[]; land: number; then?: string } | null>(null);
+    // 毎日の最初に野原へ出た時: おかえりの画面(つづけて来た日数のごほうび・3つの目標の のび)。本人「毎日確実に開かせる」「目標と成長が分からないとやらない」(2026-12-23)
+    const [okaeri, setOkaeri] = useState(false);
+    useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
     // 祠から戻った時: 新しく開いた紙があれば、その子の一族が 草むらに来ていると知らせる
     useEffect(() => {
@@ -1222,7 +1226,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         earnStones(new Set(right).size + (extra?.stones || 0) + (extra?.dug || 0));   // 当てた語1つで石1つ + 賭けに勝った分
         if (extra?.stones) qc('q_bet_win');
         if (bountyRef.current && bountyRef.current === cur.k) {   // 今日のおたずね者
-            if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); deed('bounty'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ 石 +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 3600); }
+            if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); deed('bounty'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ ことだま +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 3600); }
             else douse();
             bountyRef.current = '';
         } else
@@ -1283,7 +1287,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         const m = /^dan_(\d+)_win$/.exec(talk?.id || ''); if (!m) return; const L = +m[1];
         [...['circle', 'gem', 'orb', 'pin', 'portal', 'ring', 'shield', 'weak', 'ice', 'sheet'].map(n => `/duel/flick/${n}.webp`), L === 500 ? '/duel/arena/501.webp' : LAND_BG[L], ...[DAN_MON, ...(save?.party || []).slice(0, 3)].map(monImg)].forEach(u => { new Image().src = u; });
     }, [talk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-    const papersDone = (r: CapRes) => { const p = papers, got = paperGot.current, st = JACK_STONES[r.slot] + got * 5; setPapers(null); earnStones(st); qc(`q_papers_${got}`); goNext(p?.then); window.setTimeout(() => show(got ? `言葉を ${got}つ 取り返した ・ 石 +${st}` : `石 +${st}`), 300); };
+    const papersDone = (r: CapRes) => { const p = papers, got = paperGot.current, st = JACK_STONES[r.slot] + got * 5; setPapers(null); earnStones(st); qc(`q_papers_${got}`); goNext(p?.then); window.setTimeout(() => show(got ? `言葉を ${got}つ 取り返した ・ ことだま +${st}` : `ことだま +${st}`), 300); };
     const endTalk = () => { const t = talk; if (t) qc(`q_story_${t.id}`); setTalk(null); goNext(t?.then); };
     /** 一度だけ見せる場面 */
     const seenIt = (k: string) => (save?.seen || []).includes(k);
@@ -1424,7 +1428,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     };
     const jackDone = (r: CapRes) => {
         qc('q_book_flick'); const n = JACK_STONES[r.slot]; earnStones(n); slotRun.current.stones += n; setSlotTick(x => x + 1);
-        setJack(null); show(`はじく ${r.slot === 'jack' ? '大当たり' : r.slot === 'reach' ? 'おしい' : 'おつかれ'} ・ 石 +${n}`);
+        setJack(null); show(`はじく ${r.slot === 'jack' ? '大当たり' : r.slot === 'reach' ? 'おしい' : 'おつかれ'} ・ ことだま +${n}`);
     };
     const slotCard = (id: string, known: boolean) => {
         if (!wl) return;
@@ -1438,7 +1442,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const leaveSlot = (then?: () => void) => {
         const r = slotRun.current;
         if (r.xp > 0) bookDone({ xp: r.xp, known: [...r.known], unknown: [...r.unknown], lap: r.lap, band: r.band });
-        if (r.stones > 0) window.setTimeout(() => show(`石 +${r.stones} ・ 10個で 白い紙1枚`), r.xp > 0 ? 2600 : 0);
+        if (r.stones > 0) window.setTimeout(() => show(`ことだま +${r.stones} ・ 10個で 白い紙1枚`), r.xp > 0 ? 2600 : 0);
         if (r.known.size > 0 && !seenIt('slot_first')) { markSeen('slot_first'); window.setTimeout(() => givePaper(1, '回し台の下から すべり出た'), r.xp > 0 ? 3400 : 600); }
         slotRun.current = { ...r, xp: 0, known: new Set(), unknown: new Set(), lap: null, stones: 0 };
         setView('field'); window.scrollTo(0, 0); then?.();
@@ -1610,6 +1614,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     </span>
                 </button>
             )}
+            {okaeri && view === 'field' && !talk && !paper && save && <Okaeri toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
             {paper && view === 'field' && !talk && (
                 <div data-paper key={paper.k} style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(8,6,2,.84)', animation: 'q-fade .25s both', overflow: 'hidden' }}>
                     <style>{`@keyframes pp-ray{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes pp-drop{0%{opacity:0;transform:translateY(-70vh) rotate(var(--r0)) scale(.6)}70%{opacity:1;transform:translateY(8px) rotate(var(--r1)) scale(1.06)}100%{opacity:1;transform:translateY(0) rotate(var(--r1)) scale(1)}}@keyframes pp-glow{0%,100%{box-shadow:0 0 18px rgba(255,255,255,.7),0 8px 16px rgba(0,0,0,.5)}50%{box-shadow:0 0 38px rgba(255,236,170,1),0 8px 16px rgba(0,0,0,.5)}}@keyframes pp-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}@keyframes pp-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes pp-btn{0%,100%{box-shadow:0 0 0 0 rgba(246,200,95,.55),0 5px 0 #9A7420}50%{box-shadow:0 0 0 12px rgba(246,200,95,0),0 5px 0 #9A7420}}`}</style>
@@ -1645,7 +1650,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     <div className="q-ban" style={{ display: 'inline-block', padding: '10px 34px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.92) 15%, rgba(11,9,7,.92) 85%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}`, fontFamily: serif, fontWeight: 800, fontSize: head.length > 24 ? 'min(18px, 4.5vw)' : 'min(22px, 5.4vw)', letterSpacing: 1.5, maxWidth: '92vw', boxSizing: 'border-box', lineHeight: 1.55, color: '#FFF6C8' }}>{head}{got.map(x => <div key={x} style={{ marginTop: 2, fontSize: 15, letterSpacing: 1, color: GOLD }}>{x}</div>)}</div>
                 </div>
             ); })()}
-            {papers && save && <div data-papers={papers.land}><Flick mode="bonus" kind="rival" land={papers.land} foe={unitOf(DAN_MON, 4 + Math.max(0, BANDS.indexOf(papers.land)) * 2)} team={(save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))))} bonus={0} sure={false} fresh strip={[DAN_MON, ...(save.party || []).slice(0, 5)].map(id => ({ id, img: monImg(id) }))} bg={papers.land === 500 ? '/duel/arena/501.webp' : LAND_BG[papers.land]} prize={`石 +${JACK_STONES.jack}`} z={95} words={papers.words} sfx={sx} debug={process.env.NODE_ENV !== 'production'}
+            {papers && save && <div data-papers={papers.land}><Flick mode="bonus" kind="rival" land={papers.land} foe={unitOf(DAN_MON, 4 + Math.max(0, BANDS.indexOf(papers.land)) * 2)} team={(save.party || []).slice(0, 3).map(x => unitOf(x, lvOf(xpIn(save, x))))} bonus={0} sure={false} fresh strip={[DAN_MON, ...(save.party || []).slice(0, 5)].map(id => ({ id, img: monImg(id) }))} bg={papers.land === 500 ? '/duel/arena/501.webp' : LAND_BG[papers.land]} prize={`ことだま +${JACK_STONES.jack}`} z={95} words={papers.words} sfx={sx} debug={process.env.NODE_ENV !== 'production'}
                 onWord={flickHit} onDone={papersDone} /></div>}
             {koe && save && (koe.act === 'rai' || koe.act === 'raiAfter') && <Rai key={koe.act} act={koe.act === 'rai' ? 'open' : 'after'} skipNight={!koe.night} draw={raiDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('rai_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
@@ -1942,7 +1947,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
 
             {/* 出会いの場面: 野生を押すと、金の帯が走って影から姿が出る。そのあと本編の対戦へ */}
             {enc && MON[enc.k] && <Encounter key={enc.k} out={!!enc.out} onGone={() => setEnc(null)} shy={enc.shy} long={!!enc.long} bg={arenaBg(enc.land || fieldCur)} grass={(enc.land || fieldCur) === 500 && ![503, 504, 507].includes(area || 0) && !['water', 'earth'].includes(fxEl(MON[enc.k].el)) ? GRASS_TONE[area || 0] || 'green' : ''}
-                prefix={!(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た' : '野生の'} fresh={!(save?.party || []).some(p => MON[p]?.m.line === MON[enc.k].m.line)}
+                prefix={!(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祠で見た' : '野生の'} fresh={!(save?.party || []).some(p => MON[p]?.m.line === MON[enc.k].m.line)}
                 mon={{ name: MON[enc.k].n, img: monImg(enc.k), el: MON[enc.k].el, color: MON[enc.k].c, lv: lvOf(startXp(enc.k)), no: MON[enc.k].m.no, trait: charmOf(enc.k)?.trait, rarity: MON[enc.k].m.rarity }} />}
             {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={arenaBg(bt.land)} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} skip={skipNow} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
             {/* 勝った時: 経験が走り、言葉が飛んで 990 の数字が増える(Deluxe.tsx)。負けた時は 下の札のまま */}
@@ -2143,7 +2148,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             const moveTo = (l: Link, first: boolean) => {
                                 try { const all = JSON.parse(localStorage.getItem(PPOS_KEY) || '{}'); all[l.to] = l.at; localStorage.setItem(PPOS_KEY, JSON.stringify(all)); if (l.to === cur) localStorage.removeItem(AREA_KEY); else localStorage.setItem(AREA_KEY, String(l.to)); } catch { /* 書けなくても移れる */ }
                                 setArea(l.to === cur ? null : l.to);
-                                if (bounty && !bounty.done) { let said = 0; try { said = Number(localStorage.getItem('duel:quest:bountysaid:v1')) || 0; } catch { /* 無い */ } if (said !== today()) { try { localStorage.setItem('duel:quest:bountysaid:v1', String(today())); } catch { /* 同上 */ } window.setTimeout(() => { sx('strike'); show(`今日の おたずね者: ${areaName(bounty.area)} に ${MON[bounty.k].n} が出た。倒すと 石 +${BOUNTY.stones}`); }, 5600); } }
+                                if (bounty && !bounty.done) { let said = 0; try { said = Number(localStorage.getItem('duel:quest:bountysaid:v1')) || 0; } catch { /* 無い */ } if (said !== today()) { try { localStorage.setItem('duel:quest:bountysaid:v1', String(today())); } catch { /* 同上 */ } window.setTimeout(() => { sx('strike'); show(`今日の おたずね者: ${areaName(bounty.area)} に ${MON[bounty.k].n} が出た。倒すと ことだま +${BOUNTY.stones}`); }, 5600); } }
                                 // 出来事: はじめてではない場所に入ったとき、3回に1回
                                 setEvt(null);
                                 if (l.to !== cur && has(kit, 'sachet') > 0) {
@@ -2171,8 +2176,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     const sid = f.id.slice(3), sp = spellOf(sid); if (!sp) return;
                                     if (!spellFixed(kit, sid) && starsIn(loadStars(), sp.w) === 0) { qc(`q_spell_need_${sid}`); seekSet(sp.w); sx('die'); show(`${sp.before}。動かす言葉を まだ持っていない。その言葉は 野生が抱えている。草むらで 次に出会う野生から 取り戻そう`); }
                                     else if (!spellFixed(kit, sid)) { qc(`q_spell_open_${sid}`); setPlay({ k: 'spell', id: sid }); }
-                                    else if (spellGiftReady(kit, sid)) { upBag({ ...kit, spellGift: { ...(kit.spellGift || {}), [sid]: today() } }); earnStones(SPELL_DAILY); sx('heal'); qc('q_spell_gift'); show(`${sp.gift} ・ 石 +${SPELL_DAILY}`); }
-                                    else show(`${sp.after}。きょうの石は もう受け取った`);
+                                    else if (spellGiftReady(kit, sid)) { upBag({ ...kit, spellGift: { ...(kit.spellGift || {}), [sid]: today() } }); earnStones(SPELL_DAILY); sx('heal'); qc('q_spell_gift'); show(`${sp.gift} ・ ことだま +${SPELL_DAILY}`); }
+                                    else show(`${sp.after}。きょうの ことだまは もう受け取った`);
                                 }
                                 else if (f.kind === 'npc') { qc(`q_talk_${f.id}`); setPlay({ k: 'talk', id: f.id }); }
                                 else if (f.kind === 'fish') { if (!kit.rod) show('水の中で、魚の影が動いた。釣りざおがあれば……。渓流の釣り人に 聞いてみよう'); else { qc('q_fish'); setPlay({ k: 'fish', spot: mapId, d: huntDraw(cur) }); } }
@@ -2183,7 +2188,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     setPicked(ids); try { localStorage.setItem(PICK_KEY, JSON.stringify({ day: today(), ids })); } catch { /* 同上 */ }
                                     const { n } = grow(save, 3); persist(n);
                                     { const mat = mapId === 506 ? 'hana' : 'kinoko', flag = `${mat}5`; upBag({ ...give(kit, { [mat]: 1 }), got: done && !kit.got.includes(flag) ? [...kit.got, flag] : kit.got }); deed('pick'); }
-                                    if (done) { earnStones(15); sx('win'); qc(`q_pick_${mapId}`); show(`${f.t}を ぜんぶ見つけた ・ 石 +15。あした また${mapId === 506 ? '咲く' : '生える'}`); } else show(`${f.t} ${ids.filter(i => set.some(x => x.id === i)).length}/${set.length}`);
+                                    if (done) { earnStones(15); sx('win'); qc(`q_pick_${mapId}`); show(`${f.t}を ぜんぶ見つけた ・ ことだま +15。あした また${mapId === 506 ? '咲く' : '生える'}`); } else show(`${f.t} ${ids.filter(i => set.some(x => x.id === i)).length}/${set.length}`);
                                 } else if (f.kind === 'rune') {
                                     // 言葉の水晶: 今日の文の かけらが浮かぶ。英語の順に触れる。まちがえたら全部消える
                                     const at = runeIds.indexOf(f.id), w = rt.en[rt.at[at]];
@@ -2195,15 +2200,15 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                 } else if (f.kind === 'door') {
                                     if (doorOpen) show('扉は開いている。あしたの朝、また閉じて、ちがう文になる');
                                     else if (runes.length < runeIds.length) show(`古い石の扉。「${rt.ja}」と浮かんでいる。洞窟の4つの水晶を、英語の順に灯せ`);
-                                    else { const st = kit.doors ? DOOR_STONES.daily : DOOR_STONES.first; upBag({ ...kit, door: today(), doors: kit.doors + 1 }); earnStones(st); sx('win'); qc(`q_door_${mapId}`); deed('open'); window.setTimeout(() => confetti('light', 40), 80); show(`4つの水晶が灯った。扉が開いて、石がこぼれてきた ・ 石 +${st}`); }
+                                    else { const st = kit.doors ? DOOR_STONES.daily : DOOR_STONES.first; upBag({ ...kit, door: today(), doors: kit.doors + 1 }); earnStones(st); sx('win'); qc(`q_door_${mapId}`); deed('open'); window.setTimeout(() => confetti('light', 40), 80); show(`4つの水晶が灯った。扉が開いて、石がこぼれてきた ・ ことだま +${st}`); }
                                 } else if (f.id === '502shrine' && has(kit, 'key') > 0 && !kit.got.includes('shrine')) {
-                                    upBag({ ...kit, got: [...kit.got, 'shrine'] }); earnStones(80); sx('win'); window.setTimeout(() => confetti('light', 30), 80); show('さびた鍵が 祠の錠に合った。中の石板に「うろの王は 3人の友を待つ」 ・ 石 +80');
+                                    upBag({ ...kit, got: [...kit.got, 'shrine'] }); earnStones(80); sx('win'); window.setTimeout(() => confetti('light', 30), 80); show('さびた鍵が 祠の錠に合った。中の石板に「うろの王は 3人の友を待つ」 ・ ことだま +80');
                                 } else if (f.id === '504nest' && !kit.got.includes('nest')) {
-                                    upBag({ ...kit, got: [...kit.got, 'nest'] }); earnStones(100); sx('win'); window.setTimeout(() => confetti('light', 50), 80); show('金色の樹液に触れた。森じゅうの言葉が、いちどに聞こえた気がした ・ 石 +100');
+                                    upBag({ ...kit, got: [...kit.got, 'nest'] }); earnStones(100); sx('win'); window.setTimeout(() => confetti('light', 50), 80); show('金色の樹液に触れた。森じゅうの言葉が、いちどに聞こえた気がした ・ ことだま +100');
                                 } else if (f.id === '501south' && !has(kit, 'rope')) {
                                     show('立て札「この先 落ち橋の谷」。橋が落ちて、崖になっている。はしごがあれば 降りられそうだ。洞窟のロクが 作れるらしい');
                                 } else if (f.id === '505tower' && !kit.got.includes('tower')) {
-                                    upBag({ ...kit, got: [...kit.got, 'tower'] }); earnStones(30); sx('win'); show(`${f.t} ・ 石 +30`);
+                                    upBag({ ...kit, got: [...kit.got, 'tower'] }); earnStones(30); sx('win'); show(`${f.t} ・ ことだま +30`);
                                 } else if (f.id === '506stone') {
                                     // 月見の石碑: 1日1回の おくりもの
                                     if (kit.wish === today()) { show('石碑は 静かに光っている。願いは 1日に1つ'); return; }
@@ -2214,7 +2219,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             };
                             if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __bounty?: unknown }).__bounty = bounty; (window as unknown as { __evt?: (k: 'school' | 'shiny' | 'regrow') => void }).__evt = k => setEvt({ k, area: mapId }); (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC minato={cur === 600 && !deep ? gymDone ? 2 : beaten('dan600') || examNow ? 1 : 0 : undefined} fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC minato={cur === 600 && !deep ? gymDone ? 2 : beaten('dan600') || examNow ? 1 : 0 : undefined} fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ ことだま +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 || (!gymOk && !examNow && !gymDone) ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = wantMon && pool.includes(wantMon) && !party.includes(wantMon) && Math.random() < .6 ? { k: wantMon, shy: forceShiny.current } : k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
@@ -2235,14 +2240,14 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     <button key={rdToast.k} data-rd-toast={rdToast.n} onClick={() => { setRdToast(null); setSheet('checker'); }} style={{ position: 'fixed', left: '50%', bottom: 'calc(196px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 140, display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', borderRadius: 99, border: `1.5px solid ${rdToast.out ? '#F87171' : '#FDE047'}`, background: rdToast.out ? 'linear-gradient(180deg, rgba(127,29,29,.96), rgba(40,8,8,.97))' : 'linear-gradient(180deg, rgba(120,90,20,.96), rgba(30,22,6,.97))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.5)', animation: 'q-ck 3.4s ease-out both', whiteSpace: 'nowrap' }}>
                                         <span style={{ display: 'flex', gap: 3 }}>{DEEDS.map((d, i) => <span key={d.id} style={{ width: 8, height: 8, borderRadius: '50%', background: i < rdToast.n ? '#FDE047' : 'rgba(255,255,255,.2)', boxShadow: i < rdToast.n ? '0 0 6px #FDE047' : 'none' }} />)}</span>
                                         <span style={{ fontSize: 12.5, fontWeight: 900 }}>{rdToast.t}</span>
-                                        {rdToast.st > 0 && <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{rdToast.st}</span>}
+                                        {rdToast.st > 0 && <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>ことだま +{rdToast.st}</span>}
                                     </button>
                                 )}
                                 {ckToast && !play && (
                                     <button key={ckToast.k} data-ck-toast onClick={() => { setCkToast(null); setSheet('checker'); }} style={{ position: 'fixed', left: '50%', bottom: 'calc(150px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 62, display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px 7px 8px', borderRadius: 99, border: '1.5px solid #86EFAC', background: 'linear-gradient(180deg, rgba(20,83,45,.96), rgba(6,24,12,.97))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.5)', animation: 'q-ck 3.6s ease-out both', whiteSpace: 'nowrap' }}>
                                         <span style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(135deg, #FFE9A0, #C8962E)', flex: 'none' }} />
                                         <span style={{ fontSize: 12.5, fontWeight: 900 }}>{ckToast.t}{ckToast.more > 0 ? ` ほか${ckToast.more}` : ''}</span>
-                                        <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>石 +{ckToast.st}</span>
+                                        <span style={{ fontSize: 12.5, fontWeight: 900, color: GOLD }}>ことだま +{ckToast.st}</span>
                                     </button>
                                 )}
                                 {/* 場所の名前: 移るたびに大きく出す。はじめての場所は、見つけた数も */}
@@ -2266,7 +2271,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                         <div style={{ display: 'inline-block', minWidth: 240, padding: '14px 34px 16px', background: 'linear-gradient(90deg, transparent, rgba(11,9,7,.88) 18%, rgba(11,9,7,.88) 82%, transparent)', borderTop: `1px solid ${GOLD}`, borderBottom: `1px solid ${GOLD}` }}>
                                             <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 3, color: GOLD }}>{areaCard.first ? 'はじめての場所' : land.name}</div>
                                             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 27, letterSpacing: 4, color: '#FFF8E2', marginTop: 3, textShadow: '0 2px 10px #000' }}>{areaName(areaCard.id)}</div>
-                                            {areaCard.first && <div style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginTop: 5 }}>{land.name} {been.filter(b => places.includes(b)).length + 1}/{places.length} ・ 石 +10</div>}
+                                            {areaCard.first && <div style={{ fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginTop: 5 }}>{land.name} {been.filter(b => places.includes(b)).length + 1}/{places.length} ・ ことだま +10</div>}
                                         </div>
                                     </div>
                                 )}
@@ -2282,11 +2287,11 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     const near: Near[] = [];
                                     const toAltar = () => { qc('q_near_altar'); window.location.href = '/word-duel/gacha'; };
                                     if (!seenIt('slot_first')) near.push({ k: 'slot', t: '回し台を 回す', sub: '台の下に 白い紙が1枚 はさまっている', pct: 1, hot: true, on: () => { qc('q_near_slot'); openSlot(); } });
-                                    if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祠で 白い紙を10枚 開ける' : `祠で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `石 ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
-                                    if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `石 +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
+                                    if (st >= 10) near.push({ k: 'altar', t: st >= 100 ? '祠で 白い紙を10枚 開ける' : `祠で 白い紙を${Math.floor(st / 10)}枚 開ける`, sub: `ことだま ${st} ・ 言葉を抱えた子が出る`, pct: 1, hot: true, on: toAltar });
+                                    if (si >= 0 && got >= stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 ${stepAt[si]}体 そろった`, sub: `ことだま +${stepSt[si]} を受け取る`, pct: 1, hot: true, on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
                                     if (nt < norm) near.push({ k: 'norm', t: `きょうのノルマ あと${norm - nt}語`, sub: '越えると 白い紙2枚', pct: nt / norm, on: () => { qc('q_near_norm'); openSlot(); } });
-                                    if (st < 10) near.push({ k: 'stone', t: `石 あと${10 - st}で 白い紙1枚`, sub: '言葉を1つ当てると 石1つ', pct: st / 10, on: () => { qc('q_near_stone'); openSlot(); } });
-                                    if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと 石 +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
+                                    if (st < 10) near.push({ k: 'stone', t: `ことだま あと${10 - st}で 白い紙1枚`, sub: '言葉を1つ当てると ことだま1つ', pct: st / 10, on: () => { qc('q_near_stone'); openSlot(); } });
+                                    if (si >= 0 && got < stepAt[si]) near.push({ k: 'col', t: `${BADGE[cur]}の子 あと${stepAt[si] - got}体`, sub: `そろうと ことだま +${stepSt[si]}`, pct: got / stepAt[si], on: () => { qc('q_near_col'); setTodayOpen(false); setSheet('dex'); } });
                                     if (gr > 0) near.push({ k: 'grow', t: `きょう育つ言葉 ${gr}`, sub: '当てると 星が1つ増える', pct: .5, on: () => { qc('q_near_grow'); openSlot(); } });
                                     const words = Math.max(wordsGot.all, starCount().any);
                                     return <>
@@ -2352,7 +2357,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     const stones = readGacha().stones;
                                     const items: { k: string; t: string; img?: string; sub?: string; lit?: boolean; on: () => void }[] = [
                                         { k: 'team', t: '手持ち', img: lead ? monImg(lead) : undefined, on: () => setSheet('team') },
-                                        { k: 'altar', t: '祭壇', img: '/gacha/altar.webp', sub: stones >= 100 ? '10連できる' : `石 ${stones}/100`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
+                                        { k: 'altar', t: '紙の祠', img: '/gacha/altar.webp', sub: stones >= 100 ? '10枚 開ける' : stones >= 10 ? `紙を ${Math.floor(stones / 10)}枚 開ける` : `ことだま ${stones}/10`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
                                         { k: 'slot', t: '単語帳', img: '/slot/sym/7g.webp', on: openSlot },   // 単語帳 = 言の葉スロット(中身は同じ。2026-12-11 地図の下の単語帳の札をここへまとめた)
                                         { k: 'dex', t: `${BADGE[cur]}の子`, img: pool[0] ? monImg(pool.find(x => !party.includes(x)) || pool[0]) : undefined, sub: `${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, on: () => setSheet('dex') },
                                         { k: 'menu', t: 'メニュー', on: () => setSheet('menu') },
@@ -2439,7 +2444,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             {(() => {
                                 const tot = pool.length + (leg ? 1 : 0), got = caughtIn(cur);
                                 const steps = [{ at: Math.ceil(tot / 3), st: 30 }, { at: Math.ceil(tot * 2 / 3), st: 60 }, { at: tot, st: 150 }];
-                                const claim = (i: number) => { const id = `col${cur}_${i}`; if (seenIt(id) || got < steps[i].at) return; markSeen(id); earnStones(steps[i].st); qc(`q_col_${cur}_${i}`); sx('win'); confetti('light', 60); show(`${steps[i].at}体 そろった ・ 石 +${steps[i].st}`); };
+                                const claim = (i: number) => { const id = `col${cur}_${i}`; if (seenIt(id) || got < steps[i].at) return; markSeen(id); earnStones(steps[i].st); qc(`q_col_${cur}_${i}`); sx('win'); confetti('light', 60); show(`${steps[i].at}体 そろった ・ ことだま +${steps[i].st}`); };
                                 return (
                                     <div data-col-steps style={{ marginBottom: 12 }}>
                                         <div style={{ position: 'relative', height: 10, borderRadius: 99, background: 'rgba(255,255,255,.12)' }}>
@@ -2449,7 +2454,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 8 }}>
                                             {steps.map((x, i) => { const done = seenIt(`col${cur}_${i}`), ok = got >= x.at; return (
                                                 <button key={i} data-col-step={i} disabled={!ok || done} onClick={() => claim(i)} style={{ minHeight: 46, padding: '4px 6px', borderRadius: 12, border: `1.5px solid ${ok && !done ? GOLD : 'rgba(255,246,200,.2)'}`, background: ok && !done ? 'linear-gradient(180deg, #FFE9A0, #F6C85F)' : 'rgba(255,255,255,.04)', color: ok && !done ? '#2A1F08' : done ? '#86EFAC' : '#C9BB94', fontFamily: 'inherit', fontWeight: 900, fontSize: 12, lineHeight: 1.3, cursor: ok && !done ? 'pointer' : 'default', animation: ok && !done ? 'q-hint 1.4s ease-in-out infinite' : undefined }}>
-                                                    {x.at}体で 石 +{x.st}<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>{done ? '受け取った' : ok ? '受け取る' : `あと ${x.at - got}体`}</span>
+                                                    {x.at}体で ことだま +{x.st}<br /><span style={{ fontSize: 10.5, fontWeight: 800 }}>{done ? '受け取った' : ok ? '受け取る' : `あと ${x.at - got}体`}</span>
                                                 </button>
                                             ); })}
                                         </div>
@@ -2485,7 +2490,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                         </div>
                                     <div style={{ display: 'flex', gap: 6, marginTop: 14 }}>
                                         <button onClick={() => setView('dex')} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'rgba(255,255,255,.04)', color: '#FFF8E2', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>図鑑 {party.length} / 151</button>
-                                        <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(255,255,255,.04)', color: GOLD, fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
+                                        <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: `1px solid ${GOLD}`, background: 'rgba(255,255,255,.04)', color: GOLD, fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祠 ことだま {readGacha().stones}</button>
                                     </div>
 
                                 </div>
@@ -2652,7 +2657,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                 onHit={() => { const s0 = save; const fresh = lp.filter(k => !(s0.party || []).includes(k)); const id = (fresh.length ? fresh : lp)[Math.floor(Math.random() * (fresh.length ? fresh : lp).length)]; if (!id) return; slotJack(id); window.setTimeout(() => show(fresh.includes(id) ? `${MON[id]?.n}が仲間になった` : `${MON[id]?.n}にまた会えた ・ 相棒に経験`), 400); }}
                                 bar={<TourBar title="単語帳" sub={(() => { const bk = readBook(), n = wl ? wl.filter(w => w.b === bookBand).length : 198, d = (bk.done[bookBand] || []).length, due = dueIds(bk).length; return `覚えた ${d} / ${n}語${due ? ` ・ 復習 ${due}語` : ''}`; })()} next="← 野原へ" onNext={() => leaveSlot()} skip="一覧・テスト" onSkip={() => leaveSlot(() => openBook(bookBand))} />} />}
                             {jack && <div data-own-sfx data-slot-jack style={{ position: 'absolute', inset: 0, zIndex: 900 }}>
-                                <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`石 +${JACK_STONES.jack}`} words={jack.words} onWord={flickHit} sfx={sx} onDone={jackDone} />
+                                <Flick mode="bonus" land={jack.land} foe={jack.foe} team={jack.team} kind="wild" bonus={0} sure={false} fresh strip={[jack.foe, ...jack.team].map(u => ({ id: u.id, img: u.img }))} bg={jack.land === 500 ? '/quest/bg700.webp' : LAND_BG[jack.land]} prize={`ことだま +${JACK_STONES.jack}`} words={jack.words} onWord={flickHit} sfx={sx} onDone={jackDone} />
                             </div>}
                         </div>
                     </div>
@@ -2775,9 +2780,9 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                         <div data-dex-top style={{ position: 'sticky', top: 0, zIndex: 5, margin: '-18px -18px 10px', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(11,9,7,.94)', borderBottom: '1px solid rgba(246,200,95,.35)', backdropFilter: 'blur(4px)' }}>
                             <button data-dex-back onClick={() => setView('field')} style={BACK}>← 野原へ</button>
                             <b style={{ flex: 1, fontFamily: serif, fontSize: 19, letterSpacing: 2 }}>図鑑 <span style={{ fontFamily: 'Arial Black, Arial, sans-serif', color: GOLD }}>{dexN}</span><span style={{ fontSize: 13, color: '#C9BB94' }}> / {D.mons.length + koeOwn.length}</span></b>
-                            <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 48, padding: '0 14px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祭壇 石 {readGacha().stones}</button>
+                            <button data-to-gacha onClick={() => { window.location.href = '/word-duel/gacha'; }} style={{ minHeight: 48, padding: '0 14px', borderRadius: 14, border: `1px solid ${GOLD}`, background: 'none', color: GOLD, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>祠 ことだま {readGacha().stones}</button>
                         </div>
-                        {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', textAlign: 'center', marginBottom: 8 }}>仲間 {party.length} ・ 祭壇で出会った {dexN - party.length}</div>}
+                        {dexN > party.length && <div style={{ fontSize: 11.5, color: '#C9BB94', textAlign: 'center', marginBottom: 8 }}>仲間 {party.length} ・ 祠で見つけた {dexN - party.length}</div>}
                         {[...(koeOwn.length ? [{ k: String(KOE_LAND), t: '声の国', ms: koeOwn as DM[] }] : []), ...LANDS.map(l => ({ k: String(l.b), t: l.name, ms: D.mons.filter(m => m.land === l.b) })), { k: 'etc', t: 'そのほか', ms: D.mons.filter(m => !LANDS.some(l => l.b === m.land)) }].filter(g => g.ms.length).map(g => {
                             const n = g.ms.filter(m => party.includes(m.id) || met(m.id)).length;
                             return (
@@ -2813,7 +2818,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     {got && ch && <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.7, color: '#FFF6C8' }}>{ch.dex}</p>}
                                     {got && ch && <p style={{ margin: '6px 0 0', fontSize: 12.5, lineHeight: 1.6, color: '#E8D9A8' }}>{ch.quirk}</p>}
                                     {!got && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#C9BB94' }}>{L ? `${L.name}のどこかにいる` : 'どこかにいる'}</p>}
-                                    {mt && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: GOLD, fontWeight: 800 }}>祭壇で出会った。{['legend', 'myth', 'partner'].includes(m.rarity) ? `${L ? `${L.name}の野原で` : '野原で'}仲間にできる` : `${L ? `${L.name}の野原で` : '野原で'}この一族が出やすい。仲間にすると Lv +${altarStars(m.id)}`}</p>}
+                                    {mt && <p style={{ margin: '8px 0 0', fontSize: 12.5, color: GOLD, fontWeight: 800 }}>祠で見つけた。{['legend', 'myth', 'partner'].includes(m.rarity) ? `${L ? `${L.name}の野原で` : '野原で'}仲間にできる` : `${L ? `${L.name}の野原で` : '野原で'}この一族が出やすい。仲間にすると Lv +${altarStars(m.id)}`}</p>}
                                     <button onClick={() => setDexPick(null)} style={{ marginTop: 14, minHeight: 44, minWidth: 120, border: '1px solid rgba(255,246,200,.35)', borderRadius: 12, background: 'rgba(255,255,255,.05)', color: '#E8D9A8', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>とじる</button>
                                 </div>
                             </div>); })()}
@@ -2867,7 +2872,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             </div>
                             <div className="q-lbl" style={{ marginTop: 16 }}>{shinyF(caught.key) ? 'SHINY ・ ' : ''}NEW PARTNER</div>
                             <p style={{ fontFamily: serif, fontWeight: 900, fontSize: `min(26px, ${(84 / (M.n.length + 8.5)).toFixed(1)}vw)`, letterSpacing: 2, whiteSpace: 'nowrap', margin: '6px 0 4px' }}>{M.n}が 仲間になった</p>
-                            {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祭壇の縁で Lv +{altarStars(caught.key)}</p>}
+                            {altarStars(caught.key) > 0 && <p data-altar-bonus style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 900, color: GOLD, textShadow: '0 0 10px rgba(246,200,95,.6)' }}>{'★'.repeat(altarStars(caught.key))} 祠の前で Lv +{altarStars(caught.key)}</p>}
                             {charmOf(caught.key) && <p data-catch-dex style={{ maxWidth: 340, margin: '0 auto 8px', fontSize: 13.5, lineHeight: 1.65, color: '#FFF6C8' }}><b style={{ color: M.c, marginRight: 6 }}>{charmOf(caught.key)!.trait}</b>{charmOf(caught.key)!.dex}</p>}
                             <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 18px' }}>{cbonus > 0 ? `当たり 経験 +${cbonus}${gain ? ' ・ ' : ''}` : ''}{gain ? `相棒 経験 +${gain.xp}${gain.daily ? '(今日の最初 3倍)' : ''}${gain.lv > gain.lv0 ? ` ・ Lv ${gain.lv} に上がった` : ''}` : ''}</p>
                             <button className="q-cta" onClick={() => { const nx = gain?.evo ? 'view:evolve' : 'view:field'; const ks = KOE_STORY.find(s => s.id === caught.key); if (ks) { setKoe({ act: ks.act === 'open' ? 'after' : `${ks.act}After`, then: nx }); return; } const rr = M?.m.rarity; if (rr === 'legend' && !seenIt('legend_caught')) scene('legend_caught', nx); else if (rr === 'myth') scene('myth', nx); else goNext(nx); }}>{gain?.evo ? '……相棒のようすが' : caught.key === NAKANUGA ? 'そのころ、海の向こうで' : caught.key === RAIGOKU ? '夜が、明ける前に' : caught.key === OTONUKI ? 'そのころ、女王は' : caught.key === CHIKUONJI ? 'イサリが、口をひらいた' : caught.key === GARANDON ? 'ヒタキが、口をひらいた' : caught.key === HINOKAGE ? 'ラジオが、ひとりでに ついた' : caught.key === KOORINOSUKE ? '女王が、顔を上げた' : '野原へ戻る'}</button>

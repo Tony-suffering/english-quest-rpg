@@ -342,7 +342,7 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
         else sndBoom(at, p);
         return window.setTimeout(() => {
             const bb = mid(to);
-            burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak) shake(root, p + (sup ? 1 : 0)); punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
+            burst(to, el, weak ? 1 : p); recoil(to, dx, dy, weak ? 1 : p); if (!weak && (text || kind !== 'rush' || o.hurt)) shake(root, p + (sup ? 1 : 0));   /* 仲間の追い打ち(字なしの rush)では ゆらさない。1回の答えに ゆれは1回 */ punch(root, bb, p); glImpact(el, bb, weak ? 1 : p);
             if (text) word(bb.x, bb.y - bb.h * .45, text, weak ? '#D8DCE6' : c0, weak ? '#4B5263' : c2, weak ? .4 : p + (sup ? 1.4 : 0) + (o.crit ? 1 : 0));
             if (text && o.kill) killBlow(el, to, from, root, bb); else hitStop([to, from], 50 + 30 * p + (sup ? 60 : 0));
             if (p >= 3 && !(text && o.kill)) { invert(70); radial(bb, rgb(c0)); }
@@ -568,7 +568,7 @@ export function sealFx(mon: Element | null, card: Element | null, el: FxEl) {
         const a = M(), b = Cd();
         for (let i = 0; i < 9; i++) { const an = Math.random() * 6.28, d = a.w * (.5 + Math.random() * .7), x = b.x + Math.cos(an) * d, y = b.y + Math.sin(an) * d, life = .32 + Math.random() * .16, sp = d / life * 1.05, back = an * 57.3 + 180 + 24; emit({ x, y, n: 1, c: [c0, c1, WHITE], speed: [sp, sp], ang: [back, back], life: [life, life], size: [6, 14], drag: .99 }); }
     });
-    [950, 1200, 1450].forEach((t, i) => later(t, () => { const b = Cd(); glRing(b.x, b.y, i === 2 ? WHITE : c1, b.w * (1.4 + i * .5), 380, 5); emit({ x: b.x, y: b.y, n: 12, c: [c0, WHITE], speed: [80, 280], life: [.2, .45], size: [2, 4], kind: 1 }); sndCharge(0); }));
+    [950, 1200, 1450].forEach((t, i) => later(t, () => { const b = Cd(); glRing(b.x, b.y, i === 2 ? WHITE : c1, b.w * (1.4 + i * .5), 380, 5); emit({ x: b.x, y: b.y, n: 12, c: [c0, WHITE], speed: [80, 280], life: [.2, .45], size: [2, 4], kind: 1 }); snd('charge', 0, { vol: .5, rate: 1 + i * .15 }); }));   // 3回 同じ高さで鳴っていた → だんだん高く
     later(1680, () => {
         const b = Cd(); sndBoom(0, 3); focusLines(b, PALETTE[el][0], 480);
         glRing(b.x, b.y, WHITE, b.w * 4, 700, 12); glRing(b.x, b.y, c1, b.w * 6, 950, 6); radial(b, c0, 44);
