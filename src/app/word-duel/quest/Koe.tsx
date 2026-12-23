@@ -13,11 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 
 export type KoeQ = { k: string; au: string; p: string; c: string[]; a: number; n: string };
-type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa' | 'old';
+type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa' | 'old' | 'hit' | 'gou' | 'sio' | 'hot' | 'sji' | 'past' | 'vo' | 'log' | 'bin';
 /** cut = その文字数で声が途切れ、文字が飛び散る / gone = 口は動くが声にならない / hold = その間は送れない(ミリ秒) */
-export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark' | 'dawn' | 'sky'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' | 'smash' | 'needle' | 'ray' | 'bell'; /** 後ろに敷く動く場面(ChikuScene) */ sc?: string };
-const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ', old: 'レコードの声' };
-const ART: Partial<Record<Who, string>> = { kai: '/quest/kai.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp' };
+export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark' | 'dawn' | 'sky'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' | 'smash' | 'needle' | 'ray' | 'bell' | 'knock'; /** 後ろに敷く動く場面(ChikuScene)。KoeTale では 後ろの絵(kori/fox など) */ sc?: string; /** 後ろの絵の、見せたい横の場所(0〜1) */ look?: number; /** 話す人の絵を出さない */ bare?: boolean };
+const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ', old: 'レコードの声', hit: 'モズの妹 ヒタキ', gou: '声の王', sio: 'ホサクの弟子 シオン', hot: '戸の前の剣士 ホトギリ', sji: 'シジマ', past: '四十年前の シジマ', vo: '王の中の声', log: '灯台の日誌', bin: '瓶の中の声' };
+const ART: Partial<Record<Who, string>> = { kai: '/quest/kai.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp', sji: '/duel/koe/c02.webp' };
 const WOLF = '/monster/m152.webp', BOLT = '/duel/koe/s03.webp';
 const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif', num = '"Arial Black", Arial, sans-serif';
 const ICE = '#B9C8FF', PALE = '#F3F1FF', WARM = '#FFD98A';
@@ -107,7 +107,7 @@ export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; o
         if (i + 1 < list.length) setI(i + 1); else onEnd();
     }, [i, l, n, list.length, onEnd]);
     useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [tap]);
-    const bg = l.bg || 'dark', art = l.art || ART[l.k];
+    const bg = l.bg || 'dark', art = l.bare ? undefined : l.art || ART[l.k];
     return (
         <div data-koe-line={i} data-koe-who={l.k} onClick={tap} style={{ position: 'absolute', inset: 0, cursor: 'pointer', overflow: 'hidden' }}>
             {bg !== 'dark' && bg !== 'sky' && <img src="/quest/bg900.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', transition: 'filter 1.4s', filter: bg === 'grey' || lost ? 'grayscale(1) brightness(.3) contrast(1.15)' : 'brightness(1) saturate(.8)' }} />}
@@ -115,7 +115,7 @@ export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; o
             {bg === 'dawn' && <Dawn />}
             {l.fx === 'cut' && bg === 'dawn' && <i aria-hidden style={{ position: 'absolute', left: '-10%', top: '27%', width: '125%', height: 4, background: 'linear-gradient(90deg, rgba(255,255,255,0), #fff 40%, #fff)', boxShadow: '0 0 16px #BFF3FF', transformOrigin: '0 50%', rotate: '-14deg', animation: 'ko-line 5s .5s both' }} />}
             {l.fx === 'bolt' && <img src={BOLT} alt="" style={{ position: 'absolute', left: '50%', top: '8%', width: 'min(92vw, 58vh)', marginLeft: 'calc(min(92vw, 58vh) / -2)', filter: 'brightness(.16) contrast(1.5) drop-shadow(0 0 16px #FFE9A8)', animation: 'ko-bolt 3.4s .7s linear infinite both' }} />}
-            {art && <img key={art} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${bg === 'grey' || lost ? 'grayscale(1) brightness(.6) ' : l.k === 'moz' ? 'brightness(.62) contrast(1.1) ' : ''}drop-shadow(0 0 26px ${l.k === 'unk' || l.k === 'kol' || l.k === 'isa' ? 'rgba(255,217,138,.35)' : l.k === 'moz' ? 'rgba(220,38,60,.5)' : 'rgba(120,140,255,.35)'})`, transition: 'filter 1s', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
+            {art && <img key={art} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${bg === 'grey' || lost ? 'grayscale(1) brightness(.6) ' : l.k === 'moz' && art === ART.moz ? 'brightness(.62) contrast(1.1) ' : ''}drop-shadow(0 0 26px ${l.k === 'unk' || l.k === 'kol' || l.k === 'isa' ? 'rgba(255,217,138,.35)' : l.k === 'moz' && art === ART.moz ? 'rgba(220,38,60,.5)' : 'rgba(120,140,255,.35)'})`, transition: 'filter 1s', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '96px 24px calc(env(safe-area-inset-bottom) + 30px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.88) 44%, #05050E)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 122 }}>
                     <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: l.k === 'moz' ? '#FF8E9B' : l.k === 'kol' || l.k === 'unk' || l.k === 'isa' ? WARM : ICE }}>{NAME[l.k]}</div>

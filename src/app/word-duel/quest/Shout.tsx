@@ -5,7 +5,7 @@
  * 切り込みの絵がある子(相棒3体と その進化)は その絵、無い子は 自分の絵を大きく出す。0.8秒で消える。押せない(下の勝負は止めない)。
  */
 const CUT: Record<string, string> = { m001: 'fire', m004: 'water', m007: 'grass', m002: 'm002', m003: 'm003', m005: 'm005', m006: 'm006', m008: 'm008', m009: 'm009' };
-export const cutOf = (id: string) => (CUT[id] ? `/duel/first/cut-${CUT[id]}.webp` : null);
+export const cutOf = (id: string) => (CUT[id] ? `/duel/first/cut-${CUT[id]}.webp?v=2` : null);
 
 /** low = 帯を画面の下半分に出す。野生の勝負では 当たる相手が上にいるので、帯で相手を隠さない(2026-12-16 通しで遊んで、当たる瞬間が帯の裏に隠れていた) */
 export default function Shout({ id, img, word, color, stars = 0, low = false }: { id: string; img: string; word: string; color: string; stars?: number; low?: boolean }) {

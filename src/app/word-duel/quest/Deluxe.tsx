@@ -122,7 +122,7 @@ const CUT: Record<string, string> = { m002: '72%', m003: '62%', m005: '29%', m00
 export function EvoScene({ from, to, nextStage, lv, nextLv, onDone }: EvoSceneProps) {
     const s = useStage(onDone), { at, every, clear, fx, box, end } = s, [ph, setPh] = useState<'calm' | 'shift' | 'white' | 'show' | 'next'>('calm'), [go, setGo] = useState(false), [cut, setCut] = useState(!!CUT[to.id]);
     const a = useRef<HTMLImageElement | null>(null), b = useRef<HTMLImageElement | null>(null), wrap = useRef<HTMLDivElement | null>(null);
-    const el = fxEl(to.el), c = to.color, sig = kitOf(to.id)?.sig, cutSrc = `/duel/first/cut-${to.id}.webp`, tease = !!nextStage;
+    const el = fxEl(to.el), c = to.color, sig = kitOf(to.id)?.sig, cutSrc = `/duel/first/cut-${to.id}.webp?v=2`, tease = !!nextStage;
     const teaseNow = useCallback(() => { clear(); setPh('next'); snd('rumble', 0, { vol: .7 }); every(260, () => fx(f => air(f, el, c))); at(850, () => { snd('summon', 0, { vol: .6, rate: .8 }); setGo(true); }); }, [clear, every, fx, at, el, c]);
     const show = useCallback(() => {
         clear(); setPh('show'); snd('crit'); snd('kill', 0, { vol: .7 }); shake(s.root.current, 3);
