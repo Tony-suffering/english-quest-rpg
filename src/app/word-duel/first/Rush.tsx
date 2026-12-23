@@ -274,7 +274,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         if (step === 3) { team = await bush(team); keep(7); }
         if (step === 4) { team = await cartUp(team); keep(7); }
         if (step === 5) { await gym(team, e); await judge(1); keep(8); }
-        if (step === 6) { await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
+        if (step === 6) { setBgi('/duel/arena/506.webp'); music('home'); await show('rail_takibi'); await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
         if (step === 7) {
             music('r-sea'); router.prefetch('/word-duel/quest?back'); await show('depart_500'); finish(e, team); setAllies([]); setLand(true); snd('intro'); snd('rumble', 900); fc(`f_sec_${Math.min(900, Math.round((Date.now() - t0.current) / 60000) * 60)}`);
             if (!ch2.current) { setPh('end'); return; }

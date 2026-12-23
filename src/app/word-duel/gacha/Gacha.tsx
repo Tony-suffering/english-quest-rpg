@@ -55,7 +55,7 @@ export default function Gacha() {
         if (!m || !LAND[m.land] || ['legend', 'myth', 'partner'].includes(m.rarity)) return null;
         if (party.some(id => LINE[id]?.line === m.line)) return null;
         const st = Math.max(...Object.entries(save?.got || {}).filter(([id]) => LINE[id]?.line === m.line).map(([, n]) => Math.min(5, n)), p.stars);
-        return `旅の${LAND[m.land]}で出やすくなる ・ 仲間にすると Lv +${st}`;
+        return `旅の「${LAND[m.land]}」で会えるようになった。つかまえると仲間になる(Lv +${st})`;
     }, [party, save?.got]);
     const onSave = useCallback((s: Save) => { setSave(s); writeGacha(s); }, []);
 

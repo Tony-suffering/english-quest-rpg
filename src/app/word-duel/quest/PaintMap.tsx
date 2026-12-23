@@ -1032,7 +1032,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {motes.map(([x, y], i) => <span key={`mo${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: 5, height: 5, borderRadius: '50%', background: '#FFF6C8', boxShadow: '0 0 8px 2px rgba(255,246,200,.8)', opacity: 0, animation: `pm-mote ${5 + (i % 4)}s ease-in-out ${i * .8}s infinite`, zIndex: 300, pointerEvents: 'none' }} />)}
 
                     {/* ジムのあるじ(道の奥に立つ) */}
-                    {dests.gym && minato !== 0 && minato !== 2 && (
+                    {dests.gym && (
                         <div style={stand({ x: PTS.gym.x, y: PTS.gym.y - 1 }, TS * 2.5, TS * 1.3)}>
                             <div style={{ position: 'absolute', left: '-40%', right: '-40%', bottom: -TS * .3, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${dests.gym.locked ? 'rgba(255,255,255,.18)' : 'rgba(246,200,95,.6)'}, transparent 68%)`, animation: 'pm-pulse 1.8s ease-in-out infinite' }} />
                             {/* eslint-disable-next-line @next/next/no-img-element */}

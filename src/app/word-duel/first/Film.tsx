@@ -28,7 +28,7 @@ export const filmArts = (id: string) => (ST.art[id] || []).map(([, a]) => `/duel
 const SE: Record<string, [string, number, number?][]> = {
     'rail_haru-0': [['wind', .3]], 'rail_haru-1': [['whoosh-l', .5]], 'rail_haru-5': [['wind', .5]], 'rail_haru-8': [['whoosh-l', .4]], 'rail_haru-13': [['chime', .5]], 'rail_kai-0': [['pop', .7]], 'rail_kai-1': [['ok', .4]], 'rail_kai-2': [['stomp', .5]], 'rail_kai_win-0': [['weak', .6]], 'rail_kai_win-1': [['wind', .5]],
     'rail_cart-0': [['earth-hit', .4]], 'rail_cart_ok-0': [['buff', .6]], 'rail_gym-0': [['grass-cast', .5]], 'rail_steal-0': [['wind', .7]], 'rail_steal-1': [['spirit-cast', .7], ['vanish', .8, 900]], 'rail_steal-2': [['debuff', .7], ['shatter', .5, 1300]], 'rail_vow-1': [['stomp', .7]],
-    'maku_500-0': [['wind', .4]], 'maku_500-4': [['whoosh-l', .4]], 'depart_500-0': [['earth-cast', .4]], 'depart_500-3': [['splash', .5], ['wind', .6]], 'depart_500-4': [['stomp', .8]], 'depart_500-6': [['rumble', .5]], 'depart_500-7': [['dark-cast', .5]],
+    'maku_500-0': [['wind', .4]], 'maku_500-4': [['whoosh-l', .4]], 'depart_500-5': [['earth-cast', .4]], 'depart_500-11': [['splash', .5], ['wind', .6]], 'depart_500-12': [['stomp', .8]], 'depart_500-14': [['rumble', .5]], 'depart_500-15': [['dark-cast', .5]],
 };
 export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [], [i, setI] = useState(0), [n, setN] = useState(0), end = useRef(onEnd), over = useRef(false); end.current = onEnd;
