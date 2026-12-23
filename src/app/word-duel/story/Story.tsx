@@ -10,8 +10,10 @@ import Koe from '../quest/Koe';
 import Rai from '../quest/Rai';
 import Oto from '../quest/Oto';
 import Chiku from '../quest/Chiku';
+import Garan from '../quest/Garan';
+import Hino from '../quest/Hino';
 
-type Voice = 'koe' | 'rai' | 'oto' | 'chiku';
+type Voice = 'koe' | 'rai' | 'oto' | 'chiku' | 'garan' | 'hino';
 type Chap = { id: string; t: string; img: string; pos?: string; talk?: string[]; voice?: Voice };
 const has = (STORY as unknown as { scenes: Record<string, unknown[]> }).scenes;
 const land = (b: number, x: string[]) => x.map(k => k.replace('*', String(b))).filter(k => has[k]?.length);
@@ -25,8 +27,10 @@ export const CHAPS: Chap[] = [
     { id: 'rai', t: '千年の雷', img: '/duel/koe/c03.webp', pos: '50% 8%', voice: 'rai' },
     { id: 'oto', t: '音より速い子', img: '/monster/m154.webp', pos: '50% 40%', voice: 'oto' },
     { id: 'chiku', t: '捨てられた声', img: '/duel/koe/c02.webp', pos: '50% 8%', voice: 'chiku' },
+    { id: 'garan', t: '海は、静かですか', img: '/duel/garan/girl.webp', pos: '55% 45%', voice: 'garan' },
+    { id: 'hino', t: '百回ぶんの返事', img: '/duel/hino/two.webp', pos: '64% 40%', voice: 'hino' },
 ];
-const COMP = { koe: Koe, rai: Rai, oto: Oto, chiku: Chiku } as const, never = () => new Promise<never>(() => 0), nop = () => 0;
+const COMP = { koe: Koe, rai: Rai, oto: Oto, chiku: Chiku, garan: Garan, hino: Hino } as const, never = () => new Promise<never>(() => 0), nop = () => 0;
 const GOLD = '#F6C85F', serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', KEY = 'duel:story:at:v1';
 
 export default function Story() {

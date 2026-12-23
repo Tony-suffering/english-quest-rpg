@@ -181,6 +181,8 @@ const K: Record<string, Row> = {
     m153: ['Stormgaol', '千年遅れの雷', 'Late Thunder', 'boltDrop', 'star', 'x'],
     m154: ['Machanta', '音置き去り', 'Leave Sound Behind', 'dash', 'feather', 'f'],
     m155: ['Gramowl', '最後の溝', 'The Last Groove', 'soundWave', 'feather', 'c'],
+    m156: ['Hollowguard', '三千六つめの戸', 'The Last Door', 'wallSlam', 'petal', 'p'],
+    m157: ['Duskmane', '百回ぶんの返事', 'A Hundred Replies', 'soundWave', 'star', 'p'],
 };
 
 export const kitOf = (id?: string): Kit | null => { const r = id ? K[id] : undefined; return r ? { en: r[0], sig: r[1], sigEn: r[2], form: r[3], shape: r[4], temper: r[5] } : null; };

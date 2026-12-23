@@ -107,9 +107,9 @@ const CSS = `
 .ch-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${AM};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
 `;
 
-export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
+export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
     auto?: boolean; act: 'open' | 'after'; skipNight?: boolean; draw: () => Promise<Disc>;
-    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; setQuiet: (v: boolean) => void;
+    onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'reply' | 'far' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'done'>('wait'), [disc, setDisc] = useState<Disc | null>(null), [gi, setGi] = useState(0), [out, setOut] = useState<number[]>([]), [card, setCard] = useState(false), [once, setOnce] = useState(0), [err, setErr] = useState(false), [talk, setTalk] = useState(false), [said, setSaid] = useState(false), [lit, setLit] = useState(false), [sc, setSc] = useState<Scene | undefined>();
@@ -294,7 +294,8 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                     </div>
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>あの船から、ひとりだけ</span><span style={{ display: 'inline-block' }}>帰ってきた子がいる。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: AM, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
-                    <button data-chiku-close className="ch-go" onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>チクオンジと、旅を続ける</button>
+                    {onNext && <button data-chiku-on className="ch-go" onClick={onNext} style={{ position: 'relative', marginBottom: 10, animation: 'ko-in 1s 2.6s both' }}>このまま、港へ</button>}
+                    <button data-chiku-close className={onNext ? 'ch-sub' : 'ch-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>チクオンジと、旅を続ける</button>
                 </div>
             )}
         </div>
