@@ -262,8 +262,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     };
     /** 章の判定。英語をとばした人と、材料が足りない人には出さない */
     const judge = async (ch: number) => {
-        if (auto.current) return; const m = measure(); if (m.thin) return;
-        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch, low: m.totalLow, high: m.totalHigh, n: m.n }); snd('whoosh-l', 0, { vol: .5 }); snd('stomp', 640, { vol: .6 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
+        if (auto.current) return false; const m = measure(); if (m.thin) return false;
+        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch, low: m.totalLow, high: m.totalHigh, n: m.n }); snd('whoosh-l', 0, { vol: .5 }); snd('stomp', 640, { vol: .6 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`); return true;
     };
     /** 港の章が終わった記録。森の終わりで作った記録(land 600)の人だけ 時計塔へ進める */
     const finish2 = (e: El, team: string[]) => {
@@ -285,8 +285,10 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         const keep = (l: number) => { step++; fc(`f_act_${step}`); try { localStorage.setItem(RAIL, JSON.stringify({ step, el: e, team, lv: l, got: gotRef.current.map(x => x.i), miss: missed.current, skill: skill.current, seen: [...used.current] } satisfies Rail)); } catch { /* 書けなくても続く */ } };
         if (step === 0) { team = await rush(e); keep(6); }
         if (step === 1) { setBgi('/duel/arena/502.webp'); music('home'); await chapter('第一章', 'はじまりの森', '消えた言葉を、取り戻しに行く'); await show('rail_haru'); await press('取り戻しに行く'); snd('ok'); keep(6); }
-        if (step === 2) { await kai(team); keep(7); }
-        if (step === 3) { team = await bush(team); keep(7); }
+        // ライバルに勝った所で、最初の TOEIC 予想を出す(ここで15語をこえる。前は 第一章の終わりまで出ず、開いてから 6分半かかっていた 2026-12-24)
+        let first = false;
+        if (step === 2) { await kai(team); first = await judge(1); keep(7); }
+        if (step === 3) { team = await bush(team); if (!first) await judge(1); keep(7); }
         if (step === 4) { team = await cartUp(team); keep(7); }
         if (step === 5) { await gym(team, e); await judge(1); keep(8); }
         if (step === 6) { setBgi('/duel/arena/506.webp'); music('home'); await chapter('その夜', '焚き火', 'トワキが、初めて話したこと'); await show('rail_takibi'); await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
