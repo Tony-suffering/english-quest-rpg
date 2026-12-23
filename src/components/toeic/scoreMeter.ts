@@ -52,7 +52,9 @@ export function tally(): { map: Map<string, Tally>; from: Sources } {
     const resp = read<Record<string, [number, number]>>('duel:quest:resp:v1', {});
     for (const [id, [ok, miss]] of Object.entries(resp)) byId(id, 'quest', ok, miss);
     const stars = read<Record<string, number[]>>('duel:quest:stars:v1', {});
-    for (const [id, d] of Object.entries(stars)) byId(id, 'quest', (d || []).length, 0);
+    // 最初の頁の2択の連打で付いた星は まぐれが多いので数えない。旅でもう一度答えたら(resp に出たら)数える
+    const quick = new Set(read<string[]>('duel:quest:quick:v1', []));
+    for (const [id, d] of Object.entries(stars)) if (!quick.has(id) || resp[id]) byId(id, 'quest', (d || []).length, 0);
     // 旅の本編・走る・森・カード対戦 (ok は当てた対戦の印、miss は外した回数)
     const prog = read<{ words?: Record<string, { ok?: string[]; miss?: number; k?: boolean }> }>('duel:progress:v1:toeic-500', {});
     for (const [id, w] of Object.entries(prog.words || {})) {

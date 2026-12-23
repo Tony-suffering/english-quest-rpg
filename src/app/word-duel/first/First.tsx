@@ -128,12 +128,6 @@ export default function First() {
         }
     };
     const go = () => { fc('f_go'); window.location.href = '/word-duel/quest?back'; };
-    const share = () => {
-        fc('f_share'); const text = `${P?.name}と、${hits.map(h => h.w).join(' / ')} で勝った。覚えた英単語が そのまま技になるRPG`, url = 'https://www.toniolab.com/word-duel/first';
-        const nav = navigator as Navigator & { share?: (d: { text: string; url: string }) => Promise<void> };
-        if (nav.share) nav.share({ text, url }).catch(() => { /* 閉じただけ */ }); else window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
-    };
-
     const hp = NEED - hits.length;
     return (
         <div ref={rootRef} data-first={phase} style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#07050C', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', userSelect: 'none' }}>
@@ -214,8 +208,6 @@ export default function First() {
                                         <div style={{ fontSize: 11.5, color: '#E8D9A8' }}>日をまたいで 3回当てると、自分の言葉になる</div>
                                     </div>
                                     <button data-first-go onClick={go} className="f-cta">{P.name}と 旅に出る</button>
-                                    <button data-first-share onClick={share} className="f-ghost">この勝ちを 見せる</button>
-                                    <a data-first-battle href="/battle" className="f-ghost" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>人と 戦う</a>
                                 </div>
                             )}
                         </div>

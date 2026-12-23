@@ -174,7 +174,7 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
     );
     const keeperBox = (
         <div data-keeper key={line} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: keeper.who === 'haru' ? '8px 14px 8px 8px' : '9px 14px', borderRadius: 16, background: 'rgba(14,10,24,.74)', border: '1px solid rgba(246,200,95,.3)', backdropFilter: 'blur(5px)', animation: 'g2-rise .45s ease-out both' }}>
-            {keeper.who === 'haru' && !wide && <div style={{ width: 46, height: 46, flex: 'none', borderRadius: '50%', border: `1.5px solid ${GOLD}`, background: 'top center / 250% auto no-repeat url(/quest/haru.webp), #1B1430', boxShadow: '0 0 12px rgba(246,200,95,.4)' }} />}
+            {keeper.who === 'haru' && !wide && <div style={{ width: 46, height: 46, flex: 'none', borderRadius: '50%', border: `1.5px solid ${GOLD}`, background: '-26px -7px / 95px auto no-repeat url(/quest/haru.webp), #1B1430', boxShadow: '0 0 12px rgba(246,200,95,.4)' }} />}
             <div style={{ minWidth: 0 }}>
                 {keeper.who === 'haru' && <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: '.3em', color: GOLD, marginBottom: 2 }}>{W2.keeperName}</div>}
                 <div style={{ fontFamily: serif, fontWeight: 700, fontSize: wide ? 15 : 13.5, lineHeight: 1.6, color: keeper.who === 'haru' ? '#FFF8E2' : 'rgba(255,246,200,.78)', fontStyle: keeper.who === 'narr' ? 'italic' : undefined }}>{keeper.who === 'haru' ? `${W2.quoteOpen}${line}${W2.quoteClose}` : line}</div>

@@ -16,7 +16,7 @@ type Chap = { id: string; t: string; img: string; pos?: string; talk?: string[];
 const has = (STORY as unknown as { scenes: Record<string, unknown[]> }).scenes;
 const land = (b: number, x: string[]) => x.map(k => k.replace('*', String(b))).filter(k => has[k]?.length);
 export const CHAPS: Chap[] = [
-    { id: '500', t: 'はじまりの森', img: '/duel/story/m1.webp', talk: land(500, ['first_*', 'kai_*', 'gate_*', 'v*', 'dan_*', 'dan_*_win', 'gym_*_pre', 'gym_*_win', 'maku_*', 'depart_*']) },
+    { id: '500', t: 'はじまりの森', img: '/duel/story/m1.webp', talk: land(500, ['rail_haru', 'rail_kai', 'rail_kai_win', 'rail_cart', 'rail_cart_ok', 'rail_gym', 'rail_steal', 'rail_vow', 'maku_*', 'depart_*']) },
     { id: '600', t: '港町', img: '/quest/bg600.webp', talk: land(600, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'maku_*']) },
     { id: '700', t: '時計塔', img: '/quest/bg700.webp', talk: land(700, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'maku_*']) },
     { id: '800', t: '雪の峠', img: '/quest/bg800.webp', talk: land(800, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'maku_*']) },

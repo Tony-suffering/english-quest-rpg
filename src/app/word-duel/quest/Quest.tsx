@@ -68,7 +68,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; carve?: Record<string, { id: string; w: string; j: string }> }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; /** 最初に測った単語の帯(500〜900)。やさしい言葉ばかり出さない */ wb?: number; carve?: Record<string, { id: string; w: string; j: string }> }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -171,15 +171,15 @@ const FACE: Record<string, string> = {
     v500: '/quest/v500.webp', v600: '/quest/v600.webp', v700: '/quest/v700.webp', v800: '/quest/v800.webp', v900: '/quest/v900.webp',
 };
 /** 白紙団は1人ではない。女 = トワキの相棒の名前を取った人 / 少年 = 雪の峠 / ほかは新入りの男 */
-const faceOf = (k: string, id: string) => k !== 'dan' ? FACE[k] : /^(gym_|maku_|dan_700)/.test(id) ? '/quest/danw.webp' : /^dan_800/.test(id) ? '/quest/danb.webp' : FACE.dan;
+const faceOf = (k: string, id: string) => k !== 'dan' ? FACE[k] : /^(gym_|maku_|rail_|dan_700)/.test(id) ? '/quest/danw.webp' : /^dan_800/.test(id) ? '/quest/danb.webp' : FACE.dan;
 const LAND_BG: Record<number, string> = { 500: '/study-monster/map.webp', 600: '/quest/bg600.webp', 700: '/quest/bg700.webp', 800: '/quest/bg800.webp', 900: '/quest/bg900.webp' };
 const BADGE: Record<number, string> = { 500: '森', 600: '港', 700: '塔', 800: '峠', 900: '城' };
 /** ジムリーダーの切り札(その土地の最終段) */
 const GYM_ACE: Record<number, string> = { 500: 'm021', 600: 'm027', 700: 'm036', 800: 'm042', 900: 'm051' };
 /** バッジの試験の問題数。6割で合格 */
 const EXAM_N: Record<number, number> = { 500: 3, 600: 4, 700: 5, 800: 5, 900: 5 };
-/** ライバルの相棒: こちらに強い系統。土地が上がるほど育つ */
-const rivalMon = (el: El, b: number) => { const base = { fire: 4, water: 7, grass: 1 }[el]; return `m${String(base + (b >= 900 ? 2 : b >= 700 ? 1 : 0)).padStart(3, '0')}`; };
+/** ライバルの相棒コハク: 絵の中の子と同じ 火の系統(前は こちらに強い系統で、話の絵と別の子が出ていた)。土地が上がるほど育つ */
+const rivalMon = (el: El, b: number) => { const base = { fire: 1, water: 1, grass: 1 }[el]; return `m${String(base + (b >= 900 ? 2 : b >= 700 ? 1 : 0)).padStart(3, '0')}`; };
 const DAN_MON = 'm063';
 const BOSS_MON = 'm150';
 const who = (k: string) => ST.cast[k]?.name || '';
@@ -249,7 +249,7 @@ const LANDS: { b: number; name: string }[] = [
 const BADGE_NAME: Record<number, string> = { 500: '若葉のバッジ', 600: '錨のバッジ', 700: '時鐘のバッジ', 800: '風見のバッジ', 900: '王冠のバッジ' };
 /** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
 const PLOT: Record<number, string> = {   // 12/9 章の札は種明かしをしない。その土地の空気だけ(種明かしは場面で)
-    500: '言葉が消えて一か月。荷車も水車も止まったまま。駅の汽車は「出発」を失って、森を出られない。',
+    500: '言葉が消えて一か月。荷車も水車も止まったまま。森の木こりが、止まった荷車の前で 途方にくれている。',
     600: '「届ける」が消えた港。船は一そうも出ず、岸壁に 届け先のない荷が積み上がっている。',
     700: 'この町の時計は、みな 同じ時刻で止まっている。言葉が消えた、あの朝の時刻だ。',
     800: '峠は吹雪。助けを呼ぶ言葉も消えた。先を行く足あとが、ひとり分だけ続いている。',
@@ -465,13 +465,18 @@ const TALK_BG: Record<string, string> = {};
 const artAt = (id: string, i: number) => { let f = ''; for (const [n, a] of ST.art?.[id] || []) if (i >= n) f = a; return f ? `/duel/story/${f}` : ''; };
 /** 映画の字幕の形で見せる場面(絵の中に本人がいるので 立ち絵を重ねない)。絵の名前のうしろの #drain = 色が抜ける、#back = 色が戻る */
 /** 縦の画面では横が切れる。絵ごとに [地の文で見せる横の位置(%), 台詞で見せる位置]。話す人のほうへ 絵が動く。台本に @数字 があれば そちら */
-const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: [50, 50], m4: [16, 48], m5: [12, 4], m6: [40, 40] };
-const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_)/.test(id) || /m\d\.webp/.test(art));
+const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: [50, 50], m4: [16, 48], m5: [12, 4], m6: [40, 40], j1: [34, 34], j2: [40, 40] };
+const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_|rail_|depart_)/.test(id) || /[mjo]\d\.webp/.test(art));
+/** 絵の無い場面は、その土地の絵をいっぱいに敷いて 話す人を立たせる(2026-12-23 本人「すごくいい　こういうのが人を引き付ける」: 絵いっぱいで話が進む形に、旅の会話ぜんぶをそろえた) */
+const landArt = (id: string) => { if (id.startsWith('rail_')) return id.includes('kai') ? '/duel/arena/502.webp' : id.includes('gym') ? '/duel/arena/504.webp' : id.includes('steal') ? '/duel/arena/506.webp' : '/duel/arena/505.webp'; const m = /_([5-9])00/.exec(id) || /^v([5-9])00$/.exec(id), b = m ? +m[1] * 100 : (() => { try { return Number(JSON.parse(localStorage.getItem(KEY) || '{}').land) || 0; } catch { return 0; } })(); return b === 500 ? '/duel/arena/502.webp' : b > 500 ? `/quest/bg${b}.webp` : ''; };
 export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
     const [shown, setShown] = useState(0);
     const line = lines[i];
+    // 押さなくても進む。間は字の数で決める(first/Film.tsx と同じ)
+    const go = useRef<() => void>(() => { /* 下で入れる */ }), full = !!line && shown >= line[1].length;
+    useEffect(() => { if (!full) return; const t = window.setTimeout(() => go.current(), 1000 + line[1].length * 60); return () => window.clearTimeout(t); }, [full, line]);
     useEffect(() => {
         if (!line) return;
         setShown(0);
@@ -481,15 +486,17 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     if (!line) return null;
     const [k, text] = line;
-    const [art0, tone] = artAt(id, i).split('#'), [art, at] = art0.split('@');
-    const film = isFilm(id, art);
+    const own = artAt(id, i), [art0, tone] = (own || landArt(id)).split('#'), [art, at] = art0.split('@');
+    const film = !!art && (!own || isFilm(id, art)), stand = film && !own;
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
+    go.current = tap;
     return (
         <div data-talk={id} data-talk-art={art || undefined} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: art ? '#0B0907' : TALK_BG[id] ? `linear-gradient(180deg, rgba(11,9,7,.25), rgba(11,9,7,.35) 45%, rgba(11,9,7,.92) 80%), center 40% / cover url(${TALK_BG[id]}), #0B0907` : 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: TALK_BG[id] ? undefined : 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             {art && (art.endsWith('.mp4')
                 ? <video key={art} src={art} poster={art.replace('.mp4', '.webp')} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .5s both' }} />
-                : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% 50%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
+                : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% ${/o\d\.webp/.test(art) ? 17 : 50}%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
             {art && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1), rgba(11,9,7,.15) 50%, rgba(11,9,7,.9) 86%)' }} />}
+            {stand && faceOf(k, id) && <img key={k} data-talk-stand={k} src={faceOf(k, id)} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: '20%', height: '66%', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 14px 26px rgba(0,0,0,.7))', animation: 'q-in .35s cubic-bezier(.2,1.2,.4,1) both' }} />}
             {film && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 24px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.86) 46%, #0B0907)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 118 }}>
                     <div style={{ height: 22, fontSize: 12.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{k !== 'narr' ? who(k) : ''}</div>
@@ -1592,7 +1599,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     }, [kit, been, save, view]);
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
     /** 土地 = 物語の章。出てくる単語の帯は、判定で決まった出発点より下には下がらない */
-    const wb = (land: number) => (save?.full ? Math.max(land, save.start) : land);
+    const wb = (land: number) => Math.max(land, save?.wb || 0, save?.full ? save.start : 0);
     // 単語帳 = 言の葉スロット(2026-12-10 本人「いいよ」: 単語帳をめくると台が回る、を本線に)。1枚めくるたびに1回まわり、知ってた/知らないは単語帳の記録にそのまま書く
     const bookBand = BANDS.includes(fieldCur) ? fieldCur : 500;
     const [slotIds, setSlotIds] = useState<string[] | undefined>(undefined);
@@ -2065,8 +2072,6 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 const examNow = beaten(`gym${cur}`) && !gymDone;
                 const land = LANDS[BANDS.indexOf(cur)] || LANDS[0];
                 const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); try { localStorage.removeItem(AREA_KEY); } catch { /* 同上 */ } show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
-                /** 港町への汽車: 駅で depart をとなえるまで動かない(先の土地から始めた人、もう港のバッジがある人は通す) */
-                const rail = (b: number) => b !== 600 || save.start >= 600 || badges.includes(600) || !!kit.spells?.includes('train');
                 // 出る野生: まだ封じていない子を先に。草むらを探すと入れ替わる
                 const pool = poolOf(cur);
                 const r = rngOf(seed * 131 + cur);
@@ -2131,7 +2136,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             const dests: Partial<Record<Dest['at'], Dest>> = {
                                 gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : examNow ? 'バッジ試験' : gymOk ? '挑める' : `あと${UNLOCK - trail(cur)}種`, lit: (gymOk || examNow) && !gymDone, locked: !gymOk && !examNow, on: () => gymDone ? show('このジムには、もう勝った') : examNow ? startExam(cur) : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - trail(cur)}種 仲間にしよう`) },
                                 house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('まだ手紙はない。戦えばまた届く') },
-                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo) || !rail(exitTo), on: () => !open(exitTo) ? show('ジムに勝つと、道が開く') : !rail(exitTo) ? show('汽車が動かない。ことのは駅で「出発」を となえよう') : goLand(exitTo) } } : {}),
+                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => !open(exitTo) ? show('ジムに勝つと、道が開く') : exitTo === 600 && !seenIt('depart_500') ? scene('depart_500', 'land:600') : goLand(exitTo) } } : {}),
                                 // 町(本編)への入口はいったん閉じる(2026-12-09 本人「こっちに画面は出さない。混ざってる」)
                                 // town: townOpen ? { at: 'town', label: 'ことのは町', sub: townNew ? 'はじめて' : undefined, lit: townNew, on: go } : { at: 'town', label: 'ことのは町', sub: '森のジムの先', locked: true, on: () => show('森のジムに勝つと、町の門が開く') },
                                 ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
@@ -2256,7 +2261,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     const bk = mid(lead || LEADS[save.el]);
                                     return <SpellGame spell={sp} right={right} wrongs={wrongs} buddy={{ id: bk, img: monImg(bk), name: MON[bk]?.n || '相棒', color: MON[bk]?.c || '#F6C85F' }} sfx={sx} say={say}
                                         onDone={misses => { upBag({ ...kit, spells: [...(kit.spells || []), sp.id], spellGift: { ...(kit.spellGift || {}), [sp.id]: today() } }); earnStones(SPELL_FIRST); markWords([sp.w], []); markStar(sp.w, true); qc(`q_spell_${sp.id}`); if (misses) qc('q_spell_missed'); }}
-                                        onClose={() => { setPlay(null); if (sp.id === 'train' && !seenIt('depart_500') && spellFixed(loadBag(), 'train')) { if (badges.includes(500)) scene('depart_500', 'land:600'); else scene('depart_wait', undefined, false); } }} />;
+                                        onClose={() => { setPlay(null); }} />;
                                 })()}
                                 {play?.k === 'talk' && FOLK[play.id] && <FolkTalk folk={FOLK[play.id]} bag={kit} checks={checks} onBag={setKit} earn={earnStones} sfx={sx} onClose={() => setPlay(null)} />}
                                 {sheet === 'checker' && (() => { const cells = forestCells(); const order = ['a501', 'fish1', 'a503', 'mine', 'a502', 'kinoko', 'door1', 'box3', 'lord1', 'nagi', 'roku', 'tochi']; const nx = [...order.map(id => cells.find(x => x.id === id)!), ...cells].find(x => x && !x.ok); return <Checker lamps={DEEDS.map(d => ({ t: d.t, how: d.how, on: round.lit.includes(d.id) }))} cells={cells} next={nx} bounty={bounty ? { where: areaName(bounty.area), name: MON[bounty.k].n, img: monImg(bounty.k), done: bounty.done } : null} bag={kit} lines={ckLines(cells)} onClose={() => setSheet(null)} />; })()}
@@ -2599,7 +2604,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                         {landsOpen && (
                             <div style={{ display: 'flex', gap: 5, justifyContent: 'center', marginTop: 8 }}>
                                 {BANDS.map(b => {
-                                    const ok2 = open(b) && rail(b), on = b === cur;
+                                    const ok2 = open(b), on = b === cur;
                                     return <button key={b} data-land={b} disabled={!ok2} onClick={() => { if (ok2 && !on) { goLand(b); setSheet(null); setLandsOpen(false); } }} style={{ flex: 1, minHeight: 44, fontSize: 11.5, fontWeight: 800, padding: '2px 0', borderRadius: 12, border: `1px solid ${on ? GOLD : 'rgba(255,246,200,.3)'}`, background: on ? 'rgba(246,200,95,.3)' : ok2 ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.25)', color: ok2 ? '#FFF6C8' : 'rgba(255,246,200,.35)', cursor: ok2 ? 'pointer' : 'default', fontFamily: 'inherit', lineHeight: 1.2 }}><span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 10.5, letterSpacing: -.3 }}>{LANDS[BANDS.indexOf(b)].name}</span><span style={{ fontSize: 10, color: '#C9BB94' }}>{ok2 ? b : 'まだ'}</span></button>;
                                 })}
                             </div>

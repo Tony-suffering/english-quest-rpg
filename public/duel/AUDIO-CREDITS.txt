@@ -25,3 +25,8 @@ Narration (n1-n6) is generated speech.
 
 Altar (gacha) sound effects (public/gacha/sfx), built by scripts/gacha-sfx-build.mjs from the files above
 (public/duel/sfx and the head of bgm/victory.mp3): reversed, pitched, layered, echoed. No synthesized tones.
+
+First-journey scenes (public/duel/bgm/r-*.mp3), made from the CC0 tracks above:
+- r-open.mp3   "Prologue Theme" by cleytonkauffman
+- r-sea.mp3    "Adventure Theme Intro" by nene
+- r-steal.mp3  "Prologue Theme", slowed down, darkened, echoed

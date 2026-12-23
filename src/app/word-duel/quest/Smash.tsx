@@ -1,16 +1,19 @@
 'use client';
 
 /**
- * 声で壊す(2026-12-17)。当てた英語を、こんどは自分の声で言う。声が岩盤を割っていき、声を切った瞬間に 吹き飛ぶ。
- *   - マイク: 声が出ている間だけ ひびが広がる。大声でなくてよい(部屋の雑音の大きさを先に測って、それより大きければ数える)
- *     音は この端末の中で 大きさを測るだけ。録らない、送らない
- *   - 長押し: マイクを使えない場所用。満ちた瞬間に離すと いちばん強い。持ちすぎると しぼむ
- *   - 岩の中には石が埋まっている。割れた所にあった石だけ 手に入る
- * 岩は1枚の絵を 形のちがう かけらに切って、1つずつ 重さを持って飛ばす。
+ * 言葉で壊す(2026-12-17、2026-12-23 に壁を4つにした)。当てた英語が、相手を閉じこめた壁を割る。
+ *   - 長押しで溜める。画面のどこを押してもよい(スペースか Enter でも)。満ちた瞬間に離すと いちばん強い。持ちすぎると しぼむ
+ *   - 壁は 岩・氷・白紙団の紙・星空のガラス。kind を渡さなければ、前と違う壁が出る。絵は SmashWalls.ts
+ *   - 壁の中には石が埋まっている。割れた所にあった石だけ 手に入る
  * とにおラボの野生の勝負(Hunt.tsx)と、iwasaki の先生との対戦(TeacherDuel.tsx)で 同じ物を使う。
+ * useVoice は 声で溜める場面のために残してある。この画面では マイクを使わない。
  */
 import { useEffect, useRef, useState } from 'react';
+import { snd, sndWarm } from './FxSound';
+import { makeStage, pickKind, rememberKind, type SmashKind, type Stage } from './SmashWalls';
 import { micClose, micLive, micOpen, micRead, micWanted, setWanted } from './voiceMic';
+
+export type { SmashKind } from './SmashWalls';
 
 /**
  * 声の溜め。hook だけ。先生との対戦では、英文を読んでいる間の溜めにも使う。
@@ -50,177 +53,151 @@ export function useVoice(on: boolean, secs: number, onEnd: (k: number, just: boo
     return { mic, enable, disable, k, level, hold: (v: boolean) => { holding.current = v; } };
 }
 
-type Piece = { c: HTMLCanvasElement; x: number; y: number; w: number; h: number; d: number; a: number; gem: boolean; vx: number; vy: number; vr: number; r: number; s: number; vs: number; go: number; jx: number; bounced: number };
-const ROCK: Record<string, [string, string, string]> = { default: ['#6B5B4A', '#3E3329', '#A08B70'], cave: ['#4A5568', '#252D3A', '#8DA0BC'] };
-
-/** 岩盤を1枚描いて、形のちがう かけらに切る */
-function buildWall(W: number, H: number, seedGem: number, tone: [string, string, string]): Piece[] {
-    const dpr = 1.5, tex = document.createElement('canvas'); tex.width = W * dpr; tex.height = H * dpr;
-    const g = tex.getContext('2d')!; g.scale(dpr, dpr);
-    const bg = g.createLinearGradient(0, 0, W * .4, H); bg.addColorStop(0, tone[2]); bg.addColorStop(.35, tone[0]); bg.addColorStop(1, tone[1]);
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 9; i++) { const y = H * (i + .3) / 9; g.strokeStyle = i % 2 ? 'rgba(255,240,210,.10)' : 'rgba(0,0,0,.20)'; g.lineWidth = 5 + Math.random() * 13; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= W; x += W / 8) g.lineTo(x, y + (Math.random() - .5) * 26); g.stroke(); }
-    for (let i = 0; i < 520; i++) { const r = Math.random() * 3.4; g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.18)' : 'rgba(255,244,220,.14)'; g.beginPath(); g.arc(Math.random() * W, Math.random() * H, r, 0, 7); g.fill(); }
-    const nx = Math.max(7, Math.round(W / 58)), ny = Math.max(6, Math.round(H / 56));
-    const P = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => [
-        i === 0 ? -6 : i === nx ? W + 6 : (i + (Math.random() - .5) * .66) * W / nx, j === 0 ? -6 : j === ny ? H + 6 : (j + (Math.random() - .5) * .66) * H / ny] as [number, number]));
-    const out: Piece[] = [];
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const q = [P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]];
-        for (const t of Math.random() < .35 ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [q]) {
-            const x0 = Math.min(...t.map(p => p[0])), y0 = Math.min(...t.map(p => p[1])), x1 = Math.max(...t.map(p => p[0])), y1 = Math.max(...t.map(p => p[1])), w = x1 - x0, h = y1 - y0;
-            const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
-            const k = c.getContext('2d')!; k.scale(dpr, dpr); k.translate(-x0, -y0);
-            k.beginPath(); t.forEach((p, n) => (n ? k.lineTo(p[0], p[1]) : k.moveTo(p[0], p[1]))); k.closePath(); k.save(); k.clip();
-            k.drawImage(tex, 0, 0, W, H);
-            const sh = k.createLinearGradient(x0, y0, x1, y1); sh.addColorStop(0, 'rgba(255,246,220,.22)'); sh.addColorStop(.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.38)');
-            k.fillStyle = sh; k.fillRect(x0, y0, w, h);
-            k.strokeStyle = 'rgba(0,0,0,.5)'; k.lineWidth = 2.4; k.stroke(); k.restore();
-            const cx = x0 + w / 2, cy = y0 + h / 2;
-            out.push({ c, x: cx, y: cy, w, h, d: Math.hypot((cx - W / 2) / (W / 2), (cy - H * .45) / (H / 2)), a: Math.atan2(cy - H * .45, cx - W / 2), gem: false, vx: 0, vy: 0, vr: 0, r: 0, s: 1, vs: 0, go: -1, jx: Math.random() * 6.28, bounced: 0 });
-        }
-    }
-    const mid = out.filter(p => p.d > .25 && p.d < 1.05).sort(() => Math.random() - .5);
-    mid.slice(0, seedGem).forEach(p => {
-        p.gem = true;
-        const k = p.c.getContext('2d')!; k.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const gx = p.w / 2, gy = p.h / 2, R = Math.min(p.w, p.h) * .3;
-        k.shadowColor = '#FFE9A0'; k.shadowBlur = 14; k.fillStyle = '#F6C85F'; k.beginPath(); k.moveTo(gx, gy - R); k.lineTo(gx + R * .8, gy); k.lineTo(gx, gy + R); k.lineTo(gx - R * .8, gy); k.closePath(); k.fill();
-        k.shadowBlur = 0; k.fillStyle = 'rgba(255,255,255,.75)'; k.beginPath(); k.moveTo(gx, gy - R); k.lineTo(gx + R * .25, gy); k.lineTo(gx - R * .8, gy); k.closePath(); k.fill();
-    });
-    return out;
-}
-
 const TXT = {
-    ja: { say: '声に出して 壊せ', hold: '長押しで ためる', letgo: '離せ！', mic: 'マイクで 叫ぶ', micOn: 'マイク ON', ng: 'マイクが使えない。長押しで壊せる', priv: '声は録らない・送らない', skip: 'とばす', max: '大破壊', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: '石' },
-    en: { say: 'SAY IT. BREAK IT.', hold: 'HOLD TO CHARGE', letgo: 'LET GO!', mic: 'USE YOUR VOICE', micOn: 'MIC ON', ng: 'No mic. Hold to break it.', priv: 'Nothing is recorded or sent', skip: 'Skip', max: 'TOTAL WRECK', mid: 'SMASH', low: 'CRACKED', just: 'PERFECT!', dug: 'GEMS' },
+    ja: { letgo: '離せ！', hold: '押しつづける', skip: 'とばす', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: '石' },
+    en: { letgo: 'LET GO!', hold: 'HOLD', skip: 'Skip', mid: 'SMASH', low: 'CRACKED', just: 'PERFECT!', dug: 'GEMS' },
+};
+type Look = { ja: [string, string]; en: [string, string]; bg: string; btn: string; ink: string; steps: (n: number) => void; warm: string[]; boom: (k: number) => void; wave: () => void };
+/** 壁ごとの 言葉・地の色・音。音は同じ瞬間に2本まで */
+const LOOK: Record<SmashKind, Look> = {
+    rock: {
+        ja: ['長押しで 壊せ', '大破壊'], en: ['HOLD TO BREAK', 'TOTAL WRECK'], bg: 'radial-gradient(circle at 50% 42%, #4A3420, #0C0806 78%)', btn: 'linear-gradient(#2B2017, #120C08)', ink: '#1A1206',
+        warm: ['charge', 'earth-hit', 'rumble', 'kill', 'hit-1', 'hit-3', 'chime'],
+        steps: n => snd(n >= 5 ? 'rumble' : 'hit-1', 0, { vol: .3 + n * .07, rate: .7 + n * .05 }),
+        boom: k => { snd(k > .8 ? 'kill' : 'hit-3', 0); snd('rumble', 90, { vol: .8, rate: .85 }); }, wave: () => snd('earth-hit', 0, { vol: .75, rate: .9 }),
+    },
+    ice: {
+        ja: ['長押しで 溶かせ', '大砕氷'], en: ['HOLD TO MELT', 'ICE BREAKER'], bg: 'radial-gradient(circle at 50% 42%, #1E5C7E, #041019 80%)', btn: 'linear-gradient(#123A52, #071A27)', ink: '#06202E',
+        warm: ['charge', 'ice-hit', 'shatter', 'ice-cast', 'hit-3', 'splash', 'chime'],
+        steps: n => snd(n % 2 ? 'ice-hit' : 'ice-cast', 0, { vol: .22 + n * .06, rate: .62 + n * .06 }),
+        boom: () => { snd('shatter', 0); snd('hit-3', 20, { vol: .7 }); snd('ice-hit', 170, { vol: .8, rate: .8 }); }, wave: () => snd('splash', 0, { vol: .5, rate: 1.1 }),
+    },
+    paper: {
+        ja: ['長押しで 焼き切れ', '封印 解除'], en: ['HOLD TO BURN', 'SEAL BROKEN'], bg: 'radial-gradient(circle at 50% 42%, #5A2E12, #0E0705 78%)', btn: 'linear-gradient(#3A1C0E, #170A06)', ink: '#24120A',
+        warm: ['charge', 'fire-cast', 'slash', 'wind', 'whoosh-l', 'spirit-cast', 'fire-hit', 'chime'],
+        steps: n => snd('fire-cast', 0, { vol: .16 + n * .06, rate: .8 + n * .05 }),
+        boom: k => { snd('slash', 0, { rate: .62 }); snd('fire-hit', 30, { vol: .55 + k * .3 }); snd('wind', 130, { vol: .9 }); }, wave: () => { snd('whoosh-l', 0, { vol: .7 }); snd('spirit-cast', 90, { vol: .6 }); },
+    },
+    glass: {
+        ja: ['長押しで 星をつなげ', '星空 崩壊'], en: ['HOLD TO LINK THE STARS', 'STARFALL'], bg: 'radial-gradient(circle at 50% 42%, #27356E, #04061A 80%)', btn: 'linear-gradient(#1A2658, #080C24)', ink: '#070B24',
+        warm: ['charge', 'chime', 'ice-hit', 'shatter', 'crit', 'rumble'],
+        steps: n => snd('chime', 0, { vol: .26 + n * .05, rate: .75 + n * .11 }),
+        // 止まって見える間は静かに。動きだす瞬間に もう1度 割れる
+        boom: k => { snd('ice-hit', 0, { vol: .9, rate: .7 }); snd('shatter', Math.round(160 + k * 250)); snd('crit', Math.round(170 + k * 250), { vol: .5 }); }, wave: () => snd('rumble', 0, { vol: .5, rate: 1.15 }),
+    },
 };
 
 export type SmashResult = { k: number; just: boolean; dug: number };
+const SECS = .85;
 /**
  * auto を渡すと、溜めは見せるだけで その強さで勝手に壊れる(先生との対戦で、相手の画面にも同じ破壊を出す)。
- * gems = 埋まっている石の数
+ * gems = 埋まっている石の数。kind = 壁の種類(渡さなければ 前と違う物)。tone は岩の色
  */
-export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, tone = 'default', onDone, sfx }: {
-    word: string; color: string; foe: string; lang?: 'ja' | 'en'; gems?: number; auto?: number; tone?: string;
+export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, tone = 'default', kind: want, onDone, sfx }: {
+    word: string; color: string; foe: string; lang?: 'ja' | 'en'; gems?: number; auto?: number; tone?: string; kind?: SmashKind;
     onDone: (r: SmashResult) => void; sfx: (n: string) => void;
 }) {
-    const T = TXT[lang], cv = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), foeEl = useRef<HTMLImageElement>(null), wordEl = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
+    const [kind] = useState<SmashKind>(() => want ?? pickKind()), T = TXT[lang], K = LOOK[kind];
+    const host = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), foeBox = useRef<HTMLDivElement>(null), foeEl = useRef<HTMLImageElement>(null), wordEl = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null);
     const [ph, setPh] = useState<'charge' | 'boom'>('charge');
     const [res, setRes] = useState<SmashResult | null>(null);
     const [full, setFull] = useState(false);
-    const fire = useRef<{ k: number; just: boolean } | null>(null), doneRef = useRef(onDone), sfxRef = useRef(sfx);
+    const fire = useRef<{ k: number; just: boolean } | null>(null), doneRef = useRef(onDone), sfxRef = useRef(sfx), autoRef = useRef(auto), finger = useRef<number | null>(null), stage = useRef<Stage | null>(null);
+    /** 溜め。k 0〜1、over = 満ちてから持っている秒数 */
+    const ch = useRef({ on: false, k: 0, over: 0 });
     doneRef.current = onDone; sfxRef.current = sfx;
-    const go = (k: number, just: boolean) => { if (!fire.current) { fire.current = { k: Math.max(.22, k), just }; setPh('boom'); } };
-    const v = useVoice(auto === undefined && ph === 'charge', .85, go);
-    const vk = v.k, vl = v.level, autoRef = useRef(auto);
+    const go = (k: number, just: boolean) => { if (!fire.current) { fire.current = { k: Math.max(.22, k), just }; ch.current.on = false; setPh('boom'); } };
+    const press = () => { if (autoRef.current !== undefined || fire.current || ch.current.on) return; ch.current.on = true; snd('charge', 0, { vol: .6 }); };
+    const release = () => { const c = ch.current; finger.current = null; if (!c.on) return; c.on = false; go(c.k, c.k >= 1 && c.over <= .45); };
+    const act = useRef({ go, press, release }); act.current = { go, press, release };
 
-    // 手が止まっている人を待たせない
-    useEffect(() => { if (auto !== undefined || v.mic === 'ask') return; const t = window.setTimeout(() => go(.22, false), 5000); return () => window.clearTimeout(t); }, [auto, v.mic]);
+    useEffect(() => { rememberKind(kind); sndWarm(LOOK[kind].warm); }, [kind]);
+
+    // 手が止まっている人を待たせない。押している途中なら 離すのを待つ(長くても8秒)
+    useEffect(() => {
+        if (auto !== undefined) return;
+        const a = window.setTimeout(() => { if (!ch.current.on) act.current.go(.22, false); }, 5000), b = window.setTimeout(() => act.current.go(Math.max(.22, ch.current.k), false), 8000);
+        const dn = (e: KeyboardEvent) => { if (e.key !== ' ' && e.key !== 'Enter') return; if ((e.target as HTMLElement | null)?.closest?.('[data-smash-skip]')) return; e.preventDefault(); if (!e.repeat) act.current.press(); };
+        const up = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') act.current.release(); }, off = () => act.current.release();
+        window.addEventListener('keydown', dn); window.addEventListener('keyup', up); window.addEventListener('blur', off);
+        return () => { window.clearTimeout(a); window.clearTimeout(b); window.removeEventListener('keydown', dn); window.removeEventListener('keyup', up); window.removeEventListener('blur', off); };
+    }, [auto]);
 
     useEffect(() => {
-        const c = cv.current!, box = root.current!.getBoundingClientRect(), W = box.width, H = box.height, dpr = Math.min(2, window.devicePixelRatio || 1);
-        c.width = W * dpr; c.height = H * dpr;
-        const g = c.getContext('2d')!, pcs = buildWall(W, H, gems, ROCK[tone] || ROCK.default);
-        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const dust: { x: number; y: number; vx: number; vy: number; r: number; l: number; c: string }[] = [];
-        const fly: { x: number; y: number; t: number; x0: number; y0: number }[] = [];
+        const holder = host.current!, box = root.current!.getBoundingClientRect(), W = Math.max(1, root.current!.clientWidth || box.width), H = Math.max(1, root.current!.clientHeight || box.height), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; holder.appendChild(c);
+        const st = makeStage(c, { kind, W, H, color, tone, gems, word, foe, foeSize: Math.min(300, H * .4), foeY: .42, still, onWave: () => K.wave(), onGem: () => snd('chime', 0, { vol: .7, rate: 1.25 }) });
+        stage.current = st;
         const t0 = performance.now();
-        let raf = 0, last = t0, boom = 0, stop = 0, shake = 0, lastCrack = 0, ended = false, R = 0, dug = 0, full0 = false, lastK = 0;
+        let raf = 0, last = t0, boom = false, crack = 0, ended = false, dug = 0, full0 = false, late = 0;
+        const finish = () => { if (ended) return; ended = true; const f = fire.current || { k: Math.max(.22, autoRef.current ?? .22), just: false }; doneRef.current({ k: f.k, just: f.just, dug }); };
         const draw = (now: number) => {
-            let dt = Math.min(.034, (now - last) / 1000); last = now;
-            if (stop > 0) { stop -= dt; dt = 0; }
-            const a = autoRef.current;
-            let k = vk.current;
-            if (a !== undefined && !boom) { k = Math.min(a, (now - t0) / 700); if (now - t0 > 850 && !fire.current) { fire.current = { k: Math.max(.22, a), just: a >= 1 }; setPh('boom'); } }
+            if (ended) return;
+            const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real), a = autoRef.current, h = ch.current; last = now;
+            let k = h.k;
+            if (a !== undefined) { if (!fire.current) { k = Math.min(a, Math.max(0, now - t0) / 700); if (now - t0 > 850) act.current.go(a, a >= 1); } }
+            else if (h.on) {
+                if (h.k < 1) h.k = Math.min(1, h.k + Math.min(.12, real) / SECS);
+                else { h.over += Math.min(.12, real); if (h.over > .45) h.k = Math.max(.999 - (h.over - .45) * .8, .45); if (h.over > 1.4) act.current.go(h.k, false); }
+                k = h.k;
+            }
             if (fire.current) k = fire.current.k;
-            if (!boom && Math.floor(k * 6) > lastCrack) { lastCrack = Math.floor(k * 6); shake = Math.max(shake, 3 + lastCrack * 1.6); sfxRef.current(lastCrack >= 5 ? 'strike' : 'hit'); try { navigator.vibrate?.(12 + lastCrack * 5); } catch { /* 震えない端末 */ } for (let i = 0; i < 10 + lastCrack * 3; i++) dust.push({ x: W / 2 + (Math.random() - .5) * W * k, y: H * .45 + (Math.random() - .5) * H * k * .8, vx: (Math.random() - .5) * 120, vy: -Math.random() * 110, r: 1 + Math.random() * 3, l: .6, c: '#D9C7A5' }); }
-            if (k < lastK && k < .8) lastCrack = Math.min(lastCrack, 5);
-            lastK = k;
+            if (!boom && !fire.current && Math.floor(k * 6) > crack) { crack = Math.floor(k * 6); st.step(crack); K.steps(crack); try { navigator.vibrate?.(12 + crack * 5); } catch { /* 震えない端末 */ } }
             if ((k >= 1) !== full0) { full0 = k >= 1; setFull(full0); }
             if (bar.current) bar.current.style.transform = `scaleX(${k})`;
-            if (wordEl.current && !boom) wordEl.current.style.transform = `scale(${1 + k * .28 + vl.current * .08}) rotate(${(Math.random() - .5) * k * 3}deg)`;
-
+            if (wordEl.current && !boom) wordEl.current.style.transform = still ? '' : `scale(${1 + k * .24}) rotate(${(Math.random() - .5) * k * 2.4}deg)`;
             if (fire.current && !boom) {
-                boom = now; R = .35 + fire.current.k * 1.5; stop = still ? 0 : .07 + fire.current.k * .13; shake = 10 + fire.current.k * 26;
-                sfxRef.current('strike'); window.setTimeout(() => sfxRef.current(fire.current!.k > .8 ? 'win' : 'hit'), 110);
-                try { navigator.vibrate?.(fire.current.k > .8 ? [40, 30, 120] : 60); } catch { /* 同上 */ }
-                for (const p of pcs) if (p.d < R) {
-                    const f = (1.25 - Math.min(1.1, p.d / R)) * (420 + fire.current.k * 720);
-                    p.go = p.d * .1; p.vx = Math.cos(p.a) * f * (.7 + Math.random() * .6); p.vy = Math.sin(p.a) * f * (.7 + Math.random() * .6) - 180 - Math.random() * 260; p.vr = (Math.random() - .5) * 15; p.vs = Math.random() < .25 ? 1.1 + Math.random() * 1.6 : Math.random() * .25;
-                    if (p.gem) { dug++; fly.push({ x: p.x, y: p.y, x0: p.x, y0: p.y, t: -.25 - Math.random() * .2 }); }
-                }
-                for (let i = 0; i < 90 * fire.current.k; i++) { const an = Math.random() * 6.28, f = 150 + Math.random() * 700; dust.push({ x: W / 2, y: H * .45, vx: Math.cos(an) * f, vy: Math.sin(an) * f - 120, r: 1.5 + Math.random() * 6, l: .5 + Math.random() * .6, c: Math.random() < .35 ? color : Math.random() < .5 ? '#FFF1C9' : '#B59C78' }); }
-                const r: SmashResult = { k: fire.current.k, just: fire.current.just, dug };
-                setRes(r);
-                foeEl.current?.animate([{ transform: 'scale(.9)', filter: 'brightness(3)' }, { transform: `translateY(-${18 + r.k * 40}px) scale(1.12) rotate(${8 * r.k}deg)`, offset: .25 }, { transform: 'none', filter: 'none' }], { duration: 900, easing: 'ease-out' });
+                boom = true; const f = fire.current; dug = st.fire(f.k); K.boom(f.k);
+                if (f.k > .8) late = window.setTimeout(() => sfxRef.current('win'), 520);
+                try { navigator.vibrate?.(f.k > .8 ? [40, 30, 120] : 60); } catch { /* 同上 */ }
+                setRes({ k: f.k, just: f.just, dug });
+                if (!still) foeEl.current?.animate([{ transform: 'scale(.88)', filter: 'brightness(3.2)' }, { transform: `translateY(-${18 + f.k * 40}px) scale(1.14) rotate(${8 * f.k}deg)`, filter: 'brightness(1.5)', offset: .3 }, { transform: 'none', filter: 'none' }], { duration: 950, easing: 'ease-out' });
             }
-            shake *= .9;
-            g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-            if (!still) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
-            // ひびの光: かけらの下に 相棒の色の光を敷いて、すき間から漏らす
-            const glow = boom ? Math.max(0, 1 - (now - boom) / 380) : k;
-            if (glow > .02) { const rr = Math.max(40, (boom ? R : k * 1.25) * Math.max(W, H) * .55), q = g.createRadialGradient(W / 2, H * .45, 0, W / 2, H * .45, rr); q.addColorStop(0, '#fff'); q.addColorStop(.3, color); q.addColorStop(1, 'transparent'); g.globalAlpha = glow; g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-            const el = boom ? (now - boom) / 1000 : 0;
-            for (const p of pcs) {
-                let al = 1;
-                if (p.go >= 0 && el > p.go) {
-                    p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; p.s += p.vs * dt;
-                    if (p.y > H - 10 && p.vy > 0 && p.bounced < 2 && p.vs < .3) { p.y = H - 10; p.vy *= -.36; p.vx *= .6; p.vr *= .5; p.bounced++; }
-                    al = Math.max(0, 1 - Math.max(0, el - .85) / .5);
-                    if (p.gem) al = 0;
-                } else if (boom) al = Math.max(0, 1 - Math.max(0, el - .55) / .5);
-                if (al <= 0) continue;
-                const near = boom ? 0 : Math.max(0, 1 - p.d / (k * 1.35 + .01)), sh = near * (1.5 + vl.current * 4);
-                g.save(); g.globalAlpha = al;
-                g.translate(p.x + Math.sin(now / 22 + p.jx) * sh + Math.cos(p.a) * near * 5, p.y + Math.cos(now / 19 + p.jx) * sh + Math.sin(p.a) * near * 5);
-                g.rotate(p.r + Math.sin(now / 60 + p.jx) * near * .05); const s = p.s * (1 - near * .1); g.scale(s, s);
-                g.drawImage(p.c, -p.w / 2, -p.h / 2, p.w, p.h); g.restore();
-            }
-            for (let i = dust.length - 1; i >= 0; i--) { const d = dust[i]; d.l -= dt; if (d.l <= 0) { dust.splice(i, 1); continue; } d.vy += 520 * dt; d.x += d.vx * dt; d.y += d.vy * dt; g.globalAlpha = Math.min(1, d.l * 2); g.fillStyle = d.c; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); }
-            g.globalAlpha = 1;
-            for (const f of fly) { f.t += dt * 1.5; const t = Math.max(0, Math.min(1, f.t)), e = t * t; f.x = f.x0 + (W / 2 - f.x0) * e; f.y = f.y0 - Math.sin(Math.min(1, Math.max(0, f.t + .3)) * 3.14) * 70 + (H * .13 - f.y0) * e; if (t >= 1) continue; g.save(); g.translate(f.x, f.y); g.rotate(now / 200); g.shadowColor = '#F6C85F'; g.shadowBlur = 18; g.fillStyle = '#FFE9A0'; g.beginPath(); g.moveTo(0, -13); g.lineTo(10, 0); g.lineTo(0, 13); g.lineTo(-10, 0); g.closePath(); g.fill(); g.restore(); }
-            if (boom && el > 1.45 && !ended) { ended = true; doneRef.current({ k: fire.current!.k, just: fire.current!.just, dug }); return; }
+            const r = st.draw(dt, k);
+            if (foeBox.current) foeBox.current.style.transform = `translate(${(r.sx * .6).toFixed(1)}px, ${(r.sy * .6).toFixed(1)}px)`;
+            if (boom && r.el > st.secs) { finish(); return; }
             raf = requestAnimationFrame(draw);
         };
         raf = requestAnimationFrame(draw);
-        // 画面が裏に回ると 描画が止まる。そのまま勝負が止まらないように
-        const guard = window.setInterval(() => { if (document.hidden && !ended && (fire.current || autoRef.current !== undefined)) { ended = true; const f = fire.current || { k: autoRef.current || .22, just: false }; doneRef.current({ ...f, dug }); } }, 1500);
-        return () => { cancelAnimationFrame(raf); window.clearInterval(guard); };
+        // 画面が裏に回ると 描画が止まる。そのまま勝負が止まらないように。重い端末でも 壊れてから4秒で必ず先へ進む
+        let since = 0;
+        const guard = window.setInterval(() => { if (fire.current && !since) since = Date.now(); if ((document.hidden && (fire.current || autoRef.current !== undefined)) || (since && Date.now() - since > 4000)) finish(); }, 500);
+        return () => { ended = true; cancelAnimationFrame(raf); window.clearInterval(guard); window.clearTimeout(late); st.dispose(); stage.current = null; holder.replaceChildren(); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const n = Math.max(6, word.length), long = word.length > 16, down = (e: React.PointerEvent) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); v.hold(true); }, up = () => v.hold(false);
+    const n = Math.max(6, word.length), long = word.length > 16;
+    const at = (e: React.PointerEvent) => { const b = root.current!.getBoundingClientRect(); stage.current?.point(e.clientX - b.left, e.clientY - b.top); };
+    const down = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('[data-smash-skip]') || finger.current !== null || e.button > 0) return; e.preventDefault(); at(e); finger.current = e.pointerId; try { root.current!.setPointerCapture(e.pointerId); } catch { /* つかめなくても 離せば終わる */ } press(); };
+    const up = (e: React.PointerEvent) => { if (finger.current === e.pointerId) release(); };
     return (
-        <div ref={root} data-smash={ph} data-smash-k={res ? res.k.toFixed(2) : undefined} style={{ position: 'absolute', inset: 0, zIndex: 60, overflow: 'hidden', background: 'radial-gradient(circle at 50% 42%, rgba(60,40,16,.55), rgba(6,4,2,.92))', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'none', animation: 'sm-in .18s both' }}>
+        <div ref={root} data-smash={ph} data-smash-kind={kind} data-smash-k={res ? res.k.toFixed(2) : undefined} onPointerDown={down} onPointerMove={at} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()}
+            style={{ position: 'absolute', inset: 0, zIndex: 60, overflow: 'hidden', background: kind === 'rock' && tone === 'cave' ? 'radial-gradient(circle at 50% 42%, #2C3C58, #06080E 78%)' : K.bg, userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'none', cursor: ph === 'charge' && auto === undefined ? 'pointer' : 'default', animation: 'sm-in .18s both' }}>
             <style>{CSS}</style>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img ref={foeEl} src={foe} alt="" style={{ position: 'absolute', left: '50%', top: '42%', width: 'min(300px, 40vh)', height: 'min(300px, 40vh)', margin: 'calc(min(300px, 40vh) / -2) 0 0 calc(min(300px, 40vh) / -2)', objectFit: 'contain', filter: 'drop-shadow(0 12px 18px rgba(0,0,0,.7))' }} />
-            <canvas ref={cv} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+            <div ref={foeBox} style={{ position: 'absolute', inset: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img ref={foeEl} src={foe} alt="" draggable={false} style={{ position: 'absolute', left: '50%', top: '42%', width: 'min(300px, 40vh)', height: 'min(300px, 40vh)', margin: 'calc(min(300px, 40vh) / -2) 0 0 calc(min(300px, 40vh) / -2)', objectFit: 'contain', filter: 'drop-shadow(0 12px 18px rgba(0,0,0,.7))' }} />
+            </div>
+            <div ref={host} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
             {ph === 'charge' && <>
-                <div style={{ position: 'absolute', left: 10, right: 10, top: '30%', textAlign: 'center', pointerEvents: 'none' }}>
-                    <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', textShadow: '0 2px 6px #000' }}>{T.say}</div>
-                    <div ref={wordEl} className="sm-word" style={{ fontSize: long ? 'min(7vw, 34px)' : `min(${Math.min(17, 96 / n)}vw, ${Math.min(92, 560 / n)}px)`, whiteSpace: long ? 'normal' : 'nowrap', color: full ? '#FFF6C8' : '#fff', textShadow: `0 4px 0 #1A1206, 0 0 ${full ? 46 : 22}px ${color}` }}>{word}</div>
+                <div style={{ position: 'absolute', left: 10, right: 10, top: '29%', textAlign: 'center', pointerEvents: 'none' }}>
+                    <div data-smash-say style={{ display: 'inline-block', padding: '5px 16px 6px', borderRadius: 99, background: 'rgba(8,6,10,.62)', fontSize: 15, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', marginBottom: 6 }}>{K[lang][0]}</div>
+                    <div ref={wordEl} className="sm-word" style={{ fontSize: long ? 'min(7vw, 34px)' : `min(${Math.min(17, 96 / n)}vw, ${Math.min(92, 560 / n)}px)`, whiteSpace: long ? 'normal' : 'nowrap', color: full ? '#FFF6C8' : '#fff', WebkitTextStroke: `5px ${K.ink}`, textShadow: `0 4px 0 ${K.ink}, 0 0 ${full ? 46 : 22}px ${color}` }}>{word}</div>
                 </div>
                 {auto === undefined && (
-                    <div style={{ position: 'absolute', left: 16, right: 16, bottom: 'calc(env(safe-area-inset-bottom) + 18px)', maxWidth: 420, margin: '0 auto', display: 'grid', gap: 9 }}>
-                        <button data-smash-hold onPointerDown={down} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()}
-                            onKeyDown={e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); v.hold(true); } }} onKeyUp={e => { if (e.key === ' ' || e.key === 'Enter') up(); }}
-                            style={{ position: 'relative', overflow: 'hidden', minHeight: 76, borderRadius: 20, border: `3px solid ${full ? '#FFF6C8' : color}`, background: '#16100A', color: '#fff', fontFamily: 'inherit', fontWeight: 900, fontSize: full ? 27 : 20, letterSpacing: 3, cursor: 'pointer', touchAction: 'none', boxShadow: full ? `0 0 40px ${color}` : '0 6px 0 rgba(0,0,0,.5)' }}>
+                    <div style={{ position: 'absolute', left: 16, right: 16, bottom: 'calc(env(safe-area-inset-bottom) + 16px)', maxWidth: 420, margin: '0 auto', display: 'grid', gap: 4, justifyItems: 'center' }}>
+                        <button data-smash-hold type="button" style={{ position: 'relative', overflow: 'hidden', width: '100%', minHeight: 74, borderRadius: 20, border: `3px solid ${full ? '#FFF6C8' : color}`, background: K.btn, color: '#fff', fontFamily: 'inherit', fontWeight: 900, fontSize: full ? 27 : 19, letterSpacing: 3, cursor: 'pointer', touchAction: 'none', boxShadow: full ? `0 0 44px ${color}, inset 0 2px 0 rgba(255,255,255,.3)` : '0 6px 0 rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.18)' }}>
                             <div ref={bar} style={{ position: 'absolute', inset: 0, transformOrigin: '0 50%', transform: 'scaleX(0)', background: `linear-gradient(90deg, ${color}, #FFE9A0)`, opacity: .85 }} />
                             <span style={{ position: 'relative', textShadow: '0 2px 4px #000' }}>{full ? T.letgo : T.hold}</span>
                         </button>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <button data-smash-mic={v.mic} onClick={() => (v.mic === 'on' ? v.disable() : void v.enable())} style={{ flex: 1, minHeight: 46, borderRadius: 14, border: `2px solid ${v.mic === 'on' ? '#86EFAC' : '#FFF6C8'}`, background: v.mic === 'on' ? 'rgba(21,128,61,.9)' : 'rgba(11,9,7,.85)', color: '#FFF8E2', fontFamily: 'inherit', fontWeight: 900, fontSize: 14.5, cursor: 'pointer' }}>{v.mic === 'on' ? T.micOn : T.mic}<span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, opacity: .85 }}>{v.mic === 'ng' ? T.ng : T.priv}</span></button>
-                            <button data-smash-skip onClick={() => go(.22, false)} style={{ minHeight: 46, padding: '0 16px', borderRadius: 14, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(11,9,7,.7)', color: '#C9BB94', fontFamily: 'inherit', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>{T.skip}</button>
-                        </div>
+                        <button data-smash-skip type="button" onClick={() => go(.22, false)} style={{ minHeight: 40, padding: '0 20px', border: 0, background: 'none', color: '#FFF8E2', textShadow: '0 1px 4px #000, 0 0 8px #000', fontFamily: 'inherit', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>{T.skip}</button>
                     </div>
                 )}
             </>}
             {res && (
-                <div style={{ position: 'absolute', left: 0, right: 0, top: '62%', textAlign: 'center', pointerEvents: 'none', animation: 'sm-hit .3s .12s cubic-bezier(.2,1.5,.4,1) both' }}>
-                    <div className="sm-word" style={{ fontSize: res.k > .8 ? 'min(13vw, 66px)' : 'min(10vw, 46px)', color: res.k > .8 ? '#FFF6C8' : '#fff', textShadow: `0 4px 0 #1A1206, 0 0 30px ${color}` }}>{res.just ? T.just : res.k > .8 ? T.max : res.k > .4 ? T.mid : T.low}</div>
-                    {res.dug > 0 && <div data-smash-dug={res.dug} style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color: '#F6C85F', textShadow: '0 2px 5px #000' }}>{T.dug} +{res.dug}</div>}
+                <div style={{ position: 'absolute', left: 0, right: 0, top: '64%', textAlign: 'center', pointerEvents: 'none', animation: `sm-hit .3s ${kind === 'glass' ? '.5s' : '.14s'} cubic-bezier(.2,1.5,.4,1) both` }}>
+                    <div className="sm-word" style={{ fontSize: res.k > .8 ? 'min(13vw, 66px)' : 'min(10vw, 46px)', color: res.k > .8 ? '#FFF6C8' : '#fff', WebkitTextStroke: `6px ${K.ink}`, textShadow: `0 4px 0 ${K.ink}, 0 0 30px ${color}` }}>{res.just ? T.just : res.k > .8 ? K[lang][1] : res.k > .4 ? T.mid : T.low}</div>
+                    {res.dug > 0 && <div data-smash-dug={res.dug} style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color: '#F6C85F', textShadow: '0 2px 5px #000, 0 0 3px #000' }}>{T.dug} +{res.dug}</div>}
                 </div>
             )}
         </div>
@@ -230,5 +207,5 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
 const CSS = `
 @keyframes sm-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes sm-hit { from { opacity: 0; transform: scale(2.2) rotate(-6deg) } to { opacity: 1; transform: scale(1) rotate(-3deg) } }
-.sm-word { font-family: "Arial Black", Impact, Arial, sans-serif; font-style: italic; font-weight: 900; line-height: 1.12; letter-spacing: -.5px; -webkit-text-stroke: 2px #1A1206; paint-order: stroke fill; }
+.sm-word { font-family: "Arial Black", Impact, Arial, sans-serif; font-style: italic; font-weight: 900; line-height: 1.12; letter-spacing: -.5px; paint-order: stroke fill; }
 `;

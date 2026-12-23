@@ -1,0 +1,50 @@
+// 最初の頁(/word-duel/first)から港町まで、1本道を新しい人として通す。
+//   node scripts/duel-rail-play.mjs [--el fire] [--w 390 --h 844] [--skip] [--slow] [--from 2] [--out dir] [--base url]
+//   --slow = 話を押さずに見る(自動の速さ) / --from n = n幕めの頭から(つづきから) / --to n = n幕めが終わったら止める
+import fs from 'node:fs';
+import puppeteer from 'puppeteer';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const el = arg('--el', 'fire'), out = arg('--out', ''), base = arg('--base', 'http://localhost:3061'), W = +arg('--w', 390), H = +arg('--h', 844), from = +arg('--from', 0), to = +arg('--to', 9), skip = process.argv.includes('--skip'), slow = process.argv.includes('--slow');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let bad = 0; const ok = (c, t) => { console.log(`${c ? 'ok ' : 'だめ'} ${t}`); if (!c) bad++; };
+if (out) fs.mkdirSync(out, { recursive: true });
+const b = await puppeteer.launch({ headless: true, args: ['--mute-audio', '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }), p = await b.newPage();
+await p.setViewport({ width: W, height: H, isMobile: W < 700, hasTouch: W < 700 });
+b.process().on('exit', c => console.log('ブラウザが落ちた', c)); const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (r.status() === 404) errs.push('404 ' + r.url().slice(-70)); });
+const team = { fire: ['m002'], water: ['m005'], grass: ['m008'] }[el].concat(['m010', 'm013', 'm016']);
+await p.evaluateOnNewDocument((from, el, team) => { localStorage.setItem('duel:quest:mute:v1', '1'); if (from && !sessionStorage.getItem('seed')) { sessionStorage.setItem('seed', '1'); localStorage.setItem('duel:quest:rail:v1', JSON.stringify({ step: from, el, team, lv: from > 2 ? 7 : 6, got: ['tw290'], miss: [], skill: 2, seen: ['tw290'] })); } }, from, el, team);
+let k = 0; const shot = async n => { if (out) await p.screenshot({ path: `${out}/${W}-${el}-${String(k++).padStart(2, '0')}-${n}.jpg`, type: 'jpeg', quality: 72 }); };
+await p.goto(`${base}/word-duel/first`, { waitUntil: 'load', timeout: 120000 }); await wait(slow ? 3300 : 1500); await shot('tale');
+await p.click('[data-rush-tale]'); await wait(700); if (!from) { await shot('pick'); await p.click(`[data-rush-pick=${el}]`); }
+const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(0); if (skip) { await wait(900); await p.click('[data-rush-skip]').catch(() => { }); }
+const seen = new Set(), bands = []; let last = '', n = 0, over = '';
+const look = () => p.evaluate(() => {
+    const d = x => document.querySelector(x), v = x => d(x)?.dataset, W = innerWidth, H = innerHeight;
+    const out = [...document.querySelectorAll('[data-rush-choice], [data-rush-btn], [data-rush-call], [data-rush-go], [data-rush-grass], [data-rush-hole], .r-word')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -2 || r.right > W + 2 || r.bottom > H + 2 || r.top < 0 || e.scrollWidth > e.clientWidth + 2); }).map(e => `${e.className}:${e.textContent.slice(0, 20)}`);
+    return { end: !!d('[data-rush-end]'), q: v('[data-rush-q]')?.rushQ, qk: d('[data-rush-q]')?.textContent, on: !!d('[data-rush-choice]:not([disabled])'), hole: !!d('[data-rush-hole]'), band: v('[data-rush-band]')?.rushBand, film: v('[data-film-id]') && `${v('[data-film-id]').filmId}-${v('[data-film-id]').filmI}`, btn: d('[data-rush-btn]')?.textContent, grass: !!d('[data-rush-grass]'), call: !!d('[data-rush-call]'), cut: !!d('[data-rush-cut]'), smash: !!d('[data-smash=charge]'), cart: v('[data-cart]')?.cart, badge: !!d('[data-rush-badge]'), tease: !!d('[data-rush-tease]'), race: v('[data-rush-race]')?.rushRace, wup: v('[data-rush-wup]')?.rushWup, evo: v('[data-rush-evo]')?.rushEvo, blank: !!d('[data-rush-blank]'), card: v('[data-rush-card]')?.rushCard, words: v('[data-rush-words]')?.rushWords, lv: v('[data-rush-lv]')?.rushLv, out };
+});
+while (Date.now() - t0 < (slow ? 420000 : 280000)) {
+    const s = await look(); if (s.end) break; if (to < 9 && await p.evaluate(() => JSON.parse(localStorage.getItem('duel:quest:rail:v1') || '{}').step) > to) { ok(!over, `はみ出し ${over}`); ok(!errs.length, `画面のエラー ${errs.length} ${errs.slice(0, 3).join(' | ')}`); console.log(`${from}〜${to}幕 ${T()}秒`); await b.close(); process.exit(bad ? 1 : 0); } if (s.out.length && !over) { await wait(500); const z = await look(); if (z.out.length) { over = z.out[0]; await shot('hamidashi'); } }
+    for (const key of ['cart', 'badge', 'tease', 'wup', 'evo', 'blank', 'card', 'grass', 'btn']) if (s[key]) { const id = `${key}-${s[key]}`; if (!seen.has(id)) { seen.add(id); console.log(`${T()}s ${id} Lv${s.lv} 言葉${s.words}`); await wait(key === 'tease' ? 1300 : key === 'badge' ? 1500 : 420); await shot(key); } }
+    if (s.film) { if (!seen.has(s.film)) { seen.add(s.film); if (s.film.endsWith('-0')) console.log(`${T()}s 話 ${s.film}`); await wait(700); await shot(s.film); } if (!slow) { await p.click('[data-film-id]').catch(() => { }); await wait(90); } continue; }
+    if (skip) await p.evaluate(() => document.querySelector('[data-rush-skip]')?.click());
+    if (s.btn && !skip) { await p.click('[data-rush-btn]').catch(() => { }); await wait(500); continue; }
+    if (s.grass && !skip) { await p.click('[data-rush-grass="1"]').catch(() => { }); await wait(500); continue; }
+    if (s.call && !skip) { await p.click('[data-rush-call]').catch(() => { }); await wait(300); continue; }
+    if (s.cut && !seen.has('cut')) { seen.add('cut'); await wait(1300); await shot('ryu'); continue; }
+    if (s.smash && !skip) { const h = await p.$('[data-smash-hold]'), r = h && await h.boundingBox(); if (r) { await wait(350); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await wait(700); await shot('tame'); await wait(350); await p.mouse.up(); await wait(260); await shot('yaburu'); await wait(900); } else await wait(150); continue; }
+    if (s.on && s.qk !== last && !skip) {
+        last = s.qk; n++; if (s.band) bands.push(+s.band); await wait(500); if (s.hole || s.race || n < 3) await shot(s.hole ? 'hole' : s.race ? 'race' : 'q');
+        if (s.race === '1:0') { await wait(6000); await shot('late'); continue; }
+        await p.click(`[data-rush-choice=${n === 6 || (s.hole && !seen.has('hm')) ? (s.hole && seen.add('hm'), 'wrong') : 'right'}]`).catch(() => { }); await wait(160);
+    }
+    await wait(80);
+}
+await wait(3200); await shot('land'); const E = await look(); ok(E.end, `港町まで ${T()}秒 言葉${E.words}`); ok(!over, `はみ出し ${over}`); if (!skip && !from) ok(Math.max(...bands) >= 800, `難しさが上がる ${bands.join(' ')}`);
+const s = await p.evaluate(() => ({ save: JSON.parse(localStorage.getItem('duel:quest:v1') || 'null'), bag: JSON.parse(localStorage.getItem('duel:quest:forest:v1') || 'null'), rail: localStorage.getItem('duel:quest:rail:v1'), fit: document.querySelector('[data-rush-go]')?.getBoundingClientRect().bottom }));
+ok(s.save?.land === 600 && s.save.badges[0] === 500 && (from > 3 || s.save.party.length === 5), `記録 land${s.save?.land} 隊${s.save?.party} wb${s.save?.wb} 言葉${s.save?.ok?.length}`); ok(s.bag?.spells?.includes('cart'), '荷車が直っている'); ok(!s.rail, '途中の控えが消えている'); ok(s.fit <= H, `ボタン ${s.fit}/${H}`);
+if (E.end) {
+    await p.click('[data-rush-go]'); await p.waitForFunction(() => /quest/.test(location.pathname) && document.querySelector('[data-talk]'), { timeout: 60000 }).catch(() => { }); await wait(1800); await shot('harbor');
+    const f = await p.evaluate(() => ({ talk: document.querySelector('[data-talk]')?.dataset.talk, wl: !!document.querySelector('[data-wlv-up]'), t: document.body.innerText.slice(0, 160).replace(/\s+/g, ' ') })); ok(f.talk === 'arrive_600' || f.talk === 'first_600', `港に着くと話が始まる ${f.talk} wl${f.wl} ${f.t}`);
+}
+ok(!errs.length, `画面のエラー ${errs.length} ${errs.slice(0, 3).join(' | ')}`); console.log(`だめ ${bad}`); await b.close(); process.exit(bad ? 1 : 0);

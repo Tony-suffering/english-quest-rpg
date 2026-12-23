@@ -26,7 +26,9 @@ function toQC(c: W, r: () => number): QC {
     return { id: c.id, word: c.word, ja: c.ja, line: c.line, lineJa: c.lineJa, band: c.band, choices: [c.ja, ...others], spec: wordSpec(c, ALL.indexOf(c)) };
 }
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 1800;   // 前は開くたびに作っていて、返事に2秒かかっていた。日替わりの札は 30分以内に入れ替わる
+/** 初めての人は、この頁を描く前に 最初の頁へ送る。前は1度描いてから送っていて、白 → 黒 → 白 → 黒 と ちらついていた(2026-12-23 本人「一瞬変なの うつったり」) */
+const GO = `try{var s=JSON.parse(localStorage.getItem('duel:quest:v1')||'null');if(!(s&&s.el&&s.start)&&!/[?&](old|reset)\\b/.test(location.search)){document.documentElement.style.visibility='hidden';location.replace('/word-duel/first')}}catch(e){}`;
 
 const title = 'WORD MONSTERS | TOEIC L&R の単語RPG';
 const description = '相棒と、TOEIC頻出990語の旅に出る。最初の1戦で、あなたの点数帯が決まる。登録なし・無料。';
@@ -44,5 +46,5 @@ export default function QuestPage() {
     // 鞄を20枚に満たすための札(点数帯ごとの id だけ)
     const ids: Record<number, string[]> = {};
     for (const b of BANDS) ids[b] = shuffle(CARDS.filter(c => c.band === b), r).map(c => c.id);
-    return <Quest judge={judge} ids={ids} />;
+    return <><style>{'html,body{background:#0B0907}'}</style><script dangerouslySetInnerHTML={{ __html: GO }} /><Quest judge={judge} ids={ids} /></>;
 }

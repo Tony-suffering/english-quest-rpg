@@ -297,7 +297,7 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                     <div className="wm-kicker">TONIO LAB　・　TOEIC&reg; L&amp;R 990語の単語RPG</div>
                     <h1 className="wm-title"><span>WORD</span><span>MONSTERS</span></h1>
                     <p className="wm-sub">言の葉島と、151の名前。</p>
-                    <p className="wm-lead">世界から、990 の言葉が消えた。<br />言葉を失った物は、止まる。汽車も、港も、時計も。勝負で当てて、取り戻せ。</p>
+                    <p className="wm-lead">世界から、990 の言葉が消えた。<br />言葉を失った物は、止まる。荷車も、港も、時計も。勝負で当てて、取り戻せ。</p>
                     <div className="wm-hero-cta">
                         <a className="wm-cta wm-cta-lg" href={G.play}>無料で旅に出る</a>
                         <a className="wm-ghost" data-dig-link href="/word-monsters/dig">1分で遊ぶ: 叫んで掘れ</a>
@@ -314,9 +314,9 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                         <div className="wm-label">STORY ・ 物語</div>
                         <p className="wm-big" style={{ marginTop: '.6em' }}>一か月前の朝、<br />島から <em>990 の言葉が<br />消えた。</em></p>
                         <div className="wm-lines">
-                            <p>言葉を失った物は、止まる。「出発」を失った汽車は、いまも駅を出られない。</p>
+                            <p>言葉を失った物は、止まる。「届ける」を失った港では、船が一そうも出られない。</p>
                             <p>消えた言葉は、野生のモンスターが一つずつ抱えている。勝負で当てれば取り戻せて、相棒の技になる。となえれば、止まった物が動きだす。</p>
-                            <p>汽車で5つの土地をめぐり、言葉を消した「白紙団」を追う。990 ぜんぶ取り戻して、塔のてっぺんで言えた者が「言葉の王」。まだ誰もなっていない。</p>
+                            <p>5つの土地をめぐり、言葉を消した「白紙団」を追う。990 ぜんぶ取り戻して、塔のてっぺんで言えた者が「言葉の王」。まだ誰もなっていない。</p>
                         </div>
                     </div>
                     <div className="wm-in wm-elder">

@@ -280,7 +280,7 @@ export default function Forest() {
             <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: 3, justifyContent: 'flex-end' }}>
                 {BOON_IDS.filter(id => bl(id)).map(id => (
                     <div key={id} title={TX.boons[id].name} style={{ position: 'relative', width: 26, height: 26 }}>
-                        <img src={FACE[TX.boons[id].who]} alt="" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover', objectPosition: '50% 18%', border: `1.5px solid ${GOLD}` }} />
+                        <img src={FACE[TX.boons[id].who]} alt="" style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover', objectPosition: '50% 1%', border: `1.5px solid ${GOLD}` }} />
                         {bl(id) === 2 && <div style={{ position: 'absolute', right: -3, bottom: -3, fontSize: 8, fontWeight: 900, background: GOLD, color: '#2A1A04', borderRadius: 6, padding: '0 3px' }}>II</div>}
                     </div>
                 ))}
@@ -295,7 +295,7 @@ export default function Forest() {
         const b = TX.boons[id], lv = bl(id);
         return (
             <button data-fr-boon={id} onClick={onPick} style={{ ...darkBtn(GOLD), display: 'flex', gap: 12, alignItems: 'center', padding: 12 }}>
-                <img src={FACE[b.who]} alt="" style={{ width: 58, height: 58, flex: '0 0 58px', borderRadius: '50%', objectFit: 'cover', objectPosition: '50% 18%', border: `2px solid ${GOLD}`, boxShadow: '0 0 14px rgba(246,200,95,.35)' }} />
+                <img src={FACE[b.who]} alt="" style={{ width: 58, height: 58, flex: '0 0 58px', borderRadius: '50%', objectFit: 'cover', objectPosition: '50% 1%', border: `2px solid ${GOLD}`, boxShadow: '0 0 14px rgba(246,200,95,.35)' }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                         <span style={{ fontFamily: serif, fontSize: 17, fontWeight: 900, color: GOLD }}>{b.name}</span>
