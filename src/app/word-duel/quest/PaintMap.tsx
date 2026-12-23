@@ -1265,6 +1265,7 @@ const CSS = `
 @keyframes pm-hop { 0%,100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @keyframes pm-gem { 0%,100% { translate: 0 0; filter: brightness(1); } 50% { translate: 0 -4px; filter: brightness(1.15); } }
 @keyframes cn-spin { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+@keyframes cn-turn { 0%, 72% { transform: scaleX(1); } 79% { transform: scaleX(.05); } 86% { transform: scaleX(1); } 93% { transform: scaleX(.05); } 100% { transform: scaleX(1); } }
 @keyframes cn-tilt { 0%,100% { transform: perspective(120px) rotateY(-24deg); } 50% { transform: perspective(120px) rotateY(24deg); } }
 @keyframes cn-shine { 0%,55% { transform: translateX(-130%) skewX(-18deg); } 85%,100% { transform: translateX(330%) skewX(-18deg); } }
 @keyframes pm-glow { 0%,55%,100% { opacity: 0; scale: .3; rotate: -20deg; } 72% { opacity: 1; scale: 1.1; rotate: 0deg; } 86% { opacity: 0; scale: .5; } }

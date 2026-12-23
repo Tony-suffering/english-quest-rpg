@@ -21,6 +21,7 @@ import Koe from './Koe';
 import Rai from './Rai';
 import Oto, { type OtoQ } from './Oto';
 import Chiku, { type Disc } from './Chiku';
+import { BadgeScene, EvoScene, LandScene, WinScene, WordLvScene, type DxMon } from './Deluxe';
 import Encounter from './Encounter';
 import { fogToday } from './fogRules';
 import { fetchP5, noteP5, pickP5, typeRows, weakest } from './part5';
@@ -90,7 +91,7 @@ type Pend = { kind: 'wild' | 'gym' | 'rival' | 'dan' | 'boss'; land: number; key
 /** 戦いのあとの結果の札: 1体ずつ、経験の前と後 */
 type ResRow = { id: string; add: number; x0: number; x1: number; fought: boolean; got: string[]; evo?: string };
 type ResWord = { w: string; j: string; k: 'new' | 'again' | 'ok' | 'miss' };   // new=初めて当てた / again=外していた語を当てた / miss=外した(また出る)
-type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void };
+type Res = { win: boolean; first: boolean; total: number; rows: ResRow[]; next: string; go: () => void; words?: ResWord[]; near?: number; retry?: () => void; /** 勝ちの場面の最後に出す「つぎ」 */ tease?: { text: string; img?: string; shadow?: boolean } };
 const PEND = 'duel:quest:pend:v1';
 const PICK_KEY = 'duel:quest:picks:v1';
 const SEEK_KEY = 'duel:quest:seek:v1';
@@ -142,6 +143,9 @@ const charmOf = (k: string) => CHARM[mid(k)];
 /** ことばLv: 主人公の強さ = 覚えた語の数(2026-12-09 本人「990の言葉を覚えるとは、プレイヤーのレベルも上がるってことだよね？」)。10語で1つ、990語で Lv100 */
 const wordLv = (n: number) => Math.min(100, 1 + Math.floor(n / 10));
 const WLV_TITLE: [number, string][] = [[100, 'ことばの王'], [80, '大賢者'], [60, '賢者'], [40, '語り部'], [25, '言霊使い'], [10, 'ことば使い'], [1, '見習い']];
+/** 進化の場面に渡す形 */
+const dxMon = (id: string): DxMon => ({ id, name: MON[id].n, img: monImg(id), color: MON[id].c, el: MON[id].el });
+const evoOf = (from: string, to: string) => { const nx = nextStage(to); return { from: dxMon(from), to: dxMon(to), nextStage: nx ? { img: monImg(nx) } : null, nextLv: nx ? EVO[MON[to].m.stage] || null : null }; };
 const wlvTitle = (lv: number) => (WLV_TITLE.find(([l]) => lv >= l) || WLV_TITLE[WLV_TITLE.length - 1])[1];
 /** その子(または同じ進化の系統の子)に刻んだ言葉 */
 // 刻んだ言葉は外した(2026-12-09 本人「刻んだことばみたいのいらなくね？リザルトを永遠に答えつづけるとかばか？」)。古いセーブの carve は読まない
@@ -246,6 +250,8 @@ const LANDS: { b: number; name: string }[] = [
     { b: 500, name: 'はじまりの森' }, { b: 600, name: '港町' }, { b: 700, name: '時計塔' }, { b: 800, name: '雪の峠' }, { b: 900, name: '王城' },
 ];
 /** ジムのバッジ(絵は public/duel/quest/badge-<土地>.webp、2026-12-09 作成) */
+/** 着いた時の一言 */
+const LAND_LINE: Record<number, string> = { 600: '沖に、なにかいる。', 700: 'あの朝が、まだ終わらない町。', 800: 'ここでは、声まで凍る。', 900: '島じゅうの言葉が、この塔にある。' };
 const BADGE_NAME: Record<number, string> = { 500: '若葉のバッジ', 600: '錨のバッジ', 700: '時鐘のバッジ', 800: '風見のバッジ', 900: '王冠のバッジ' };
 /** 土地ごとの話(章の札に出す1〜2文)。人物は quest-story.json の cast のとおり */
 const PLOT: Record<number, string> = {   // 12/9 章の札は種明かしをしない。その土地の空気だけ(種明かしは場面で)
@@ -725,7 +731,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [flash, setFlash] = useState(0);
     /** バッジを受け取る場面(2026-12-09 本人「ジムバッジ作ったの？勝ってもつまらない」) */
     const [badgeGot, setBadgeGot] = useState<{ land: number; then?: string } | null>(null);
-    const [badgeStep, setBadgeStep] = useState(0);
+    const [landIn, setLandIn] = useState<number | null>(null), [evoQ, setEvoQ] = useState<{ list: { from: string; to: string; lv: number }[]; go: () => void } | null>(null);   // 新しい土地に着く場面・控えの子の進化(Deluxe.tsx)
     /** ことばLv が上がった場面 */
     const [wlvUp, setWlvUp] = useState<{ from: number; to: number; all: number } | null>(null);
     /** 図鑑で開いている子 */
@@ -1110,7 +1116,9 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         setBt(null); setEnc(null);
         const near = !win && left <= .35 ? Math.max(1, Math.round(left * 100)) : undefined;
         const retry = !win ? () => { go(); setRefight({ k: cur.k, kind: cur.kind, land: cur.land, shy: cur.shy }); } : undefined;
-        setRes({ win, first, total, rows, next, go, words, near, retry });
+        const ld = rows[0], lv1 = ld ? lvOf(ld.x1) : 0, up = ld && nextStage(ld.id), ev = ld ? EVO[MON[ld.id]?.m.stage || 1] : 0, bdg = `/duel/quest/badge-${L}.webp`;
+        const tease = up && ev > lv1 && ev - lv1 <= 2 ? { text: `あと${ev - lv1}レベルで、進化する`, img: monImg(up), shadow: true } : cur.kind === 'gym' ? { text: '次は、バッジ試験', img: bdg, shadow: true } : hasBadge ? { text: L === 900 ? '王城の奥へ' : `${LANDS[BANDS.indexOf(L) + 1]?.name || ''}への道が ひらいている` } : cnt < UNLOCK ? { text: `あと${UNLOCK - cnt}種で、ジムに挑戦`, img: bdg, shadow: true } : { text: 'ジムに挑戦できる', img: bdg, shadow: true };
+        setRes({ win, first, total, rows, next, go, words, near, retry, tease });
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', words.filter(x => x.k === 'new').length)], 900);
     };
     // 手元の確認用: 歩かずに戦いを開く(localhost だけ)
@@ -1129,7 +1137,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
         return { vw, vh, out };
     }; }, []);
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeStep(0); setBadgeGot({ land: l }); }; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeGot({ land: l }); }; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -1300,6 +1308,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             if (k) fight(k, b as Pend['kind'], L);
         } else if (a === 'exam') startExam(Number(b));
         else if (a === 'land' && save) { const n = { ...save, land: Number(b) }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); setPlay(null); }
+        else if (a === 'enter') { setLandIn(Number(b)); return; }   // 着いた土地の題と影を見せてから、land へ
         else if (a === 'wild') fight(b);
         else if (a === 'papers') { void openPapers(Number(b), tail); return; }
         else if (a === 'goto') window.setTimeout(() => document.querySelector<HTMLElement>('[data-goto]')?.click(), 500);   // 地図の「つぎ」へ そのまま歩きだす
@@ -1354,11 +1363,11 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     };
     // 野原に戻った時に ことばLv が上がっていたら、上がった場面を出す(戦い・結果・会話の最中は待つ)
     useEffect(() => {
-        if (view !== 'field' || !save || !wl || bt || sk || res || enc || talk || exam || badgeGot || wlvUp || book || daily) return;
+        if (view !== 'field' || !save || !wl || bt || sk || res || enc || talk || exam || badgeGot || landIn || evoQ || wlvUp || book || daily) return;
         const all = wordsAll(save), lv = wordLv(all);
         if (save.wlv === undefined) { persist({ ...save, wlv: lv }); return; }
         if (lv > save.wlv) setWlvUp({ from: save.wlv, to: lv, all });
-    }, [view, save, wl, bt, sk, res, enc, talk, exam, badgeGot, wlvUp, book, daily]);   // eslint-disable-line react-hooks/exhaustive-deps
+    }, [view, save, wl, bt, sk, res, enc, talk, exam, badgeGot, landIn, evoQ, wlvUp, book, daily]);   // eslint-disable-line react-hooks/exhaustive-deps
     // 団長に勝った人が野原に立つと、声が消える夜が始まる(1度だけ自動。途中で離れたら、王城に立つコルリから)
     const koeNight = (act: KoeAct = 'open') => { if (!save) return; koeAuto.current = true; const n = { ...save, land: 900 }; try { localStorage.setItem(KEY, JSON.stringify(n)); localStorage.removeItem(AREA_KEY); } catch { /* 書けなくても続く */ } setSave(n); setArea(null); setPlay(null); setSheet(null); const s = KOE_STORY.find(x => x.act === act)!; qc(`q_${s.qc}_start`); setKoe({ act, night: !(n.seen || []).includes(s.seen) }); };
     useEffect(() => {
@@ -1531,15 +1540,15 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             qc(`q_badge${exam.land}`);
             try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ }
             setSave(n); setExam(null); setView('field');
-            setBadgeStep(0); setBadgeGot({ land: exam.land, then: gain?.evo ? 'view:evolve' : undefined });
+            setBadgeGot({ land: exam.land, then: gain?.evo ? 'view:evolve' : undefined });
         } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
     };
-    useEffect(() => { if (!badgeGot) return; const T = [window.setTimeout(() => { setBadgeStep(1); sx('ward'); }, 700), window.setTimeout(() => { setBadgeStep(2); sx('win'); burst({ x: window.innerWidth / 2, y: window.innerHeight * .4 }, 'light', 4); confetti('light', 90); }, 1900), window.setTimeout(() => setBadgeStep(3), 3000)]; return () => T.forEach(t => window.clearTimeout(t)); }, [badgeGot]);   // eslint-disable-line react-hooks/exhaustive-deps
     const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: ST.scenes[`maku_${b.land}`] ? `talk:maku_${b.land}${b.then ? `>${b.then}` : ''}` : b.then }); };
+    /** 次の土地の絵は、旅立ちの話が流れている間に読んでおく(着いた瞬間に黒い画面にしない) */
+    useEffect(() => { const m = /^depart_([5-8])00$/.exec(talk?.id || '') || /^gym_([5-8])00_win$/.exec(talk?.id || ''); if (!m) return; const to = (+m[1] + 1) * 100, l = legendOf(to); [LAND_BG[to], l && monImg(l)].forEach(s => { if (s) { const i = new Image(); i.src = s; void i.decode?.().catch(() => { /* 出す時にもう一度読む */ }); } }); }, [talk?.id]);
     const [againArm, setAgainArm] = useState(false);
     useEffect(() => { if (!againArm) return; const t = window.setTimeout(() => setAgainArm(false), 4000); return () => window.clearTimeout(t); }, [againArm]);
     const again = () => { if (!againArm) { setAgainArm(true); return; } setAgainArm(false); try { localStorage.removeItem(KEY); } catch { /* 同上 */ } setSave(null); setView('pick'); };
-    useEffect(() => { if (view !== 'evolve') return; const a = window.setTimeout(() => sx('heal'), 500), b = window.setTimeout(() => sx('win'), 2500); return () => { window.clearTimeout(a); window.clearTimeout(b); }; }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
     const toggleMute = () => { const m = !mute; setMute(m); try { localStorage.setItem('duel:quest:mute:v1', m ? '1' : '0'); } catch { /* 同上 */ } };
 
     // 勝って捕まえる場面に入ったら、少し見せてから そのまま仲間にする(はじく場面は無し)
@@ -1994,7 +2003,16 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 prefix={!(save?.party || []).includes(enc.k) && altarStars(enc.k) > 0 ? '祭壇で見た' : '野生の'} fresh={!(save?.party || []).some(p => MON[p]?.m.line === MON[enc.k].m.line)}
                 mon={{ name: MON[enc.k].n, img: monImg(enc.k), el: MON[enc.k].el, color: MON[enc.k].c, lv: lvOf(startXp(enc.k)), no: MON[enc.k].m.no, trait: charmOf(enc.k)?.trait, rarity: MON[enc.k].m.rarity }} />}
             {bt && save && <Battle key={`${bt.k}${bt.kind}${bt.land}`} soft={bt.kind === 'gym' && bt.land === 500} me={bt.me} foe={bt.foe} kind={bt.kind} owner={bt.owner || undefined} bg={arenaBg(bt.land)} air={({ 500: 'leaf', 600: 'sea', 700: 'gear', 800: 'snow', 900: 'royal' } as const)[bt.land as 500]} grand={bt.kind === 'wild' && (MON[bt.k]?.m.rarity === 'legend' || MON[bt.k]?.m.rarity === 'myth')} types={D.types} ask={bt.ask} skip={skipNow} strip={[...new Set([bt.foe[bt.foe.length - 1].id, ...bt.foe.map(u => u.id), ...poolOf(bt.land)])].slice(0, 7).map(k => ({ id: k, img: monImg(k) }))} onDone={btDone} say={say} sfx={sx} />}
-            {res && save && (
+            {/* 勝った時: 経験が走り、言葉が飛んで 990 の数字が増える(Deluxe.tsx)。負けた時は 下の札のまま */}
+            {res?.win && save && (() => {
+                const f = (x: number) => { const l = lvOf(x); return Math.max(0, Math.min(1, (x - xpAt(l)) / (xpAt(l + 1) - xpAt(l)))); }, total = starCount().any, evs = res.rows.filter(r => r.evo && MON[r.evo]);
+                return <div data-res="win"><WinScene words={(res.words || []).map(x => ({ w: x.w, j: x.j, k: x.k }))} exp={res.total} total={total} totalBefore={Math.max(0, total - (res.words || []).filter(x => x.k === 'new').length)} next={res.tease || null}
+                    rows={[...res.rows].sort((a, z) => Number(z.fought) - Number(a.fought)).slice(0, 6).filter(r => MON[r.id]).map(r => ({ id: r.id, name: MON[r.id].n, img: monImg(r.id), color: MON[r.id].c, lv0: lvOf(r.x0), lv1: lvOf(r.x1), p0: f(r.x0), p1: f(r.x1), add: r.add, fought: r.fought, evo: r.evo && MON[r.evo] ? { name: MON[r.evo].n, img: monImg(r.evo) } : undefined, move: r.got[0] }))}
+                    onDone={() => { const go = res.go; if (evs.length) { setRes(null); setEvoQ({ list: evs.map(r => ({ from: r.id, to: r.evo!, lv: lvOf(r.x1) })), go }); } else go(); }} /></div>;
+            })()}
+            {evoQ && evoQ.list[0] && <div data-evo-side><EvoScene key={evoQ.list[0].to} {...evoOf(evoQ.list[0].from, evoQ.list[0].to)} lv={evoQ.list[0].lv} onDone={() => { const q = evoQ; if (q.list.length > 1) setEvoQ({ ...q, list: q.list.slice(1) }); else { setEvoQ(null); q.go(); } }} /></div>}
+            {landIn !== null && <div data-land-in={landIn}><LandScene no={BANDS.indexOf(landIn) + 1} name={LANDS[BANDS.indexOf(landIn)]?.name || ''} bg={LAND_BG[landIn]} shadow={legendOf(landIn) ? monImg(legendOf(landIn)!) : undefined} line={LAND_LINE[landIn] || ''} onDone={() => { setLandIn(null); goNext(`land:${landIn}`); }} /></div>}
+            {res && !res.win && save && (
                 <div data-res style={{ position: 'fixed', inset: 0, zIndex: 850, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14, background: 'rgba(6,5,4,.86)', backdropFilter: 'blur(3px)', animation: 'q-in .3s both' }}>
                     <div style={{ width: '100%', maxWidth: 460, maxHeight: '100%', overflowY: 'auto', borderRadius: 18, border: `1.5px solid ${GOLD}`, background: 'linear-gradient(180deg,#1B150C,#0B0907)', color: '#FFF8E2', padding: '16px 16px 14px', boxShadow: '0 20px 60px rgba(0,0,0,.6)' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -2136,7 +2154,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             const dests: Partial<Record<Dest['at'], Dest>> = {
                                 gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : examNow ? 'バッジ試験' : gymOk ? '挑める' : `あと${UNLOCK - trail(cur)}種`, lit: (gymOk || examNow) && !gymDone, locked: !gymOk && !examNow, on: () => gymDone ? show('このジムには、もう勝った') : examNow ? startExam(cur) : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - trail(cur)}種 仲間にしよう`) },
                                 house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('まだ手紙はない。戦えばまた届く') },
-                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => !open(exitTo) ? show('ジムに勝つと、道が開く') : exitTo === 600 && !seenIt('depart_500') ? scene('depart_500', 'land:600') : goLand(exitTo) } } : {}),
+                                ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => !open(exitTo) ? show('ジムに勝つと、道が開く') : ST.scenes[`depart_${cur}`] && !seenIt(`depart_${cur}`) ? scene(`depart_${cur}`, `enter:${exitTo}`) : goLand(exitTo) } } : {}),
                                 // 町(本編)への入口はいったん閉じる(2026-12-09 本人「こっちに画面は出さない。混ざってる」)
                                 // town: townOpen ? { at: 'town', label: 'ことのは町', sub: townNew ? 'はじめて' : undefined, lit: townNew, on: go } : { at: 'town', label: 'ことのは町', sub: '森のジムの先', locked: true, on: () => show('森のジムに勝つと、町の門が開く') },
                                 ...(hid ? { cry: { at: 'cry' as const, label: '鳴き声', img: monImg(hid), on: () => startCry(hid, cur) } } : {}),
@@ -2759,21 +2777,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             )}
 
             {/* ── 進化 ── */}
-            {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && (
-                <div style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center' }}>
-                    <div style={bg(arenaBg(fieldCur), .45)} />
-                    <div className="q-evo-dark" />
-                    <div data-evo ref={e => { if (e && !e.dataset.fx && gain.evo) { e.dataset.fx = '1'; const to = gain.evo.to; window.setTimeout(() => evolveFx(e, fxEl(tOf(to))), 30); } }} style={{ position: 'relative', width: 220, height: 220 }}>
-                        <img src={monImg(gain.evo.from)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-out 2.6s linear forwards' }} />
-                        <img src={monImg(gain.evo.to)} alt="" width={200} height={200} style={{ position: 'absolute', inset: 10, width: 200, height: 200, objectFit: 'contain', animation: 'q-evo-in 2.6s linear forwards' }} />
-                    </div>
-                    <div style={{ animation: 'q-in .6s 2.6s both' }}>
-                        <div className="q-lbl">EVOLVED ・ Lv {gain.lv}</div>
-                        <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 2, margin: '8px 0 20px' }}>{MON[gain.evo.from].n}は<br />{MON[gain.evo.to].n}に 進化した</p>
-                        <button className="q-cta" onClick={() => { setGain(g => g ? { ...g, evo: null } : g); setView('field'); }}>野原へ戻る</button>
-                    </div>
-                </div>
-            )}
+            {view === 'evolve' && gain?.evo && MON[gain.evo.from] && MON[gain.evo.to] && <div data-evo><EvoScene key={gain.evo.to} {...evoOf(gain.evo.from, gain.evo.to)} lv={gain.lv} onDone={() => { setGain(g => g ? { ...g, evo: null } : g); setView('field'); }} /></div>}
 
             {/* ── 図鑑 ── */}
             {view === 'tour' && <Tour mute={mute} track={qc} onDone={endTour} onStep={setTourStep} />}
@@ -3016,41 +3020,11 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 );
             })()}
 
-            {wlvUp && save && (
-                <div data-wlv-up onClick={() => { persist({ ...save, wlv: wlvUp.to }); setWlvUp(null); }} style={{ position: 'fixed', inset: 0, zIndex: 141, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20, textAlign: 'center', background: 'radial-gradient(circle at 50% 40%, rgba(120,90,20,.97), rgba(8,6,2,.98) 60%)', animation: 'q-fade .25s both', cursor: 'pointer' }}>
-                    <div className="q-lbl" style={{ fontSize: 13 }}>WORD LEVEL UP</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 18, margin: '10px 0 4px', fontFamily: 'Arial Black, Arial, sans-serif' }}>
-                        <span style={{ fontSize: 40, color: '#C9BB94', textShadow: '0 2px 0 #000' }}>{wlvUp.from}</span>
-                        <span style={{ fontSize: 26, color: GOLD }}>→</span>
-                        <span data-wlv-to style={{ fontSize: 'min(110px, 26vw)', lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 30px ${GOLD}, 0 4px 0 #000`, animation: 'q-badge-in .7s cubic-bezier(.2,1.5,.4,1) both' }}>{wlvUp.to}</span>
-                    </div>
-                    <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, letterSpacing: 3, color: '#FFF6C8', animation: 'q-in .4s .4s both' }}>ことばLv {wlvUp.to} ・ {wlvTitle(wlvUp.to)}</div>
-                    <div style={{ width: 'min(360px, 86vw)', margin: '14px 0 6px', animation: 'q-in .4s .55s both' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800, color: '#E8D9A8', marginBottom: 4 }}><span>覚えた言葉</span><span style={{ color: '#FFF8E2' }}>{wlvUp.all} / {wl?.length || 990}</span></div>
-                        <div style={{ height: 10, borderRadius: 99, background: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><div style={{ width: `${(wlvUp.all / (wl?.length || 990)) * 100}%`, height: '100%', background: `linear-gradient(90deg, ${GOLD}, #FFF6C8)`, boxShadow: `0 0 10px ${GOLD}` }} /></div>
-                        <div style={{ marginTop: 6, fontSize: 12.5, color: '#C9BB94' }}>990語で ことばLv 100。{wordLv(wlvUp.all) >= 100 ? '' : `次の Lv まで あと${10 - (wlvUp.all % 10)}語`}</div>
-                    </div>
-                    <button className="q-cta" style={{ maxWidth: 300, marginTop: 10 }} onClick={e => { e.stopPropagation(); persist({ ...save, wlv: wlvUp.to }); setWlvUp(null); }}>つづける</button>
-                </div>
-            )}
-            {badgeGot && (() => { const L = badgeGot.land, li = LANDS.findIndex(x => x.b === L), nx = LANDS[li + 1], have = save?.badges || []; return (
-                <div data-badge-get onClick={() => badgeStep >= 3 && badgeClose()} style={{ position: 'fixed', inset: 0, zIndex: 140, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'radial-gradient(ellipse at 50% 42%, rgba(60,44,8,.9), rgba(4,3,1,.97) 70%)', animation: 'q-in .5s both', padding: 20, boxSizing: 'border-box', overflow: 'hidden' }}>
-                    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '40%', width: '160vmax', height: '160vmax', marginLeft: '-80vmax', marginTop: '-80vmax', background: 'repeating-conic-gradient(rgba(246,200,95,.16) 0 8deg, transparent 8deg 20deg)', animation: 'q-spin 26s linear infinite', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .8s', pointerEvents: 'none' }} />
-                    <div className="q-lbl" style={{ position: 'relative', letterSpacing: 6, opacity: badgeStep >= 1 ? 1 : 0, transition: 'opacity .5s' }}>{LANDS[li]?.name} ・ GYM CLEAR</div>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/duel/quest/badge-${L}.webp`} alt="" style={{ position: 'relative', width: 'min(240px, 34vh, 62vw)', height: 'min(240px, 34vh, 62vw)', objectFit: 'contain', margin: '14px 0 6px', filter: `drop-shadow(0 0 ${badgeStep >= 2 ? 40 : 8}px rgba(255,220,120,.9)) drop-shadow(0 14px 20px rgba(0,0,0,.7))`, animation: badgeStep >= 1 ? 'q-badge-in 1.2s cubic-bezier(.2,1.4,.4,1) both' : undefined, opacity: badgeStep >= 1 ? 1 : 0, transition: 'filter .6s' }} />
-                    <p style={{ position: 'relative', fontFamily: serif, fontWeight: 900, fontSize: 'clamp(26px, 4.4vh, 36px)', letterSpacing: 4, margin: '4px 0', opacity: badgeStep >= 2 ? 1 : 0, transform: badgeStep >= 2 ? 'none' : 'translateY(10px)', transition: 'all .5s' }}>{BADGE_NAME[L]}</p>
-                    <p style={{ position: 'relative', fontSize: 14, color: '#E8D9A8', margin: '0 0 14px', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .5s .2s' }}>を 手に入れた</p>
-                    <div style={{ position: 'relative', display: 'flex', gap: 10, justifyContent: 'center', margin: '4px 0 16px', opacity: badgeStep >= 2 ? 1 : 0, transition: 'opacity .5s .4s' }}>
-                        {LANDS.map(x => { const got = have.includes(x.b); return (
-                            <div key={x.b} style={{ width: 44, height: 44, borderRadius: '50%', border: `2px solid ${got ? GOLD : 'rgba(255,246,200,.25)'}`, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: x.b === L ? `0 0 16px ${GOLD}` : undefined }}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                {got ? <img src={`/duel/quest/badge-${x.b}.webp`} alt="" style={{ width: 34, height: 34, objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: 'rgba(255,246,200,.35)' }}>{x.b}</span>}
-                            </div>); })}
-                    </div>
-                    <p style={{ position: 'relative', fontSize: 14.5, fontWeight: 800, color: '#FFF6C8', margin: '0 0 18px', minHeight: 22, opacity: badgeStep >= 3 ? 1 : 0, transition: 'opacity .5s' }}>{nx ? `${nx.name}への道が ひらいた` : '城の外で ムクサが 待っている'}</p>
-                    <button className="q-cta" data-badge-ok onClick={e => { e.stopPropagation(); badgeClose(); }} style={{ position: 'relative', maxWidth: 320, opacity: badgeStep >= 3 ? 1 : 0, pointerEvents: badgeStep >= 3 ? 'auto' : 'none', transition: 'opacity .4s' }}>受け取る</button>
-                </div>); })()}
+            {wlvUp && save && <div data-wlv-up><WordLvScene from={wlvUp.from} to={wlvUp.to} all={wlvUp.all} title={wlvTitle(wlvUp.to)} sample={[...new Set([...Object.keys(loadStars()).filter(i => !(save.ok || []).includes(i)), ...(save.ok || [])])].map(id => wl?.find(x => x.i === id)?.w || '').filter(Boolean)} onDone={() => { persist({ ...save, wlv: wlvUp.to }); setWlvUp(null); }} /></div>}
+
+            {badgeGot && (() => { const L = badgeGot.land, li = BANDS.indexOf(L), nx = LANDS[li + 1], have = save?.badges || []; return (
+                <div data-badge-get><BadgeScene key={L} badge={{ name: BADGE_NAME[L], img: `/duel/quest/badge-${L}.webp` }} all={LANDS.map(x => ({ img: `/duel/quest/badge-${x.b}.webp`, got: have.includes(x.b) }))} landName={LANDS[li]?.name || ''}
+                    nextLand={nx ? { name: nx.name, bg: LAND_BG[nx.b], shadow: legendOf(nx.b) ? monImg(legendOf(nx.b)!) : undefined } : null} onDone={badgeClose} /></div>); })()}
 
             {/* ── 出発点の土地 ── */}
             {box && (
