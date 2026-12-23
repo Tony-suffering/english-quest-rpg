@@ -1263,7 +1263,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         const [a, b, c] = head.split(':');
         const tail = rest.join('>') || undefined;
         if (a === 'view') setView(b as typeof view);
-        else if (a === 'talk') { setTalk({ id: b, then: tail }); return; }
+        else if (a === 'talk') { if (b.startsWith('yoru_')) markSeen(b); setTalk({ id: b, then: tail }); return; }
         else if (a === 'fight' && el) {
             const L = Number(c);
             const k = b === 'gym' ? GYM_ACE[L] : b === 'rival' ? rivalMon(el, L) : b === 'dan' ? DAN_MON : b === 'boss' ? BOSS_MON : '';
@@ -1488,7 +1488,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         setSave(n); setExam(null); setView('field');
         setBadgeGot({ land, then: gain?.evo ? 'view:evolve' : undefined });
     };
-    const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: ST.scenes[`maku_${b.land}`] ? `talk:maku_${b.land}${b.then ? `>${b.then}` : ''}` : b.then }); };
+    const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); const tail = [ST.scenes[`yoru_${b.land}`] && !(save?.seen || []).includes(`yoru_${b.land}`) ? `talk:yoru_${b.land}` : '', ST.scenes[`maku_${b.land}`] ? `talk:maku_${b.land}` : '', b.then || ''].filter(Boolean).join('>'); setTalk({ id: `gym_${b.land}_win`, then: tail || undefined }); };
     /** 次の土地の絵は、旅立ちの話が流れている間に読んでおく(着いた瞬間に黒い画面にしない) */
     useEffect(() => { const m = /^depart_([5-8])00$/.exec(talk?.id || '') || /^gym_([5-8])00_win$/.exec(talk?.id || ''); if (!m) return; const to = (+m[1] + 1) * 100, l = legendOf(to); [LAND_BG[to], l && monImg(l)].forEach(s => { if (s) { const i = new Image(); i.src = s; void i.decode?.().catch(() => { /* 出す時にもう一度読む */ }); } }); }, [talk?.id]);
     const [againArm, setAgainArm] = useState(false);

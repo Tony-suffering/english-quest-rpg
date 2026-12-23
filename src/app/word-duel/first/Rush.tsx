@@ -443,7 +443,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 </div>}
                 {/* 進化 */}
                 {evo > 0 && <div data-rush-evo={evo} data-bye={byeOf('evo')} style={{ position: 'absolute', inset: 0, zIndex: 20, background: '#07050C' }}>
-                    {evo === 2 && <div className="r-cut" style={{ backgroundImage: `url(/duel/first/cut-${L.b}.webp?v=2)` }} />}
+                    {evo === 2 && <div className="r-cut" style={{ backgroundImage: `url(/duel/first/cut-${L.b}.webp?v=2)` }}><Mv n={`cut-${L.b}`} still /></div>}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img data-evo-img src={img((evoPair.current || [L.a, L.b])[evo === 2 ? 1 : 0])} alt="" style={{ position: 'absolute', left: '50%', top: '42%', width: 'min(74vw, 46vh)', height: 'min(74vw, 46vh)', objectFit: 'contain', transform: 'translate(-50%,-50%)', opacity: evo === 2 ? 0 : 1, filter: `brightness(0) invert(1) drop-shadow(0 0 30px ${L.c})`, animation: 'r-shiver .12s linear infinite' }} />
                     {evo === 2 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '12%', textAlign: 'center', fontFamily: serif, fontWeight: 900, textShadow: '0 4px 0 #000, 0 0 30px #000', animation: 'r-slam .45s .15s cubic-bezier(.2,1.3,.4,1) both' }}><span style={{ display: 'block', fontSize: 20, letterSpacing: 6 }}>進化</span><b style={{ fontSize: 'min(15vw, 92px)', letterSpacing: 4, color: '#FFF6C8' }}>{nameOf((evoPair.current || [L.a, L.b])[1])}</b></div>}
@@ -500,9 +500,16 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
 /** 横長の画面で、縦の絵のどこを見せるか(%)。[はじめ, おわり] = ゆっくり上下に動く。前は 両側をぼかして 細い帯で見せていた */
 const EYE: Record<string, [number, number]> = { p_fire: [62, 44], p_water: [22, 38], p_grass: [40, 12], g_m010: [46, 12], g_m013: [44, 90], g_m016: [36, 0], g_m019: [40, 68], g_m022: [60, 48], g_m118: [80, 26], vs: [52, 20], page: [28, 92], whale: [62, 26] };
 /** 縦長の絵を画面いっぱいに */
-const Tall = ({ src, mark, punch, slow }: { src: string; mark?: string; punch?: boolean; slow?: boolean }) => { const e = EYE[src.split('/').pop()!.split('.')[0]] || [50, 40];
+/** 2秒の動く絵(2026-12-23 本人「短い動画には価値がある 2秒くらいの」)。絵と同じ構図で作ってあり、絵の上に重ねて 読みこめたら動きだす。縦の画面だけ(横では 絵のまま) */
+const MV = new Set(['g_m010', 'g_m013', 'g_m016', 'g_m118', 'p_fire', 'p_water', 'p_grass', 'cut-fire', 'cut-water', 'cut-grass', 'cut-m002', 'cut-m003', 'cut-m005', 'cut-m006', 'cut-m008', 'cut-m009']);
+const Mv = ({ n, still, anim }: { n: string; still?: boolean; anim?: string }) => !MV.has(n) ? null : <span className="r-mv" data-rush-mv={n} style={{ animation: anim }}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {still && <img src={`/duel/first/v/${n}.jpg`} alt="" />}
+    <video src={`/duel/first/v/${n}.mp4`} muted playsInline autoPlay preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ opacity: 0, transition: 'opacity .25s' }} /></span>;
+const Tall = ({ src, mark, punch, slow }: { src: string; mark?: string; punch?: boolean; slow?: boolean }) => { const base = src.split('/').pop()!.split('.')[0], e = EYE[base] || [50, 40];
+    const anim = punch ? 'r-punch .5s cubic-bezier(.1,.9,.2,1) both, r-drift 5s .5s ease-out both' : slow ? undefined : 'r-punch .42s cubic-bezier(.1,.9,.2,1) both, r-drift 4s .42s ease-out both';
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" className="r-tall" data-card-img={mark} style={{ ['--a' as string]: `${e[0]}%`, ['--b' as string]: `${e[1]}%`, ['--t' as string]: slow ? '7s' : '3.4s', animation: punch ? 'r-punch .5s cubic-bezier(.1,.9,.2,1) both, r-drift 5s .5s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' : slow ? 'r-fade .8s both, r-filmpan 9s ease-out both, r-tilt var(--t) cubic-bezier(.4,0,.2,1) both' : 'r-punch .42s cubic-bezier(.1,.9,.2,1) both, r-drift 4s .42s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' }} />; };
+    return <><img src={src} alt="" className="r-tall" data-card-img={mark} style={{ ['--a' as string]: `${e[0]}%`, ['--b' as string]: `${e[1]}%`, ['--t' as string]: slow ? '7s' : '3.4s', animation: punch ? 'r-punch .5s cubic-bezier(.1,.9,.2,1) both, r-drift 5s .5s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' : slow ? 'r-fade .8s both, r-filmpan 9s ease-out both, r-tilt var(--t) cubic-bezier(.4,0,.2,1) both' : 'r-punch .42s cubic-bezier(.1,.9,.2,1) both, r-drift 4s .42s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' }} /><Mv n={base} anim={anim} /></>; };
 /** ゆれる草むら(1版め。線で描いた図形。いまは絵を使う) */
 export const Bush = () => <svg viewBox="0 0 100 80" width="100%" style={{ overflow: 'visible' }}>{Array.from({ length: 17 }, (_, i) => { const x = 8 + i * 5.2, h = 34 + (i * 37 % 29), t = (i * 23 % 25) - 12; return <path key={i} d={`M${x - 5} 78 Q${x + t * .3} ${70 - h * .6} ${x + t} ${76 - h} Q${x + t * .5 + 5} ${70 - h * .4} ${x + 6} 78Z`} fill={['#2F7D32', '#3E9A3B', '#1F5F2A', '#57B04A'][i % 4]} stroke="#0E3317" strokeWidth="1" />; })}</svg>;
 
@@ -622,6 +629,9 @@ const CSS = `
 @keyframes r-spin { to { transform: rotate(360deg); } }
 .r-rays { position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(rgba(255,255,255,.17) 0 9deg, transparent 9deg 18deg); animation: r-spin 16s linear infinite; }
 @keyframes r-cut { from { transform: scale(1.4); filter: brightness(3); } to { transform: scale(1.02); filter: none; } }
+.r-mv { position: absolute; inset: 0; pointer-events: none; }
+.r-mv > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+@media (min-aspect-ratio: 1/1) { .r-mv { display: none; } }
 .r-cut { position: absolute; inset: 0; background-size: cover; background-position: 62% 40%; animation: r-cut 2.2s cubic-bezier(.1,.9,.2,1) both; }
 .r-cut::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(7,5,12,.88)); }
 @keyframes r-sheet { 0% { transform: translate(-50%, -80vh) rotate(-30deg) rotateX(60deg); } 100% { transform: translate(-50%, -50%) rotate(-5deg); } }

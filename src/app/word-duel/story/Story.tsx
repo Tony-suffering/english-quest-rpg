@@ -23,7 +23,7 @@ export const CHAPS: Chap[] = [
     { id: '600', t: '港町', s: '「届ける」が消えた町。三十日 渡せなかった手紙', img: '/duel/minato/alive.webp', pos: '50% 40%', talk: land(600, ['arrive_*', 'v*', 'rival_*', 'rival_*_win', 'dan_*', 'dan_*_win', 'gym_*_pre', 'gym_*_win', 'legend_*', 'yoru_*', 'maku_*', 'depart_*']) },
     { id: '700', t: '時計塔', s: '時間が止まった町。名前を閉じた女の、名前', img: '/quest/bg700.webp', talk: land(700, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'maku_*', 'depart_*']) },
     { id: '800', t: '雪の峠', s: '声まで凍る山。助けを呼べなかった人たち', img: '/quest/bg800.webp', talk: land(800, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'maku_*', 'depart_*']) },
-    { id: '900', t: '王城', s: '塔のてっぺん。十年 言えなかった一言', img: '/quest/bg900.webp', talk: land(900, ['arrive_*', 'v*', 'rival_*', 'gym_*_pre', 'gym_*_win', 'boss_*', 'boss_win', 'finale']) },
+    { id: '900', t: '王城', s: '塔のてっぺん。十年 言えなかった一言', img: '/quest/bg900.webp', talk: land(900, ['arrive_*', 'v*', 'rival_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'boss_*', 'boss_win', 'finale']) },
     { id: 'koe', t: '声の国', s: '第2部。言葉は戻った。こんどは、声の話', img: '/duel/koe/c01.webp', pos: '50% 12%', voice: 'koe' },
     { id: 'rai', t: '千年の雷', img: '/duel/koe/c03.webp', pos: '50% 8%', voice: 'rai' },
     { id: 'oto', t: '音より速い子', img: '/monster/m154.webp', pos: '50% 40%', voice: 'oto' },
@@ -37,6 +37,7 @@ export const CHAPS: Chap[] = [
 const SUMMARY = [
     '言の葉島では、言葉に力がある。「直す」と言えば 物が直り、「届ける」と言えば 手紙が届く。',
     'ひと月前の朝、白い服の集団「白紙団」が 島の言葉を 990 消した。言葉をなくした物は、止まる。荷車も、船も、時計も。',
+    'きみは あの朝、紙の渦の真下にいて、声が出なくなった。言葉を1つ取り戻すたびに、きみの声も1つ戻る。',
     'きみは 札守のホサクから、何も書かれていない 990番の紙を あずかる。消えた言葉は 野生のモンスターが抱えている。英語で当てれば、1つずつ戻る。',
     '森で、友だちのトワキが 相棒コハクの名前を奪われる。名前は 王城の塔に運ばれた。二人で塔をめざす。',
 ];
