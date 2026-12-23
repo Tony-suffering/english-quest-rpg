@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { snd } from '../quest/FxSound';
 import Air from './Air';
-import { hush, talk, talkMs, talkWarm } from './talk';
 import STORY from '@/data/quest-story.json';
 
 /**
@@ -21,7 +20,6 @@ const TALL = /^o3\.webp$/;
 const EYE: Record<string, [number, number]> = { o5: [40, 10], o6: [44, 20], o7: [20, 38], o8: [66, 0], o9: [52, 22], o10: [20, 72] };
 /** 場面ごとの空気 */
 const AIR: Record<string, string> = { m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote' };
-export const filmWarm = (id: string) => talkWarm((ST.scenes[id] || []).map((_, i) => `${id}-${i}`));
 export const filmArts = (id: string) => (ST.art[id] || []).map(([, a]) => `/duel/story/${a.split(/[@#]/)[0]}`);
 
 /** 場面の音。[台本の名前-行] で鳴らす。曲とせりふの邪魔をしないよう 小さめ */
@@ -34,8 +32,7 @@ export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [], [i, setI] = useState(0), [n, setN] = useState(0), end = useRef(onEnd), over = useRef(false); end.current = onEnd;
     const line = lines[i], len = line?.[1].length || 0;
     const next = () => { if (i + 1 < lines.length) { setN(0); setI(i + 1); } else if (!over.current) { over.current = true; end.current(); } };
-    const ms = Math.max(950 + len * 74, talkMs(`${id}-${i}`) + 420);
-    useEffect(() => { talk(`${id}-${i}`); return hush; }, [id, i]);
+    const ms = 950 + len * 74;
     useEffect(() => { (SE[`${id}-${i}`] || []).forEach(([n, v, at]) => snd(n, at || 0, { vol: v })); }, [id, i]);
     useEffect(() => {
         const a = window.setInterval(() => setN(k => { if (k >= len) window.clearInterval(a); return Math.min(len, k + 1); }), 22);

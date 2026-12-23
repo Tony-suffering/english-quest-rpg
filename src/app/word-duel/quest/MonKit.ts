@@ -182,6 +182,7 @@ const K: Record<string, Row> = {
     m154: ['Machanta', '音置き去り', 'Leave Sound Behind', 'dash', 'feather', 'f'],
     m155: ['Gramowl', '最後の溝', 'The Last Groove', 'soundWave', 'feather', 'c'],
     m156: ['Hollowguard', '三千六つめの戸', 'The Last Door', 'wallSlam', 'petal', 'p'],
+    m158: ['Tuxedread', '四十年ぶりの一歩', 'First Step in Forty', 'aurora', 'snow', 'p'],
     m157: ['Duskmane', '百回ぶんの返事', 'A Hundred Replies', 'soundWave', 'star', 'p'],
 };
 

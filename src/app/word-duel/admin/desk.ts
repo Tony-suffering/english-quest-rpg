@@ -31,6 +31,13 @@ export type Look = {
 
 export const LOOKS: Look[] = [
     {
+        id: 'kori-1223', date: '2026-12-23', site: 'tonio',
+        title: '第3部2話め「四十年おそい放送」。北の海の大将軍 コオリノスケが仲間になる',
+        path: '/word-duel/story',
+        see: ['嵐へ向かう船を止める話。物語のページなら英語なしで通せる', '旅ではヒノカゲのあとに続く。放送を聞いて 問い6つ(Part 4)'],
+        not: '3話めは まだ無い',
+    },
+    {
         id: 'trial-mons-1223', date: '2026-12-23', site: 'tonio',
         title: 'バッジ試験・草むらの鳴き声・手紙・覚醒を、相棒と相手が出る場面に作り直した',
         path: '/word-duel/quest',

@@ -5,7 +5,7 @@ import { countStep } from '@/app/english/duel/DuelExtras';
 
 /**
  * 聞き流しの画面。1語ぶんの流れ:
- *   単語の声 → 間(意味を思い出す) → 意味を出す(端末の読み上げで日本語を言う。切れる) → 単語の声 → 間(口に出す) → 例文の声 → 次の語
+ *   単語の声 → 間(意味を思い出す) → 意味を文字で出す(日本語の声は無い) → 単語の声 → 間(口に出す) → 例文の声 → 次の語
  * 間を空けるのは、隙間なく流すだけだと耳を通り過ぎるから。間の長さは選べる。
  * 画面を消しても続くように、声は audio 1つを使い回して、終わったら次を鳴らす。
  */
@@ -27,7 +27,6 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
     const [mins, setMins] = useState(10);
     const [gap, setGap] = useState<keyof typeof GAPS>('mid');
     const [withLine, setWithLine] = useState(true);
-    const [jaVoice, setJaVoice] = useState(true);
     const [rate, setRate] = useState(1);
     const [view, setView] = useState<'pick' | 'play' | 'done'>('pick');
     const [list, setList] = useState<LCard[]>([]);
@@ -39,8 +38,8 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
     const el = useRef<HTMLAudioElement | null>(null);
     const timer = useRef<number | null>(null);
     const run = useRef(0);          // 流れの通し番号。止める・飛ばすたびに増やして、古い流れを捨てる
-    const live = useRef({ i: 0, list: [] as LCard[], on: false, gap, withLine, jaVoice, rate, mins, sec: 0, heard: 0 });
-    live.current = { ...live.current, i, list, on, gap, withLine, jaVoice, rate, mins, sec, heard };
+    const live = useRef({ i: 0, list: [] as LCard[], on: false, gap, withLine, rate, mins, sec: 0, heard: 0 });
+    live.current = { ...live.current, i, list, on, gap, withLine, rate, mins, sec, heard };
 
     // 端末の中の記録と、前に選んだ設定
     useEffect(() => {
@@ -50,10 +49,10 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
         setProg(p);
         try {
             const s = JSON.parse(localStorage.getItem(SET_KEY) || 'null');
-            if (s) { if (s.src) setSrc(s.src); if (s.mins) setMins(s.mins); if (s.gap) setGap(s.gap); if (typeof s.withLine === 'boolean') setWithLine(s.withLine); if (typeof s.jaVoice === 'boolean') setJaVoice(s.jaVoice); if (s.rate) setRate(s.rate); }
+            if (s) { if (s.src) setSrc(s.src); if (s.mins) setMins(s.mins); if (s.gap) setGap(s.gap); if (typeof s.withLine === 'boolean') setWithLine(s.withLine); if (s.rate) setRate(s.rate); }
             else if (p && mineOf(cards, p).length >= 1) setSrc('mine');
         } catch { /* 無い */ }
-        return () => { run.current++; if (timer.current) window.clearTimeout(timer.current); try { el.current?.pause(); window.speechSynthesis?.cancel(); } catch { /* 無い端末 */ } };
+        return () => { run.current++; if (timer.current) window.clearTimeout(timer.current); try { el.current?.pause(); } catch { /* 無い端末 */ } };
     }, [cards, packId]);
 
     const owned = (id: string) => { const w = prog?.words?.[id]; return !!w && (w.k || (w.ok?.length || 0) >= 1); };
@@ -76,25 +75,12 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
         a.src = url; a.playbackRate = live.current.rate;
         a.play().catch(end);
     });
-    const sayJa = (text: string, my: number) => new Promise<void>(res => {
-        // 画面を消しているときは、端末の読み上げが止まることがある。そのときは間だけ空ける
-        const ss = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-        if (!live.current.jaVoice || !ss || document.hidden) { wait(1300, my).then(res); return; }
-        let done = false; const end = () => { if (done) return; done = true; if (run.current === my) res(); };
-        try {
-            ss.cancel();
-            const u = new SpeechSynthesisUtterance(text.replace(/[、,]/g, '。')); u.lang = 'ja-JP'; u.rate = 1.05;
-            u.onend = end; u.onerror = end; ss.speak(u);
-            window.setTimeout(end, 4500);   // 鳴らない端末でも止まらない
-        } catch { end(); }
-    });
     const media = (c: LCard) => { try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: c.word, artist: c.ja, album: 'WORD DUEL 聞き流し', artwork: [{ src: `/duel/art-s/card-${c.id}.webp`, sizes: '360x540', type: 'image/webp' }] }); } catch { /* 無い端末 */ } };
 
     /** k 番目の語から流す */
     const flow = async (k: number) => {
         const my = ++run.current;
         if (timer.current) window.clearTimeout(timer.current);
-        try { window.speechSynthesis?.cancel(); } catch { /* 無い端末 */ }
         let idx = k;
         for (;;) {
             let L = live.current.list;
@@ -104,7 +90,7 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
             setI(idx); media(c);
             setStep('word'); await playSrc(`/duel/voice/w-${c.id}.mp3`, my);
             setStep('think'); await wait(900, my);
-            setStep('mean'); await sayJa(c.ja, my);
+            setStep('mean'); await wait(1300, my);
             setStep('again'); await playSrc(`/duel/voice/w-${c.id}.mp3`, my);
             setStep('say'); await wait(GAPS[live.current.gap], my);
             if (live.current.withLine) { setStep('line'); await playSrc(`/duel/voice/${c.id}.mp3`, my); }
@@ -117,7 +103,7 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
     const finish = () => { run.current++; setOn(false); setView('done'); countStep('listen_done'); try { el.current?.pause(); } catch { /* 無い端末 */ } };
     const start = () => {
         if (chosen.length < 1) return;
-        try { localStorage.setItem(SET_KEY, JSON.stringify({ src, mins, gap, withLine, jaVoice, rate })); } catch { /* 保存できなくても流せる */ }
+        try { localStorage.setItem(SET_KEY, JSON.stringify({ src, mins, gap, withLine, rate })); } catch { /* 保存できなくても流せる */ }
         if (!el.current) el.current = new Audio();
         const L = shuffle(chosen);
         setList(L); live.current.list = L; setSec(0); live.current.sec = 0; setHeard(0); setI(0); setOn(true); setView('play');
@@ -125,7 +111,7 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
         try { (navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request('screen').catch(() => { /* 無い端末 */ }); } catch { /* 無い端末 */ }
         flow(0);
     };
-    const pause = () => { run.current++; if (timer.current) window.clearTimeout(timer.current); setOn(false); try { el.current?.pause(); window.speechSynthesis?.cancel(); } catch { /* 無い端末 */ } };
+    const pause = () => { run.current++; if (timer.current) window.clearTimeout(timer.current); setOn(false); try { el.current?.pause(); } catch { /* 無い端末 */ } };
     const resume = () => { setOn(true); flow(live.current.i); };
     const jump = (d: number) => { const n = live.current.list.length; if (!n) return; setOn(true); flow((live.current.i + d + n) % n); };
 
@@ -175,10 +161,8 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
                         <div style={label}>流し方</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                             <button onClick={() => setWithLine(v => !v)} style={chip(withLine)}>例文も流す</button>
-                            <button onClick={() => setJaVoice(v => !v)} style={chip(jaVoice)}>意味を日本語で言う</button>
                             {[0.8, 1, 1.2, 1.5, 1.8, 2].map(r => <button key={r} onClick={() => setRate(r)} style={chip(rate === r)}>速さ {r}</button>)}
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)', marginTop: 8, lineHeight: 1.7 }}>意味の日本語は、端末の読み上げで言う。画面を消している間は、言わずに間だけ空く。</div>
 
                         <button data-act="listen-start" disabled={chosen.length < 1} onClick={start} style={{ marginTop: 28, width: '100%', border: 'none', borderRadius: 16, padding: '16px 0', fontSize: 19, fontWeight: 900, letterSpacing: 2, cursor: 'pointer', color: '#2A1F08', background: 'linear-gradient(180deg, #FFF6C8, #F6C85F)', boxShadow: '0 6px 24px rgba(246,200,95,.45)', opacity: chosen.length < 1 ? 0.4 : 1 }}>
                             {chosen.length} 語を、{mins}分流す

@@ -39,6 +39,7 @@ while (Date.now() - t0 < (slow ? 420000 : 280000)) {
         const pickIt = n === 6 || (s.hole && !seen.has('hm')) ? (s.hole && seen.add('hm'), 'wrong') : 'right';
         // 本番は 答えの印を出していない。単語表から引く
         await p.evaluate(async (want, id) => { const L = window.__L ||= await fetch('/quest/words.json').then(r => r.json()), all = Array.isArray(L) ? L : L.words, x = all.find(w => w.i === id), cs = [...document.querySelectorAll('.r-choice:not([disabled])')]; const e = document.querySelector(`[data-rush-choice=${want}]`) || (() => { const r = cs.find(c => { const t = c.textContent.trim(); return t && x && (t === x.w || x.j.replace(/[（(][^）)]*[）)]/g, '').includes(t) || x && x.j.includes(t)); }) || cs[0]; return want === 'right' ? r : cs.find(c => c !== r); })(); e?.click(); }, pickIt, s.q).catch(() => { }); await wait(160);
+        if (s.hole && pickIt === 'wrong') { await wait(1300); last = ''; }   // 外すと同じ問題がもう一度出る。並びまで同じこともある
     }
     await wait(80);
 }

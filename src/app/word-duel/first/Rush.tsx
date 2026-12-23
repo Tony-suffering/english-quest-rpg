@@ -12,8 +12,7 @@ import Air from './Air';
 import { markStar } from '../quest/wordStars';
 import { farFrom } from '../quest/wordNear';
 import { BAG_KEY, loadBag, saveBag } from '../quest/forest';
-import Film, { filmArts, filmWarm } from './Film';
-import { hush, talk, talkMs, talkWarm } from './talk';
+import Film, { filmArts } from './Film';
 
 const Smash = dynamic(() => import('../quest/Smash'), { ssr: false });
 
@@ -76,7 +75,7 @@ export default function Rush() {
     const [lv, setLv] = useState(1), [got, setGot] = useState<Word[]>([]), [combo, setCombo] = useState(0);
     const [line, setLine] = useState<{ who: string; t: string } | null>(null);
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
-    const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; talk?: string; low?: boolean } | null>(null);
+    const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; low?: boolean } | null>(null);
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
     const [bgi, setBgi] = useState(''), [cart, setCart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
@@ -92,10 +91,10 @@ export default function Rush() {
         const on = () => { sndWarm(); if (!muted()) setTune(tune.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);
         const air = window.setInterval(() => { if (!root.current?.querySelector('[data-film-id], [data-rush-land], [data-rush-card], [data-rush-cut]')) ambient('leaf'); }, 420);
-        return () => { alive.current = false; hush(); window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
+        return () => { alive.current = false; window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
     }, []);
     // 絵は 使う前に読んでおく(登場の瞬間に 空の箱が見えないように)
-    useEffect(() => { if (ph === 'pick') { warm('/duel/rail/p_fire.webp', '/duel/rail/p_water.webp', '/duel/rail/p_grass.webp', sceneOf('m010')); talkWarm(['fire-hi', 'water-hi', 'grass-hi']); } if (kind) { warm(sceneOf('m010'), sceneOf('m013'), sceneOf('m016'), '/duel/rail/storm.webp', '/duel/story/o2.webp', '/duel/rail/page.webp'); talkWarm(['m010-two', 'm013-him', `${kind}-down`, `${kind}-back`]); }
+    useEffect(() => { if (ph === 'pick') { warm('/duel/rail/p_fire.webp', '/duel/rail/p_water.webp', '/duel/rail/p_grass.webp', sceneOf('m010')); } if (kind) { warm(sceneOf('m010'), sceneOf('m013'), sceneOf('m016'), '/duel/rail/storm.webp', '/duel/story/o2.webp', '/duel/rail/page.webp'); }
         (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp`; } }, [ph, kind]);
 
     const bandNow = () => BANDS[Math.min(4, Math.max(0, Math.floor(skill.current)))];
@@ -126,7 +125,7 @@ export default function Rush() {
     const fill = async (x: Word, n: number, other: string) => {
         const h = holeOf(x)!; for (; ;) { setPick(null); setQ({ x, c: mix([x.w, other]), n: 900 + n, a: x.w, s: h.s, ja: h.ja }); const c = auto.current ? x.w : await new Promise<string>(r => { answer.current = r; }); answer.current = null; if (!alive.current) throw new Error('left'); setPick(c); if (c === x.w) { if (!auto.current) markStar(x.i, true, false); say(x.i); snd('chime', 0, { rate: 1 + n * .06 }); return; } snd('weak'); shake(root.current, 1); await wait(1100); }
     };
-    const show = (id: string) => new Promise<void>((ok, no) => { warm(...filmArts(id)); filmWarm(id); setLine(null); filmEnd.current = () => { filmEnd.current = null; setFilm(null); if (alive.current) ok(); else no(new Error('left')); }; setFilm(id); });
+    const show = (id: string) => new Promise<void>((ok, no) => { warm(...filmArts(id)); setLine(null); filmEnd.current = () => { filmEnd.current = null; setFilm(null); if (alive.current) ok(); else no(new Error('left')); }; setFilm(id); });
     /** とどめ: 長押しで溜めて、画面いっぱいの壁を破る(quest/Smash.tsx)。5秒 手が止まっていても 勝手に進む */
     const smash = async (w: string, id: string, kind: 'paper' | 'rock' | 'glass' | 'ice') => { setQ(null); setCombo(0); await new Promise<void>(ok => setSm({ w, id, kind, ok })); setSm(null); if (!alive.current) throw new Error('left'); };
     /** 押す所を1つだけ出して待つ */
@@ -151,20 +150,20 @@ export default function Rush() {
         const beat = async (id: string, n: number) => {
             const x = await ask(n); fc(`f_hit${n + 1}`); setLine(null); await wait(volley(id, x, team, true)); setQ(null); await join(id); team = [...team, id];
         };
-        if (!auto.current) { const p = `/duel/rail/p_${e}.webp`; setCut({ src: p, name: nameOf(L.a), sub: `${L.kind}の相棒`, low: true }); snd('shatter', 60, { vol: .8 }); snd(`${fxEl(L.kind)}-cast`, 200); rim(L.c, 900); window.setTimeout(() => { if (alive.current) { shake(root.current, 2); burst({ x: innerWidth / 2, y: innerHeight * .4 }, fxEl(L.kind), 3); } }, 300); talk(`${e}-hi`); await wait(Math.max(1900, talkMs(`${e}-hi`) + 500)); setCut(null); }
+        if (!auto.current) { const p = `/duel/rail/p_${e}.webp`; setCut({ src: p, name: nameOf(L.a), sub: `${L.kind}の相棒`, low: true }); snd('shatter', 60, { vol: .8 }); snd(`${fxEl(L.kind)}-cast`, 200); rim(L.c, 900); window.setTimeout(() => { if (alive.current) { shake(root.current, 2); burst({ x: innerWidth / 2, y: innerHeight * .4 }, fxEl(L.kind), 3); } }, 300); await wait(1900); setCut(null); }
         setAllies(team); setLine({ who: L.a, t: L.hi }); await wait(700);
         await meet(['m010']); await beat('m010', 0); await level(2);
-        await meet(['m013', 'm016']); setLine({ who: 'm010', t: 'つぎ、2体いっぺんに 来た！' }); talk('m010-two');
+        await meet(['m013', 'm016']); setLine({ who: 'm010', t: 'つぎ、2体いっぺんに 来た！' });
         await beat('m013', 1); await level(3); await beat('m016', 2); await level(4); fc('f_team');
         // 空から紙
         setLine(null); await wait(260); setStorm(true); setBgi('/duel/rail/storm.webp'); music('battle-5'); snd('wind'); snd('rumble', 300); shake(root.current, 1); await wait(900); setCut({ src: '/duel/story/o2.webp', name: nameOf(BOSS), sub: '言葉を食う竜' }); snd('dark-cast', 200); snd('stomp', 950); snd('hit-3', 980); window.setTimeout(() => shake(root.current, 3), 960); await wait(2700); setCut(null);
         setFoes([{ id: BOSS, key: BOSS, hp: RUSH, max: RUSH }]); await wait(60); const g = grandEntry($(`[data-foe="${BOSS}"]`), 'dark', root.current); await wait(Math.max(1200, Math.min(2200, g || 0)));
-        setLine({ who: 'm013', t: 'あいつだ。言葉を ぜんぶ 食ったやつ。' }); talk('m013-him'); await wait(Math.max(1700, talkMs('m013-him') + 200)); setLine(null);
+        setLine({ who: 'm013', t: 'あいつだ。言葉を ぜんぶ 食ったやつ。' }); await wait(1700); setLine(null);
         const hit = cast('big', $(`[data-foe="${BOSS}"]`), $('[data-ally="0"]'), 'dark', { mon: BOSS, name: nameOf(BOSS), img: img(BOSS), power: 3, hurt: true, root: root.current }); await wait(hit + 120); setDown(true); snd('shatter'); shake(root.current, 3); await wait(1100);
-        setLine({ who: L.a, t: L.down }); talk(`${e}-down`); await wait(500); setCall(true); fc('f_down');
+        setLine({ who: L.a, t: L.down }); await wait(500); setCall(true); fc('f_down');
         if (!auto.current) await new Promise<void>(r => { called.current = r; }); called.current = null; if (!alive.current) throw new Error('left');
         setCall(false); setLine(null); snd('charge'); fc('f_call'); setEvo(1); await wait(90); evolveFx($('[data-evo-img]'), fxEl(L.kind)); await wait(1660); setEvo(2); setLv(5); team = [L.b, ...team.slice(1)]; setAllies(team); setDown(false); confetti(fxEl(L.kind), 60); fc('f_evo'); await wait(2300); setEvo(0);
-        music('battle-7'); setLine({ who: L.b, t: L.back }); talk(`${e}-back`); await wait(Math.max(1300, talkMs(`${e}-back`))); setLine(null);
+        music('battle-7'); setLine({ who: L.b, t: L.back }); await wait(1300); setLine(null);
         // 8連打。撃つのを待たずに 次の言葉が来る
         for (let n = 0; n < RUSH; n++) {
             const x = await ask(3 + n); setCombo(k => k + 1);
@@ -179,7 +178,7 @@ export default function Rush() {
     const kai = async (team: string[]) => {
         setBgi('/duel/arena/502.webp'); warm('/duel/rail/vs.webp'); await show('rail_kai'); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 260); snd('stomp', 950); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 960); await wait(2100); setCut(null); setFoes([{ id: 'm001', key: 'kohaku', hp: 4, max: 4 }]); await wait(300); snd('stomp'); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
         while (me < 4) {
-            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); talk(him === 3 ? 'late-3' : 'late-1'); cast('rush', $('[data-foe="m001"]'), $('[data-ally="0"]'), 'fire', { mon: 'm001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
+            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="m001"]'), $('[data-ally="0"]'), 'fire', { mon: 'm001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
             me++; setRace(r => r && { ...r, me, ms: 0 }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
         }
         setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="m001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); confetti('light', 70); await level(7); await show('rail_kai_win');
@@ -206,8 +205,8 @@ export default function Rush() {
     };
     /** 名前を呼ぶたびに、名前の字が消えていく */
     const steal = async () => {
-        warm('/duel/rail/whale.webp'); talkWarm(['call-0', 'call-1', 'call-2']); setBgi('/duel/arena/506.webp'); music('r-steal'); snd('wind'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
-        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); talk(`call-${t.includes('ク') ? 0 : t.includes('コ') ? 1 : 2}`); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
+        warm('/duel/rail/whale.webp'); setBgi('/duel/arena/506.webp'); music('r-steal'); snd('wind'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
+        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
         rim('#fff', 900); await wait(700); setDown(false); await show('rail_vow');
     };
     const run = async (e: El, from: Rail | null) => {
@@ -447,7 +446,7 @@ const CSS = `
 .r-name { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; flex-direction: column; align-items: center; }
 @keyframes r-bolt { 0%, 41%, 45%, 78%, 100% { opacity: 0; } 42%, 44% { opacity: .5; } 43% { opacity: .1; } 79% { opacity: .32; } 82% { opacity: 0; } }
 .r-bolt { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 50% at 50% 4%, rgba(214,196,255,.95), rgba(150,120,255,.35) 50%, transparent 75%); mix-blend-mode: screen; animation: r-bolt 5.2s linear infinite; }
-.r-bush img { display: block; max-width: 32vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }
+.r-bush img { display: block; max-width: 29vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }
 .r-card > img:not(.r-tall) { position: relative; width: min(66vw, 44vh); height: min(66vw, 44vh); object-fit: contain; filter: drop-shadow(0 0 30px #fff); animation: r-slam .32s cubic-bezier(.2,1.3,.4,1) both; }
 .r-card b { position: relative; font-family: ${serif}; font-size: min(14vw, 76px); line-height: 1.25; letter-spacing: 4px; text-shadow: 0 4px 0 #000, 0 0 30px var(--c); animation: r-slam .3s .1s both; }
 .r-card span { position: relative; font-size: 19px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 6px #000; animation: r-up .3s .25s both; }
