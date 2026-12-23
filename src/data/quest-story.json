@@ -2515,5 +2515,54 @@
         "d2.webp"
       ]
     ]
+  },
+  "say": {
+    "gym_600_win": [
+      [
+        7,
+        "deliver",
+        [
+          "delay",
+          "decline"
+        ],
+        "届ける",
+        "tw281"
+      ]
+    ],
+    "gym_700_win": [
+      [
+        5,
+        "resume",
+        [
+          "reserve",
+          "remove"
+        ],
+        "再開する",
+        "tw033"
+      ]
+    ],
+    "gym_800_win": [
+      [
+        4,
+        "rescue",
+        [
+          "reduce",
+          "reject"
+        ],
+        "助ける"
+      ]
+    ],
+    "gym_900_pre": [
+      [
+        3,
+        "permit",
+        [
+          "prevent",
+          "postpone"
+        ],
+        "許可する",
+        "tw482"
+      ]
+    ]
   }
 }
