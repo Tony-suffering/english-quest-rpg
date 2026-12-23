@@ -31,7 +31,7 @@ for (const sp of SPOTS) {
     const bag = () => p.evaluate(() => JSON.parse(localStorage.getItem('duel:quest:forest:v1') || '{}'));
     const stones = () => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('duel:gacha:v1') || '{}').stones ?? null; } catch { return null; } });
     try {
-        await p.goto('http://localhost:3043/word-duel/quest', { waitUntil: 'networkidle2', timeout: 180000 }); await wait(2800);
+        await p.goto('http://localhost:3061/word-duel/quest', { waitUntil: 'networkidle2', timeout: 180000 }); await wait(2800);
         ok(await p.$(`[data-find=kd_${sp.id}][data-spell=broken]`), `${sp.id}: こわれた物が 地図に立っている (${sp.area} ${sp.x},${sp.y})`); await shot('1map');
         // 歩いてぶつかる
         await p.keyboard.press(sp.key); await wait(900);
