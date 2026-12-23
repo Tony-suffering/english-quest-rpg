@@ -14,8 +14,9 @@ b.process().on('exit', c => console.log('ブラウザが落ちた', c)); const e
 const team = { fire: ['m002'], water: ['m005'], grass: ['m008'] }[el].concat(['m010', 'm013', 'm016']);
 await p.evaluateOnNewDocument((from, el, team) => { localStorage.setItem('duel:quest:mute:v1', '1'); if (from && !sessionStorage.getItem('seed')) { sessionStorage.setItem('seed', '1'); localStorage.setItem('duel:quest:rail:v1', JSON.stringify({ step: from, el, team, lv: from > 2 ? 7 : 6, got: ['tw290'], miss: [], skill: 2, seen: ['tw290'] })); } }, from, el, team);
 let k = 0; const shot = async n => { if (out) await p.screenshot({ path: `${out}/${W}-${el}-${String(k++).padStart(2, '0')}-${n}.jpg`, type: 'jpeg', quality: 72 }); };
-await p.goto(`${base}/word-duel/first`, { waitUntil: 'load', timeout: 120000 }); await wait(slow ? 3300 : 1500); await shot('tale');
-await p.click('[data-rush-tale]'); await wait(700); if (!from) { await shot('pick'); await p.click(`[data-rush-pick=${el}]`); }
+const CH2 = process.argv.includes('--ch2'), YOKO = process.argv.includes('--yoko');
+await p.goto(`${base}/word-duel/${YOKO ? 'yoko' : 'first'}${CH2 ? '?ch2' : ''}`, { waitUntil: 'load', timeout: 120000 }); await wait(slow ? 3300 : 1500); await shot('tale');
+await p.click('[data-rush-tale]'); await wait(700); if (!from && !(CH2 && process.argv.includes('--only2'))) { await shot('pick'); await p.click(`[data-rush-pick=${el}]`); }
 const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(0); if (skip) { await wait(900); await p.click('[data-rush-skip]').catch(() => { }); }
 const seen = new Set(), bands = []; let last = '', n = 0, over = '';
 const look = () => p.evaluate(() => {
@@ -26,6 +27,14 @@ const look = () => p.evaluate(() => {
 while (Date.now() - t0 < (slow ? 420000 : 280000)) {
     const s = await look(); if (s.end) break; if (to < 9 && await p.evaluate(() => JSON.parse(localStorage.getItem('duel:quest:rail:v1') || '{}').step) > to) { ok(!over, `はみ出し ${over}`); ok(!errs.length, `画面のエラー ${errs.length} ${errs.slice(0, 3).join(' | ')}`); console.log(`${from}〜${to}幕 ${T()}秒`); await b.close(); process.exit(bad ? 1 : 0); } if (s.out.length && !over) { await wait(500); const z = await look(); if (z.out.length) { over = z.out[0]; await shot('hamidashi'); } }
     for (const key of ['cart', 'badge', 'tease', 'wup', 'evo', 'blank', 'card', 'grass', 'btn']) if (s[key]) { const id = `${key}-${s[key]}`; if (!seen.has(id)) { seen.add(id); console.log(`${T()}s ${id} Lv${s.lv} 言葉${s.words}`); await wait(key === 'tease' ? 1300 : key === 'badge' ? 1500 : 420); await shot(key); } }
+    const x2 = await p.evaluate(() => { const q = s => document.querySelector(s); if (q('[data-score-next]')) return 'score:' + q('[data-score]').dataset.score + ' から ' + q('[data-score]').dataset.scoreFrom; const k = q('.ko-root'); if (k) return 'koe:' + k.dataset.koe; if (q('[data-rush-land]') && !q('[data-rush-end]')) return 'land'; return ''; });
+    if (x2.startsWith('score')) { console.log(`${T()}s 判定 ${x2}`); await wait(3200); await shot('score'); await p.click('[data-score-next]'); await wait(400); continue; }
+    if (x2 === 'land') { await wait(3000); await shot('land1'); await p.click('[data-rush-go]'); await wait(500); continue; }
+    if (x2.startsWith('koe')) {
+        if (!seen.has(x2)) { seen.add(x2); console.log(`${T()}s ${x2}`); await wait(900); await shot(x2.replace(':', '-')); }
+        const did = await p.evaluate(() => { const q = s => document.querySelector(s), pn = q('[data-koe-panel]'), e = q('[data-koe-title]') || q('[data-koe-next]') || q('[data-koe-retry]') || q('[data-koe-open]') || (pn && q(`[data-koe-abc="${pn.dataset.koeA}"]`)) || q('[data-koe-line]') || [...document.querySelectorAll('.ko-root button')].filter(b => !b.dataset.koeSkip && !b.dataset.koeAgain).at(-1); e?.click(); return e ? Object.keys(e.dataset)[0] || 'btn' : ''; });
+        if (did === 'koeAbc') { await wait(700); await shot('koe-res'); } await wait(did === 'koeOpen' ? 2500 : 260); continue;
+    }
     if (s.film) { if (!seen.has(s.film)) { seen.add(s.film); if (s.film.endsWith('-0')) console.log(`${T()}s 話 ${s.film}`); await wait(700); await shot(s.film); } if (!slow) { await p.click('[data-film-id]').catch(() => { }); await wait(90); } continue; }
     if (skip) await p.evaluate(() => document.querySelector('[data-rush-skip]')?.click());
     if (s.btn && !skip) { await p.click('[data-rush-btn]').catch(() => { }); await wait(500); continue; }
@@ -45,6 +54,7 @@ while (Date.now() - t0 < (slow ? 420000 : 280000)) {
 }
 await wait(3200); await shot('land'); const E = await look(); ok(E.end, `港町まで ${T()}秒 言葉${E.words}`); ok(!over, `はみ出し ${over}`); if (!skip && !from) ok(Math.max(...bands) >= 800, `難しさが上がる ${bands.join(' ')}`);
 const s = await p.evaluate(() => ({ save: JSON.parse(localStorage.getItem('duel:quest:v1') || 'null'), bag: JSON.parse(localStorage.getItem('duel:quest:forest:v1') || 'null'), rail: localStorage.getItem('duel:quest:rail:v1'), fit: document.querySelector('[data-rush-go]')?.getBoundingClientRect().bottom }));
+if (CH2) { ok(true, `記録 land${s.save?.land} バッジ${s.save?.badges} 隊${s.save?.party} 勝ち${s.save?.beat}`); ok(!errs.length, `画面のエラー ${errs.length} ${errs.slice(0, 3).join(' | ')}`); console.log(`だめ ${bad}`); await b.close(); process.exit(bad ? 1 : 0); }
 ok(s.save?.land === 600 && s.save.badges[0] === 500 && (from > 3 || s.save.party.length === 5), `記録 land${s.save?.land} 隊${s.save?.party} wb${s.save?.wb} 言葉${s.save?.ok?.length}`); ok(s.bag?.spells?.includes('cart'), '荷車が直っている'); ok(!s.rail, '途中の控えが消えている'); ok(s.fit <= H, `ボタン ${s.fit}/${H}`);
 if (E.end) {
     await p.click('[data-rush-go]'); await p.waitForFunction(() => /quest/.test(location.pathname) && document.querySelector('[data-talk]'), { timeout: 60000 }).catch(() => { }); await wait(1800); await shot('harbor');

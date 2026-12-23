@@ -35,6 +35,15 @@ const NIGHT: L[] = [
     { k: 'narr', t: '鐘が揺れている。犬が吠えている。……音が、しない。', bg: 'grey' },
     { k: 'narr', t: '言葉は、戻った。消えたのは、声のほうだった。', bg: 'dark' },
 ];
+/** 港町の夜に置く版(2026-12-23 本人「奥の話を 最初の方に持ってきて」)。城の言い方だけを 港に直した */
+const NIGHT_E: L[] = [
+    { k: 'narr', t: '港に灯が戻った、その夜。', bg: 'castle' },
+    { k: 'kai', t: '眠れねえ。なあ、おまえが取り戻した言葉、ひとつ言ってみろよ。でかい声で。', bg: 'castle' },
+    { k: 'narr', t: '夜中だ。宿じゅうが起きる。', bg: 'castle' },
+    { k: 'kai', t: 'いいだろ、せっかく戻ったんだ。じゃあ、おれからな。聞いてろよ、いちばん好きな言葉は', bg: 'castle', cut: 41 },
+    ...NIGHT.slice(4, 7),
+    { k: 'narr', t: '「届ける」は、戻った。消えたのは、声のほうだった。', bg: 'dark' },
+];
 const MEET: L[] = [
     { k: 'unk', t: 'しっ。……って言っても、だれも音なんか出せないか。', bg: 'dark' },
     { k: 'unk', t: 'わたしの声は聞こえるでしょ。瓶に入れて、持ち歩いてるから。', bg: 'dark' },
@@ -54,6 +63,11 @@ const AFTER: L[] = [
     { k: 'narr', t: '海の向こうに、音のない国がある。女王が鈴を振る。鈴は、鳴らない。', bg: 'dark', art: '/duel/koe/c02.webp' },
     { k: 'shi', t: '声があるから、人は人を傷つける。……ひとつ残らず、ここへ。', bg: 'dark' },
     { k: 'narr', t: '城の、ずっと下で。千年つながれていた鎖が、1本 切れた。', bg: 'dark', fx: 'bolt' },
+];
+const AFTER_E: L[] = [
+    { k: 'narr', t: '遠吠えは、港をこえ、海をこえた。', bg: 'dark', fx: 'ring' },
+    ...AFTER.slice(1, 5),
+    { k: 'narr', t: '川上の、時計塔の ずっと下で。千年つながれていた鎖が、1本 切れた。', bg: 'dark', fx: 'bolt' },
 ];
 /** 1本届くたびに分かること */
 const TELL = ['狼が、顔を上げた。', 'のどの奥に、声がある。ひとりじゃない。何千人もだ。', ''];
@@ -94,7 +108,7 @@ export const Dawn = () => <><div aria-hidden style={{ position: 'absolute', inse
 /** 英語の場面をとばして、物語の続きへ(2026-12-23 本人「ストーリーを確認したいので、英語の問題はスキップできるように 全部」) */
 export const Skip = ({ on }: { on: () => void }) => <button data-koe-skip onClick={on} style={{ position: 'absolute', zIndex: 5, right: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: PALE, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>英語をとばす →</button>;
 
-export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
+export function Lines({ list, onEnd, onLine, place = '/quest/bg900.webp' }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void; /** 後ろの景色。言わなければ王城 */ place?: string }) {
     const [i, setI] = useState(0), [n, setN] = useState(0), [lost, setLost] = useState(false), born = useRef(0);
     const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length;
     useEffect(() => { setN(0); setLost(false); born.current = performance.now(); onLine?.(l, i); if (l.gone) return; const t = window.setInterval(() => setN(v => { if (v >= len) { window.clearInterval(t); return v; } return v + 1; }), 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -110,7 +124,7 @@ export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; o
     const bg = l.bg || 'dark', art = l.art || ART[l.k];
     return (
         <div data-koe-line={i} data-koe-who={l.k} onClick={tap} style={{ position: 'absolute', inset: 0, cursor: 'pointer', overflow: 'hidden' }}>
-            {bg !== 'dark' && bg !== 'sky' && <img src="/quest/bg900.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', transition: 'filter 1.4s', filter: bg === 'grey' || lost ? 'grayscale(1) brightness(.3) contrast(1.15)' : 'brightness(1) saturate(.8)' }} />}
+            {bg !== 'dark' && bg !== 'sky' && <img src={place} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', transition: 'filter 1.4s', filter: bg === 'grey' || lost ? 'grayscale(1) brightness(.3) contrast(1.15)' : 'brightness(1) saturate(.8)' }} />}
             {bg === 'castle' && <Night />}
             {bg === 'dawn' && <Dawn />}
             {l.fx === 'cut' && bg === 'dawn' && <i aria-hidden style={{ position: 'absolute', left: '-10%', top: '27%', width: '125%', height: 4, background: 'linear-gradient(90deg, rgba(255,255,255,0), #fff 40%, #fff)', boxShadow: '0 0 16px #BFF3FF', transformOrigin: '0 50%', rotate: '-14deg', animation: 'ko-line 5s .5s both' }} />}
@@ -148,7 +162,8 @@ const Bottle = ({ s, st }: { s: number; st: 'full' | 'lit' | 'ok' | 'ng' }) => {
 type Cut = Record<string, [number, number][]>;
 type Ring = { t: number; c: string; w: number; v: number };
 
-export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, early, onAnswer }: {
+    /** 1本道の港の夜。城の言い方を港にして、離れる所を出さない */ early?: boolean; onAnswer?: (k: string, ok: boolean) => void;
     auto?: boolean; act: 'open' | 'after'; /** 夜の話を もう見た人は、狼の前から */ skipNight?: boolean;
     /** 新しい瓶の中身を5本 */ draw: () => Promise<KoeQ[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(ライゴク)へ */ onNext?: () => void;
@@ -163,12 +178,12 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     const playing = useRef<{ src: AudioBufferSourceNode; k: string; t0: number } | null>(null), rings = useRef<Ring[]>([]), pow = useRef({ st, ok: 0, howl: 0 }), good = useRef<KoeQ[]>([]);
     pow.current = { st, ok, howl: howlAt };
     // 最初の1行は、城とトワキの絵がそろってから(遅い回線でも 2.5秒で始める)
-    const [lit, setLit] = useState(false);
+    const [lit, setLit] = useState(false), place = early ? '/quest/bg600.webp' : '/quest/bg900.webp';
     useEffect(() => { let on = true; const im = (s: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = s; }); void Promise.race([Promise.all([im('/quest/bg900.webp'), im(ART.kai as string), im(ART.haru as string)]), new Promise(r => window.setTimeout(r, 2500))]).then(() => { if (on) setLit(true); }); return () => { on = false; }; }, []);
 
     useEffect(() => { sndWarm(['vanish', 'pop', 'chime', 'shatter', 'rumble', 'super', 'summon', 'wind', 'charge', 'thunder-hit', 'weak']); for (const s of [WOLF, BOLT, '/quest/bg900.webp', ...Object.values(ART)]) { const im = new Image(); im.src = s as string; } }, []);
     useEffect(() => { setQuiet(st !== 'night' && st !== 'back'); }, [st, setQuiet]);
-    useEffect(() => () => { setQuiet(false); try { playing.current?.src.stop(); } catch { /* もう止まっている */ } void ac.current?.close().catch(() => 0); }, [setQuiet]);
+    useEffect(() => () => { setQuiet(false); try { playing.current?.src.stop(); } catch { /* もう止まっている */ } void ac.current?.close().catch(() => 0); ac.current = null; an.current = null; }, [setQuiet]);
 
     const load = useCallback(async () => {
         setErr(false);
@@ -193,7 +208,7 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     const uncork = () => { if (!q || open) return; setOpen(true); snd('pop', 0, { vol: .9 }); void play(q); };
     const answer = (i: number) => {
         if (!q || !open || pick !== null) return;
-        const hit = i === q.a; stop(); setPick(i); setRes(r => [...r, hit]);
+        const hit = i === q.a; stop(); setPick(i); setRes(r => [...r, hit]); onAnswer?.(q.k, hit);
         if (hit) { good.current.push(q); snd('charge', 0, { vol: .6 }); snd('chime', .35, { vol: .8 }); snd('rumble', .5, { vol: .7 }); for (let k = 0; k < 3; k++) rings.current.push({ t: performance.now() + 350 + k * 170, c: '190,205,255', w: 3 - k * .7, v: .5 }); }
         else snd('weak', 0, { vol: .7 });
     };
@@ -281,12 +296,12 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     return (
         <div ref={root} className="ko-root" data-koe={st} style={{ position: 'fixed', inset: 0, zIndex: 92, background: '#05050E', color: PALE, overflow: 'hidden', animation: 'ko-in .8s both', userSelect: 'none', WebkitTapHighlightColor: 'transparent' }}>
             <style>{CSS}</style>
-            {st === 'name' && <div style={{ position: 'absolute', inset: 0, animation: 'ko-in 1.6s both' }}><img src="/quest/bg900.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', filter: 'saturate(.85)' }} /><Night /><div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(5,5,14,0) 50%, rgba(5,5,14,.85))' }} /></div>}
-            {st === 'night' && lit && <Lines list={NIGHT} onLine={line} onEnd={() => setSt('title')} />}
+            {st === 'name' && <div style={{ position: 'absolute', inset: 0, animation: 'ko-in 1.6s both' }}><img src={place} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', filter: 'saturate(.85)' }} /><Night /><div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(5,5,14,0) 50%, rgba(5,5,14,.85))' }} /></div>}
+            {st === 'night' && lit && <Lines place={place} list={early ? NIGHT_E : NIGHT} onLine={line} onEnd={() => setSt('title')} />}
             {st === 'meet' && <Lines list={MEET} onLine={line} onEnd={() => setSt('trial')} />}
-            {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
+            {st === 'back' && <Lines place={place} list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
             {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
-            {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
+            {st === 'after' && <Lines list={early ? AFTER_E : AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {showWolf && (
                 <div style={{ position: 'absolute', left: 0, right: 0, top: st === 'trial' || st === 'lost' ? 'max(8px, env(safe-area-inset-top))' : st === 'howl' ? '19vh' : '11vh', display: 'flex', justifyContent: 'center', transition: 'top 1.6s', animation: howling ? 'ko-shake .42s linear 13' : undefined, pointerEvents: 'none' }}>
@@ -301,14 +316,14 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
 
             {st === 'title' && (
                 <button data-koe-title onClick={toMeet} style={{ position: 'absolute', inset: 0, width: '100%', border: 0, background: 'none', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-                    <span style={{ fontSize: 13, letterSpacing: 8, color: ICE, animation: 'ko-in 1.2s .9s both' }}>第二部</span>
+                    <span style={{ fontSize: 13, letterSpacing: 8, color: ICE, animation: 'ko-in 1.2s .9s both' }}>{early ? 'その夜' : '第二部'}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(52px, 15vw, 104px)', lineHeight: 1.1, paddingLeft: '.34em', whiteSpace: 'nowrap', textShadow: '0 0 40px rgba(140,165,255,.75)', animation: 'ko-title 3.2s cubic-bezier(.2,.7,.2,1) both' }}>声の国</span>
                     <span style={{ marginTop: 30, fontSize: 11, color: ICE, animation: 'ko-in 1s 3s both' }}>▼</span>
                 </button>
             )}
 
             {st === 'trial' && (
-                <div data-koe-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: pick === null ? '58%' : '78%', overflowY: 'auto', padding: '18px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.86) 12%, #05050E 48%)' }}>
+                <div data-koe-panel data-koe-a={process.env.NODE_ENV !== 'production' ? q?.a : undefined} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: pick === null ? '58%' : '78%', overflowY: 'auto', padding: '18px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.86) 12%, #05050E 48%)' }}>
                     <div style={{ maxWidth: 460, margin: '0 auto', textAlign: 'center' }}>
                         {!q && !err && <p style={{ fontSize: 14, color: ICE, margin: '40px 0' }}>瓶を取り出している</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>瓶の声が、うまく届かなかった。</p><button className="ko-go" onClick={() => void load()}>もう一度 取り出す</button></div>}
@@ -338,14 +353,14 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && !open && <button data-koe-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && !early && st === 'trial' && !open && <button data-koe-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '16%', textAlign: 'center', animation: 'ko-up .8s .5s both' }}>
                     <p style={{ fontFamily: serif, fontSize: 22, fontWeight: 900, lineHeight: 1.8, margin: '0 0 8px' }}>目が、闇に消えた。</p>
                     <p style={{ fontSize: 14.5, lineHeight: 1.8, color: ICE, margin: '0 0 22px' }}>「待って。瓶なら、まだ集められる」</p>
                     <button data-koe-retry className="ko-go" onClick={() => { setSt('trial'); setQs([]); void load(); }}>新しい瓶で、もう一度</button><br />
-                    <button className="ko-sub" onClick={onLeave} style={{ marginTop: 8 }}>いったん離れる</button>
+                    {!early && <button className="ko-sub" onClick={onLeave} style={{ marginTop: 8 }}>いったん離れる</button>}
                 </div>
             )}
 
