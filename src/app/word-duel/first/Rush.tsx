@@ -89,10 +89,10 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
     const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; low?: boolean } | null>(null);
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
-    const [[bgi, bgo], setBg] = useState<[string, string]>(['', '']), [cart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [walk, setWalk] = useState(false), [wup, setWup] = useState(0);
+    const [[bgi, bgo], setBg] = useState<[string, string]>(['', '']), [cart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [walk, setWalk] = useState(false), [head, setHead] = useState<[string, string, string] | null>(null), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
     const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number; low: number; high: number; n: number } | null>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
-    const base = useRef<number | null>(null), evoPair = useRef<[string, string] | null>(null), ch2 = useRef(false), landGo = useRef<(() => void) | null>(null);
+    const base = useRef<number | null>(null), evoPair = useRef<[string, string] | null>(null), ch2 = useRef(false), landGo = useRef<(() => void) | null>(null), headGo = useRef<(() => void) | null>(null);
     const [hide, setHide] = useState<string[]>([]), [took, setTook] = useState(-1);
     const root = useRef<HTMLDivElement | null>(null), alive = useRef(true), words = useRef<Word[]>([]), used = useRef(new Set<string>()), again = useRef<Word[]>([]);
     const answer = useRef<((c: string) => void) | null>(null), called = useRef<(() => void) | null>(null), auto = useRef(false), gotRef = useRef<Word[]>([]), missed = useRef<string[]>([]), skill = useRef(0), waitFor = useRef<((v: number) => void) | null>(null), filmEnd = useRef<(() => void) | null>(null), t0 = useRef(0), tune = useRef('r-open');
@@ -116,8 +116,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         return () => { alive.current = false; window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
     }, []);
     // 絵は 使う前に読んでおく(登場の瞬間に 空の箱が見えないように)
-    useEffect(() => { if (ph === 'pick') { warm('/duel/rail/p_fire.webp', '/duel/rail/p_water.webp', '/duel/rail/p_grass.webp', sceneOf('m010')); } if (kind) { warm(sceneOf('m010'), sceneOf('m013'), sceneOf('m016'), '/duel/rail/storm.webp', '/duel/story/o2.webp', '/duel/rail/page.webp'); }
-        (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp`; } }, [ph, kind]);
+    useEffect(() => { if (ph === 'pick') { warm('/duel/rail/p_fire.webp?v=2', '/duel/rail/p_water.webp', '/duel/rail/p_grass.webp', sceneOf('m010')); } if (kind) { warm(sceneOf('m010'), sceneOf('m013'), sceneOf('m016'), '/duel/rail/storm.webp', '/duel/story/o2.webp', '/duel/rail/page.webp'); }
+        (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp?v=2`; } }, [ph, kind]);
 
     const bandNow = () => BANDS[Math.min(4, Math.max(0, Math.floor(skill.current)))];
     const asked = useRef(0), missAt = useRef<Record<string, number>>({}), redo = useRef(new Set<string>());
@@ -157,6 +157,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     /** とどめのあと。山場は 壁を破った1回だけ。ここは余韻(大技を もう1度 撃たない) */
     const after = async (id: string, e: ReturnType<typeof fxEl>) => { await wait(120); const f = $(`[data-foe="${id}"]`); setFoes(a => a.map(x => ({ ...x, hp: 0 }))); if (f) burst(f, e, 2); await wait(650); vanish(f, 'light'); setFoes([]); await wait(350); };
     /** 押す所を1つだけ出して待つ */
+    /** 章の題(2026-12-23 通しで読んで: いま どこの 何の話かが 画面に出ていなかった)。2.4秒、押せば すぐ先へ */
+    const chapter = async (no: string, t: string, sub: string) => { setHead([no, t, sub]); snd('whoosh-l', 0, { vol: .4 }); snd('stomp', 620, { vol: .5 }); await (auto.current ? wait(500) : Promise.race([wait(2600), new Promise<void>(r => { headGo.current = r; })])); headGo.current = null; setHead(null); await wait(160); };
     const press = async (t: string) => { setBtn({ t, k: Date.now() }); const v = auto.current ? (await wait(700), 0) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; setBtn(null); if (!alive.current) throw new Error('left'); return v; };
     const level = async (n: number) => { setLv(n); setUp(n); if (n >= 6) snd('level', 220, { vol: tune.current === 'victory' ? .4 : .7 });   /* 勝ちの曲の上では 小さく */ levelFx($('[data-ally="0"]')); await wait(900); setUp(0); };
     /** なかまになる: 絵を画面いっぱいに見せて、列に入る */
@@ -178,7 +180,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         const beat = async (id: string, n: number) => {
             const x = await ask(n); fc(`f_hit${n + 1}`); setLine(null); await wait(volley(id, x, team, true)); setQ(null); await join(id); team = [...team, id];
         };
-        if (!auto.current) { const p = `/duel/rail/p_${e}.webp`; setCut({ src: p, name: nameOf(L.a), sub: `${L.kind}の相棒`, low: true }); snd('shatter', 60, { vol: .8 }); snd(`${fxEl(L.kind)}-cast`, 200); rim(L.c, 900); window.setTimeout(() => { if (alive.current) { shake(root.current, 2); burst({ x: innerWidth / 2, y: innerHeight * .4 }, fxEl(L.kind), 3); } }, 300); await wait(1700); await fade('cut', () => setCut(null)); }
+        if (!auto.current) { const p = `/duel/rail/p_${e}.webp${e === 'fire' ? '?v=2' : ''}`; setCut({ src: p, name: nameOf(L.a), sub: `${L.kind}の相棒`, low: true }); snd('shatter', 60, { vol: .8 }); snd(`${fxEl(L.kind)}-cast`, 200); rim(L.c, 900); window.setTimeout(() => { if (alive.current) { shake(root.current, 2); burst({ x: innerWidth / 2, y: innerHeight * .4 }, fxEl(L.kind), 3); } }, 300); await wait(1700); await fade('cut', () => setCut(null)); }
         setAllies(team); setLine({ who: L.a, t: L.hi }); await wait(700);
         await meet(['m010']); await beat('m010', 0); await level(2);
         await meet(['m013', 'm016']); setLine({ who: 'm010', t: 'つぎ、2体いっぺんに 来た！' });
@@ -282,12 +284,12 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         let team = from?.team || [LEAD[e].a], step = from?.step || 0; if (from) { setAllies(team); setLv(from.lv); skill.current = from.skill; used.current = new Set(from.seen); missed.current = from.miss; gotRef.current = words.current.filter(w => from.got.includes(w.i)); setGot(gotRef.current); }
         const keep = (l: number) => { step++; fc(`f_act_${step}`); try { localStorage.setItem(RAIL, JSON.stringify({ step, el: e, team, lv: l, got: gotRef.current.map(x => x.i), miss: missed.current, skill: skill.current, seen: [...used.current] } satisfies Rail)); } catch { /* 書けなくても続く */ } };
         if (step === 0) { team = await rush(e); keep(6); }
-        if (step === 1) { setBgi('/duel/arena/502.webp'); music('home'); await show('rail_haru'); await press('取り戻しに行く'); snd('ok'); keep(6); }
+        if (step === 1) { setBgi('/duel/arena/502.webp'); music('home'); await chapter('第一章', 'はじまりの森', '消えた言葉を、取り戻しに行く'); await show('rail_haru'); await press('取り戻しに行く'); snd('ok'); keep(6); }
         if (step === 2) { await kai(team); keep(7); }
         if (step === 3) { team = await bush(team); keep(7); }
         if (step === 4) { team = await cartUp(team); keep(7); }
         if (step === 5) { await gym(team, e); await judge(1); keep(8); }
-        if (step === 6) { setBgi('/duel/arena/506.webp'); music('home'); await show('rail_takibi'); await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
+        if (step === 6) { setBgi('/duel/arena/506.webp'); music('home'); await chapter('その夜', '焚き火', 'トワキが、初めて話したこと'); await show('rail_takibi'); await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
         if (step === 7) {
             router.prefetch('/word-duel/quest?back');
             if (!ch2.current) { finish(e, team, true); setAllies([]); setWalk(true); snd('whoosh-l', 0, { vol: .5 }); snd('stomp', 890, { vol: .6 }); fc(`f_sec_${Math.min(900, Math.round((Date.now() - t0.current) / 60000) * 60)}`); setPh('end'); return; }
@@ -330,7 +332,9 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         <div ref={root} data-rush={ph} data-fx-root className={yoko ? 'yoko' : undefined} style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#07050C', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', userSelect: 'none' }}>
             <style>{CSS}</style>
             {ph !== 'tale' && bgi && <div className="r-bg" style={{ backgroundImage: bgo ? `url(${bgo})` : undefined, backgroundPosition: bgAt(bgo), filter: 'none' }} />}
-            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgAt(bgi), animation: bgi ? 'r-fade .3s both' : undefined, filter: 'none' }} />
+            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp?v=2)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgAt(bgi), animation: bgi ? 'r-fade .3s both' : undefined, filter: 'none' }} />
+            {/* 題の画面は 紙が舞う動画(絵と同じ構図。絵が先に出て、読みこめたら 動きだす) */}
+            {ph === 'tale' && <video data-rush-movie src="/duel/story/v/o1-loop.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', left: '-3%', top: '-3%', width: '106%', height: '106%', objectFit: 'cover', objectPosition: '50% 82%', opacity: 0, transition: 'opacity .8s' }} />}
             {storm && <div aria-hidden className="r-bolt" />}
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), transparent 22%, transparent 52%, rgba(7,5,12,.82) 84%, #07050C)' }} />
             {ph === 'tale' && <Papers />}
@@ -439,7 +443,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 </div>}
                 {/* 進化 */}
                 {evo > 0 && <div data-rush-evo={evo} data-bye={byeOf('evo')} style={{ position: 'absolute', inset: 0, zIndex: 20, background: '#07050C' }}>
-                    {evo === 2 && <div className="r-cut" style={{ backgroundImage: `url(/duel/first/cut-${L.b}.webp)` }} />}
+                    {evo === 2 && <div className="r-cut" style={{ backgroundImage: `url(/duel/first/cut-${L.b}.webp?v=2)` }} />}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img data-evo-img src={img((evoPair.current || [L.a, L.b])[evo === 2 ? 1 : 0])} alt="" style={{ position: 'absolute', left: '50%', top: '42%', width: 'min(74vw, 46vh)', height: 'min(74vw, 46vh)', objectFit: 'contain', transform: 'translate(-50%,-50%)', opacity: evo === 2 ? 0 : 1, filter: `brightness(0) invert(1) drop-shadow(0 0 30px ${L.c})`, animation: 'r-shiver .12s linear infinite' }} />
                     {evo === 2 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '12%', textAlign: 'center', fontFamily: serif, fontWeight: 900, textShadow: '0 4px 0 #000, 0 0 30px #000', animation: 'r-slam .45s .15s cubic-bezier(.2,1.3,.4,1) both' }}><span style={{ display: 'block', fontSize: 20, letterSpacing: 6 }}>進化</span><b style={{ fontSize: 'min(15vw, 92px)', letterSpacing: 4, color: '#FFF6C8' }}>{nameOf((evoPair.current || [L.a, L.b])[1])}</b></div>}
@@ -459,6 +463,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/duel/quest/badge-${badgeN}.webp`} alt="" style={{ width: 'min(56vw, 36vh)', height: 'min(56vw, 36vh)', animation: 'r-slam .5s .35s cubic-bezier(.2,1.3,.4,1) both' }} /><b style={{ fontSize: 'min(10vw, 60px)', animationDelay: '.8s' }}>{badgeN === 600 ? '港のバッジ' : '若葉のバッジ'}</b><span style={{ animationDelay: '1.1s' }}>あと{badgeN === 600 ? 3 : 4}つで、言葉の塔がひらく</span></div>}
                 {/* 次の進化の影。あと1つで届く所で見せる */}
+                {head && <div data-rush-head onClick={() => headGo.current?.()} style={{ position: 'absolute', inset: 0, zIndex: 24, display: 'grid', placeItems: 'center', background: 'radial-gradient(circle at 50% 46%, rgba(7,5,12,.55), rgba(7,5,12,.94) 70%)', animation: 'r-fade .35s both', textAlign: 'center' }}>
+                    <div><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 16, letterSpacing: 8, color: '#F6C85F', animation: 'r-up .5s .15s both' }}>{head[0]}</div><div style={{ width: 120, height: 1, margin: '12px auto', background: 'linear-gradient(90deg, transparent, #F6C85F, transparent)', animation: 'r-fade .6s .3s both' }} /><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(11vw, 64px)', letterSpacing: 6, lineHeight: 1.25, textShadow: '0 4px 0 #07050C, 0 0 36px rgba(246,200,95,.5)', animation: 'r-slam .5s .5s cubic-bezier(.2,1.3,.4,1) both' }}>{head[1]}</div><div style={{ fontSize: 14, fontWeight: 700, marginTop: 14, color: '#E8DFC8', animation: 'r-up .5s 1.1s both' }}>{head[2]}</div></div></div>}
                 {tease && <div data-rush-tease data-bye={byeOf('tease')} style={{ position: 'absolute', inset: 0, zIndex: 20, background: `radial-gradient(circle at 50% 44%, ${L.c}, #07050C 66%)`, animation: 'r-fade .3s both' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={img(LAST[kind!])} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', top: '10%', height: '62%', maxWidth: '96vw', objectFit: 'contain', filter: `brightness(0) drop-shadow(0 0 24px ${L.c}) drop-shadow(0 0 3px #fff)`, animation: 'r-loom 2.3s ease-out both' }} />
@@ -478,7 +484,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                         <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.8, margin: '10px 0 20px', animation: 'r-up .5s 1.6s both' }}>草むらで、自分の仲間を見つけよう。<br />港へ出るのは、それからだ。</div>
                         <button data-rush-go data-own-sfx onClick={() => { snd('ok', 0, { vol: .5 }); fc('f_go_walk'); router.push('/word-duel/quest?back'); }} className="r-cta" style={{ maxWidth: 440, margin: '0 auto', animation: 'r-up .4s 2s both' }}>森を歩く</button></div></div>}
                 {land && chap === 1 && <div data-rush-end={ch2.current ? undefined : ''} data-rush-land style={{ position: 'absolute', inset: 0, zIndex: 25, overflow: 'hidden', background: '#07050C' }}>
-                    <Tall src="/duel/rail/whale.webp" slow /><Air kind="sea" />
+                    <Tall src="/duel/rail/whale.webp?v=2" slow /><video data-rush-movie src="/duel/story/v/whale.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 40%', opacity: 0, transition: 'opacity .8s', animation: 'r-filmpan 9s ease-out both' }} /><Air kind="sea" />
                     <div className="r-landw" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '80px 22px calc(env(safe-area-inset-bottom) + 24px)', textAlign: 'center', background: 'linear-gradient(180deg, transparent, rgba(4,12,24,.9) 50%)' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 6, animation: 'r-up .5s .4s both' }}>第二章</div><div className="r-landt" style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(20vw, 120px)', lineHeight: 1.15, letterSpacing: 6, textShadow: '0 5px 0 #06182c, 0 0 40px #38BDF8', animation: 'r-slam .5s .7s cubic-bezier(.2,1.3,.4,1) both' }}>港町</div>
                         <div style={{ fontSize: 16, fontWeight: 800, margin: '10px 0 20px', animation: 'r-up .5s 1.8s both' }}>沖に、なにか いる。</div>

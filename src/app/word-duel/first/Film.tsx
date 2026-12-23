@@ -18,10 +18,12 @@ const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: 
 const artAt = (id: string, i: number) => { let f = ''; for (const [n, a] of ST.art[id] || []) if (i >= n) f = a; return f; };
 /** 横長の画面で、両側を ぼかした同じ絵で埋めて 丸ごと見せる絵(端に人がいるので切れない) */
 const TALL = /^o3\.webp$/;
+/** 動く絵(2026-12-23 本人「動きもつけて」「短い動画には価値がある」)。絵と同じ構図の短い動画。絵が先に出て、読みこめたら その上で動きだす。音は無し */
+export const MOVIE: Record<string, string> = { o3: '/duel/story/v/o3.mp4', o4: '/duel/story/v/o4-loop.mp4' };
 /** 縦長の絵を 横長の画面で見せる時の、縦の位置(%)。[はじめ, おわり] へ ゆっくり動く */
 const EYE: Record<string, [number, number]> = { o5: [40, 10], o6: [44, 20], o7: [20, 38], o8: [66, 0], o9: [52, 22], o10: [20, 72] };
 /** 場面ごとの空気 */
-const AIR: Record<string, string> = { m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote' };
+const AIR: Record<string, string> = { m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote', t1: 'chip', t2: 'mote', t3: 'page', v1: 'blue', y1: 'mote', y2: 'mote', r1: 'page', r2: 'page', s1: 'petal', mi1: 'mote', g1: 'mote', f1: 'page', f2: 'page' };
 export const filmArts = (id: string) => (ST.art[id] || []).map(([, a]) => `/duel/story/${a.split(/[@#]/)[0]}`);
 
 /** 場面の音。[台本の名前-行] で鳴らす。曲とせりふの邪魔をしないよう 小さめ */
@@ -51,7 +53,9 @@ export default function Film({ id, onEnd, out }: { id: string; onEnd: () => void
     let was = -1; for (let j = i - 1; art && j >= 0; j--) { const a = artAt(id, j).split(/[@#]/)[0]; if (a !== art) { was = a ? j : -1; break; } }
     const shot = (r: string, who: string) => { const [rest, tone] = r.split('#'), [a, at] = rest.split('@'), pan = at || (PAN[a.slice(0, 2)] || [50, 50])[who === 'narr' ? 0 : 1], e = EYE[a.split('.')[0]];
         // eslint-disable-next-line @next/next/no-img-element
-        return <img key={a} src={`/duel/story/${a}`} alt="" data-tone={tone} data-tall={TALL.test(a) ? '' : undefined} className="r-film" data-eye={e ? '' : undefined} style={{ ['--a' as string]: `${e?.[0]}%`, ['--b' as string]: `${e?.[1]}%`, objectPosition: `${pan}% ${a === 'o4.webp' ? 17 : 50}%` }} />; };
+        const pic = <img key={a} src={`/duel/story/${a}`} alt="" data-tone={tone} data-tall={TALL.test(a) ? '' : undefined} className="r-film" data-eye={e ? '' : undefined} style={{ ['--a' as string]: `${e?.[0]}%`, ['--b' as string]: `${e?.[1]}%`, objectPosition: `${pan}% ${a === 'o4.webp' ? 17 : 50}%` }} />;
+        const mv = MOVIE[a.split('.')[0]];
+        return mv ? <span key={a} style={{ position: 'absolute', inset: 0 }}>{pic}<video key={mv} src={mv} muted playsInline autoPlay loop preload="auto" data-film-movie className="r-film" data-tone={tone} onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ objectPosition: `${pan}% ${a === 'o4.webp' ? 17 : 50}%`, opacity: 0, transition: 'opacity .5s', animation: 'r-filmpan 14s ease-out both' }} /></span> : pic; };
     return (
         <button data-film-id={out ? undefined : id} data-film-i={i} onClick={() => (out ? undefined : n < len ? setN(len) : next())} style={{ position: 'absolute', inset: 0, zIndex: 16, width: '100%', border: 0, padding: 0, cursor: 'pointer', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'center', background: art ? '#07050C' : 'linear-gradient(180deg, rgba(7,5,12,.12), rgba(7,5,12,.3) 50%, #07050C 92%)', overflow: 'hidden', animation: out ? 'none' : 'r-fade .35s both', opacity: out === 'fade' ? 0 : 1, transition: 'opacity .22s ease-in', pointerEvents: out ? 'none' : undefined }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
