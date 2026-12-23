@@ -31,6 +31,13 @@ export type Look = {
 
 export const LOOKS: Look[] = [
     {
+        id: 'name-shion-1223', date: '2026-12-23', site: 'tonio',
+        title: '白紙団の団長(ホサクの弟子)の名前を ムクサ から シオン に変えた',
+        path: '/word-duel/story',
+        see: ['ホサクと音が似ていて 分かりにくかった(本人)。紫苑の花、花言葉は「あなたを忘れない」'],
+        not: '絵の中に名前の字は入っていない。前の台帳の文には ムクサ のまま残っている',
+    },
+    {
         id: 'first-polish-1223b', date: '2026-12-23', site: 'tonio',
         title: '最初から港まで: 最初の画面・語り・草むら・荷車・技の光・難しさを直した',
         path: '/word-duel/first',

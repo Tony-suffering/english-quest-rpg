@@ -451,7 +451,7 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                         {[
                             ['/quest/kai.webp', 'RIVAL', 'トワキ', 'おれも今朝もらった！　島を一周して、王城の大試験だ！　先に行くからな！'],
                             ['/quest/dan2.webp', 'BLANK GANG', '白紙団', '見たな！　白紙団の新入りだと思ってなめんなよ！'],
-                            ['/quest/boss.webp', 'LEADER', 'ムクサ', '送る名が無ければ、誰も流されない。'],
+                            ['/quest/boss.webp', 'LEADER', 'シオン', '送る名が無ければ、誰も流されない。'],
                         ].map(([img, k, n, q], i) => (
                             <div key={n} className="wm-foe wm-in" style={{ transitionDelay: `${i * .1}s` }}>
                                 <img src={img} alt={n} loading="lazy" />

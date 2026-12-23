@@ -29,7 +29,7 @@ const Smash = dynamic(() => import('../quest/Smash'), { ssr: false });
  *   竜 → ホサク → トワキと早押し → 草むらから1体 → 荷車を直す → 森のジム(覚えた言葉を文で使う)→ コハクの名前が奪われる → 荷車で港へ。
  *   地図もメニューも出さない。押す所は いつも1か所。途中で閉じても、次に開くと その幕の頭から。
  * 言葉の難しさは その場で測る(本人「毎回同じ簡単な単語で、上級者に離脱される」): 速く当てるたびに 500 → 900点の言葉へ上がり、外すと下がる。
- * 竜(フダノヅチ)は 旅のおわりで 団長ムクサが連れてくる本人。ここで落とす まっ白な1枚は、ホサクが言えなかった 990番目の言葉。
+ * 竜(フダノヅチ)は 旅のおわりで 団長シオンが連れてくる本人。ここで落とす まっ白な1枚は、ホサクが言えなかった 990番目の言葉。
  */
 type El = 'fire' | 'water' | 'grass';
 type Word = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
@@ -225,7 +225,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
         rim('#fff', 900); await wait(700); setDown(false); await show('rail_vow');
     };
-    /* ---- 第二章 港町(2026-12-23 本人「一本道で」「奥の話を 最初の方に」「点数が上がっていく演出」)。昼は言葉を取り戻す、夜は その言葉が覚えている ホサクとムクサの昔、章の終わりに判定。第2部(声の国)は ここに混ぜない(本人「2部とまぜちゃだめ」) ---- */
+    /* ---- 第二章 港町(2026-12-23 本人「一本道で」「奥の話を 最初の方に」「点数が上がっていく演出」)。昼は言葉を取り戻す、夜は その言葉が覚えている ホサクとシオンの昔、章の終わりに判定。第2部(声の国)は ここに混ぜない(本人「2部とまぜちゃだめ」) ---- */
     /** 波の下の影が3つ。さわった影が出てくる */
     const shadows = async (team: string[]) => {
         setBgi('/quest/bg600.webp'); music('battle'); const pool = mix(['m025', 'm064', 'm066', 'm072', 'm120'].filter(x => !team.includes(x))).slice(0, 3); warm(...pool.map(img));

@@ -1581,7 +1581,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
         if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) { scene(`arrive_${fieldCur}`); return; }
-        // 森: 結末(ホサクとムクサ、トワキの相棒の名前)の仕込み。入口を /first に変えてから、ここに出る人が だれにも会わないまま野原に立っていた(2026-12-22)
+        // 森: 結末(ホサクとシオン、トワキの相棒の名前)の仕込み。入口を /first に変えてから、ここに出る人が だれにも会わないまま野原に立っていた(2026-12-22)
         if (fieldCur !== 500 || papers || bt || sk || enc || badgeGot || wlvUp || (save.badges || []).length || beaten('gym500')) return;
         const got = trail(500);
         if (!seenIt('first_500') && !seenIt('after_judge')) scene('first_500');
@@ -2117,7 +2117,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                 ...(cur === 900 && koeNext(party)?.act === 'kori' ? [{ id: 'kol', at: 'boss' as const, look: 'kol' as const, label: 'コルリ', alert: true, on: () => koeNight('kori') }] : []),
                             ];
                             const has0 = (id: string) => npcs.some(n => n.id === id);
-                            // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・ムクサがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
+                            // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・シオンがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
                             const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : has0('kol') ? { at: 'boss', label: 'コルリ' } : has0('isa') ? { at: 'boss', label: 'イサリ' } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             // 土地の中の場所。奥にいるときは、ジム・家・人は出さない(最初の場所にいる)
                             const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
