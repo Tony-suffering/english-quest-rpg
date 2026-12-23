@@ -53,7 +53,7 @@ import { CHIKUONJI, GARANDON, HINOKAGE, KOE_CHARM, KOE_DEX, KOE_LAND, koeNext, K
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import { snd } from './FxSound';
-import { filmSe, filmAir } from '../first/Film';
+import { filmSe, filmAir, MOVIE } from '../first/Film';
 import Air from '../first/Air';
 import type { CapRes } from './Capture';
 import Flick from './Flick';
@@ -188,7 +188,7 @@ const UNLOCK = 3;   // その土地で3種を封じると、ジムに挑める�
 
 /** 物語(scripts/monster-dex/story-draft.json を別のAIで直したもの)。台詞は [話し手, 文] */
 type Line = [string, string];
-const ST = STORY as unknown as { cast: Record<string, { name: string }>; scenes: Record<string, Line[]>; art?: Record<string, [number, string][]> };
+const ST = STORY as unknown as { cast: Record<string, { name: string }>; scenes: Record<string, Line[]>; art?: Record<string, [number, string][]>; /** 物語の途中で、消えた言葉を 自分で選ぶ行: [行, 正解, はずれ2つ, 日本語, 声の番号] */ say?: Record<string, [number, string, string[], string, string?][]> };
 const FACE: Record<string, string> = {
     haru: '/quest/haru.webp', kai: '/quest/kai.webp', dan: '/quest/dan2.webp', boss: '/quest/boss.webp',
     g500: '/quest/g500.webp', g600: '/quest/g600.webp', g700: '/quest/g700.webp', g800: '/quest/g800.webp', g900: '/quest/g900.webp',
@@ -446,12 +446,24 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     // 押さなくても進む。間は字の数で決める(first/Film.tsx と同じ)
     const go = useRef<() => void>(() => { /* 下で入れる */ }), full = !!line && shown >= line[1].length;
     useEffect(() => { if (!full) return; const t = window.setTimeout(() => go.current(), 1000 + line[1].length * 60); return () => window.clearTimeout(t); }, [full, line]);
+    // 消えた言葉を 自分で選んで取り戻す行(ST.say)。選ぶまで 文は出さない
+    const sayAt = ST.say?.[id]?.find(s => s[0] === i);
+    const [said, setSaid] = useState<number[]>([]), [ng, setNg] = useState<string[]>([]), [flash, setFlash] = useState(false);
+    const ask = sayAt && !said.includes(i) ? sayAt : null, asking = !!ask;
+    const pick = (w: string) => {
+        if (!ask || flash) return;
+        if (w !== ask[1]) { snd('tick', 0, { vol: .5 }); setNg(n => [...n, w]); return; }
+        snd('level', 0, { vol: .7 }); snd('chime', 220, { vol: .45 });
+        try { if (ask[4] && localStorage.getItem('duel:quest:mute:v1') !== '1') { const a = new Audio(`/duel/voice/w-${ask[4]}.mp3`); a.volume = .9; window.setTimeout(() => { a.play().catch(() => { /* 鳴らなくても進む */ }); }, 380); } } catch { /* 同上 */ }
+        setFlash(true); window.setTimeout(() => { setFlash(false); setNg([]); setSaid(s => [...s, i]); }, 1900);
+    };
     useEffect(() => {
         if (!line) return;
         setShown(0);
+        if (asking) return;
         const t = window.setInterval(() => setShown(s => { if (s >= line[1].length) { window.clearInterval(t); return s; } return s + 1; }), 28);
         return () => window.clearInterval(t);
-    }, [i, line]);
+    }, [i, line, asking]);
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     useEffect(() => { filmSe(id, i); }, [id, i]);
     if (!line) return null;
@@ -459,15 +471,28 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const own = artAt(id, i), [art0, tone] = (own || landArt(id)).split('#'), [art, at] = art0.split('@');
     const port = minatoAt(id, i);   // 港町の場面は 描きおろしの絵が動く(MinatoScene.tsx)
     const film = !!port || (!!art && (!own || isFilm(id, art))), stand = film && !own && !port;
-    const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
+    const tap = () => { if (ask) return; if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
+    const opts = ask ? (() => { const a = [...ask[2]]; a.splice((i + id.length) % 3, 0, ask[1]); return a; })() : [], mv = own ? MOVIE[(art.split('/').pop() || '').split('.')[0]] : '';
     go.current = tap;
     return (
         <div data-talk={id} data-talk-art={art || undefined} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: art ? '#0B0907' : TALK_BG[id] ? `linear-gradient(180deg, rgba(11,9,7,.25), rgba(11,9,7,.35) 45%, rgba(11,9,7,.92) 80%), center 40% / cover url(${TALK_BG[id]}), #0B0907` : 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: TALK_BG[id] ? undefined : 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
             {port ? <MinatoScene {...port} /> : art && (art.endsWith('.mp4')
                 ? <video key={art} src={art} poster={art.replace('.mp4', '.webp')} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .5s both' }} />
                 : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% ${/o\d\.webp/.test(art) ? 17 : 50}%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
+            {mv && <video key={mv} data-talk-movie src={mv} muted playsInline autoPlay preload="auto" onCanPlay={e => { e.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0, transition: 'opacity .6s' }} />}
             {own && filmAir(art) && <Air key={`a${art}`} kind={filmAir(art)} />}
             {art && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1), rgba(11,9,7,.15) 50%, rgba(11,9,7,.9) 86%)' }} />}
+            {ask && !flash && <div data-say onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 3, padding: '80px 22px calc(env(safe-area-inset-bottom) + 26px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.9) 30%, #0B0907 62%)', textAlign: 'center', animation: 'q-in .45s both', cursor: 'default' }}>
+                <div style={{ maxWidth: 420, margin: '0 auto' }}>
+                    <div style={{ fontSize: 11.5, letterSpacing: 3, fontWeight: 900, color: GOLD }}>この土地から 消えた言葉</div>
+                    <div style={{ margin: '6px 0 14px', fontSize: 26, fontWeight: 900, color: '#FFF8E2', textShadow: '0 2px 10px #000' }}>{ask[3]}</div>
+                    {opts.map(w => { const no = ng.includes(w); return <button key={w} data-say-pick={w === ask[1] ? 'ok' : 'ng'} disabled={no} onClick={() => pick(w)} style={{ display: 'block', width: '100%', margin: '0 0 9px', padding: '13px 0', borderRadius: 14, border: `1.5px solid ${no ? 'rgba(255,255,255,.12)' : GOLD}`, background: no ? 'rgba(255,255,255,.04)' : 'rgba(30,22,10,.92)', color: no ? 'rgba(255,248,226,.3)' : '#FFF8E2', fontSize: 20, fontWeight: 800, letterSpacing: 1, fontFamily: 'inherit', cursor: 'pointer', textDecoration: no ? 'line-through' : undefined }}>{w}</button>; })}
+                </div>
+            </div>}
+            {ask && flash && <div data-say-got style={{ position: 'absolute', inset: 0, zIndex: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, background: 'radial-gradient(ellipse 90% 40% at 50% 50%, rgba(11,9,7,.8), rgba(11,9,7,.15))', pointerEvents: 'none', animation: 'q-fade .25s both' }}>
+                <b style={{ fontSize: 'clamp(40px, 13vw, 92px)', fontWeight: 900, color: '#FFF6DA', textShadow: '0 0 34px #FFC45A, 0 3px 0 #2A1A06', animation: 'q-in .5s cubic-bezier(.2,1.4,.4,1) both' }}>{ask[1]}</b>
+                <span style={{ fontSize: 15, letterSpacing: 3, color: GOLD }}>{ask[3]}</span>
+            </div>}
             {stand && faceOf(k, id) && <img key={k} data-talk-stand={k} src={faceOf(k, id)} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: '20%', height: '66%', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 14px 26px rgba(0,0,0,.7))', animation: 'q-in .35s cubic-bezier(.2,1.2,.4,1) both' }} />}
             {film && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 24px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.86) 46%, #0B0907)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 118 }}>
@@ -665,7 +690,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [papers, setPapers] = useState<{ words: PaperWord[]; land: number; then?: string } | null>(null);
     // 毎日の最初に野原へ出た時: おかえりの画面(つづけて来た日数のごほうび・3つの目標の のび)。本人「毎日確実に開かせる」「目標と成長が分からないとやらない」(2026-12-23)
     const [okaeri, setOkaeri] = useState(false);
-    useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
+    useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id], [data-badge-get], [data-trial], [data-fog], [data-hunt-seat], [data-tale], [data-tale-name]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
     // 練習の1段め: 自分で1体つかまえたら 2段めへ
     useEffect(() => { if (save && save.tut === 1 && (save.party || []).length > (save.tutN ?? 99)) { qc('q_tut_catch'); persist({ ...save, tut: 2 }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [save?.party?.length, save?.tut]);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };

@@ -23,7 +23,7 @@ export const MOVIE: Record<string, string> = { o3: '/duel/story/v/o3.mp4', o4: '
 /** 縦長の絵を 横長の画面で見せる時の、縦の位置(%)。[はじめ, おわり] へ ゆっくり動く */
 const EYE: Record<string, [number, number]> = { o5: [40, 10], o6: [44, 20], o7: [20, 38], o8: [66, 0], o9: [52, 22], o10: [20, 72] };
 /** 場面ごとの空気 */
-const AIR: Record<string, string> = { k1: 'mote', n1: 'mote', n2: 'mote', d1: 'mote', d2: 'mote', b1: 'page', b2: 'page', b3: 'mote', gs: 'mote', gr: 'page', gy: 'chip', h1: 'page', w1: 'page', c3: 'mote', m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote', t1: 'chip', t2: 'mote', t3: 'page', v1: 'blue', y1: 'mote', y2: 'mote', r1: 'page', r2: 'page', s1: 'petal', mi1: 'mote', g1: 'mote', f1: 'page', f2: 'page' };
+const AIR: Record<string, string> = { k1: 'mote', n1: 'mote', n2: 'mote', d1: 'mote', d2: 'mote', b1: 'page', b2: 'page', b3: 'mote', gs: 'mote', gr: 'page', gy: 'chip', h1: 'page', w1: 'page', c3: 'steam', j3: 'rise', j5: 'chip', j6: 'snow', j7: 'dawn', j8: 'flock', m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote', t1: 'chip', t2: 'mote', t3: 'page', v1: 'blue', y1: 'mote', y2: 'mote', r1: 'flock', r2: 'page', s1: 'snow', mi1: 'mote', g1: 'mote', f1: 'page', f2: 'page' };
 /** 旅の会話(quest/Quest.tsx の Talk)でも 同じ音と 同じ舞う物を使う(2026-12-23: 港から王城までの場面に 音も舞う物も付いていなかった) */
 export const filmSe = (id: string, i: number) => { (SE[`${id}-${i}`] || []).forEach(([n, v, at]) => snd(n, at || 0, { vol: v })); };
 export const filmAir = (art: string) => AIR[(art.split('/').pop() || '').split('.')[0]] || '';

@@ -10,14 +10,15 @@ const S = ['intro', 'pick', 'first_field', 'field_intro', 'v500'];
 const run = async (name, patch, f) => {
     const c = await b.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: W, height: H, isMobile: W < 700, hasTouch: W < 700 });
     const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
-    await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); if (!localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); },
+    await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); localStorage.setItem('duel:okaeri:v1', JSON.stringify({ day: Math.floor((Date.now() + 9 * 3600e3) / 864e5), streak: 1, best: 1, snap: {}, total: 1 })); if (!localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); },
         { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010'], land: 500, badges: [], seen: S, mxp: { m001: 30, m010: 0 }, day: 0, full: true, ...patch });
     await p.goto(`${base}/word-duel/quest?back`, { waitUntil: 'networkidle2', timeout: 120000 }); await p.waitForFunction(() => window.__talk && window.__badge, { timeout: 45000 });
     const talk = () => p.$eval('[data-talk]', x => x.dataset.talk).catch(() => '');
     /** いまの場面を最後まで送る。1行ごとに文が画面の中に収まっているかも見る */
     const read = async id => {
         await p.waitForSelector(`[data-talk="${id}"]`, { timeout: 15000 }).catch(() => 0); ok(await talk() === id, `${name}: ${id} が出る`);
-        for (let i = 0; i < 14 && await talk() === id; i++) {
+        for (let i = 0; i < 40 && await talk() === id; i++) {
+            if (await p.$('[data-say-pick=ok]')) { if (out) await p.screenshot({ path: `${out}/${name}-${id}-${i}-say.jpg`, type: 'jpeg', quality: 70 }); await p.click('[data-say-pick=ng]'); await wait(200); await p.click('[data-say-pick=ok]'); await wait(700); if (out) await p.screenshot({ path: `${out}/${name}-${id}-${i}-got.jpg`, type: 'jpeg', quality: 70 }); await wait(1500); }
             await p.click('[data-talk]'); await wait(i === 0 ? 900 : 120);
             const r = await p.evaluate(() => { const e = document.querySelector('[data-film-line]'), r = e?.getBoundingClientRect(); const im = document.querySelector('[data-film]'); return { out: r ? r.bottom > innerHeight || r.right > innerWidth + 1 : false, bad: im ? (im.complete && !im.naturalWidth) || (im.getAnimations().every(a => a.playState === 'finished') && +getComputedStyle(im).opacity < .9) : false }; });
             if (r.out || r.bad) ok(false, `${id} ${i}行め 文が切れる/絵が無い ${JSON.stringify(r)}`);
@@ -40,7 +41,7 @@ const T = {
     d_old: () => run('d_old', { seen: [...S, 'after_judge'], badges: [500, 600], land: 700, beat: ['gym500'] }, async (p, read, talk) => { await wait(2500); ok(!/^(first|kai|gate)_/.test(await talk()), `進んでいる人には 森の話を出さない (${await talk() || 'なし'})`); }),
 };
 for (const L of [500, 600, 700, 800]) T[`e_maku${L}`] = () => run(`e_maku${L}`, { seen: [...S, 'first_500', 'kai_500', 'gate_500', `arrive_${L}`], land: L, badges: [500, 600, 700, 800].filter(x => x <= L), beat: [`gym${L}`] }, async (p, read) => {
-    await wait(1500); await p.evaluate(l => window.__badge(l), L); await wait(3600); await p.click('[data-badge-get]'); await read(`gym_${L}_win`); await read(`maku_${L}`); });
+    await wait(1500); await p.evaluate(l => window.__badge(l), L); await wait(3600); for (let i = 0; i < 12 && !(await p.$('[data-talk]')); i++) { const v = p.viewport(); await p.mouse.click(v.width / 2, v.height * .7); await wait(700); } await read(`gym_${L}_win`); await read(`yoru_${L}`); await read(`maku_${L}`); });
 // 霧の主が立っていても、よけて目的地に着くか(毎回 主に当たっていた 2026-12-22)
 for (const L of [600, 700, 800, 900]) T[`g_fog${L}`] = () => run(`g_fog${L}`, { seen: [...S, 'first_500', 'kai_500', 'gate_500', `arrive_${L}`, `v${L}`], land: L, badges: [500, 600, 700, 800].filter(x => x < L), beat: [`rival${L}`, `dan${L}`, `gym${L}`] }, async (p, read, talk) => {
     await p.evaluate(() => { localStorage.setItem('duel:quest:hunt:v1', '5'); localStorage.setItem('duel:quest:resp:v1', JSON.stringify(Object.fromEntries(Array.from({ length: 34 }, (_, i) => ['tw' + String(i * 9 + 1).padStart(3, '0'), i % 3 ? [1, 0] : [0, 1]])))); }); await p.reload({ waitUntil: 'networkidle2' }); await wait(2500);

@@ -14,6 +14,12 @@ const K: Record<string, Kind> = {
     blue: { n: 22, c: ['150,200,255', '214,234,255'], v: [-6, 6, -20, -6], s: [4, 10], from: 'low', shape: 'glow', a: .7, sway: 18 },
     page: { n: 12, c: ['250,248,240', '214,210,226'], v: [-16, 16, 16, 40], s: [11, 24], from: 'all', shape: 'page', a: .6, sway: 34 },
     sea: { n: 20, c: ['255,255,255', '205,238,255'], v: [30, 80, -14, 8], s: [3, 8], from: 'all', shape: 'glow', a: .5, sway: 12 },
+    // 場面に合わせた動き(2026-12-24): 鳥のように横切る紙の群れ / 空へ舞い上がる手紙 / 茶わんの湯気 / とけて谷へ帰る声 / 峠の吹雪
+    flock: { n: 30, c: ['252,250,244', '226,224,236'], v: [70, 170, -34, 30], s: [10, 22], from: 'all', shape: 'page', a: .85, sway: 46 },
+    rise: { n: 24, c: ['255,250,236', '255,226,170'], v: [-18, 18, -110, -46], s: [9, 19], from: 'low', shape: 'page', a: .85, sway: 30 },
+    steam: { n: 12, c: ['255,255,255', '255,244,226'], v: [-4, 4, -30, -14], s: [22, 46], from: 'mid', shape: 'glow', a: .2, sway: 12 },
+    dawn: { n: 36, c: ['255,232,160', '255,250,226'], v: [-12, 12, -40, -12], s: [4, 11], from: 'low', shape: 'glow', a: .85, sway: 16 },
+    snow: { n: 60, c: ['255,255,255', '226,238,255'], v: [50, 130, 70, 150], s: [2, 5], from: 'all', shape: 'glow', a: .85, sway: 26 },
 };
 export default function Air({ kind }: { kind: string }) {
     const cv = useRef<HTMLCanvasElement | null>(null);
