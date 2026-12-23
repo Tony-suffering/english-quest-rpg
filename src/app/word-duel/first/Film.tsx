@@ -29,8 +29,12 @@ const SE: Record<string, [string, number, number?][]> = {
     'rail_haru-0': [['wind', .3]], 'rail_haru-1': [['whoosh-l', .5]], 'rail_haru-5': [['wind', .5]], 'rail_haru-8': [['whoosh-l', .4]], 'rail_haru-13': [['chime', .5]], 'rail_kai-0': [['pop', .7]], 'rail_kai-1': [['ok', .4]], 'rail_kai-2': [['stomp', .5]], 'rail_kai_win-0': [['weak', .6]], 'rail_kai_win-1': [['wind', .5]],
     'rail_cart-0': [['earth-hit', .4]], 'rail_cart_ok-0': [['buff', .6]], 'rail_gym-0': [['grass-cast', .5]], 'rail_steal-0': [['wind', .7]], 'rail_steal-1': [['spirit-cast', .7], ['vanish', .8, 900]], 'rail_steal-2': [['debuff', .7], ['shatter', .5, 1300]], 'rail_vow-1': [['stomp', .7]],
     'rail_takibi-0': [['wind', .3]], 'rail_takibi-6': [['pop', .5], ['fire-cast', .25, 60]], 'rail_takibi-15': [['wind', .5]], 'rail_vow-0': [['debuff', .4]], 'rail_vow-3': [['whoosh-l', .4]], 'maku_500-5': [['wind', .3]], 'depart_500-0': [['wind', .3]], 'depart_500-4': [['chime', .35]], 'maku_500-0': [['wind', .4]], 'maku_500-4': [['whoosh-l', .4]], 'depart_500-5': [['earth-cast', .4]], 'depart_500-11': [['splash', .5], ['wind', .6]], 'depart_500-12': [['stomp', .8]], 'depart_500-14': [['rumble', .5]], 'depart_500-15': [['dark-cast', .5]],
+    // 2026-12-23 に書き直した場面。1場面に 2〜3つまで、小さく
+    'depart_600-0': [['wind', .3]], 'depart_600-5': [['wind', .35]], 'depart_600-7': [['vanish', .35]], 'dan_700-4': [['stomp', .35]], 'dan_700_win-4': [['wind', .3]],
+    'gym_600_win-0': [['ok', .4]], 'gym_600_win-6': [['wind', .3]], 'gym_600_win-7': [['chime', .35]], 'depart_700-0': [['chime', .4]], 'depart_700-3': [['wind', .4]], 'depart_700-7': [['wind', .3]],
+    'finale-4': [['heal', .3]], 'finale-7': [['whoosh-l', .45]], 'finale-10': [['chime', .5]], 'boss_win-3': [['stomp', .3], ['stomp', .25, 700]], 'boss_win-16': [['chime', .4]], 'yoru_500-3': [['shatter', .3]], 'yoru_500-9': [['heal', .35]],
 };
-export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
+export default function Film({ id, onEnd, out }: { id: string; onEnd: () => void; /** 去りぎわ。fade = 薄くなって消える / hold = 次の話の下で そのまま待つ */ out?: 'fade' | 'hold' }) {
     const lines = ST.scenes[id] || [], [i, setI] = useState(0), [n, setN] = useState(0), end = useRef(onEnd), over = useRef(false); end.current = onEnd;
     const line = lines[i], len = line?.[1].length || 0;
     const next = () => { if (i + 1 < lines.length) { setN(0); setI(i + 1); } else if (!over.current) { over.current = true; end.current(); } };
@@ -42,14 +46,18 @@ export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
     }, [i, id]);
     if (!line) return null;
     const port = minatoAt(id, i);
-    const [k, text] = line, raw = artAt(id, i), [rest, tone] = raw.split('#'), [art, at] = rest.split('@'), pan = at || (PAN[art.slice(0, 2)] || [50, 50])[k === 'narr' ? 0 : 1];
+    const [k, text] = line, raw = artAt(id, i), art = raw.split(/[@#]/)[0];
+    /** 絵が変わる時は 前の絵を下に残して、上に重ねて出す(黒をはさまない)。前の絵 = さかのぼって 最初に見つかる 別の絵 */
+    let was = -1; for (let j = i - 1; art && j >= 0; j--) { const a = artAt(id, j).split(/[@#]/)[0]; if (a !== art) { was = a ? j : -1; break; } }
+    const shot = (r: string, who: string) => { const [rest, tone] = r.split('#'), [a, at] = rest.split('@'), pan = at || (PAN[a.slice(0, 2)] || [50, 50])[who === 'narr' ? 0 : 1], e = EYE[a.split('.')[0]];
+        // eslint-disable-next-line @next/next/no-img-element
+        return <img key={a} src={`/duel/story/${a}`} alt="" data-tone={tone} data-tall={TALL.test(a) ? '' : undefined} className="r-film" data-eye={e ? '' : undefined} style={{ ['--a' as string]: `${e?.[0]}%`, ['--b' as string]: `${e?.[1]}%`, objectPosition: `${pan}% ${a === 'o4.webp' ? 17 : 50}%` }} />; };
     return (
-        <button data-film-id={id} data-film-i={i} onClick={() => (n < len ? setN(len) : next())} style={{ position: 'absolute', inset: 0, zIndex: 16, width: '100%', border: 0, padding: 0, cursor: 'pointer', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'center', background: art ? '#07050C' : 'linear-gradient(180deg, rgba(7,5,12,.12), rgba(7,5,12,.3) 50%, #07050C 92%)', overflow: 'hidden', animation: 'r-fade .35s both' }}>
+        <button data-film-id={out ? undefined : id} data-film-i={i} onClick={() => (out ? undefined : n < len ? setN(len) : next())} style={{ position: 'absolute', inset: 0, zIndex: 16, width: '100%', border: 0, padding: 0, cursor: 'pointer', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'center', background: art ? '#07050C' : 'linear-gradient(180deg, rgba(7,5,12,.12), rgba(7,5,12,.3) 50%, #07050C 92%)', overflow: 'hidden', animation: out ? 'none' : 'r-fade .35s both', opacity: out === 'fade' ? 0 : 1, transition: 'opacity .22s ease-in', pointerEvents: out ? 'none' : undefined }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {/* 縦長の絵は、横長の画面だと顔が切れる。後ろを ぼかした同じ絵で埋めて、絵は丸ごと見せる */}
             {port && <MinatoScene {...port} />}
-            {TALL.test(art) && <img src={`/duel/story/${art}`} alt="" className="r-film-back" />}
-            {art && <img key={art} src={`/duel/story/${art}`} alt="" data-tone={tone} data-tall={TALL.test(art) ? '' : undefined} className="r-film" data-eye={EYE[art.split('.')[0]] ? '' : undefined} style={{ ['--a' as string]: `${EYE[art.split('.')[0]]?.[0]}%`, ['--b' as string]: `${EYE[art.split('.')[0]]?.[1]}%`, objectPosition: `${pan}% ${art === 'o4.webp' ? 17 : 50}%` }} />}
+            {[was >= 0 ? shot(artAt(id, was), lines[was][0]) : null, TALL.test(art) ? <img key="back" src={`/duel/story/${art}`} alt="" className="r-film-back" /> : null, art ? shot(raw, k) : null]}
             <style>{'.r-film-back { display: none; } @media (min-aspect-ratio: 1/1) { @keyframes r-eye { from { object-position: 50% var(--a); } to { object-position: 50% var(--b); } } .r-film[data-eye] { animation: r-fade .7s both, r-filmpan 14s ease-out both, r-eye 6s cubic-bezier(.3,0,.2,1) both; } .r-film-back { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: blur(26px) brightness(.55); transform: scale(1.1); } .r-film[data-tall] { object-fit: contain; -webkit-mask-image: linear-gradient(90deg, transparent 29%, #000 36%, #000 64%, transparent 71%); mask-image: linear-gradient(90deg, transparent 29%, #000 36%, #000 64%, transparent 71%); } } @keyframes r-steal { 0% { opacity: 0; left: 50%; top: 58%; transform: scale(.5); } 18% { opacity: 1; left: calc(48% + var(--x)); top: 47%; transform: scale(1.25) rotate(-12deg); } 85% { opacity: 1; } 100% { opacity: 0; left: 74%; top: 30%; transform: scale(.25) rotate(60deg); } } .r-steal { position: absolute; top: 0; bottom: 0; left: 50%; aspect-ratio: 2 / 3; transform: translateX(-50%); pointer-events: none; } .r-steal b { position: absolute; opacity: 0; font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-size: 54px; font-weight: 900; color: #FFE2A0; text-shadow: 0 0 18px #FF6A1E, 0 0 40px #FF6A1E; animation: r-steal 1.7s cubic-bezier(.5,0,.6,1) both; }'}</style>
             {AIR[art.split('.')[0]] && <Air key={`a${art}`} kind={AIR[art.split('.')[0]]} />}
             {/* 名前の字が、コハクから紙へ吸われていく */}
@@ -62,7 +70,7 @@ export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
                     <span style={{ display: 'block', fontSize: 'clamp(18px, 1.5vw + 10px, 25px)', fontWeight: 800, lineHeight: 1.7, textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>{text.slice(0, n)}<span style={{ opacity: 0 }}>{text.slice(n)}</span></span>
                 </span>
             </span>
-            {n >= len && <i key={`t${i}`} data-film-more aria-hidden style={{ position: 'absolute', right: 18, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', fontStyle: 'normal', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F', animation: 'r-fade .3s both, r-float 1.2s ease-in-out infinite' }}>{i + 1 < lines.length ? '▼' : 'つぎへ ▼'}</i>}
+            {n >= len && !out && <i key={`t${i}`} data-film-more aria-hidden style={{ position: 'absolute', right: 18, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', fontStyle: 'normal', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F', animation: 'r-fade .3s both, r-float 1.2s ease-in-out infinite' }}>{i + 1 < lines.length ? '▼' : 'つぎへ ▼'}</i>}
         </button>
     );
 }

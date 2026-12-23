@@ -38,7 +38,7 @@ const TILES: { h: string; s: string; art: React.ReactNode; bg: string }[] = [
         </div>,
     },
     {
-        h: '名呼びの儀', s: '英語でためた石で仲間を呼ぶ', bg: 'center / cover url(/quest/sc/gacha-sky.webp)',
+        h: '紙の祠', s: 'ことだまで 紙を開く', bg: 'center / cover url(/quest/sc/gacha-sky.webp)',
         art: <>
             <img src="/quest/sc/gacha-altar.webp" alt="" style={{ position: 'absolute', left: '4%', bottom: '30%', width: '92%' }} />
             {/* 名呼びの儀(祭壇 v2): 祭壇の上に、名の浮かぶ前の白い札が光る(前は卵の台) */}
@@ -46,7 +46,7 @@ const TILES: { h: string; s: string; art: React.ReactNode; bg: string }[] = [
         </>,
     },
     {
-        h: '言の葉スロット', s: 'そろえてモンスター召喚', bg: 'radial-gradient(circle at 50% 40%, #5a1424, #16050a)',
+        h: '言の葉スロット', s: 'そろうと モンスターが出る', bg: 'radial-gradient(circle at 50% 40%, #5a1424, #16050a)',
         art: <div style={{ position: 'absolute', inset: '14% 6% 40%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '3%' }}>
             {['7g', '7g', '7g'].map((k, i) => <img key={i} src={`/slot/sym/${k}.webp`} alt="" style={{ width: '30%', padding: '4%', borderRadius: 6, background: 'rgba(255,246,200,.92)', boxShadow: `0 0 8px ${GOLD}`, animation: `q-sc-pulse 1.2s ease-in-out ${i * .15}s infinite` }} />)}
         </div>,

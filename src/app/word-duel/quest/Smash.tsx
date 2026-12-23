@@ -54,7 +54,7 @@ export function useVoice(on: boolean, secs: number, onEnd: (k: number, just: boo
 }
 
 const TXT = {
-    ja: { letgo: '離せ！', hold: '押しつづける', skip: 'とばす', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: '石' },
+    ja: { letgo: '離せ！', hold: '押しつづける', skip: 'とばす', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: 'ことだま' },
     en: { letgo: 'LET GO!', hold: 'HOLD', skip: 'Skip', mid: 'SMASH', low: 'CRACKED', just: 'PERFECT!', dug: 'GEMS' },
 };
 type Look = { ja: [string, string]; en: [string, string]; bg: string; btn: string; ink: string; steps: (n: number) => void; warm: string[]; boom: (k: number) => void; wave: () => void };

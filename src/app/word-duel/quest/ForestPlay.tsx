@@ -267,7 +267,7 @@ export function SpellGame({ spell, right, wrongs, buddy, onDone, onClose, sfx, s
                     <button data-spell-close onClick={onClose} style={{ marginTop: 2, minHeight: 40, padding: '0 20px', borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'none', color: '#C9BB94', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>あとにする</button>
                 </>}
                 {fixed && <div style={{ animation: 'q-in .4s .5s both' }}>
-                    <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 14, border: '1px solid rgba(246,200,95,.6)', background: 'rgba(11,9,7,.85)', fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}><b style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: '#F6C85F' }}>{right.word}</b> = {right.ja}<br />ことだま +{SPELL_FIRST} ・ あしたから 毎日 石をくれる</div>
+                    <div style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 14, border: '1px solid rgba(246,200,95,.6)', background: 'rgba(11,9,7,.85)', fontSize: 13.5, fontWeight: 800, lineHeight: 1.6 }}><b style={{ fontFamily: 'Georgia, serif', fontSize: 20, color: '#F6C85F' }}>{right.word}</b> = {right.ja}<br />ことだま +{SPELL_FIRST} ・ あしたから 毎日 ことだまをくれる</div>
                     <button data-spell-ok onClick={onClose} style={{ display: 'block', width: '100%', minHeight: 56, marginTop: 12, border: 'none', borderRadius: 16, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontFamily: 'inherit', fontSize: 18, fontWeight: 900, letterSpacing: 3, cursor: 'pointer', boxShadow: '0 4px 0 #7A5A14' }}>もどる</button>
                 </div>}
             </div>
@@ -431,7 +431,7 @@ export function Checker({ cells, bag, lines, onClose, next, bounty, lamps }: { c
                                 <span style={{ fontSize: 9.5, fontWeight: 800, color: l.on ? '#FFF8E2' : '#9CA3AF', whiteSpace: 'nowrap' }}>{l.t}</span>
                             </div>)}
                         </div>
-                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.5 }}>ちがうことをするたび 灯りが1つ。灯りの数だけ 石が上乗せ。野生に負けると 1つ消える。7つそろうと ことだま +50 と かおり袋。あしたの朝 0 から</div>
+                        <div style={{ fontSize: 11, color: '#C9BB94', lineHeight: 1.5 }}>ちがうことをするたび 灯りが1つ。灯りの数だけ ことだまが上乗せ。野生に負けると 1つ消える。7つそろうと ことだま +50 と かおり袋。あしたの朝 0 から</div>
                     </div>
                 ); })()}
                 {bounty && (

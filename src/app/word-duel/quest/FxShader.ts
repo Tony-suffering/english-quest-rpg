@@ -87,10 +87,10 @@ vec4 bolt(vec2 p){
   return vec4(uC1*acc*.55+uC2*min(acc,1.)*.4+vec3(1.)*smoothstep(1.4,3.6,acc),0.);
 }
 vec4 shock(vec2 p){
-  float e=1.-pow(1.-uT,3.),R=mix(.04,.93,e),th=mix(.15,.05,uT)*uP.x,fade=pow(1.-uT,2.4);
+  float e=1.-pow(1.-uT,3.),R=mix(.04,.93,e),th=mix(.085,.04,uT)*uP.x,fade=pow(1.-uT,2.4);
   float r=length(p);vec3 rr=vec3(r-.014*uP.y,r,r+.014*uP.y);
   vec3 ring=exp(-pow((rr-R)/th,vec3(2.)));
-  vec3 col=ring*mix(uC1,vec3(1.),.45)*1.6+uC2*smoothstep(R,0.,r)*.16*step(r,R);
+  vec3 col=ring*mix(uC1,vec3(1.),.25)*1.25+uC2*smoothstep(R,0.,r)*.12*step(r,R);
   float edge=ln(r,R,th*.55);
   return vec4((col+vec3(1.)*edge*.12)*fade*smoothstep(1.,.96,r),0.);
 }
@@ -205,9 +205,9 @@ vec4 flare(vec2 p){
   float cx=.022/(abs(p.y)+.012)*smoothstep(1.,.1,abs(p.x)),cy=.022/(abs(p.x)+.012)*smoothstep(uP.x,.05,abs(p.y));
   vec2 q=vec2(p.x+p.y,p.x-p.y)*.7071;
   float dg=(.012/(abs(q.y)+.012)*smoothstep(.6,.05,abs(q.x))+.012/(abs(q.x)+.012)*smoothstep(.6,.05,abs(q.y)))*uP.y;
-  float core=smoothstep(.24,0.,r);
-  vec3 col=uC1*(cx+cy+dg)*.6+vec3(1.)*(core*1.05+min(cx+cy,3.)*.22)+uC2*smoothstep(.8,0.,r)*.34;
-  return vec4(col*env*smoothstep(1.,.85,max(abs(p.x),abs(p.y))),0.);
+  float core=smoothstep(.16,0.,r);
+  vec3 col=uC1*(cx+cy+dg)*.6+mix(uC2,vec3(1.),.45)*(core*1.05+min(cx+cy,3.)*.22)+uC2*smoothstep(.8,0.,r)*.42;
+  return vec4(col*env*.85*smoothstep(1.,.85,max(abs(p.x),abs(p.y))),0.);
 }
 void main(){vec4 o;
   if(uKind==0)o=flame(v);else if(uKind==1)o=orb(v);else if(uKind==2)o=beam(v);else if(uKind==3)o=bolt(v);
@@ -218,7 +218,7 @@ void main(){vec4 o;
   float wh=min(o.r,min(o.g,o.b));o.rgb-=wh*.6;
   float m=max(o.r,max(o.g,o.b));vec3 c=o.rgb*((1.-exp(-m*1.05))/max(m,1e-4));
   // いちばん明るい所だけ 少し白へ寄せる。全体は色のまま
-  c=mix(c,vec3(1.),smoothstep(.8,1.,1.-exp(-(m+wh)*.4))*.5);
+  c=mix(c,vec3(1.),smoothstep(.8,1.,1.-exp(-(m+wh)*.4))*.35);
   gl_FragColor=vec4(c,max(o.a,(1.-exp(-m*.9))*.5));}`;
 
 let cv: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;

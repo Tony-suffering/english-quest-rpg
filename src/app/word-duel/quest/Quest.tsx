@@ -50,6 +50,7 @@ import CHARM_JSON from '@/data/monster-charm.json';
 import { CHIKUONJI, GARANDON, HINOKAGE, KOE_CHARM, KOE_DEX, KOE_LAND, koeNext, KOE_STORY, KOORINOSUKE, NAKANUGA, OTONUKI, RAIGOKU, type KoeAct } from './koeDex';
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
+import { snd } from './FxSound';
 import type { CapRes } from './Capture';
 import Flick from './Flick';
 type PaperWord = { id: string; en: string; ja: string };
@@ -77,7 +78,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; /** 最初に測った単語の帯(500〜900)。やさしい言葉ばかり出さない */ wb?: number; carve?: Record<string, { id: string; w: string; j: string }> }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; /** 森を自分で歩く練習の段(first/Rush の終わりで 1): 1 = 草むらで1体つかまえる / 2 = 手持ちで先頭を入れかえる / 3 = 道しるべから港へ。tutN = 練習を始めた時の手持ちの数 */ tut?: number; tutN?: number; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; /** 最初に測った単語の帯(500〜900)。やさしい言葉ばかり出さない */ wb?: number; carve?: Record<string, { id: string; w: string; j: string }> }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -173,6 +174,12 @@ const nextStage = (id: string) => { const m = MON[id]?.m; return m ? D.mons.find
 const poolOf = (b: number) => D.mons.filter(m => m.land === b && m.stage === 1 && m.rarity !== 'legend' && m.rarity !== 'myth' && m.rarity !== 'partner').map(m => m.id);
 const legendOf = (b: number) => D.mons.find(m => m.land === b && m.rarity === 'legend')?.id;
 const MYTH = D.mons.find(m => m.rarity === 'myth')?.id;
+/** 森を自分で歩く練習の ひとこと(上の帯と 下の案内) */
+const TUT: Record<number, { t: string; h: string }> = {
+    1: { t: '草むらで、自分で 1体つかまえる', h: '下の「目的地へ行く」を押すと 草むらへ歩く。野生が出たら 英語を当てて つかまえよう' },
+    2: { t: '手持ちを開いて、先頭を入れかえる', h: '下の「手持ち」を押す。先頭にしたい子を えらぶと、その子が前で戦う' },
+    3: { t: '道しるべから 港町へ', h: 'じゅんびは できた。「目的地へ行く」で 森の出口へ' },
+};
 const UNLOCK = 3;   // その土地で3種を封じると、ジムに挑める。ジムのバッジで次の土地が開く
 
 /** 物語(scripts/monster-dex/story-draft.json を別のAIで直したもの)。台詞は [話し手, 文] */
@@ -528,7 +535,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         setBook(band);
     };
     /** 単語帳の1回が終わった: 経験を相棒へ。知らない語は戦いで「もう一度」に回す(progress の last=0) */
-    const dailyNote = (done: string[], wait = 1600) => { if (!done.length) return; window.setTimeout(() => { sx('win'); show(`依頼 達成「${done[0]}」 ・ 宝箱が出た`); }, wait); };
+    const dailyNote = (done: string[], wait = 1600) => { if (!done.length) return; window.setTimeout(() => { sx('win'); show(`依頼 達成「${done[0]}」 ・ 宝箱が出た`); }, wait + 900); };   // 勝ちの音と重ならないよう 0.9秒 おくらせる
     const dailyReward = (r: Reward) => { if (r.k === 'xp' && save) { const { n, g } = grow(save, r.xp); persist(n); setGain(g); if (g.evo) setView('evolve'); } };
     const bookDone = (r: BookResult) => {
         setBook(null);
@@ -653,6 +660,8 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     // 毎日の最初に野原へ出た時: おかえりの画面(つづけて来た日数のごほうび・3つの目標の のび)。本人「毎日確実に開かせる」「目標と成長が分からないとやらない」(2026-12-23)
     const [okaeri, setOkaeri] = useState(false);
     useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
+    // 練習の1段め: 自分で1体つかまえたら 2段めへ
+    useEffect(() => { if (save && save.tut === 1 && (save.party || []).length > (save.tutN ?? 99)) persist({ ...save, tut: 2 }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [save?.party?.length, save?.tut]);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
     // 祠から戻った時: 新しく開いた紙があれば、その子の一族が 草むらに来ていると知らせる
     useEffect(() => {
@@ -1173,7 +1182,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (seek && starsIn(loadStars(), seek) === 0) { const sp = SPELLS.find(x => x.w === seek); if (sp) window.setTimeout(() => show(`この野生が 「${sp.before}」を動かす言葉を 抱えている`), 300); }
         const had = (save?.party || []).includes(k);
         const unseen = !(save?.party || []).some(p => MON[p]?.m.line === MON[k]?.m.line);   // 系統ごと図鑑にまだいない
-        sx('strike'); setEnc({ k, shy, land, long: unseen });
+        if (!mute) snd('grass-cast', 0, { vol: .5 }); /* 草がゆれる音。前の音は 殴られたように聞こえた */ setEnc({ k, shy, land, long: unseen });
         setTimeout(() => {
 // 草むらの野生は、前の短い勝負(先に2問)。本人 2026-12-08「野生のバトルは前の方がよかった」。技と入れ替えの戦いは、ジム・ライバル・白紙団・団長・伝説だけ
             // 名無しの子(2026-12-09): 森で、まだ封じていない子との2回目の勝負から。名前を呼べるまで出る
@@ -1228,7 +1237,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         earnStones(new Set(right).size + (extra?.stones || 0) + (extra?.dug || 0));   // 当てた語1つで石1つ + 賭けに勝った分
         if (extra?.stones) qc('q_bet_win');
         if (bountyRef.current && bountyRef.current === cur.k) {   // 今日のおたずね者
-            if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); deed('bounty'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ ことだま +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 3600); }
+            if (win) { const d = dropOf(MON[cur.k]?.m.type || ''), b0 = loadBag(), nb = { ...give(b0, { [d]: BOUNTY.drops, bait: 2 }), bountyDay: today(), bounties: (b0.bounties || 0) + 1 }; setKit(nb); saveBag(nb); earnStones(BOUNTY.stones); qc('q_bounty_win'); deed('bounty'); window.setTimeout(() => { sx('win'); show(`おたずね者を倒した ・ ことだま +${BOUNTY.stones} ・ ${THINGS[d].name} ${BOUNTY.drops}つ ・ えさ 2つ`); }, 5400); }
             else douse();
             bountyRef.current = '';
         } else
@@ -1507,9 +1516,9 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const trail = (b: number) => Math.max(0, caughtIn(b) - (b === 500 ? save?.gift || 0 : 0));
     const caughtIn = (b: number) => new Set((save?.party || []).filter(k => MON[k]?.m.land === b && MON[k].m.rarity !== 'partner').map(k => MON[k].m.line)).size;   // 相棒はかぞえない。進化しても減らないよう系統で数える
     /** 戦う相棒(隊の先頭)を入れ替える */
-    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}を先頭にした`); };
+    const setLead = (k: string) => { if (!save || !(save.party || []).includes(k)) return; const mxp = Object.fromEntries((save.party || []).map(x => [x, xpIn(save, x)])); persist({ ...save, tut: save.tut === 2 ? 3 : save.tut, mxp, party: [k, ...(save.party || []).filter(x => x !== k)], xp: mxp[k] }); show(`${MON[k]?.n}を先頭にした`); };
     /** 隊(先頭から3体)と控えを入れ替える */
-    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}がチームに入った`); };
+    const swapIn = (res: string, team: string) => { if (!save) return; const p = [...(save.party || [])]; const a = p.indexOf(res), b = p.indexOf(team); if (a < 0 || b < 0) return; [p[a], p[b]] = [p[b], p[a]]; const mxp = Object.fromEntries(p.map(x => [x, xpIn(save, x)])); persist({ ...save, tut: save.tut === 2 ? 3 : save.tut, mxp, party: p, xp: mxp[p[0]] }); setResPick(null); show(`${MON[res]?.n}がチームに入った`); };
     const shinyF = (k: string) => (save?.shiny || []).includes(k) ? SHINY : undefined;
     const opened = (b: number): boolean => { if (!save) return false; const i = BANDS.indexOf(b); return b <= (save.full ? 500 : save.start) || (i > 0 && opened(BANDS[i - 1]) && (save.badges || []).includes(BANDS[i - 1])); };
     /** 森のチェッカー(5×5)。マスの中身と、いま開いているか */
@@ -1616,7 +1625,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     </span>
                 </button>
             )}
-            {okaeri && view === 'field' && !talk && !paper && save && <Okaeri toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
+            {okaeri && view === 'field' && !talk && !paper && save && <Okaeri lead={(() => { const k = (save.party || [])[0]; return k && MON[mid(k)] ? { name: MON[mid(k)].n, img: monImg(k) } : undefined; })()} review={(() => { const ids = save.ok || [], d = Math.floor((Date.now() + 9 * 3600e3) / 864e5); if (!wl || !ids.length) return undefined; const x = wl.find(y => y.i === ids[d % ids.length]); if (!x) return undefined; const pool = wl.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j); return pool.length < 2 ? undefined : { en: x.w, ja: x.j, wrong: [pool[(d * 7) % pool.length].j, pool[(d * 13 + 5) % pool.length].j] }; })()} toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
+            {save?.tut && view === 'field' && !talk && <button data-tut-skip onClick={() => persist({ ...save, tut: 3 })} style={{ position: 'fixed', right: 10, top: 'calc(env(safe-area-inset-top) + 132px)', zIndex: 60, minHeight: 36, padding: '0 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(11,9,7,.72)', color: '#E8D9A8', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: save.tut >= 3 ? 'none' : undefined }}>練習をとばす</button>}
             {paper && view === 'field' && !talk && (
                 <div data-paper key={paper.k} style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(8,6,2,.84)', animation: 'q-fade .25s both', overflow: 'hidden' }}>
                     <style>{`@keyframes pp-ray{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes pp-drop{0%{opacity:0;transform:translateY(-70vh) rotate(var(--r0)) scale(.6)}70%{opacity:1;transform:translateY(8px) rotate(var(--r1)) scale(1.06)}100%{opacity:1;transform:translateY(0) rotate(var(--r1)) scale(1)}}@keyframes pp-glow{0%,100%{box-shadow:0 0 18px rgba(255,255,255,.7),0 8px 16px rgba(0,0,0,.5)}50%{box-shadow:0 0 38px rgba(255,236,170,1),0 8px 16px rgba(0,0,0,.5)}}@keyframes pp-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}@keyframes pp-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes pp-btn{0%,100%{box-shadow:0 0 0 0 rgba(246,200,95,.55),0 5px 0 #9A7420}50%{box-shadow:0 0 0 12px rgba(246,200,95,0),0 5px 0 #9A7420}}`}</style>
@@ -2038,7 +2048,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 // ジムに勝ったがバッジ試験にまだ受かっていない(試験を閉じた・落ちた・途中で閉じた)。ジム戦なしで試験から受け直す(quest-05.3)
                 const examNow = beaten(`gym${cur}`) && !gymDone;
                 const land = LANDS[BANDS.indexOf(cur)] || LANDS[0];
-                const goLand = (b: number) => { const n = { ...save, land: b }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); try { localStorage.removeItem(AREA_KEY); } catch { /* 同上 */ } show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
+                const goLand = (b: number) => { const n = { ...save, land: b, tut: undefined }; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ } setSave(n); setSeed(x => x + 1); setSheet(null); setArea(null); try { localStorage.removeItem(AREA_KEY); } catch { /* 同上 */ } show(`${LANDS[BANDS.indexOf(b)].name}へ`); };
                 // 出る野生: まだ封じていない子を先に。草むらを探すと入れ替わる
                 const pool = poolOf(cur);
                 const r = rngOf(seed * 131 + cur);
@@ -2064,6 +2074,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 const need = (lv * lv) * 12, have = ((lv - 1) * (lv - 1)) * 12;
                 const nextB = BANDS[BANDS.indexOf(cur) + 1];
                 const nowStep = [
+                    ...(save.tut && cur === 500 ? [{ t: TUT[save.tut]?.t || '', s: '', done: false }] : []),
                     // 下の行き先ボタンと同じ順で言う(上は「ジムに勝つ」、下は「白紙団」と食い違っていた 2026-12-22)
                     ...(cur === 900 && gymDone && !beaten('boss900') ? [{ t: `団長${who('boss')}に会いに行く`, s: '', done: false }] : []),
                     ...(examNow ? [{ t: 'バッジ試験を受ける', s: '', done: false }] : []),
@@ -2128,7 +2139,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             ];
                             const has0 = (id: string) => npcs.some(n => n.id === id);
                             // 話を飛ばさせない: 白紙団(森は2体めから)・トワキ・シオンがいる間は、ジムや出口より先に そこへ案内する(2026-12-22)
-                            const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : has0('kol') ? { at: 'boss', label: 'コルリ' } : has0('isa') ? { at: 'boss', label: 'イサリ' } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
+                            const tgt: { at: Dest['at'] | 'grass' | Npc['at']; label: string } = save.tut && cur === 500 ? (save.tut >= 3 ? { at: 'exit', label: '港町へ' } : { at: 'grass', label: '草むらへ' }) : has0('boss') ? { at: 'boss', label: `団長 ${who('boss')}` } : has0('kol') ? { at: 'boss', label: 'コルリ' } : has0('isa') ? { at: 'boss', label: 'イサリ' } : !gymDone && !examNow && has0('dan') ? { at: 'dan', label: '白紙団' } : !gymDone && !examNow && gymOk && has0('rival') ? { at: 'rival', label: who('kai') } : !gymOk && !examNow ? { at: 'grass', label: '野生のいる所へ' } : !gymDone ? { at: 'gym', label: examNow ? 'バッジ試験を受ける' : `ジム ${who(`g${cur}`)}` } : townNew && dests.town ? { at: 'town', label: 'ことのは町へ' } : exitTo && open(exitTo) && exitTo > cur ? { at: 'exit', label: `${LANDS[BANDS.indexOf(exitTo)].name}へ` } : mailOn ? { at: 'house', label: '住人の家' } : { at: 'grass', label: '野生のいる所へ' };
                             // 土地の中の場所。奥にいるときは、ジム・家・人は出さない(最初の場所にいる)
                             const mapId = area && Math.floor(area / 100) * 100 === cur && PAINTED.has(area) ? area : cur, deep = mapId !== cur, places = areasOf(cur);
                             const typeOf = (k: string) => MON[k]?.m.type || '';
@@ -2222,7 +2233,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __bounty?: unknown }).__bounty = bounty; (window as unknown as { __evt?: (k: 'school' | 'shiny' | 'regrow') => void }).__evt = k => setEvt({ k, area: mapId }); (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
                             return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC minato={cur === 600 && !deep ? gymDone ? 2 : beaten('dan600') || examNow ? 1 : 0 : undefined} fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ ことだま +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
-                                hint={party.length <= 2 || (!gymOk && !examNow && !gymDone) ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
+                                hint={save.tut && cur === 500 ? TUT[save.tut]?.h : party.length <= 2 || (!gymOk && !examNow && !gymDone) ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = wantMon && pool.includes(wantMon) && !party.includes(wantMon) && Math.random() < .6 ? { k: wantMon, shy: forceShiny.current } : k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
                                 {play?.k === 'fish' && <FishGame onWord={(id, ok) => { markWords(ok ? [id] : [], ok ? [] : [id]); markStar(id, ok); }} spot={play.spot} bag={kit} onBag={setKit} bg={`/duel/map/${play.spot}.webp`} boost={evt?.k === 'school' && evt.area === mapId} at={(() => { const f = MAP_FINDS(play.spot).find(x => x.kind === 'fish'); return f ? [Math.max(0, Math.min(100, (f.x + (f.dx || 1) * 1.6 + .5 - 2.3) / (24 - 4.6) * 100)), Math.max(0, Math.min(100, (f.y + .5 - 3.4) / (36 - 6.8) * 100))] as [number, number] : [50, 50] as [number, number]; })()} sfx={sx} earn={earnStones} draw={r => { if (!play.d) return null; const q = play.d((r >= 2 ? 2 : r) as Tier); return { id: q.id, word: q.word, ja: q.ja, choices: q.choices }; }} onWild={() => { setPlay(null); const ws = poolA.filter(k => ['water', 'ice'].includes(typeOf(k))), k = (ws.length ? ws : poolA)[Math.floor(Math.random() * (ws.length ? ws : poolA).length)]; if (k) meet(k, false, cur); }} onClose={() => setPlay(null)} />}
@@ -2358,7 +2369,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     // 下の5つ(2026-12-10 本人「UIUX悪い」): どれも絵つき。祭壇は石が10たまったら光る
                                     const stones = readGacha().stones;
                                     const items: { k: string; t: string; img?: string; sub?: string; lit?: boolean; on: () => void }[] = [
-                                        { k: 'team', t: '手持ち', img: lead ? monImg(lead) : undefined, on: () => setSheet('team') },
+                                        { k: 'team', t: '手持ち', img: lead ? monImg(lead) : undefined, lit: save.tut === 2, on: () => setSheet('team') },
                                         { k: 'altar', t: '紙の祠', img: '/gacha/altar.webp', sub: stones >= 100 ? '10枚 開ける' : stones >= 10 ? `紙を ${Math.floor(stones / 10)}枚 開ける` : `ことだま ${stones}/10`, lit: stones >= 10, on: () => { qc('q_to_gacha'); window.location.href = '/word-duel/gacha'; } },
                                         { k: 'slot', t: '単語帳', img: '/slot/sym/7g.webp', on: openSlot },   // 単語帳 = 言の葉スロット(中身は同じ。2026-12-11 地図の下の単語帳の札をここへまとめた)
                                         { k: 'dex', t: `${BADGE[cur]}の子`, img: pool[0] ? monImg(pool.find(x => !party.includes(x)) || pool[0]) : undefined, sub: `${caughtIn(cur)}/${pool.length + (leg ? 1 : 0)}`, on: () => setSheet('dex') },
@@ -2799,7 +2810,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                             const big = m.rarity === 'legend' || m.rarity === 'myth';
                                             return (
                                                 <div key={m.id} data-dex={m.id} role="button" onClick={() => setDexPick(m.id)} style={{ cursor: 'pointer', borderRadius: 12, padding: '4px 2px 5px', textAlign: 'center', background: got ? 'rgba(120,90,20,.28)' : 'rgba(255,255,255,.04)', border: `1px solid ${got ? GOLD : big ? 'rgba(246,200,95,.5)' : 'rgba(255,246,200,.18)'}` }}>
-                                                    <div style={{ fontSize: 9, color: got ? GOLD : '#6B6250', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4, fontFamily: 'Arial, sans-serif' }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) || mt ? GOLD : '#C9BB94' }}>{mt ? '祭壇' : shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
+                                                    <div style={{ fontSize: 9, color: got ? GOLD : '#6B6250', textAlign: 'left', paddingLeft: 4, display: 'flex', justifyContent: 'space-between', paddingRight: 4, fontFamily: 'Arial, sans-serif' }}><span>{String(m.no).padStart(3, '0')}</span>{got && <span style={{ color: shinyF(m.id) || mt ? GOLD : '#C9BB94' }}>{mt ? '祠' : shinyF(m.id) ? '色違い' : `Lv${lvOf(xpIn(save, m.id))}`}</span>}</div>
                                                     <img src={`/monster/s/${m.id}.webp`} alt="" loading="lazy" width={64} height={64} style={{ width: 64, height: 64, objectFit: 'contain', filter: got ? shinyF(m.id) : 'brightness(0) drop-shadow(0 0 2px rgba(255,246,200,.55))' }} />
                                                     <div style={{ fontSize: 10.5, fontWeight: 800, color: got ? '#FFF8E2' : 'rgba(255,246,200,.35)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{got ? m.name : '???'}</div>
                                                 </div>

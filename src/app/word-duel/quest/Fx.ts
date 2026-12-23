@@ -86,8 +86,8 @@ export function burst(at: Element | { x: number; y: number }, el: FxEl = 'light'
     const [c0, c1, c2] = PALETTE[el];
     const quiet = still();
     // 白い芯
-    put(l, `width:${90 * power}px;height:${90 * power}px;margin:-${45 * power}px 0 0 -${45 * power}px;border-radius:50%;background:radial-gradient(circle,#fff 0,${c0} 14%,${c1} 46%,transparent 70%);mix-blend-mode:screen`,
-        [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: 1 }, { transform: `translate(${p.x}px,${p.y}px) scale(1.5)`, opacity: 0 }], 380);
+    put(l, `width:${90 * power}px;height:${90 * power}px;margin:-${45 * power}px 0 0 -${45 * power}px;border-radius:50%;background:radial-gradient(circle,${c0} 0,${c1} 16%,${c1}99 40%,transparent 68%);mix-blend-mode:screen`,
+        [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: .8 }, { transform: `translate(${p.x}px,${p.y}px) scale(1.5)`, opacity: 0 }], 380);
     // 輪が2つ
     for (let k = 0; k < 2; k++) put(l, `width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:${4 - k}px solid ${k ? c1 : c0};box-shadow:0 0 14px ${c1}`,
         [{ transform: `translate(${p.x}px,${p.y}px) scale(.3)`, opacity: 1 }, { transform: `translate(${p.x}px,${p.y}px) scale(${2.4 + power * .7 + k})`, opacity: 0 }], 460 + k * 140, { delay: k * 70 });
@@ -140,7 +140,7 @@ export function shake(root: Element | null, power = 1) {
 /** 画面のふちが光る(受けたとき = 赤 / 決めたとき = 属性の色) */
 export function rim(color: string, ms = 420) {
     const l = layer(); if (!l) return;
-    put(l, `inset:0;width:100%;height:100%;box-shadow:inset 0 0 90px 24px ${color}`, [{ opacity: 0 }, { opacity: .95, offset: .2 }, { opacity: 0 }], ms);
+    put(l, `inset:0;width:100%;height:100%;box-shadow:inset 0 0 64px 4px ${color}`, [{ opacity: 0 }, { opacity: .7, offset: .2 }, { opacity: 0 }], ms);
 }
 
 /**
@@ -185,7 +185,7 @@ export function strike(from: Element | null, to: Element | null, el: FxEl, o: { 
         glImpact(el, bb, power); punch(root, bb, power); if (power >= 3) { invert(70); radial(bb, rgb(c0)); }
         window.setTimeout(() => hitStop([to, from], 50 + 30 * power), 0);
         burst(to, el, power, o.hurt ? undefined : o.text); if (o.hurt && o.text) word(bb.x, bb.y - bb.h * 1.75, o.text, '#FFE4E1', '#9F1D20', power);   // 自分が受けた時は 子のせりふの上に 赤で
-        if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(2.2)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
+        if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(1.6)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
         shake(o.root ?? document.querySelector('[data-fx-root]'), power);
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
     }, d0 + T - 20);
@@ -228,7 +228,7 @@ function dim(color: string, ms: number, peak = .7) { const l = layer(); if (!l) 
 function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .2 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
 function recoil(to: Element, dx: number, dy: number, power: number) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1, k = 14 + power * 6;
-    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, scale: power >= 3 ? '.84 1.12' : power >= 2 ? '.93 1.05' : '1 1', filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, scale: power >= 3 ? '.84 1.12' : power >= 2 ? '.93 1.05' : '1 1', filter: 'brightness(1.5)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
 }
 function lunge(from: Element, dx: number, dy: number, far = 30) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1;
@@ -243,8 +243,8 @@ const WHITE: RGB = [255, 255, 255];
 const later = (ms: number, f: () => void) => window.setTimeout(f, Math.max(0, ms));
 /** 当たった瞬間: 白い芯 + 光の玉 + 火花 + 衝撃波 */
 function glImpact(el: FxEl, b: { x: number; y: number; w: number }, power: number) {
-    const [c0, c1, c2] = C3(el), k = Math.max(1, b.w / 110);
-    emit({ x: b.x, y: b.y, n: 1, c: [WHITE], speed: [0, 0], life: [.16, .2], size: [44 * k * power, 52 * k * power], grow: 420, a: .9 });
+    const [c0, c1, c2] = C3(el), k = Math.min(1.5, Math.max(1, b.w / 110));
+    emit({ x: b.x, y: b.y, n: 1, c: [c1], speed: [0, 0], life: [.16, .2], size: [30 * k * power, 36 * k * power], grow: 180, a: .85 });   /* 当たった所の光は その属性の色で、小さく(前は白い大きな円が相手を隠していた) */
     emit({ x: b.x, y: b.y, n: 16 * power, c: [c0, c1, c2], speed: [120, 420 + 120 * power], life: [.25, .65], size: [8 * k, 22 * k], grow: -14, drag: .9 });
     emit({ x: b.x, y: b.y, n: 14 * power, c: [c0, c1, WHITE], speed: [320, 760 + 160 * power], life: [.2, .5], size: [2, 4.5], g: 700, drag: .95, kind: 1 });
     glRing(b.x, b.y, c1, (120 + 50 * power) * k, 380, 5 + 2 * power);
@@ -263,10 +263,10 @@ function punch(root: Element | null, b: { x: number; y: number }, power: number)
     h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`;
     h.animate([{ scale: '1' }, { scale: String(1 + .03 * power), offset: .2 }, { scale: '1' }], { duration: 240 + 70 * power, easing: 'ease-out' });
 }
-/** 白黒が裏返る1コマ(大技と会心) */
-function invert(ms = 80) { const l = layer(); if (!l || still()) return; put(l, 'inset:0;width:100%;height:100%;backdrop-filter:invert(1) contrast(1.3);-webkit-backdrop-filter:invert(1) contrast(1.3)', [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], ms, { easing: 'linear' }); }
+/** 当たった1コマだけ 画面の色が濃く締まる(大技と会心)。前は白黒を裏返していたが、暗い場面が裏返ると 画面ぜんぶが白く光る */
+function invert(ms = 80) { const l = layer(); if (!l || still()) return; put(l, 'inset:0;width:100%;height:100%;backdrop-filter:contrast(1.4) saturate(1.6) brightness(.8);-webkit-backdrop-filter:contrast(1.4) saturate(1.6) brightness(.8)', [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], ms, { easing: 'linear' }); }
 /** 放射状の線(当たった所から外へ) */
-function radial(b: { x: number; y: number }, c: RGB, n = 26) { for (let i = 0; i < n; i++) { const an = (360 / n) * i + Math.random() * 10; emit({ x: b.x, y: b.y, n: 1, c: [i % 3 ? c : WHITE], speed: [900, 1500], ang: [an, an], life: [.22, .36], size: [3, 6], drag: .97, kind: 1, spread: 30 }); } }
+function radial(b: { x: number; y: number }, c: RGB, n = 26) { for (let i = 0; i < n; i++) { const an = (360 / n) * i + Math.random() * 10; emit({ x: b.x, y: b.y, n: 1, c: [i % 3 ? c : WHITE, c], speed: [900, 1500], ang: [an, an], life: [.22, .36], size: [3, 6], drag: .97, kind: 1, spread: 30 }); } }
 /** 突進の残像 */
 function ghosts(from: Element, dx: number, dy: number, color: string) {
     const l = layer(); if (!l || still()) return; const r = from.getBoundingClientRect(), src = (from as HTMLImageElement).src; if (!src) return;
@@ -280,15 +280,15 @@ type CastO = { /** 図鑑の番号(m001…)。その子だけの技の型にな�
 /** 集中線(当たった所へ向かって画面じゅうの線が集まる) */
 function focusLines(b: { x: number; y: number }, color = '#fff', ms = 420) {
     const l = layer(); if (!l || still()) return;
-    for (let k = 0; k < 2; k++) put(l, `inset:0;width:100%;height:100%;background:repeating-conic-gradient(from ${k * 3.7}deg at ${b.x}px ${b.y}px,${k ? color : '#fff'} 0 ${k ? .7 : 1.1}deg,transparent ${k ? .7 : 1.1}deg ${k ? 5.3 : 8.7}deg);-webkit-mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${16 + k * 6}%,#000 62%);mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${16 + k * 6}%,#000 62%)`,
-        [{ opacity: 0 }, { opacity: .72, offset: .12 }, { opacity: .55, offset: .6 }, { opacity: 0 }], ms, { easing: 'linear', delay: k * 40 });
+    for (let k = 0; k < 2; k++) put(l, `inset:0;width:100%;height:100%;background:repeating-conic-gradient(from ${k * 3.7}deg at ${b.x}px ${b.y}px,${color} 0 ${k ? .5 : .8}deg,transparent ${k ? .5 : .8}deg ${k ? 5.3 : 8.7}deg);-webkit-mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${26 + k * 6}%,#000 78%);mask-image:radial-gradient(circle at ${b.x}px ${b.y}px,transparent 0,transparent ${26 + k * 6}%,#000 78%)`,
+        [{ opacity: 0 }, { opacity: .5, offset: .12 }, { opacity: .36, offset: .6 }, { opacity: 0 }], ms, { easing: 'linear', delay: k * 40 });
 }
 /** よく効いた: 二段目の波と、外へ飛ぶ火花 */
 function superHit(el: FxEl, b: { x: number; y: number; w: number; h: number }) {
-    const [c0, c1] = C3(el), k = Math.max(1, b.w / 110);
+    const [c0, c1] = C3(el), k = Math.min(1.5, Math.max(1, b.w / 110));
     later(110, () => {
         snd('super', 60, { vol: .6 }); sh('rays', { x: b.x, y: b.y, w: 330 * k, h: 330 * k, ms: 520, c1: c0, c2: c1, p: [56, 1, 3, .1] });
-        glRing(b.x, b.y, WHITE, 230 * k, 420, 9); glRing(b.x, b.y, c0, 330 * k, 620, 5);
+        glRing(b.x, b.y, c0, 230 * k, 420, 7); glRing(b.x, b.y, c1, 330 * k, 620, 5);
         radial(b, c0, 36);
         emit({ x: b.x, y: b.y, n: 70, c: [c0, c1, WHITE], speed: [260, 980], life: [.35, .9], size: [2.5, 6], g: 900, drag: .96, kind: 1 });
         emit({ x: b.x, y: b.y, n: 26, c: [c0, c1], speed: [60, 300], life: [.4, .9], size: [14 * k, 34 * k], grow: -18, drag: .9 });
@@ -302,19 +302,19 @@ function weakHit(b: { x: number; y: number; w: number }) {
 }
 /** とどめ: 白く抜けて止まり、画面が寄って、遅れて砕ける */
 function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | null, b: { x: number; y: number; w: number; h: number }) {
-    const [c0, c1, c2] = C3(el), k = Math.max(1, b.w / 110);
+    const [c0, c1, c2] = C3(el), k = Math.min(1.5, Math.max(1, b.w / 110));
     sndKill(0);
     if (!still()) {
-        (to as HTMLElement).animate([{ filter: 'brightness(2.4) saturate(.3)' }, { filter: 'brightness(2.4) saturate(.3)', offset: .72 }, { filter: 'brightness(1.3) saturate(1)' }], { duration: 430, easing: 'linear' });
+        (to as HTMLElement).animate([{ filter: 'brightness(1.9) saturate(.6)' }, { filter: 'brightness(1.9) saturate(.6)', offset: .72 }, { filter: 'brightness(1.3) saturate(1)' }], { duration: 430, easing: 'linear' });
         if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement; h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
     }
     dim('rgba(0,0,0,1)', 620, .62); invert(90); focusLines(b, PALETTE[el][0], 560);
     sh('rays', { x: b.x, y: b.y, w: 520 * k, h: 520 * k, ms: 700, c1: c0, c2: c1, p: [70, -1, 3, .08] }); later(300, () => { sh('flare', { x: b.x, y: b.y, w: 380 * k, h: 380 * k, ms: 520, c1: c0, c2: c1, p: [.8, 1, 0, 0] }); for (let i = 0; i < 3; i++) sh('shock', { x: b.x, y: b.y, w: (260 + i * 150) * k, h: (260 + i * 150) * k, ms: 700, delay: i * 100, c1: i ? c1 : c0, c2, p: [1.2 - i * .3, 3, 0, 0] }); });
     hitStop([to, from], 300);
-    glRing(b.x, b.y, WHITE, 120 * k, 300, 14);
+    glRing(b.x, b.y, c0, 120 * k, 300, 10);
     later(300, () => {
         flash(PALETTE[el][0], 220);
-        glRing(b.x, b.y, WHITE, 520 * k, 700, 10); glRing(b.x, b.y, c1, 700 * k, 900, 5);
+        glRing(b.x, b.y, c0, 520 * k, 700, 7); glRing(b.x, b.y, c1, 700 * k, 900, 5);
         radial(b, c0, 44);
         emit({ x: b.x, y: b.y, n: 120, c: [c0, c1, c2, WHITE], speed: [200, 1300], life: [.5, 1.3], size: [2.5, 7], g: 800, drag: .965, kind: 1 });
         emit({ x: b.x, y: b.y, n: 40, c: [c0, c1, WHITE], speed: [40, 420], life: [.5, 1.2], size: [18 * k, 46 * k], grow: -20, drag: .9 });
@@ -501,8 +501,8 @@ export function evolveFx(at: Element | null, el: FxEl) {
     later(1640, () => {
         const p = P();
         flash(PALETTE[el][0], 320); focusLines(p, PALETTE[el][0], 520);
-        const l = layer(); if (l) put(l, `width:${p.w * 1.1}px;height:${window.innerHeight * 1.2}px;margin:0 0 0 -${p.w * .55}px;background:linear-gradient(90deg,transparent,${PALETTE[el][1]} 22%,#fff 50%,${PALETTE[el][1]} 78%,transparent);mix-blend-mode:screen;transform-origin:50% 100%;-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent 99%);mask-image:linear-gradient(180deg,#000 74%,transparent 99%)`,
-            [{ transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.1)`, opacity: 0 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(1)`, opacity: .95, offset: .18 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.7)`, opacity: .7, offset: .6 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(0)`, opacity: 0 }], 900, { easing: 'linear' });
+        const l = layer(); if (l) put(l, `width:${p.w * 1.1}px;height:${window.innerHeight * 1.2}px;margin:0 0 0 -${p.w * .55}px;background:linear-gradient(90deg,transparent,${PALETTE[el][1]} 24%,${PALETTE[el][0]} 50%,${PALETTE[el][1]} 76%,transparent);mix-blend-mode:screen;transform-origin:50% 100%;-webkit-mask-image:linear-gradient(180deg,#000 74%,transparent 99%);mask-image:linear-gradient(180deg,#000 74%,transparent 99%)`,
+            [{ transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.1)`, opacity: 0 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(1)`, opacity: .78, offset: .18 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(.7)`, opacity: .55, offset: .6 }, { transform: `translate(${p.x}px,${p.y + p.h * .5 - window.innerHeight * 1.2}px) scaleX(0)`, opacity: 0 }], 900, { easing: 'linear' });
         glRing(p.x, p.y, WHITE, p.w * 3, 700, 12); glRing(p.x, p.y, c1, p.w * 4.2, 950, 6); glRing(p.x, p.y + p.h * .42, c0, p.w * 2.6, 800, 6, .3);
         radial(p, c0, 48);
         emit({ x: p.x, y: p.y, n: 160, c: [c0, c1, c2, WHITE], speed: [200, 1200], life: [.5, 1.4], size: [2.5, 7], g: 600, drag: .965, kind: 1 });
@@ -515,7 +515,7 @@ export function evolveFx(at: Element | null, el: FxEl) {
 export function victory(at: Element | null, el: FxEl, big = false) {
     const l = layer(); if (!l || !at || still()) return; const W = window.innerWidth, H = window.innerHeight, [c0, c1] = C3(el), GOLD: RGB = [255, 214, 110], p = mid(at);
     (at as HTMLElement).animate([{ translate: '0 0', scale: '1 1' }, { translate: '0 6px', scale: '1.08 .9', offset: .1 }, { translate: '0 -34px', scale: '.95 1.08', offset: .3 }, { translate: '0 0', scale: '1.06 .94', offset: .5 }, { translate: '0 -18px', scale: '.98 1.04', offset: .68 }, { translate: '0 0', scale: '1 1' }], { duration: 900, easing: 'ease-out' });
-    put(l, `width:${W * .5}px;height:${H * 2}px;margin:-${H}px 0 0 0;background:linear-gradient(90deg,transparent,rgba(255,246,200,.5) 45%,#fff 50%,rgba(255,246,200,.5) 55%,transparent);mix-blend-mode:screen`, [{ transform: `translate(${-W * .7}px,${H / 2}px) rotate(24deg)`, opacity: .9 }, { transform: `translate(${W * 1.2}px,${H / 2}px) rotate(24deg)`, opacity: .9 }], 620, { easing: 'cubic-bezier(.4,0,.2,1)' });
+    put(l, `width:${W * .5}px;height:${H * 2}px;margin:-${H}px 0 0 0;background:linear-gradient(90deg,transparent,rgba(255,246,200,.4) 45%,rgba(255,246,200,.85) 50%,rgba(255,246,200,.4) 55%,transparent);mix-blend-mode:screen`, [{ transform: `translate(${-W * .7}px,${H / 2}px) rotate(24deg)`, opacity: .75 }, { transform: `translate(${W * 1.2}px,${H / 2}px) rotate(24deg)`, opacity: .75 }], 620, { easing: 'cubic-bezier(.4,0,.2,1)' });
     glRing(p.x, p.y + p.h * .42, GOLD, p.w * 2.2, 700, 7, .3); glRing(p.x, p.y, WHITE, p.w * 1.6, 520, 5);
     for (let t = 0; t < (big ? 1500 : 900); t += 70) later(t, () => {
         const q = mid(at);

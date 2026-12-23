@@ -38,17 +38,17 @@ export { Bar };
 /** 段の入口に出す説明の札: これは何 / 旅でどう効く / いまやること */
 type Guide = { no: number; name: string; catch: string; what: string; why: string; todo: string; go: string; pic: string };
 const GUIDES: Record<'gacha' | 'slot' | 'pool', Guide> = {
-    gacha: { no: 1, name: '名呼びの儀', catch: 'まずは、仲間の候補に出会う', pic: '/gacha/altar.webp',
-        what: '石を捧げて、モンスターを呼び出す祭壇。光の色が強いほど珍しい子が来る',
-        why: 'ここで出会った一族は、野原で見つかりやすくなる。図鑑にも名前が残る',
-        todo: 'ことだま100個を贈った。下の「10連」を押して、10体まとめて呼ぶ', go: '祭壇へ' },
+    gacha: { no: 1, name: '紙の祠', catch: 'まずは 紙を10枚 開く', pic: '/gacha/altar.webp',
+        what: 'ことだまで 白い紙を開く場所。開くと モンスターが1体 図鑑にのる',
+        why: 'ことだまは 英語に正解すると出る。図鑑にのった子には 旅で会える。つかまえると 仲間になる',
+        todo: 'ことだまを 100こ おくった。下の「10枚」を押して 紙を開く', go: '紙の祠へ' },
     slot: { no: 2, name: '言の葉スロット', catch: '単語を見て、まわす', pic: '/slot/sym/7g.webp',
         what: '大きい札に TOEIC の英単語が出る。知ってたら大きいボタンで回す。知らなかったら左の「まだ」',
         why: '野原では毎日の「単語帳」になる。知らなかった単語は復習に回り、そろえばその土地のモンスターが仲間になる',
         todo: '5回くらい回したら、上の「次へ」で進む', go: 'スロットへ' },
     pool: { no: 3, name: 'はじく', catch: '相棒で、伝説を撃ち抜く', pic: '/duel/flick/gem.webp',
         what: '相棒3体を引っぱって離すと、はじかれて飛ぶ。敵や光る玉に当てるほど上の目盛りがたまる',
-        why: '野原の単語帳で大当たりすると、この遊びが始まる。うまく当てるほど、もらえる石が増える',
+        why: '野原の単語帳で大当たりすると、この遊びが始まる。うまく当てるほど ことだまが多く出る',
         todo: '3回撃てる。相棒を後ろへ引いて、敵に向けて離す', go: 'はじめる' },
 };
 function StepGuide({ g, onGo, onSkip }: { g: Guide; onGo: () => void; onSkip: () => void }) {
@@ -61,7 +61,7 @@ function StepGuide({ g, onGo, onSkip }: { g: Guide; onGo: () => void; onSkip: ()
     return (
         <div data-tour-guide={g.no} style={{ position: 'absolute', inset: 0, zIndex: 900, background: 'radial-gradient(120% 70% at 50% 0%, rgba(120,70,220,.35), rgba(7,5,12,.97) 60%), #07050C', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 'calc(env(safe-area-inset-top) + 18px) 18px 20px', color: '#FFF6C8', textAlign: 'center', overflowY: 'auto', animation: 'tg-in .35s ease-out both' }}>
             <div style={{ display: 'flex', gap: 6 }}>{[1, 2, 3].map(i => <span key={i} style={{ width: i === g.no ? 26 : 8, height: 8, borderRadius: 99, background: i <= g.no ? GOLD : 'rgba(255,255,255,.2)', transition: 'width .3s' }} />)}</div>
-            <div style={{ fontSize: 11, letterSpacing: 4, color: GOLD, fontWeight: 900, marginTop: 10 }}>旅立ちの祝福 {g.no} / 3</div>
+            <div style={{ fontSize: 11, letterSpacing: 4, color: GOLD, fontWeight: 900, marginTop: 10 }}>旅のまえに {g.no} / 3</div>
             <img src={g.pic} alt="" style={{ width: 120, height: 120, objectFit: 'contain', margin: '8px 0 0', filter: `drop-shadow(0 0 24px ${GOLD})`, animation: 'tg-float 2.6s ease-in-out infinite' }} />
             <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 4, marginTop: 4, textShadow: `0 0 22px ${GOLD}` }}>{g.name}</div>
             <div style={{ fontSize: 15, fontWeight: 900, color: GOLD, marginTop: 4 }}>{g.catch}</div>
@@ -140,11 +140,11 @@ export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; t
             <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
                 {step === 'gacha' && g && (
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
-                        <Bar flow title={ten ? `${met.length || 10}体と出会った` : '1 / 3 名呼びの儀'} sub={ten ? '出会った一族は、野原で見つかりやすくなる' : '贈ったことだま100個で「10連」を押そう'}
+                        <Bar flow title={ten ? `${met.length || 10}体が 図鑑にのった` : '1 / 3 紙の祠'} sub={ten ? '図鑑にのった子には 旅で会える' : 'ことだま 100こで「10枚」を押そう'}
                             next={ten ? '次: スロット' : undefined} onNext={() => go('slot')} onSkip={skip} />
                         <div data-own-sfx style={{ flex: 1, minHeight: 0 }}>
                             <Altar mons={GMONS} save={g} onSave={s => { writeGacha(s); setG(s); }} height="100%" glowTen={!ten} story={journey(null)}
-                                note={() => 'この一族は、野原で見つかりやすくなる'}
+                                note={() => 'この子には 旅で会える'}
                                 onPull={k => track(`q_tour_${k}`)} onClosed={k => { if (k === 'ten') setTen(true); }} />
                         </div>
                     </div>
@@ -165,14 +165,14 @@ export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; t
 /** 旅立ちの祝福のしめ: 手に入れたものを並べ、この先で手に入るものを見せる。結果のよしあしは言わない */
 function TourEnd({ met, words, res, total, onGo }: { met: DM[]; words: { seen: number; known: number; coin: number }; res: CapRes | null; total: number; onGo: () => void }) {
     const got = [
-        { n: met.length, u: '体', t: '祭壇で出会った' },
+        { n: met.length, u: '体', t: '図鑑にのった' },
         { n: words.seen, u: '語', t: 'スロットで見た単語' },
         { n: res?.maxCombo || 0, u: 'HIT', t: 'はじいた最大コンボ' },
     ];
     const next = [
         ['相棒が育つ', '単語を当てるたびに経験。Lv が上がると姿が変わる'],
         ['5つの土地とジム', 'TOEIC 500 から 900 まで。ジムを破るとバッジ'],
-        [`図鑑 ${total} 体`, '野原で出会って、追いつめて仲間に'],
+        [`図鑑 ${total} 体`, '紙を開くと 図鑑にのる。旅で会って つかまえる'],
         ['990語が残る', '知らなかった単語は単語帳で何度でも'],
     ];
     const show = met.slice(0, 10);
@@ -181,7 +181,7 @@ function TourEnd({ met, words, res, total, onGo }: { met: DM[]; words: { seen: n
             <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.15), rgba(7,5,12,.55) 38%, rgba(7,5,12,.96) 70%), center top / cover url(/quest/bg900.webp)' }} />
             <div aria-hidden className="te-rays" />
             <div style={{ position: 'relative', minHeight: '100%', boxSizing: 'border-box', padding: 'calc(env(safe-area-inset-top) + 26px) 18px 26px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ fontSize: 11, letterSpacing: 5, color: GOLD, fontWeight: 900, animation: 'te-in .5s both' }}>旅立ちの祝福 クリア</div>
+                <div style={{ fontSize: 11, letterSpacing: 5, color: GOLD, fontWeight: 900, animation: 'te-in .5s both' }}>3つとも クリア</div>
                 <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 4, lineHeight: 1.25, marginTop: 6, textShadow: `0 0 24px ${GOLD}, 0 3px 0 #000`, animation: 'te-pop .7s cubic-bezier(.2,1.5,.4,1) .15s both' }}>旅の準備が<br />ととのった</div>
                 {show.length > 0 && (
                     <div data-tour-met style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, marginTop: 14, maxWidth: 360 }}>
@@ -230,5 +230,5 @@ function TourFlick({ sfx, onDone }: { sfx: (n: string) => void; onDone: (r: CapR
         const strip = [foe, ...team].map(u => ({ id: u.id, img: u.img }));
         return { foe, team, strip };
     }, []);
-    return <Flick mode="bonus" land={700} foe={cast.foe} team={cast.team} kind="wild" bonus={0} sure={false} fresh strip={cast.strip} bg="/quest/bg700.webp" prize="祝福の一撃" sfx={sfx} onDone={onDone} />;
+    return <Flick mode="bonus" land={700} foe={cast.foe} team={cast.team} kind="wild" bonus={0} sure={false} fresh strip={cast.strip} bg="/quest/bg700.webp" prize="大当たり" sfx={sfx} onDone={onDone} />;
 }

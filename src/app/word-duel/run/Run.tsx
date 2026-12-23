@@ -261,8 +261,8 @@ export default function Run({ meta }: { meta: Meta }) {
         let steps = res.steps, total = res.total;
         if (bet) {
             const last = steps[steps.length - 1];
-            if (r.misses === 0 && hitAny) { steps = [...steps, { who: '賭けに勝った', c: last.c, m: last.m * 2, at: 'x2', kind: 'charm' }]; total = total * 2; msgs.push('賭けに勝った。この手 x2'); }
-            else { steps = [...steps, { who: '賭けに負けた', c: 0, m: 0, kind: 'miss' }]; total = 0; msgs.push('1枚外した。賭けに負けて この手は 0'); }
+            if (r.misses === 0 && hitAny) { steps = [...steps, { who: 'x2 成功', c: last.c, m: last.m * 2, at: 'x2', kind: 'charm' }]; total = total * 2; msgs.push('全部 当てた。この手 x2'); }
+            else { steps = [...steps, { who: 'x2 失敗', c: 0, m: 0, kind: 'miss' }]; total = 0; msgs.push('1枚 外した。この手は 0'); }
             setNote(msgs.join(' ・ ') || null); setBet(false);
         }
         setQuiz(null);
@@ -858,7 +858,7 @@ const fightBg = phase === 'play' || phase === 'quiz' || phase === 'count';
             {tip && !save.owned.some(o => o.id === tip) && <div onClick={() => setTip(null)} style={{ textAlign: 'center', fontSize: 13, color: '#FCA5A5', marginTop: 4 }}>{tip}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr .9fr 1.5fr', gap: 8, marginTop: 8 }}>
                 <button data-run-discard onClick={discard} disabled={phase !== 'play' || !sel.length || discs <= 0} style={btn(phase === 'play' && !!sel.length && discs > 0, '#FF8A75')}>捨てる</button>
-                <button data-run-bet onClick={() => setBet(v => !v)} disabled={phase !== 'play'} aria-pressed={bet} style={{ ...btn(phase === 'play', bet ? '#F97316' : 'rgba(255,255,255,.10)'), color: bet ? '#1A0B02' : '#FDE68A', border: bet ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bet ? 'inset 0 1px 0 rgba(255,255,255,.6), 0 0 18px #F97316' : 'none', background: bet ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'linear-gradient(180deg, rgba(249,115,22,.16), rgba(14,10,5,.94) 70%)', lineHeight: 1.15, padding: '0 6px' }}><span style={{ display: 'block', fontSize: 15 }}>{bet ? '賭けた' : '賭ける'}</span><span style={{ display: 'block', fontSize: 10, letterSpacing: 0, whiteSpace: 'nowrap', fontFamily: 'inherit' }}>全問 x2 / 外せば0</span></button>
+                <button data-run-bet onClick={() => setBet(v => !v)} disabled={phase !== 'play'} aria-pressed={bet} style={{ ...btn(phase === 'play', bet ? '#F97316' : 'rgba(255,255,255,.10)'), color: bet ? '#1A0B02' : '#FDE68A', border: bet ? '2px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bet ? 'inset 0 1px 0 rgba(255,255,255,.6), 0 0 18px #F97316' : 'none', background: bet ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'linear-gradient(180deg, rgba(249,115,22,.16), rgba(14,10,5,.94) 70%)', lineHeight: 1.15, padding: '0 6px' }}><span style={{ display: 'block', fontSize: 15 }}>{bet ? 'x2 ねらい中' : 'x2 ねらう'}</span><span style={{ display: 'block', fontSize: 10, letterSpacing: 0, whiteSpace: 'nowrap', fontFamily: 'inherit' }}>全問 x2 / 外せば0</span></button>
                 <button data-run-play onClick={play} disabled={phase !== 'play' || !sel.length} style={btn(phase === 'play' && !!sel.length, GOLD)}>出す{sel.length ? ` ${sel.length}枚` : ''}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>

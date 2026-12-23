@@ -69,8 +69,10 @@ function sprite(c: RGB): HTMLCanvasElement {
     if (!s) {
         s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d')!;
         const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.14, `rgba(${Math.min(255, c[0] + 60)},${Math.min(255, c[1] + 60)},${Math.min(255, c[2] + 60)},.95)`);
-        gr.addColorStop(.45, `rgba(${c[0]},${c[1]},${c[2]},.5)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+        // 芯は白でなく その色を明るくしたもの。白い所は まん中の点だけ(前は 芯が白くて 重なると白い円になっていた)
+        const hi = (v: number, d: number) => Math.min(255, v + d);
+        gr.addColorStop(0, `rgba(${hi(c[0], 70)},${hi(c[1], 70)},${hi(c[2], 70)},.82)`); gr.addColorStop(.12, `rgba(${hi(c[0], 24)},${hi(c[1], 24)},${hi(c[2], 24)},.66)`);
+        gr.addColorStop(.4, `rgba(${c[0]},${c[1]},${c[2]},.32)`); gr.addColorStop(.7, `rgba(${c[0]},${c[1]},${c[2]},.09)`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
         g.fillStyle = gr; g.fillRect(0, 0, 64, 64); glow.set(k, s);
     }
     return s;
@@ -83,6 +85,15 @@ function jag(x0: number, y0: number, x1: number, y1: number, amp: number, n: num
 function mkBolt(b: Bolt) {
     const main = jag(b.x0, b.y0, b.x1, b.y1, 34, 12); b.pts = [main];
     for (let k = 0; k < 3; k++) { const i = 2 + Math.floor(Math.random() * 8), p = main[i], an = Math.random() * Math.PI * 2, l = 50 + Math.random() * 90; b.pts.push(jag(p.x, p.y, p.x + Math.cos(an) * l, p.y + Math.abs(Math.sin(an)) * l, 14, 5)); }
+}
+/** 芯の色: 白そのものでなく、その色を白へ6割寄せたもの */
+const hot = (c: RGB): RGB => [Math.round(c[0] * .4 + 153), Math.round(c[1] * .4 + 153), Math.round(c[2] * .4 + 153)];
+/** 白い粒は、いっしょにまく色のうち いちばん濃い色へ半分寄せる(白だけの粒が重なると 色が消える) */
+function tint(cs: RGB[]): RGB[] {
+    let best: RGB | null = null, bs = 40;
+    for (const c of cs) { const s = Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]); if (s > bs) { bs = s; best = c; } }
+    if (!best) return cs; const b = best;
+    return cs.map(c => (Math.min(c[0], c[1], c[2]) >= 235 ? [Math.round((c[0] + b[0]) / 2), Math.round((c[1] + b[1]) / 2), Math.round((c[2] + b[2]) / 2)] as RGB : c));
 }
 function frame(now: number) {
     if (!cx || !cv) { raf = 0; return; }
@@ -103,22 +114,22 @@ function frame(now: number) {
             const sz = Math.max(.5, p.size + p.grow * p.life);
             cx.globalAlpha = Math.min(1, al);
             if (p.kind === 4) { const c = p.c; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot || 0); cx.scale(sz, sz); cx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; cx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},.9)`; cx.shadowBlur = q >= 1 ? 8 : 0; cx.fill(path(p.sh || 'leaf'), 'evenodd'); cx.shadowBlur = 0; cx.globalAlpha = Math.min(1, al * .45); cx.fillStyle = '#fff'; cx.scale(.55, .55); cx.fill(path(p.sh || 'leaf'), 'evenodd'); cx.restore(); }
-            else if (p.kind === 0 || p.kind === 3) { cx.drawImage(sprite(p.c), p.x - sz, p.y - sz, sz * 2, sz * 2); }
-            else if (p.kind === 1) { const k = .045; cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = sz; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * k, p.y - p.vy * k); cx.stroke(); cx.globalAlpha = Math.min(1, al * .9); cx.strokeStyle = '#fff'; cx.lineWidth = sz * .4; cx.stroke(); }
-            else { cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = (p.w || 6) * (1 - t * .8); cx.beginPath(); cx.ellipse(p.x, p.y, sz, sz * (p.vy || 1), 0, 0, Math.PI * 2); cx.stroke(); }
+            else if (p.kind === 0 || p.kind === 3) { /* 大きい光ほど うすく(大きくて濃い光は 画面を白くぬりつぶす) */ if (p.kind === 0 && sz > 30) cx.globalAlpha = Math.min(1, al) * Math.pow(30 / sz, .8); cx.drawImage(sprite(p.c), p.x - sz, p.y - sz, sz * 2, sz * 2); }
+            else if (p.kind === 1) { const k = .045; cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = sz; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * k, p.y - p.vy * k); cx.stroke(); cx.globalAlpha = Math.min(1, al * .6); cx.strokeStyle = '#fff'; cx.lineWidth = sz * .34; cx.stroke(); }
+            else { cx.globalAlpha = Math.min(1, al) * .8; cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = (p.w || 6) * (1 - t * .8); cx.beginPath(); cx.ellipse(p.x, p.y, sz, sz * (p.vy || 1), 0, 0, Math.PI * 2); cx.stroke(); }
         }
     }
     cx.globalCompositeOperation = 'screen';
     for (const b of beams) {
         const t = b.life / b.max, al = t < .15 ? t / .15 : 1 - (t - .15) / .85, w = b.w * (.6 + .4 * Math.sin(b.life * 60)) * (t < .15 ? t / .15 : 1);
         cx.lineCap = 'round';
-        for (const [k, a2, col] of [[2.6, .25, b.c], [1.4, .6, b.c], [.55, 1, [255, 255, 255] as RGB]] as [number, number, RGB][]) { cx.globalAlpha = Math.max(0, al * a2); cx.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx.lineWidth = w * k; cx.beginPath(); cx.moveTo(b.x0, b.y0); cx.lineTo(b.x1, b.y1); cx.stroke(); }
+        for (const [k, a2, col] of [[2.6, .22, b.c], [1.4, .55, b.c], [.4, .85, hot(b.c)]] as [number, number, RGB][]) { cx.globalAlpha = Math.max(0, al * a2); cx.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx.lineWidth = w * k; cx.beginPath(); cx.moveTo(b.x0, b.y0); cx.lineTo(b.x1, b.y1); cx.stroke(); }
     }
     for (const b of bolts) {
         const t = b.life / b.max; if (Math.floor(b.life * 28) !== b.seed) { b.seed = Math.floor(b.life * 28); mkBolt(b); }
         const al = t > .6 ? 1 - (t - .6) / .4 : 1; cx.lineJoin = 'round'; cx.lineCap = 'round';
         b.pts.forEach((pts, i) => {
-            for (const [k, a2, col] of [[3.2, .22, b.c], [1.5, .7, b.c], [.5, 1, [255, 255, 255] as RGB]] as [number, number, RGB][]) {
+            for (const [k, a2, col] of [[3.2, .2, b.c], [1.5, .65, b.c], [.42, .9, hot(b.c)]] as [number, number, RGB][]) {
                 cx!.globalAlpha = Math.max(0, al * a2); cx!.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx!.lineWidth = b.w * k * (i ? .45 : 1);
                 cx!.beginPath(); pts.forEach((p, j) => (j ? cx!.lineTo(p.x, p.y) : cx!.moveTo(p.x, p.y))); cx!.stroke();
             }
@@ -137,9 +148,10 @@ const R = (a: number, b: number) => a + Math.random() * (b - a);
 /** 粒をまく。ang は度(0 = 右、90 = 下) */
 export function emit(o: Emit) {
     if (!ensure()) return; const n = still() ? Math.ceil(o.n / 4) : Math.max(1, Math.round(o.n * q));
+    const cs = o.shape || o.kind === 3 ? o.c : tint(o.c);
     for (let i = 0; i < n && ps.length < MAXP * q; i++) {
         const an = R(o.ang?.[0] ?? 0, o.ang?.[1] ?? 360) * Math.PI / 180, sp = R(o.speed?.[0] ?? 40, o.speed?.[1] ?? 200), sr = o.spread || 0;
-        ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: o.c[i % o.c.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.shape ? 4 : o.kind ?? 0, a: o.a ?? 1, sh: o.shape, rot: o.face ? an : Math.random() * 6.28, vr: o.face ? 0 : (Math.random() - .5) * 2 * (o.spin ?? 6), pf: o.path, fc: o.face });
+        ps.push({ x: o.x + R(-sr, sr), y: o.y + R(-sr, sr), vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0, max: R(o.life?.[0] ?? .3, o.life?.[1] ?? .7), size: R(o.size?.[0] ?? 6, o.size?.[1] ?? 14), grow: o.grow ?? 0, c: cs[i % cs.length], g: o.g ?? 0, drag: o.drag ?? .94, kind: o.shape ? 4 : o.kind ?? 0, a: o.a ?? 1, sh: o.shape, rot: o.face ? an : Math.random() * 6.28, vr: o.face ? 0 : (Math.random() - .5) * 2 * (o.spin ?? 6), pf: o.path, fc: o.face });
     }
     kick();
 }
