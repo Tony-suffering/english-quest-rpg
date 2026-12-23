@@ -1,0 +1,18 @@
+// 主人公の立ち絵(男の子・女の子)。最初に どちらで旅をするか選ぶ画面と、地図を歩く姿に使う   node scripts/duel-hero-art.mjs [m|f]
+// → public/study-monster/hero-<m|f>-big.webp(高さ 900、選ぶ画面)と、女の子は地図用の hero-f.webp(高さ 320)。男の子の地図の姿は 前の hero.webp のまま
+// 2026-12-23 本人「主人公も性別とか選べて ちゃんとした画像あるといいよね」。服と色は 地図の主人公(hero.webp)にそろえる
+import fs from 'node:fs';
+import sharp from 'sharp';
+for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
+const who = process.argv[2] || 'm';
+const P = `Full-body character illustration for a premium mobile adventure RPG, vertical 2:3. Polished Japanese anime game art with clean confident line art and rich cel shading, the same world and the same outfit as the small character in the reference picture: brown hair, aviator goggles pushed up on the head, a long red scarf, a teal travelling coat, sturdy boots, a small satchel. ${who === 'f' ? 'This is a GIRL about twelve years old: the same brown hair worn in a short side ponytail with the goggles on top, bright determined eyes, the same red scarf and teal coat cut slightly shorter over shorts and leggings.' : 'This is a BOY about twelve years old: short messy brown hair with the goggles on top, bright determined eyes, the same red scarf and teal coat over trousers.'} Standing ready to set out, one hand on the satchel strap, a slight brave smile, looking at the viewer, three-quarter view facing right, whole body from head to boots inside the frame with a little margin. Original character, not from any existing franchise. The background is one perfectly flat solid pure green (#00FF00) like a chroma key screen, no gradient, no shadow; the character contains no green. No text, no letters, no frame, no ground.`;
+const fd = new FormData(); fd.append('model', 'gpt-image-2.6-sunburst'); fd.append('quality', 'high'); fd.append('size', '1024x1536'); fd.append('output_format', 'png'); fd.append('prompt', P);
+fd.append('image[]', new Blob([await sharp('public/study-monster/hero.webp').flatten({ background: '#ffffff' }).resize({ height: 960 }).jpeg({ quality: 92 }).toBuffer()], { type: 'image/jpeg' }), 'hero.jpg');
+if (who === 'f' && fs.existsSync('public/study-monster/hero-m-big.webp')) fd.append('image[]', new Blob([await sharp('public/study-monster/hero-m-big.webp').flatten({ background: '#ffffff' }).jpeg({ quality: 92 }).toBuffer()], { type: 'image/jpeg' }), 'boy.jpg');
+const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` }, body: fd }), j = await r.json(); if (!j.data) { console.error(JSON.stringify(j).slice(0, 400)); process.exit(1); }
+const { data, info } = await sharp(Buffer.from(j.data[0].b64_json, 'base64')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+for (let i = 0; i < data.length; i += 4) { const R = data[i], G = data[i + 1], B = data[i + 2], d = Math.sqrt(R * R + (G - 255) ** 2 + B * B), a = d < 90 ? 0 : d > 170 ? 255 : Math.round(((d - 90) / 80) * 255); data[i + 3] = a; if (a < 255 && a > 0) data[i + 1] = Math.min(G, Math.max(R, B)); }
+const cut = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim({ threshold: 8 }).png().toBuffer();
+await sharp(cut).resize({ height: 900, withoutEnlargement: true }).webp({ quality: 90, alphaQuality: 95 }).toFile(`public/study-monster/hero-${who}-big.webp`);
+if (who === 'f') await sharp(cut).resize({ height: 320 }).webp({ quality: 88, alphaQuality: 95 }).toFile('public/study-monster/hero-f.webp');
+console.log(who, JSON.stringify(j.usage).slice(0, 60));

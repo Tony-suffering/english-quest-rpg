@@ -16,7 +16,7 @@ await p.evaluateOnNewDocument((from, el, team) => { localStorage.setItem('duel:q
 let k = 0; const shot = async n => { if (out) await p.screenshot({ path: `${out}/${W}-${el}-${String(k++).padStart(2, '0')}-${n}.jpg`, type: 'jpeg', quality: 72 }); };
 const CH2 = process.argv.includes('--ch2'), YOKO = process.argv.includes('--yoko');
 await p.goto(`${base}/word-duel/${YOKO ? 'yoko' : 'first'}${CH2 ? '?ch2' : ''}`, { waitUntil: 'load', timeout: 120000 }); await wait(slow ? 3300 : 1500); await shot('tale');
-await p.click('[data-rush-tale]'); await wait(700); if (!from && !(CH2 && process.argv.includes('--only2'))) { await shot('pick'); await p.click(`[data-rush-pick=${el}]`); }
+await p.click('[data-rush-tale]'); await wait(700); if (await p.$('[data-rush-who]')) { await wait(700); await shot('who'); await p.click('[data-rush-who-pick=f]'); await wait(700); } if (!from && !(CH2 && process.argv.includes('--only2'))) { await shot('pick'); await p.click(`[data-rush-pick=${el}]`); }
 const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(0); if (skip) { await wait(900); await p.click('[data-rush-skip]').catch(() => { }); }
 const seen = new Set(), bands = []; let last = '', n = 0, over = '';
 const look = () => p.evaluate(() => {

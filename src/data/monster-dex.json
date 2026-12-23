@@ -70,7 +70,7 @@
    "name": "ヒノル",
    "brief": "existing",
    "rarity": "partner",
-   "art": "/study-monster/fire-1.webp",
+   "art": "/study-monster/hi-1.webp",
    "old": "fire-1",
    "read": "小さな種火が灯る"
   },
@@ -85,7 +85,7 @@
    "name": "ホムルガ",
    "brief": "existing",
    "rarity": "partner",
-   "art": "/study-monster/fire-2.webp",
+   "art": "/study-monster/hi-2.webp",
    "old": "fire-2",
    "read": "種火が猛る焔に育つ"
   },
@@ -100,7 +100,7 @@
    "name": "グレンヴァ",
    "brief": "existing",
    "rarity": "partner",
-   "art": "/study-monster/fire-3.webp",
+   "art": "/study-monster/hi-3.webp",
    "old": "fire-3",
    "read": "紅蓮の炎が轟く"
   },

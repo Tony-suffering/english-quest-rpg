@@ -28,7 +28,7 @@ const KEY = 'duel:quest:v1', MUTE = 'duel:quest:mute:v1';
 const TALE = ['世界から、言葉が消えた。', '言葉を失った物は、止まる。\n汽車も、門も、金庫も。', '消えた言葉は、990。\n野生のモンスターが 1つずつ抱えている。', '取り戻そう。990の言葉を。'];
 const PARTNER: Record<El, { id: string; name: string; img: string; cut: string; color: string; deep: string; kind: string;
     pick: string; ask: string[]; hit: string[]; miss: string; last: string; win: string }> = {
-    fire: { id: 'm001', name: 'ヒノル', img: '/study-monster/fire-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎',
+    fire: { id: 'm001', name: 'ヒノル', img: '/study-monster/hi-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎',
         pick: 'よっしゃ、行くぞ！', ask: ['この言葉、いけるか？', 'まだまだ。次！', 'とどめだ。言ってくれ！'], hit: ['どうだ！', '効いてる！', '決まった！'], miss: 'くっ……いまので覚えた。次は当てる', last: 'あと1発！', win: 'オレたち、強いな。' },
     water: { id: 'm004', name: 'シズリム', img: '/monster/m004.webp', cut: '/duel/first/cut-water.webp', color: '#3B82F6', deep: '#0B1E4A', kind: '水',
         pick: '……よろしく。', ask: ['落ちついて。知ってるはず', 'いい流れ。次', 'これで終わらせる'], hit: ['きれいに決まった', '……いい', 'おしまい'], miss: '大丈夫。いまので覚えた', last: 'あと ひとつ', win: 'あなたの言葉、きれいだった。' },

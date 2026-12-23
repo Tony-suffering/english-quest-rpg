@@ -141,7 +141,9 @@ const PARTNERS: Record<El, { name: string; el: string; cls: string; en: string; 
 /** 図鑑151体(scripts/monster-dex で作る。名前は別のAIで直し、全ポケモン名と機械で照らし済み)。key = m001〜m151 */
 type DM = { id: string; no: number; name: string; type: string; land: number; line: number; stage: number; stages: number; rarity: string; art: string | null; old?: string };
 const D = DEX as unknown as { types: Record<string, { ja: string; color: string }>; mons: DM[] };
-const MON: Record<string, { n: string; el: string; c: string; m: DM }> = Object.fromEntries([...D.mons, ...KOE_DEX].map(m => [m.id, { n: m.name, el: D.types[m.type].ja, c: D.types[m.type].color, m }]));
+/** ライバルの相棒コハク(k001〜k003): 前の赤い獅子の絵のまま、図鑑151の外に置く。主人公の炎の相棒は 火の鳥の一族に描き直した(2026-12-23) */
+const KOHAKU_DEX: DM[] = D.mons.filter(m => m.line === 1 && m.type === 'fire' && m.rarity === 'partner').map(m => ({ ...m, id: `k00${m.stage}`, name: 'コハク', art: `/study-monster/fire-${m.stage}.webp`, old: undefined }));
+const MON: Record<string, { n: string; el: string; c: string; m: DM }> = Object.fromEntries([...D.mons, ...KOE_DEX, ...KOHAKU_DEX].map(m => [m.id, { n: m.name, el: D.types[m.type].ja, c: D.types[m.type].color, m }]));
 /** 前の記録(fire-1 など)を図鑑の番号へ */
 const OLD: Record<string, string> = Object.fromEntries(D.mons.filter(m => m.old).map(m => [m.old as string, m.id]));
 const mid = (k: string) => OLD[k] || k;
@@ -191,7 +193,7 @@ const GYM_ACE: Record<number, string> = { 500: 'm021', 600: 'm027', 700: 'm036',
 /** バッジの試験の問題数。6割で合格 */
 const EXAM_N: Record<number, number> = { 500: 3, 600: 4, 700: 5, 800: 5, 900: 5 };
 /** ライバルの相棒コハク: 絵の中の子と同じ 火の系統(前は こちらに強い系統で、話の絵と別の子が出ていた)。土地が上がるほど育つ */
-const rivalMon = (el: El, b: number) => { const base = { fire: 1, water: 1, grass: 1 }[el]; return `m${String(base + (b >= 900 ? 2 : b >= 700 ? 1 : 0)).padStart(3, '0')}`; };
+const rivalMon = (el: El, b: number) => { const base = { fire: 1, water: 1, grass: 1 }[el]; return `k00${base + (b >= 900 ? 2 : b >= 700 ? 1 : 0)}`; };
 const DAN_MON = 'm063';
 const BOSS_MON = 'm150';
 const who = (k: string) => ST.cast[k]?.name || '';

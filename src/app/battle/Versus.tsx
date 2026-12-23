@@ -65,7 +65,7 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const impact = '"Arial Black", Impact, Arial, sans-serif';
 const MUTE = 'duel:quest:mute:v1';
 const PARTNER: Record<El, { name: string; img: string; cut: string; color: string; deep: string; kind: string; beats: El; go: string; hit: string; hurt: string; win: string; lose: string }> = {
-    fire: { name: 'ヒノル', img: '/study-monster/fire-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎', beats: 'grass', go: 'よっしゃ、行くぞ！', hit: 'どうだ！', hurt: 'くっ……まだだ！', win: 'オレたち、強いな。', lose: '次は勝つ。もう1回だ。' },
+    fire: { name: 'ヒノル', img: '/study-monster/hi-1.webp', cut: '/duel/first/cut-fire.webp', color: '#EF4444', deep: '#450A0A', kind: '炎', beats: 'grass', go: 'よっしゃ、行くぞ！', hit: 'どうだ！', hurt: 'くっ……まだだ！', win: 'オレたち、強いな。', lose: '次は勝つ。もう1回だ。' },
     water: { name: 'シズリム', img: '/monster/m004.webp', cut: '/duel/first/cut-water.webp', color: '#3B82F6', deep: '#0B1E4A', kind: '水', beats: 'fire', go: '……よろしく。', hit: 'きれいに決まった', hurt: '……まだ流れはある', win: 'あなたの言葉、きれいだった。', lose: '……もう1回、やろう。' },
     grass: { name: 'メブリ', img: '/study-monster/grass-1.webp', cut: '/duel/first/cut-grass.webp', color: '#22C55E', deep: '#052E16', kind: '草', beats: 'water', go: 'いっしょに がんばろ！', hit: 'やったあ！', hurt: 'いたた……だいじょうぶ！', win: 'この言葉、だいじにするね。', lose: 'くやしいね。もう1回！' },
 };

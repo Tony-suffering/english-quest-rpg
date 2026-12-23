@@ -38,6 +38,8 @@ type Q = { x: Word; c: string[]; n: number; a: string; s?: [string, string]; ja?
 type Mon = { id: string; name: string; type: string; art?: string };
 
 const M = Object.fromEntries((DEX as unknown as { mons: Mon[] }).mons.map(m => [m.id, m]));
+/** ライバルの相棒コハクは 前の赤い獅子の絵のまま(k001)。主人公の炎の相棒は 火の鳥の一族に描き直した(本人 2026-12-23「御三家を1匹かえれば？」) */
+M.k001 = { ...M.m001, id: 'k001', name: 'コハク', art: '/study-monster/fire-1.webp' };
 const img = (id: string) => M[id]?.art || `/monster/${id}.webp`, el = (id: string) => fxEl(M[id]?.type), nameOf = (id: string) => id === 'kai' ? 'トワキ' : M[id]?.name || '';
 const GOLD = '#F6C85F', serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', impact = '"Arial Black", Impact, Arial, sans-serif';
 const KEY = 'duel:quest:v1', MUTE = 'duel:quest:mute:v1', BOSS = 'm150';
@@ -75,7 +77,7 @@ const short = (j: string) => j.replace(/[（(][^）)]*[）)]/g, '').split('、')
 const note = (k: string, band: number, ok: boolean) => logItem(k, [1.2, wordItem(band)[1], .5], ok);
 
 export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-duel/yoko)。縦の版は そのまま */ yoko?: boolean } = {}) {
-    const [ph, setPh] = useState<'tale' | 'pick' | 'play' | 'end'>('tale');
+    const [ph, setPh] = useState<'tale' | 'who' | 'pick' | 'play' | 'end'>('tale');
     const [kind, setKind] = useState<El | null>(null);
     const [has, setHas] = useState(false), [rail, setRail] = useState<Rail | null>(null);
     const [allies, setAllies] = useState<string[]>([]), [foes, setFoes] = useState<Foe[]>([]);
@@ -191,12 +193,12 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     };
     /** 早押し: トワキより先に4つ取る。追いつかれても 3つまで。最後は かならず こっちが取れる */
     const kai = async (team: string[], o = { bg: '/duel/arena/502.webp', pre: 'rail_kai', post: 'rail_kai_win', lv: 7, grey: false }) => {
-        setBgi(o.bg); warm('/duel/rail/vs.webp'); await show(o.pre); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 260); snd('stomp', 950); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 960); await wait(2100); setCut(null); setFoes([{ id: 'm001', key: 'kohaku', hp: 4, max: 4, grey: o.grey }]); await wait(300); snd('stomp'); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
+        setBgi(o.bg); warm('/duel/rail/vs.webp'); await show(o.pre); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 260); snd('stomp', 950); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 960); await wait(2100); setCut(null); setFoes([{ id: 'k001', key: 'kohaku', hp: 4, max: 4, grey: o.grey }]); await wait(300); snd('stomp'); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
         while (me < 4) {
-            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="m001"]'), $('[data-ally="0"]'), 'fire', { mon: 'm001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
+            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="k001"]'), $('[data-ally="0"]'), 'fire', { mon: 'k001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
             me++; setRace(r => r && { ...r, me, ms: 0 }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
         }
-        setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="m001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); confetti('light', 70); await level(o.lv); await show(o.post);
+        setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="k001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); confetti('light', 70); await level(o.lv); await show(o.post);
     };
     /** 草むらが3つ。さわった草から出てくる */
     const bush = async (team: string[]) => {
@@ -320,7 +322,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
             {storm && ph !== 'tale' && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
 
             {ph === 'tale' && (
-                <button data-rush-tale onClick={() => { if (yoko) { try { void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* できない端末は 手で横にする */ }); } catch { /* 同上 */ } } if (rail) { resume(); return; } if (ch2.current) { const e2: El = 'fire', r2: Rail = { step: 8, el: e2, team: [LEAD[e2].b, 'm010', 'm013', 'm016', 'm019'], lv: 8, got: [], miss: [], skill: 2, seen: [] }; t0.current = Date.now(); finish(e2, r2.team); setKind(e2); setPh('play'); snd('ok'); run(e2, r2).catch(() => { /* 途中で離れた */ }); return; } snd('ok'); fc('f_tale_done'); setPh('pick'); }} style={{ position: 'absolute', inset: 0, width: '100%', border: 0, padding: 0, background: 'none', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer' }}>
+                <button data-rush-tale onClick={() => { if (yoko) { try { void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* できない端末は 手で横にする */ }); } catch { /* 同上 */ } } if (rail) { resume(); return; } if (ch2.current) { const e2: El = 'fire', r2: Rail = { step: 8, el: e2, team: [LEAD[e2].b, 'm010', 'm013', 'm016', 'm019'], lv: 8, got: [], miss: [], skill: 2, seen: [] }; t0.current = Date.now(); finish(e2, r2.team); setKind(e2); setPh('play'); snd('ok'); run(e2, r2).catch(() => { /* 途中で離れた */ }); return; } snd('ok'); fc('f_tale_done'); setPh('who'); }} style={{ position: 'absolute', inset: 0, width: '100%', border: 0, padding: 0, background: 'none', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer' }}>
                     {LOST.map((w, i) => <span key={w} className="r-lost" style={{ left: `${[12, 58, 30, 72, 8, 44, 66, 20, 50, 80][i]}%`, top: `${[14, 10, 24, 28, 72, 80, 70, 62, 18, 84][i]}%`, animationDelay: `${.7 + i * .2}s` }}>{w}</span>)}
                     <span className="r-t0" style={{ position: 'absolute', left: 0, right: 0, top: '30%', fontFamily: serif, fontWeight: 900, fontSize: 'min(6.3vw, 50px)', letterSpacing: 1, whiteSpace: 'nowrap', lineHeight: 1.7, textShadow: '0 4px 24px #000' }}>
                         <span style={{ display: 'block', animation: 'r-up .8s 1.7s both' }}>世界から、言葉が消えた。</span>
@@ -334,6 +336,19 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     </span>
                     <span style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 34px)', fontSize: 14, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', animation: 'r-blink 1.4s 2.6s infinite both' }}>{rail ? 'つづきから' : 'さわって はじめる'}</span>
                 </button>
+            )}
+            {/* どちらの姿で旅をするか(2026-12-23 本人「主人公も性別とか選べて ちゃんとした画像あるといいよね」)。選んだ姿は 地図を歩く主人公にも使う(duel:quest:hero:v1) */}
+            {ph === 'who' && (
+                <div data-rush-who style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: 'rgba(7,5,12,.55)' }}>
+                    <h1 style={{ flex: 'none', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 'min(7.4vw, 40px)', letterSpacing: 2, lineHeight: 1.4, margin: 'calc(env(safe-area-inset-top) + 11vh) 0 0', textShadow: '0 3px 18px #000', animation: 'r-up .5s both' }}>旅に出るのは、きみだ。</h1>
+                    <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'min(3vw, 26px)', padding: '0 min(4vw, 24px)' }}>
+                        {(['m', 'f'] as const).map((g, k) => <button key={g} data-rush-who-pick={g} onClick={() => { try { localStorage.setItem('duel:quest:hero:v1', g); } catch { /* 保存できなくても続く */ } snd('ok'); fc(`f_who_${g}`); setPh('pick'); }} className="r-pick" style={{ ['--c' as string]: '#F6C85F', ['--d' as string]: '#1C160B', maxWidth: 260, animationDelay: `${k * .12}s` }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={`/study-monster/hero-${g}-big.webp`} alt="" style={{ width: '100%', height: 'min(46vh, 420px)', objectFit: 'contain', filter: 'drop-shadow(0 12px 18px rgba(0,0,0,.6))', animation: `r-float 2.8s ${k * .4}s ease-in-out infinite` }} />
+                        </button>)}
+                    </div>
+                    <div style={{ flex: 'none', textAlign: 'center', paddingBottom: 'calc(env(safe-area-inset-bottom) + 44px)', fontSize: 14, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', animation: 'r-blink 1.4s infinite' }}>旅をする姿を えらぶ</div>
+                </div>
             )}
             {ph === 'pick' && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: 'rgba(7,5,12,.42)' }}>
@@ -360,7 +375,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 <div className="r-foes" style={{ position: 'absolute', left: 0, right: 0, top: '9%', height: '39%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4vw', transform: race ? 'translateX(min(20vw, 170px))' : undefined }}>
                     {foes.map(f => <div key={f.key} style={{ position: 'relative', height: f.id === BOSS ? '110%' : '62%', maxWidth: foes.length > 1 ? '42vw' : '88vw', animation: 'r-drop .42s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.grey ? 'grayscale(.92) brightness(.85) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.key === 'kohaku' ? 'hue-rotate(30deg) saturate(1.2) brightness(1.1) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.id === BOSS ? 'drop-shadow(0 0 5px rgba(220,196,255,.85)) drop-shadow(0 22px 16px rgba(0,0,0,.5)) brightness(1.42)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
+                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.grey ? 'grayscale(.92) brightness(.85) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.key === 'kohaku' ? 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.id === BOSS ? 'drop-shadow(0 0 5px rgba(220,196,255,.85)) drop-shadow(0 22px 16px rgba(0,0,0,.5)) brightness(1.42)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
                         {f.max > 1 && !race && ph === 'play' && !down && lv >= 5 && <div data-rush-hp={f.hp} style={{ position: 'absolute', left: '50%', bottom: -14, transform: 'translateX(-50%)', width: 'min(300px, 66vw)', height: 12, borderRadius: 99, background: 'rgba(0,0,0,.65)', border: '1px solid rgba(255,246,200,.5)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${f.hp / f.max * 100}%`, background: 'linear-gradient(90deg, #F43F5E, #FB923C)', transition: 'width .3s .25s' }} /></div>}
                     </div>)}
                 </div>

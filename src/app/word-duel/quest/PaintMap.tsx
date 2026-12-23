@@ -804,6 +804,9 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         bugRef.current = bs; setBugList(bs);
     };
     useEffect(() => { if (!bugFx) return; const t = window.setTimeout(() => setBugFx(null), 700); return () => window.clearTimeout(t); }, [bugFx]);
+    // 最初に選んだ姿(first/Rush の「旅をする姿を えらぶ」)。選んでいない人は 前の姿のまま
+    const [heroSrc, setHeroSrc] = useState(HERO);
+    useEffect(() => { try { if (localStorage.getItem('duel:quest:hero:v1') === 'f') setHeroSrc('/study-monster/hero-f.webp'); } catch { /* 読めなくても続く */ } }, []);
     const [roam, setRoam] = useState<Roam[]>([]);
     const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
     const wildsRef = useRef(wilds); wildsRef.current = wilds;
@@ -1128,7 +1131,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         {!onGrass && shadow}
                         <div style={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%', animation: 'pm-breath 2.6s ease-in-out infinite', ...inGrass(pos) }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={HERO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transformOrigin: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ''} drop-shadow(0 2px 2px rgba(0,0,0,.55))` }} />
+                            <img src={heroSrc} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', transformOrigin: '50% 100%', transform: `scaleX(${face})`, animation: stepN % 2 ? `pm-stepA ${STEP}ms ease-out` : `pm-stepB ${STEP}ms ease-out`, filter: `${DUSK[land] || ''} drop-shadow(0 2px 2px rgba(0,0,0,.55))` }} />
                         </div>
                         {bang && <div key={`gb${burst}`} aria-hidden style={{ position: 'absolute', left: '50%', bottom: TS * .2, width: 0, height: 0, zIndex: 4 }}>{Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2, d = TS * (1.1 + (i % 3) * .35); return <span key={i} style={{ position: 'absolute', left: -5, top: -3, width: 10, height: 6, borderRadius: '60% 0', background: i % 3 ? '#4CAF50' : '#A3E36B', ['--dx' as string]: `${Math.cos(a) * d}px`, ['--dy' as string]: `${Math.sin(a) * d * .7 - TS * .6}px`, ['--r' as string]: `${i * 47}deg`, animation: 'pm-leaf .7s cubic-bezier(.15,.8,.3,1) both' } as React.CSSProperties} />; })}</div>}
                         {picked && <div key={picked.k} data-picked style={{ position: 'absolute', left: '50%', top: -26, translate: '-50% 0', zIndex: 5, whiteSpace: 'nowrap', fontFamily: '"Arial Black", Arial, sans-serif', fontWeight: 900, fontSize: (picked.gold ? 20 : 15) + Math.min(8, picked.chain), color: picked.gold ? '#FFD34E' : '#FFF3CF', textShadow: '0 1px 0 #4A2C08, 0 -1px 0 #4A2C08, 1px 0 0 #4A2C08, -1px 0 0 #4A2C08, 0 3px 3px rgba(0,0,0,.45)', animation: 'pm-pick .9s ease-out both' }}>{picked.t}{picked.chain >= 2 ? <span style={{ fontSize: 11 + Math.min(7, picked.chain), marginLeft: 4, color: picked.chain >= 5 ? '#FFE28A' : '#fff' }}>{tx(`${picked.chain}連`, `${picked.chain} chain`)}</span> : null}</div>}

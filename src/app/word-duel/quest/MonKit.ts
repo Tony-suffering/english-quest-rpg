@@ -13,6 +13,7 @@ type Row = [en: string, sig: string, sigEn: string, form: string, shape: Shape, 
 
 const K: Record<string, Row> = {
     // はじまりの森 ── 相棒
+    k001: ['Kohaku', '種火はじき', 'Kindle Pop', 'ember', 'ember', 'b'], k002: ['Kohaku', '猛り火', 'Raging Flame', 'fireBreath', 'ember', 'x'], k003: ['Kohaku', '紅蓮轟砲', 'Crimson Roar', 'meteor', 'ember', 'p'],   // ライバルの相棒コハク(前の獅子の絵)
     m001: ['Kindlet', '種火はじき', 'Kindle Pop', 'ember', 'ember', 'b'],
     m002: ['Flarion', '猛り火', 'Raging Flame', 'fireBreath', 'ember', 'x'],
     m003: ['Scarlava', '紅蓮轟砲', 'Crimson Roar', 'meteor', 'ember', 'p'],
