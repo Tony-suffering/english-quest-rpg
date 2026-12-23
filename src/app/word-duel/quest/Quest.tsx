@@ -5,6 +5,7 @@ import { track, countable } from '@/lib/duel-track';
 import { FeedbackButton } from '../Feedback';
 import { trackWhere, react } from '@/lib/duel-track';
 import WalkMap, { type Dest, type Npc } from './WalkMap';
+import MinatoScene, { minatoAt } from './MinatoScene';
 import { FishGame, MineGame, SpellGame, Talk as FolkTalk, Checker, folkMark, type Cell } from './ForestPlay';
 import { SPELLS, SPELL_FIRST, SPELL_DAILY, spellOf, spellFixed, spellGiftReady, spellImg } from './forest';
 import { BOUNTY, DEEDS, ROUND_FULL, loadRound, saveRound, type Deed, type Round, FISH, FOLK, LOG_REWARD, DOOR_STONES, THINGS, WISHES, allFolkDone, dropOf, folkDone, give, has, loadBag, runeToday, saveBag, type Bag } from './forest';
@@ -23,6 +24,9 @@ import Oto, { type OtoQ } from './Oto';
 import Chiku, { type Disc } from './Chiku';
 import Garan, { type Look } from './Garan';
 import Hino, { hinoPick, type Reply } from './Hino';
+import Awake from './Awake';
+import Trial, { type TrialMon } from './Trial';
+import { readPack } from './pack';
 import { BadgeScene, EvoScene, LandScene, WinScene, WordLvScene, type DxMon } from './Deluxe';
 import Encounter from './Encounter';
 import { fogToday } from './fogRules';
@@ -194,11 +198,9 @@ const who = (k: string) => ST.cast[k]?.name || '';
 type Reading = { p5: P5[]; p6: { k: string; type: string; p: string; jp?: string; q: { no: number; c: string[]; a: number; t: string; n: string }[] }[]; p7: { k: string; kind: string; type: string; docs: { h?: string; b: string }[]; q: { q: string; c: string[]; a: number; n: string; jp?: string }[] }[] };
 type Listen = { p1: { k: string; au: string; ph: string; c: string[]; a: number; n: string }[]; p2: { k: string; au: string; p: string; c: string[]; a: number; n: string }[]; p34: { k: string; kind: string; ctx: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] }[] };
 /** 旅で出す1問。s = 穴埋めの文 / q = 設問 / au = 音 / ph = 写真 / hide = 選択肢を答えるまで見せない(Part 1・2 は音だけで答える) / p = Part 2 の問いかけ(答えたあとに見せる) / no = Part 6 の空所の番号 */
-type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number; jp?: string; /** Part 5 の難しさ。ある問題は TOEIC 予想に入れる */ item?: [number, number, number] };
+type XQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; no?: number; jp?: string; /** Part 6 の型 */ t?: string; /** 選択肢の意味 */ cj?: string[]; /** Part 5 の難しさ。ある問題は TOEIC 予想に入れる */ item?: [number, number, number] };
 /** 試練: badge = ジムのバッジの試験 / cry = 草むらの鳴き声(聞いて当てると封じられる) / letter = 住人からの手紙(Part 7) / awake = 相棒の覚醒(Part 6) */
-type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; i: number; ok: number; pick: number | null; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string; jp?: string; kind?: string; hist?: boolean[] };
-const ABCD = ['A', 'B', 'C', 'D'];
-const longOf = (q: XQ) => !!q.hide || q.c.some(c => c.length > 22);
+type Exam = { mode: 'badge' | 'cry' | 'letter' | 'awake'; land: number; qs: XQ[]; ok: number; /** 始めた時刻。やり直しのたびに 画面を作り直す */ at: number; mon?: string; docs?: { h?: string; b: string }[]; passage?: string; tr?: string; jp?: string; kind?: string; /** 覚醒: 破れた札の数と 経験 */ torn?: number; xp?: number };
 /** 属性の相性: 左の属性は右の2つに強い。相手リーダーより強い属性の相棒で挑むと、こちらの体力 +2。弱いと相手の体力 +2 */
 const BEATS: Record<string, string[]> = { fire: ['grass', 'ice'], water: ['fire', 'earth'], grass: ['water', 'earth'], thunder: ['water', 'sky'], ice: ['sky', 'grass'], earth: ['thunder', 'poison'], sky: ['grass', 'poison'], poison: ['spirit', 'ice'], dark: ['spirit', 'sky'], spirit: ['dark', 'thunder'] };
 const tOf = (k: string) => MON[k]?.m.type || '';
@@ -388,62 +390,6 @@ body > .particles-container, .particles-container { display: none !important; }
 .q-lbl { font-family: Arial, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .24em; color: ${GOLD}; }
 `;
 
-/**
- * 指ではじく台。上に答えの玉が並び、下の札をつかんで正しい玉へ投げる(玉を押してもいい)。
- * 4つまで。picked / right が決まると玉の色が変わる。問題が変わるたびに key を変えて作り直す。
- */
-function FlickPad({ choices, picked, right, onPick, children }: { choices: string[]; picked: number | null; right: number | null; onPick: (i: number) => void; children: React.ReactNode }) {
-    const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-    const [fly, setFly] = useState<{ x: number; y: number } | null>(null);
-    const [aim, setAim] = useState(-1);
-    const from = useRef<{ x: number; y: number; t: number } | null>(null);
-    const cardRef = useRef<HTMLDivElement | null>(null);
-    const orbs = useRef<(HTMLButtonElement | null)[]>([]);
-    const n = choices.length;
-    const aimOf = (dx: number, dy: number) => {
-        if (dy > -40) return -1;
-        const r = dx / -dy;   // 左右の傾き
-        const cuts = n === 4 ? [-0.5, 0, 0.5] : n === 3 ? [-0.32, 0.32] : [0];
-        let i = 0; while (i < cuts.length && r > cuts[i]) i++;
-        return i;
-    };
-    const throwAt = (i: number) => {
-        if (picked !== null || fly || i < 0 || i >= n) return;
-        const o = orbs.current[i]?.getBoundingClientRect(), c = cardRef.current?.getBoundingClientRect();
-        const d = drag || { x: 0, y: 0 };
-        setFly(o && c ? { x: d.x + (o.left + o.width / 2) - (c.left + c.width / 2), y: d.y + (o.top + o.height / 2) - (c.top + c.height / 2) } : { x: 0, y: -200 });
-        setDrag(null); setAim(-1);
-        window.setTimeout(() => onPick(i), 260);
-    };
-    const up = (e: React.PointerEvent) => {
-        const f = from.current; from.current = null; if (!f) return;
-        const x = e.clientX - f.x, y = e.clientY - f.y, dt = Math.max(1, Date.now() - f.t);
-        if (y < -70 || (-y / dt > .5 && y < -25)) return throwAt(aimOf(x, Math.min(y, -41)));
-        setDrag(null); setAim(-1);
-    };
-    return (
-        <div style={{ position: 'relative' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n === 4 ? 2 : n}, minmax(0, 1fr))`, gap: 8, marginBottom: 'min(22px, 2.6vh)', maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
-                {choices.map((c, i) => (
-                    <button key={c + i} ref={el => { orbs.current[i] = el; }} data-orb={i} onClick={() => throwAt(i)}
-                        className={`q-orb${aim === i ? ' on' : ''}${picked !== null && i === right ? ' right' : ''}${picked === i && i !== right ? ' wrong' : ''}`}
-                        style={{ minHeight: 'max(60px, 8vh)', fontFamily: 'Georgia, serif', fontSize: choices.some(x => x.length > 14) ? 15 : 'clamp(17px, 2.4vh, 21px)', overflowWrap: 'anywhere', paddingLeft: 4, paddingRight: 4, animation: `q-orbin .4s ${i * .06}s both`, opacity: picked !== null && i !== right && i !== picked ? .3 : undefined }}>{c}</button>
-                ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-                <div ref={cardRef}
-                    onPointerDown={e => { if (picked !== null || fly) return; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); from.current = { x: e.clientX, y: e.clientY, t: Date.now() }; setDrag({ x: 0, y: 0 }); }}
-                    onPointerMove={e => { const f = from.current; if (!f) return; const x = e.clientX - f.x, y = e.clientY - f.y; setDrag({ x, y }); setAim(aimOf(x, y)); }}
-                    onPointerUp={up} onPointerCancel={up}
-                    style={{ touchAction: 'none', userSelect: 'none', cursor: picked === null ? 'grab' : 'default',
-                        transform: fly ? `translate(${fly.x}px, ${fly.y}px) scale(.3) rotate(540deg)` : drag ? `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 14}deg)` : 'none',
-                        transition: drag && !fly ? 'none' : 'transform .26s cubic-bezier(.3,.6,.4,1), opacity .2s .2s', opacity: fly ? 0 : 1, filter: aim >= 0 ? `drop-shadow(0 0 16px ${GOLD})` : undefined }}>
-                    {children}
-                </div>
-            </div>
-        </div>
-    );
-}
 
 /** 会話の場面。立ち絵・名前・吹き出し。押すと次の行。最後の行で onEnd */
 /** 押すだけの感想。同じ場所では1回だけ聞く */
@@ -495,12 +441,13 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     if (!line) return null;
     const [k, text] = line;
     const own = artAt(id, i), [art0, tone] = (own || landArt(id)).split('#'), [art, at] = art0.split('@');
-    const film = !!art && (!own || isFilm(id, art)), stand = film && !own;
+    const port = minatoAt(id, i);   // 港町の場面は 描きおろしの絵が動く(MinatoScene.tsx)
+    const film = !!port || (!!art && (!own || isFilm(id, art))), stand = film && !own && !port;
     const tap = () => { if (shown < text.length) { setShown(text.length); return; } if (i + 1 < lines.length) setI(i + 1); else onEnd(); };
     go.current = tap;
     return (
         <div data-talk={id} data-talk-art={art || undefined} onClick={tap} style={{ position: 'fixed', inset: 0, zIndex: 90, background: art ? '#0B0907' : TALK_BG[id] ? `linear-gradient(180deg, rgba(11,9,7,.25), rgba(11,9,7,.35) 45%, rgba(11,9,7,.92) 80%), center 40% / cover url(${TALK_BG[id]}), #0B0907` : 'linear-gradient(180deg, rgba(11,9,7,.55), rgba(11,9,7,.88) 70%)', backdropFilter: TALK_BG[id] ? undefined : 'blur(3px)', cursor: 'pointer', animation: 'q-fade .25s both' }}>
-            {art && (art.endsWith('.mp4')
+            {port ? <MinatoScene {...port} /> : art && (art.endsWith('.mp4')
                 ? <video key={art} src={art} poster={art.replace('.mp4', '.webp')} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .5s both' }} />
                 : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% ${/o\d\.webp/.test(art) ? 17 : 50}%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
             {art && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1), rgba(11,9,7,.15) 50%, rgba(11,9,7,.9) 86%)' }} />}
@@ -602,9 +549,6 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     /** 英語をとばす(メニューで入れる)。戦いと試験に「とばす」が出て、押すと その場で勝ちになる。TOEIC 予想には何も入らない(2026-12-23 本人「ストーリーを確認したいので 英語の問題はスキップできるように 全部」) */
     const [skipOn, setSkipOn] = useState(false), [skipNow, setSkipNow] = useState(false);
     useEffect(() => { try { setSkipOn(localStorage.getItem('duel:quest:skip:v1') === '1'); } catch { /* 読めない時は 出さない */ } }, []);
-    const packs = useRef<{ r?: Reading; l?: Listen }>({});
-    const ear = useRef<HTMLAudioElement | null>(null);
-    const earSrc = useRef('');
     const [caught, setCaught] = useState<Caught | null>(null);
     const [resPick, setResPick] = useState<string | null>(null);   // 控えから隊へ入れる子(えらんでいる途中)
     const [res, setRes] = useState<Res | null>(null);   // 戦いのあとの結果の札
@@ -762,12 +706,12 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
         document.addEventListener('click', on, true);
         return () => document.removeEventListener('click', on, true);
     });
-    const listening = view === 'exam' && !!exam && (exam.mode === 'cry' || !!exam.qs[exam.i]?.au);
+    const listening = view === 'exam' && !!exam && exam.qs.some(q => q.au);
     /** はじく = 単語帳スロットの大当たり(2026-12-10 本人と決めた輪)。台の BONUS・RUSH・FEVER が終わった瞬間に3投。100枚めくって平均1.3回、0回は1割強(100枚×2000回の試算) */
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
     /** 第2部「声の国」の開幕(Koe.tsx)。open = 声が消える夜〜遠吠え / after = 仲間にしたあとの引き */
     const [koe, setKoe] = useState<null | { act: KoeAct | 'after' | 'raiAfter' | 'otoAfter' | 'chikuAfter' | 'garanAfter' | 'hinoAfter'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
-    useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' || view === 'exam' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
+    useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'exam' ? (exam?.mode === 'badge' ? 'battle-3' : exam?.mode === 'awake' ? 'battle-7' : 'home') : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);   // 矢印キーだけで歩く人にも 曲が鳴るように
@@ -827,7 +771,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
                     else {
                         setView('field');
                         if (kind === 'gym') { if (c.win) setTalk({ id: 'exam_intro', then: `exam:${land}` }); else { setTalk(null); window.setTimeout(() => show(`${who(`g${land}`)}に押し返された`), 100); if (ev) setView('evolve'); } }
-                        else if (kind === 'rival') setTalk({ id: c.win ? 'rival_win' : 'rival_lose', then: after });
+                        else if (kind === 'rival') { const w = c.win ? 'win' : 'lose'; setTalk({ id: ST.scenes[`rival_${land}_${w}`] ? `rival_${land}_${w}` : `rival_${w}`, then: after }); }
                         else if (kind === 'dan') { if (c.win) givePaper(1, '白紙団が 落としていった'); if (c.win && ST.scenes[`dan_${land}_win`]) setTalk({ id: `dan_${land}_win`, then: land === 700 ? after : `papers:${land}>${after}` }); else if (ev) setView('evolve'); }
                         else if (kind === 'boss') setTalk({ id: c.win ? 'boss_win' : 'boss_lose', then: c.win ? 'talk:finale>view:end' : after });
                     }
@@ -1139,7 +1083,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
         return { vw, vh, out };
     }; }, []);
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeGot({ land: l }); }; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeGot({ land: l }); }; (w as unknown as { __awake?: unknown }).__awake = startAwake; (w as unknown as { __cry?: unknown }).__cry = startCry; (w as unknown as { __letter?: unknown }).__letter = startLetter; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -1347,10 +1291,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
 
     /** 問題の束を読む(1回だけ) */
     const loadPacks = async () => {
-        const P = packs.current;
-        if (!P.r) P.r = await fetch('/duel/reading.json').then(r => r.json());
-        if (!P.l) P.l = await fetch('/quest/listen.json').then(r => r.json());
-        return P as { r: Reading; l: Listen };
+        const [r, l] = await Promise.all([readPack<Reading>('/duel/reading.json'), readPack<Listen>('/quest/listen.json')]);
+        return { r, l };
     };
     /** まだ出していない問題から1つ(全部出したら、また最初から) */
     const freshOf = <T extends { k: string }>(a: T[]): T => { const d = save?.qdone || []; const f = a.filter(x => !d.includes(x.k)); return mix(f.length ? f : a)[0]; };
@@ -1389,15 +1331,14 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const garanDraw = useCallback(async () => { const { l } = await loadPacks(), d = save?.qdone || [], a = mix(l.p1); return [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))].slice(0, 5) as Look[]; }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
     const hinoDraw = useCallback(async () => { const { l } = await loadPacks(); return hinoPick(l.p2 as Reply[], save?.qdone || []); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
     const koeWin = (n: number, key = NAKANUGA) => { if (!save) return; setKoe(null); cWord.current = null; qc(`q_${KOE_STORY.find(s => s.id === key)?.qc}_win_${n}`); settle(save, { key, win: true, at: Date.now() }, { kind: 'wild', land: 900, key }); setCst('done'); };
-    const openTrial = (x: Omit<Exam, 'i' | 'ok' | 'pick'>, used: string[], more: Partial<Save> = {}) => {
-        earSrc.current = '';
+    const openTrial = (x: Omit<Exam, 'ok' | 'at'>, used: string[], more: Partial<Save> = {}) => {
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
-        setExam({ ...x, i: 0, ok: 0, pick: null }); setView('exam');
+        setExam({ ...x, ok: 0, at: Date.now() }); setView('exam');
     };
-    const fail = () => { show('問題を読み込めなかった'); setView('field'); };
+    const fail = (e?: unknown) => { console.error('試練を始められない', e); show('電波が切れた。つながったら もう一度'); setView('field'); };
     const cryQ = (l: Listen, land: number): { q: XQ; k: string } => {
         // 低い土地は写真(Part 1)が多め、上の土地は問いかけ(Part 2)
-        const usePic = land <= 600 ? Math.random() < .45 : Math.random() < .15;
+        const usePic = l.p1.length > 0 && Math.random() < (land <= 600 ? .45 : .15);   // 写真を使わない時は p1 を空で渡す(2026-12-23: 空から引いて 港のバッジ試験が28%で始まらなかった)
         if (usePic) { const x = freshOf(l.p1); return { k: x.k, q: { k: x.k, au: x.au, ph: x.ph, c: x.c, a: x.a, n: x.n, hide: true } }; }
         const x = freshOf(l.p2); return { k: x.k, q: { k: x.k, au: x.au, c: x.c, a: x.a, n: x.n, hide: true, p: x.p } };
     };
@@ -1406,7 +1347,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const startExam = (land: number) => {
         Promise.all([loadPacks(), fetchP5()]).then(([{ l }, bank]) => {
             const p5: XQ[] = []; const rest = [...bank];
-            while (p5.length < (land === 500 ? EXAM_N[500] : 2)) { const x = pickP5(rest); if (!x) break; const q = x.q; rest.splice(rest.indexOf(q), 1); p5.push({ k: q.k, s: q.s, c: q.c, a: q.a, n: q.why, jp: q.jp, item: q.p }); }
+            while (p5.length < (land === 500 ? EXAM_N[500] : 2)) { const x = pickP5(rest); if (!x) break; const q = x.q; rest.splice(rest.indexOf(q), 1); p5.push({ k: q.k, s: q.s, c: q.c, a: q.a, n: q.why, jp: q.jp, cj: q.cj, item: q.p }); }
             const qs: XQ[] = [...p5];
             const used: string[] = p5.map(q => q.k);
             if (land === 600) for (let j = 0; j < 2; j++) { const c = cryQ({ ...l, p1: [] }, 900); if (!used.includes(c.k)) { qs.push(c.q); used.push(c.k); } }
@@ -1428,17 +1369,9 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const startAwake = (land: number) => {
         loadPacks().then(({ r }) => {
             const x = freshOf(r.p6);
-            openTrial({ mode: 'awake', land, passage: x.p, jp: x.jp, kind: x.type, qs: x.q.map(q => ({ k: `${x.k}-${q.no}`, no: q.no, c: q.c, a: q.a, n: q.n })) }, [x.k]);
+            openTrial({ mode: 'awake', land, passage: x.p, jp: x.jp, kind: x.type, qs: x.q.map(q => ({ k: `${x.k}-${q.no}`, no: q.no, c: q.c, a: q.a, n: q.n, t: q.t })) }, [x.k]);
         }).catch(fail);
     };
-    /** 聞く問題の音。同じ音(Part 3・4 の1組)なら次の設問では鳴らし直さない */
-    const hear = (src: string) => { try { ear.current?.pause(); const a = new Audio(src); ear.current = a; earSrc.current = src; a.play().catch(() => { /* 押せば鳴る */ }); } catch { /* 同上 */ } };
-    const curAu = view === 'exam' && exam ? exam.qs[exam.i]?.au || '' : '';
-    useEffect(() => {
-        if (!curAu) { if (view !== 'exam') { ear.current?.pause(); earSrc.current = ''; } return; }
-        if (curAu !== earSrc.current) hear(curAu);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [curAu, view]);
     /** ことばの箱: その土地の帯の語を1つ見せて、相棒に経験。1つの土地に3つ、開けたら空 */
     const openBox = (land: number, i: number) => {
         if (!save || (save.box || []).includes(`${land}:${i}`)) return;
@@ -1514,10 +1447,10 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (!save) return;
         const all = x.ok === x.qs.length;
         const per = x.mode === 'cry' ? 15 : x.mode === 'letter' ? 12 : 20;
-        const add = x.mode === 'cry' && !all ? 5 : x.ok * per;
+        const add = x.xp ?? (x.mode === 'cry' && !all ? 5 : x.ok * per), woke = (x.torn ?? x.ok) >= 2;
         const join = all && (x.mode === 'cry' || x.mode === 'letter') && x.mon && !(save.party || []).includes(x.mon) ? x.mon : undefined;
         cWord.current = null;
-        const seen = x.mode === 'awake' && x.ok >= 2 ? [...(save.seen || []), `awake${x.land}`] : save.seen;
+        const seen = x.mode === 'awake' && woke ? [...(save.seen || []), `awake${x.land}`] : save.seen;
         const { n, g } = grow({ ...save, seen }, add, join);
         persist(n); setGain(g); setExam(null); setFled(null);
         if (join) { resetCatch(); setCaught({ key: join, win: true, at: Date.now() }); setView('catch'); return; }
@@ -1525,27 +1458,18 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         const lvUp = g.lv > g.lv0 ? ` ・ Lv ${g.lv}` : '';
         if (x.mode === 'cry') show(all ? `${MON[x.mon || '']?.n || ''}がなついた ・ 経験 +${add}` : `${MON[x.mon || '']?.n || '鳴き声の主'}は逃げた`);
         else if (x.mode === 'letter') show(`手紙 ${x.ok} / ${x.qs.length} ・ 経験 +${add}${lvUp}`);
-        else show(x.ok >= 2 ? `覚醒 ・ 経験 +${add}${lvUp}` : `光が消えた ・ 経験 +${add}`);
+        else show(woke ? `覚醒 ・ 経験 +${add}${lvUp}` : `光が消えた ・ 経験 +${add}`);
     };
-    const examPick = (i: number) => { if (exam && exam.pick === null) sx(i === exam.qs[exam.i]?.a ? 'hit' : 'die'); pickExam(i); };
-    const pickExam = (i: number) => { const cq = exam && exam.pick === null ? exam.qs[exam.i] : null; if (cq?.item) { logItem(cq.k, cq.item, i === cq.a); noteP5(cq.k, i === cq.a); } setPeek(null); setExam(x => x && x.pick === null ? { ...x, pick: i, ok: x.ok + (i === x.qs[x.i].a ? 1 : 0), hist: [...(x.hist || []), i === x.qs[x.i].a] } : x); };
-    const [peek, setPeek] = useState<number | null>(null);   // 読む試練: 選択肢に指を置くと、空所にその語が仮に入る
+    /** 試練の1問の記録。Part 5 は TOEIC 予想にも入れる */
+    const examNote = (i: number, right: boolean) => { const q = exam?.qs[i]; if (q?.item) { logItem(q.k, q.item, right); noteP5(q.k, right); } };
     useEffect(() => { if (!bt && !sk) setSkipNow(false); }, [bt, sk]);
-    const examKey = useRef<(e: KeyboardEvent) => void>(() => { /* 試練のあいだだけ中身が入る */ });
-    useEffect(() => { const f = (e: KeyboardEvent) => examKey.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
-    const examNext = () => { if (exam) examStep(exam); };
-    const examStep = (exam: Exam) => {
+    const badgeWin = (land: number) => {
         if (!save) return;
-        if (exam.i + 1 < exam.qs.length) { setExam({ ...exam, i: exam.i + 1, pick: null }); return; }
-        if (exam.mode !== 'badge') { finishTrial(exam); return; }
-        const need = Math.ceil(exam.qs.length * 0.6);
-        if (exam.ok >= need) {
-            const n: Save = { ...save, badges: [...new Set([...(save.badges || []), exam.land])] };
-            qc(`q_badge${exam.land}`);
-            try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ }
-            setSave(n); setExam(null); setView('field');
-            setBadgeGot({ land: exam.land, then: gain?.evo ? 'view:evolve' : undefined });
-        } else setExam({ ...exam, i: exam.qs.length });   // 不合格の画面
+        const n: Save = { ...save, badges: [...new Set([...(save.badges || []), land])] };
+        qc(`q_badge${land}`);
+        try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 同上 */ }
+        setSave(n); setExam(null); setView('field');
+        setBadgeGot({ land, then: gain?.evo ? 'view:evolve' : undefined });
     };
     const badgeClose = () => { const b = badgeGot; if (!b) return; setBadgeGot(null); setFlash(k => k + 1); setTalk({ id: `gym_${b.land}_win`, then: ST.scenes[`maku_${b.land}`] ? `talk:maku_${b.land}${b.then ? `>${b.then}` : ''}` : b.then }); };
     /** 次の土地の絵は、旅立ちの話が流れている間に読んでおく(着いた瞬間に黒い画面にしない) */
@@ -2087,7 +2011,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
             {sk?.hunt && save && MON[sk.k] && <Hunt skip={skipNow} mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hot={sk.hunt.hot} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={arenaBg(sk.land)} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
-            {skipOn && !skipNow && !talk && (bt || sk || (view === 'exam' && exam && exam.i < exam.qs.length)) && <button data-skip-en onClick={() => { if (bt || sk) setSkipNow(true); else if (exam) examStep({ ...exam, i: exam.qs.length - 1, ok: exam.qs.length }); }} style={{ position: 'fixed', zIndex: 860, right: 8, top: '43%', minHeight: 44, padding: '0 16px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontSize: 14, fontWeight: 900, fontFamily: 'inherit', cursor: 'pointer' }}>とばす</button>}
+            {skipOn && !skipNow && !talk && (bt || sk || (view === 'exam' && exam)) && <button data-skip-en onClick={() => { if (bt || sk) setSkipNow(true); else if (exam?.mode === 'badge') badgeWin(exam.land); else if (exam) finishTrial({ ...exam, ok: exam.qs.length }); }} style={{ position: 'fixed', zIndex: 860, right: 8, top: '43%', minHeight: 44, padding: '0 16px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontSize: 14, fontWeight: 900, fontFamily: 'inherit', cursor: 'pointer' }}>とばす</button>}
             {sk && !sk.hunt && save && MON[sk.k] && <Skirmish skip={skipNow} mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={arenaBg(sk.land)} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
             {view === 'field' && save && <LandFx key={`ffx${fieldCur}-${area}`} land={fieldCur} place={area} front />}
             {/* ── 野原: 土地を歩いて野生と出会う。押すとカードバトル ── */}
@@ -2164,7 +2088,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             const townOpen = badges.includes(500) || save.start > 500;
                             const townNew = townOpen && (() => { try { return !localStorage.getItem('duel:quest:town:v1'); } catch { return false; } })();
                             const dests: Partial<Record<Dest['at'], Dest>> = {
-                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : examNow ? 'バッジ試験' : gymOk ? '挑める' : `あと${UNLOCK - trail(cur)}種`, lit: (gymOk || examNow) && !gymDone, locked: !gymOk && !examNow, on: () => gymDone ? show('このジムには、もう勝った') : examNow ? startExam(cur) : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - trail(cur)}種 仲間にしよう`) },
+                                gym: { at: 'gym', label: `ジム ${who(`g${cur}`)}`, sub: gymDone ? '勝った' : examNow ? 'バッジ試験' : gymOk ? '挑める' : `あと${UNLOCK - trail(cur)}種`, lit: (gymOk || examNow) && !gymDone, locked: !gymOk && !examNow, on: () => gymDone ? show('このジムには、もう勝った') : examNow ? startExam(cur) : gymOk && cur === 600 && !beaten('dan600') ? show(beaten('rival600') ? 'ゴウザクは、手紙を持って出かけている。先に、白紙団を止めよう' : 'ゴウザクは、手紙を持って出かけている。先に、桟橋の近くのトワキと話そう') : gymOk ? scene(`gym_${cur}_pre`, `fight:gym:${cur}`, false) : show(`この土地で あと ${UNLOCK - trail(cur)}種 仲間にしよう`) },
                                 house: mailOn ? { at: 'house', label: '住人の家', sub: '手紙', lit: true, on: () => startLetter(cur, gift) } : { at: 'house', label: '住人の家', locked: true, on: () => show('まだ手紙はない。戦えばまた届く') },
                                 ...(exitTo ? { exit: { at: 'exit' as const, label: `${LANDS[BANDS.indexOf(exitTo)].name}へ`, locked: !open(exitTo), on: () => !open(exitTo) ? show('ジムに勝つと、道が開く') : ST.scenes[`depart_${cur}`] && !seenIt(`depart_${cur}`) ? scene(`depart_${cur}`, `enter:${exitTo}`) : goLand(exitTo) } } : {}),
                                 // 町(本編)への入口はいったん閉じる(2026-12-09 本人「こっちに画面は出さない。混ざってる」)
@@ -2280,7 +2204,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             };
                             if (typeof window !== 'undefined' && window.location.hostname === 'localhost') (window as unknown as { __find?: (id: string) => void }).__find = id => { const f = MAP_FINDS(mapId).find(x => x.id === id); if (f) onFind(f); }; (window as unknown as { __bounty?: unknown }).__bounty = bounty; (window as unknown as { __evt?: (k: 'school' | 'shiny' | 'regrow') => void }).__evt = k => setEvt({ k, area: mapId }); (window as unknown as { __runeOrder?: string[] }).__runeOrder = runeIds.map((id, i) => ({ id, n: rt.at[i] })).sort((a, b) => a.n - b.n).map(x => x.id);   // 検査用(scripts/duel-map-walk.mjs)
                             const MapC = (PAINTED.has(cur) ? PaintMap : WalkMap) as unknown as typeof PaintMap;   // 描いた絵がある土地(森・港町)は一枚絵の上を歩く。ほかの土地は絵ができるまで WalkMap
-                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
+                            return <div className="q-map" style={{ position: 'fixed', inset: 0, zIndex: 1 }}><MapC minato={cur === 600 && !deep ? gymDone ? 2 : beaten('dan600') || examNow ? 1 : 0 : undefined} fill={{ top: padT, bottom: padB }} onBuddy={awakeOn && lead ? () => { qc('q_side_awake'); startAwake(cur); } : undefined} buddyLabel={lead ? `${MON[lead]?.n || '相棒'}の札が光っている` : undefined} title="" key={`walk${mapId}`} onLink={onLink} onFind={onFind} seen={[...been, ...(allFolkDone(kit) ? [504] : []), ...(has(kit, 'rope') ? [505] : [])]} gone={[...picked, ...kit.nodes]} lit={doorOpen ? runeIds : runes} words={Object.fromEntries(runeIds.map((id, i) => [id, rt.en[rt.at[i]]]))} marks={{ ...Object.fromEntries(Object.keys(FOLK).map(id => [id, folkMark(kit, id, checks)])), ...Object.fromEntries(SPELLS.filter(x => spellGiftReady(kit, x.id)).map(x => [`kd_${x.id}`, '+'])) }} fixed={kit.spells || []} lord={lordNow} onLord={k => { if (fogLord && lordNow?.mist) { qc('q_fog_map'); sx('strike'); setFog(fogLord.t); } else if (lordNow?.tag) { bountyRef.current = k; qc('q_bounty'); meet(k, false, cur, true); } else { qc(`q_lord_${mapId}`); meet(k, true, cur); } }} bugs={cur === 500 ? (deep ? 2 : 1) : 0} onBug={() => { earnStones(3); upBag(give(kit, { mushi: 1 })); qc('q_bug'); deed('bug'); show('ひかり虫を つかまえた ・ 石 +3'); }} paused={fog !== null || !!areaCard?.first || !!play || !!sk || !!bt || !!res || !!enc || !!box || !!talk || !!exam || !!sheet || how || daily || book !== null || !!wlvUp || !!badgeGot} target={deep && tgt.at !== 'grass' ? undefined : tgt.at} targetLabel={tgt.label} land={mapId} walker={lead ? monImg(lead) : monImg(pool[0])} dests={deep ? {} : dests} npcs={deep ? [] : npcs} onStep={() => qc('q_walk')} onPick={xp => { const { n, g } = grow(save, xp); if (g.evo) { const ld = save.party?.[0]; if (ld) { const v = xpIn(save, ld) + xp; persist({ ...save, xp: v, mxp: { ...(save.mxp || {}), [ld]: v } }); } return; } persist(n); if (g.lv > g.lv0) show(`${MON[n.party?.[0] || '']?.n || '相棒'} Lv ${g.lv} に上がった`); }} sfx={sx} boxes={[0, 1, 2].map(i => (save.box || []).includes(`${mapId}:${i}`))} onBox={i => openBox(mapId, i)}
                                 hint={party.length <= 2 || (!gymOk && !examNow && !gymDone) ? '草むら・水辺・岩場を歩くと、そこに住む野生が飛び出す。行き先を押して進もう' : undefined}
                                 wilds={poolA.map(k => ({ k, img: monImg(k), dark: !party.includes(k) }))}
                                 onEncounter={k => { const w0 = wantMon && pool.includes(wantMon) && !party.includes(wantMon) && Math.random() < .6 ? { k: wantMon, shy: forceShiny.current } : k && !charmsOn() ? { k, shy: Math.random() < .05 || forceShiny.current } : pickWild(); const lure = pool.filter(x => !party.some(p => MON[p]?.m.line === MON[x]?.m.line) && altarStars(x) > 0); const w = lure.length && Math.random() < ALTAR_LURE ? { k: lure[Math.floor(Math.random() * lure.length)], shy: w0.shy } : w0; const wk = !w.k || w.k === MYTH || poolA.includes(w.k) ? w.k : k && poolA.includes(k) ? k : poolA[Math.floor(Math.random() * poolA.length)]; if (wk) { const ev = evt?.k === 'shiny' && evt.area === mapId; if (ev) setEvt(null); meet(wk, w.shy || ev || (mapId === 504 && Math.random() < .25), cur); } }} />
@@ -2673,106 +2597,16 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             })()}
 
             {/* ── 試練: バッジの試験 / 草むらの鳴き声 / 住人の手紙 / 相棒の覚醒。問題が札になって飛んでくる ── */}
-            {view === 'exam' && exam && (() => {
-                const q = exam.qs[exam.i];
-                const n = exam.qs.length, need = Math.ceil(n * 0.6);
-                const leader = `g${exam.land}`;
-                const hp = n - exam.ok;
-                const done = exam.pick !== null, right = done && exam.pick === q?.a;
-                const lead = save?.party?.[0];
-                const head = exam.mode === 'badge'
-                    ? { lbl: `BADGE TRIAL ・ ${BADGE[exam.land]}`, t: q?.au ? `${who(leader)}の声` : `${who(leader)}の切り札`, img: FACE[leader], cover: true, foot: `${need}発 命中で勝ち` }
-                    : exam.mode === 'cry'
-                        ? { lbl: 'A CRY IN THE GRASS', t: right ? `${MON[exam.mon || '']?.n || ''}が飛び出した` : '草むらの鳴き声', img: monImg(exam.mon || ''), sil: !right, foot: '当てれば、そのまま仲間にできる' }
-                        : exam.mode === 'letter'
-                            ? { lbl: 'A LETTER FROM TOWN', t: '住人からの手紙', img: '', foot: exam.mon ? '全部当てれば、お礼に仲間が1体' : '1問ごとに 経験 +12' }
-                            : { lbl: 'AWAKENING', t: `${MON[lead || '']?.n || '相棒'}の覚醒`, img: lead ? monImg(lead) : '', glow: true, foot: '空所1つにつき 経験 +20' };
-                const long = q ? longOf(q) : false;
-                const reading = !!(exam.docs || exam.passage);
-                examKey.current = e => { if (!q || !reading) return; const j = '1234'.indexOf(e.key) >= 0 ? '1234'.indexOf(e.key) : 'abcd'.indexOf(e.key.toLowerCase()); if (!done && j >= 0 && j < q.c.length && e.key.length === 1) examPick(j); else if (done && e.key === 'Enter') examNext(); };   // 手紙と覚醒: 文を読んで選ぶ。はじかず、押して答える
-                const hint = q?.hide ? (q.ph ? '写真を見て、聞こえた4つの文から合うものを選べ' : '問いかけを聞いて、合う応答を選べ') : q?.au ? '声を聞いて、合う答えを選べ' : long ? '札をつかみ、答えの記号へ はじき返せ' : '札をつかみ、入る語へ はじき返せ';
-                // Part 6: 文の空所。答えた空所は正しい語で埋まる
-                const passage = exam.passage ? exam.passage.split(/§(\d+)§/).map((part, j) => {
-                    if (j % 2 === 0) return <span key={j}>{part}</span>;
-                    const qi = exam.qs.findIndex(x => x.no === Number(part));
-                    const x = exam.qs[qi];
-                    const filled = x && (qi < exam.i || (qi === exam.i && done));
-                    return <b key={j} ref={el => { if (el && qi === exam.i && !done) el.scrollIntoView({ block: 'nearest' }); }} style={{ padding: '0 4px', borderRadius: 4, whiteSpace: filled || (qi === exam.i && peek !== null) ? undefined : 'nowrap', background: qi === exam.i && !done ? 'rgba(246,200,95,.6)' : filled ? (exam.hist?.[qi] === false ? 'rgba(239,68,68,.2)' : 'rgba(34,197,94,.25)') : 'rgba(0,0,0,.1)', boxShadow: qi === exam.i && !done ? `0 0 0 2px ${GOLD}, 0 0 14px ${GOLD}` : undefined, animation: qi === exam.i && !done ? 'q-hint 1.4s ease-in-out infinite' : filled && qi === exam.i ? 'q-in .35s both' : undefined, fontStyle: qi === exam.i && !done && peek !== null ? 'italic' : undefined }}>{filled ? x.c[x.a] : qi === exam.i && peek !== null && x.c[peek].length <= 28 ? x.c[peek] : `( ${qi + 1} ) ＿＿＿`}</b>;
-                }) : null;
-                return (
-                    <div className="q-examwrap" style={{ ...col, display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-                        <div style={bg(exam.mode === 'cry' ? '/study-monster/battle.webp' : LAND_BG[exam.land] || LAND_BG[500], .55)} />
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            {head.img ? <img src={head.img} alt="" style={{ width: 64, height: head.cover ? 86 : 64, objectFit: head.cover ? 'cover' : 'contain', objectPosition: 'top', borderRadius: 12, border: `2px solid ${GOLD}`, background: 'rgba(0,0,0,.4)', filter: head.sil ? 'brightness(0) drop-shadow(0 0 6px rgba(134,239,172,.7))' : head.glow ? `drop-shadow(0 0 10px ${GOLD})` : undefined, transition: 'filter .6s' }} />
-                                : <span style={{ width: 64, height: 64, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12, border: `2px solid ${GOLD}`, background: 'rgba(0,0,0,.4)' }}><svg width={52} height={37} viewBox="0 0 34 24" aria-hidden><rect x=".5" y=".5" width="33" height="23" rx="2" fill="#F7EED6" stroke="#8A6A1C" /><path d="M1 2 L17 14 L33 2" fill="none" stroke="#8A6A1C" strokeWidth="1.3" /><circle cx="17" cy="14" r="3.6" fill="#B91C1C" stroke="#7F1D1D" /></svg></span>}
-                            <div style={{ flex: 1 }}>
-                                <div className="q-lbl">{head.lbl}</div>
-                                <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 19, margin: '2px 0 6px' }}>{head.t}</div>
-                                <div style={{ display: 'flex', gap: 4 }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ flex: 1, height: 8, borderRadius: 99, background: exam.mode === 'badge' ? (i < hp ? 'linear-gradient(90deg, #EF4444, #FCA5A5)' : 'rgba(255,255,255,.12)') : reading ? (exam.hist?.[i] === true ? 'linear-gradient(90deg, #22C55E, #BBF7D0)' : exam.hist?.[i] === false ? 'linear-gradient(90deg, #B91C1C, #FCA5A5)' : i === exam.i ? 'rgba(246,200,95,.55)' : 'rgba(255,255,255,.14)') : (i < exam.ok ? 'linear-gradient(90deg, #22C55E, #BBF7D0)' : 'rgba(255,255,255,.12)'), transition: 'background .4s' }} />)}</div>
-                                <div style={{ fontSize: 11, color: '#E8D9A8', marginTop: 4 }}>{exam.i < n ? `${exam.i + 1} / ${n}` : '決着'} ・ {head.foot}</div>
-                            </div>
-                            {reading && <div data-exam-xp key={exam.ok} style={{ flex: 'none', textAlign: 'right', animation: exam.ok ? 'q-in .35s both' : undefined }}><div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 2, color: GOLD }}>経験</div><div style={{ fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 26, lineHeight: 1, color: '#FFF8E2', textShadow: `0 0 12px ${GOLD}` }}>+{exam.ok * (exam.mode === 'letter' ? 12 : 20)}</div></div>}
-                        </div>
-                        <div className={`q-exam-body${q && (exam.docs || passage) ? ' two' : ''}`}>
-                        {/* 手紙の本文 / 覚醒の文 */}
-                        {q && exam.docs && (
-                            <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 18px 18px', borderRadius: 14, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14.5px, 1.9vh, 17px)', lineHeight: 1.65, whiteSpace: 'pre-wrap', boxShadow: '0 10px 26px rgba(0,0,0,.45), inset 0 0 0 1px rgba(138,106,28,.35)' }}>
-                                {exam.kind && <div style={{ display: 'inline-block', marginBottom: 10, padding: '2px 10px', borderRadius: 4, background: '#2A1F08', color: GOLD, fontFamily: 'Arial, sans-serif', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, textTransform: 'uppercase' }}>{exam.kind}</div>}
-                                {exam.docs.map((d, j) => <div key={j} style={{ marginBottom: j < exam.docs!.length - 1 ? 14 : 0, paddingBottom: j < exam.docs!.length - 1 ? 12 : 0, borderBottom: j < exam.docs!.length - 1 ? '1px dashed rgba(138,106,28,.5)' : undefined }}>{d.h && <b style={{ display: 'block', marginBottom: 4 }}>{d.h}</b>}{d.b}</div>)}
-                            </div>
-                        )}
-                        {q && passage && <div data-doc className="q-doc" style={{ marginTop: 10, overflow: 'auto', padding: '14px 18px 18px', borderRadius: 14, background: 'linear-gradient(180deg, #FBF5E4, #EFE3C2)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(14.5px, 1.9vh, 17px)', lineHeight: 1.75, whiteSpace: 'pre-wrap', boxShadow: '0 10px 26px rgba(0,0,0,.45), inset 0 0 0 1px rgba(138,106,28,.35)' }}>{exam.kind && <div style={{ display: 'inline-block', marginBottom: 10, padding: '2px 10px', borderRadius: 4, background: '#2A1F08', color: GOLD, fontFamily: 'Arial, sans-serif', fontSize: 10.5, fontWeight: 900, letterSpacing: 2, textTransform: 'uppercase' }}>{exam.kind}</div>}<div>{passage}</div>{exam.jp && exam.i + 1 === n && done && <details data-doc-jp style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed rgba(138,106,28,.5)' }}><summary style={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 800, color: '#8A6A1C', cursor: 'pointer' }}>日本語の訳を見る</summary><div style={{ fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.8, marginTop: 6 }}>{exam.jp.replace(/§\d+§/g, '( )')}</div></details>}</div>}
-                        {q && (
-                            <div data-right={process.env.NODE_ENV !== 'production' ? q.a : undefined} className={reading ? 'q-exam-side' : undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: reading ? 'flex-start' : 'center', padding: reading ? '10px 0 14px' : '14px 0' }} key={exam.i}>
-                                {!done && (long || reading) && !q.hide ? (
-                                    <div data-rows style={{ display: 'grid', gap: 8, width: '100%', maxWidth: 600, margin: '0 auto' }}>
-                                        <div data-exam-ask style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(11,9,7,.82)', border: `1px solid ${GOLD}88`, fontWeight: 900, fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.5, color: '#FFF6C8' }}>{exam.passage ? <>光っている 空所 <span style={{ color: GOLD }}>( {exam.i + 1} )</span> に入るのは？</> : q.q || q.s || '答えを選ぶ'}</div>
-                                        {exam.passage ? null : q.q && q.s ? <div style={{ fontFamily: 'Georgia, serif', fontSize: 15, color: '#E8D9A8' }}>{q.s}</div> : null}
-                                        {q.c.map((c, j) => <button key={j} data-row={j} className="q-row" onClick={() => examPick(j)} onPointerEnter={() => setPeek(j)} onPointerLeave={() => setPeek(p => p === j ? null : p)} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0,1fr)', gap: 10, alignItems: 'center', textAlign: 'left', minHeight: 56, padding: '10px 14px', borderRadius: 14, border: `2px solid ${GOLD}88`, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', fontFamily: 'Georgia, serif', fontSize: 'clamp(15px, 2vh, 18px)', lineHeight: 1.45, cursor: 'pointer', boxShadow: '0 6px 16px rgba(0,0,0,.45)', animation: `q-orbin .35s ${j * .05}s both` }}><b style={{ width: 30, height: 30, borderRadius: '50%', background: '#2A1F08', color: GOLD, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>{ABCD[j]}</b><span>{c}</span></button>)}
-                                    </div>
-                                ) : !done && <FlickPad choices={long ? ABCD.slice(0, q.c.length) : q.c} picked={exam.pick} right={exam.pick === null ? null : q.a} onPick={examPick}>
-                                    <div style={{ width: 'min(560px, 92vw)', boxSizing: 'border-box', padding: q.ph ? 8 : 'min(20px, 2.4vh) 20px', borderRadius: 16, background: 'linear-gradient(180deg, #F7EED6, #E9DCB8)', color: '#2A1F08', border: `3px solid ${GOLD}`, fontFamily: 'Georgia, serif', fontSize: 'clamp(17px, 2.5vh, 22px)', lineHeight: 1.6, boxShadow: '0 12px 30px rgba(0,0,0,.6)', animation: 'q-drop .5s cubic-bezier(.2,1.2,.4,1) both' }}>
-                                        {q.ph && <img src={q.ph} alt="" draggable={false} style={{ display: 'block', width: '100%', maxHeight: '26vh', objectFit: 'cover', borderRadius: 8, pointerEvents: 'none' }} />}
-                                        {q.s && <div>{q.s.split(/(-{3,}|_{3,})/).map((x, j) => j % 2 ? <span key={j} style={{ whiteSpace: 'nowrap' }}>{x}</span> : x)}</div>}
-                                        {exam.passage && <div style={{ fontSize: 13, fontFamily: 'inherit', fontWeight: 800, marginBottom: long ? 6 : 0 }}>空所 ( {exam.i + 1} ) に入る語は</div>}
-                                        {q.q && <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 6 }}>{q.q}</div>}
-                                        {q.hide && !q.ph && <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 18, textAlign: 'center', padding: '14px 0' }}>Mark your answer.</div>}
-                                        {long && !q.hide && <div style={{ display: 'grid', gap: 4, fontSize: 13, lineHeight: 1.45 }}>{q.c.map((c, j) => <div key={j}><b style={{ color: '#8A6A1C', marginRight: 6 }}>{ABCD[j]}</b>{c}</div>)}</div>}
-                                    </div>
-                                </FlickPad>}
-                                {q.au && <button className="q-ghost" data-replay onClick={() => hear(q.au as string)} style={{ width: 'auto', margin: '12px auto 0', padding: '6px 16px', fontSize: 12.5 }}>もう一度 聞く</button>}
-                                {!done && !((long || reading) && !q.hide) && <p className="q-hint" style={{ marginTop: 12 }}>{hint}</p>}
-                                {!done && reading && <p className="q-keys" style={{ margin: '10px 0 0', textAlign: 'center', fontSize: 11.5, color: '#C9BB94' }}>キーボードの 1〜4 でも選べる</p>}
-                                {done && (
-                                    <div style={{ marginTop: 14, animation: 'q-in .3s both' }}>
-                                        <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${right ? '#22C55E' : '#EF4444'}`, marginBottom: 10 }}>
-                                            <div style={{ fontWeight: 900, fontSize: 17, color: right ? '#86EFAC' : '#FCA5A5' }}>{right ? (reading ? `正解 ・ 経験 +${exam.mode === 'letter' ? 12 : 20}` : '命中') : `はずれ ・ 正しくは ${long ? ABCD[q.a] : q.c[q.a]}`}</div>
-                                            {/* 答えたあとも文を残す。空所に正しい語を入れて見せる(2026-12-09 本人の画面: 答えると文が消えて真ん中が空いていた) */}
-                                            {q.s && !q.p && !long && !q.hide && <div data-filled style={{ fontFamily: 'Georgia, serif', fontSize: 'clamp(16px, 2.3vh, 20px)', lineHeight: 1.6, marginTop: 8, color: '#FFF6C8' }}>{q.s.split(/-{3,}|_{3,}/).map((part, j, arr) => <span key={j}>{part}{j < arr.length - 1 && <b style={{ color: '#86EFAC', borderBottom: '2px solid #86EFAC', padding: '0 3px' }}>{q.c[q.a]}</b>}</span>)}</div>}
-                                            {!long && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{q.c.map((c, j) => <span key={j} style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, padding: '3px 10px', borderRadius: 99, border: `1px solid ${j === q.a ? '#22C55E' : j === exam.pick ? '#EF4444' : 'rgba(255,246,200,.25)'}`, color: j === q.a ? '#86EFAC' : j === exam.pick ? '#FCA5A5' : '#C9BB94' }}>{c}</span>)}</div>}
-                                            {q.p && <div style={{ fontFamily: 'Georgia, serif', fontSize: 13.5, marginTop: 8, color: '#FFF6C8' }}>{q.p}</div>}
-                                            {long && <div style={{ display: 'grid', gap: 3, marginTop: 6, fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.45 }}>{q.c.map((c, j) => <div key={j} style={{ color: j === q.a ? '#86EFAC' : '#C9BB94' }}><b style={{ marginRight: 6 }}>{ABCD[j]}</b>{c}</div>)}</div>}
-                                            {q.jp && <div data-exam-jp style={{ fontSize: 13.5, lineHeight: 1.7, marginTop: 8, color: '#FFF6C8' }}>{q.jp}</div>}
-                                            <div style={{ fontSize: 14, lineHeight: 1.75, marginTop: 8, color: '#E8D9A8' }}>{q.n}</div>
-                                            {exam.tr && exam.i + 1 === n && <details style={{ marginTop: 8 }}><summary style={{ fontSize: 12, color: GOLD, cursor: 'pointer' }}>全文を読む</summary><div style={{ whiteSpace: 'pre-wrap', fontFamily: 'Georgia, serif', fontSize: 12.5, lineHeight: 1.6, marginTop: 6, color: '#E8D9A8' }}>{exam.tr}</div></details>}
-                                        </div>
-                                        <button className="q-cta" onClick={examNext}>{exam.i + 1 < n ? (exam.passage ? '次の空所へ' : exam.docs ? '次の問いへ' : '次の札') : exam.mode === 'badge' ? '決着' : exam.mode === 'cry' ? (right ? '白い札を構える' : '……') : '先へ進む'}</button>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                        </div>
-                        {!q && (
-                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center', animation: 'q-in .4s both' }}>
-                                <p style={{ fontFamily: serif, fontWeight: 900, fontSize: 24, margin: '0 0 6px' }}>はじき返された</p>
-                                <p style={{ fontSize: 13.5, color: '#E8D9A8', margin: '0 0 20px' }}>{exam.ok} / {n} 命中。{need}発で勝てる。</p>
-                                <button className="q-cta" onClick={() => startExam(exam.land)} style={{ marginBottom: 10 }}>もう一度 挑む</button>
-                                <button className="q-ghost" onClick={() => { setExam(null); setView(gain?.evo ? 'evolve' : 'field'); }}>いったん野原へ</button>
-                            </div>
-                        )}
-                        {q && !done && <button className="q-ghost" onClick={() => { setExam(null); setView('field'); }} style={{ ...BACK, width: 'auto', marginTop: 'auto', alignSelf: 'center' }}>やめて野原へ</button>}
-                    </div>
-                );
+            {view === 'exam' && exam?.mode === 'awake' && exam.passage && save && (() => {
+                const id = save.party?.[0] || 'm001', u = unitOf(id, lvOf(xpIn(save, id)));
+                return <Awake key={exam.qs[0].k} id={id} img={monImg(id)} name={MON[id]?.n || PARTNERS[save.el].name} el={fxEl(tOf(id))} color={u.color || GOLD} passage={exam.passage} jp={exam.jp} kind={exam.kind} qs={exam.qs.map(q => ({ no: q.no || 0, c: q.c, a: q.a, n: q.n, t: q.t }))}
+                    onPick={(_, r) => qc(r ? 'q_awake_ok' : 'q_awake_ng')} onDone={r => finishTrial({ ...exam, ok: r.ok, torn: r.torn, xp: r.xp })} onQuit={() => { setExam(null); setView('field'); }} />;
+            })()}
+            {view === 'exam' && exam && exam.mode !== 'awake' && save && (() => {
+                const L = exam.land, tm = (k: string): TrialMon => ({ id: k, name: MON[k]?.n || '', img: monImg(k), el: fxEl(tOf(k)), color: MON[k]?.c || GOLD }), badge = exam.mode === 'badge', w = badge ? `g${L}` : `v${Math.floor(L / 100) * 100}`, fk = badge ? GYM_ACE[L] : exam.mon;
+                return <Trial key={`${exam.at}${exam.qs[0].k}`} mode={exam.mode as 'badge' | 'cry' | 'letter'} bg={badge ? LAND_BG[L] || LAND_BG[500] : arenaBg(L)} foe={fk && MON[fk] ? tm(fk) : null} team={(save.party || []).slice(0, 3).filter(k => MON[k]).map(tm)} who={who(w)} face={exam.mode === 'cry' ? undefined : FACE[w]} place={BADGE[L] || ''}
+                    qs={exam.qs} docs={exam.docs} kind={exam.kind} tr={exam.tr} per={exam.mode === 'cry' ? 15 : 12} onPick={examNote} onEnd={ok => { if (badge) badgeWin(L); else finishTrial({ ...exam, ok }); }}
+                    onAgain={() => startExam(L)} onQuit={() => { setExam(null); setView(badge && gain?.evo ? 'evolve' : 'field'); }} />;
             })()}
 
             {/* ── 旅の終わり: 王城の大試験へ ── */}

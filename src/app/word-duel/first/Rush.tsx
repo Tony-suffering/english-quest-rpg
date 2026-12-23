@@ -8,10 +8,12 @@ import { useRouter } from 'next/navigation';
 import { setTune } from './tune';
 import { ambient, burst, cast, confetti, encounter, evolveFx, fxEl, grandEntry, levelFx, rim, shake, summon, vanish, victory } from '../quest/Fx';
 import { snd, sndWarm } from '../quest/FxSound';
+import Air from './Air';
 import { markStar } from '../quest/wordStars';
 import { farFrom } from '../quest/wordNear';
 import { BAG_KEY, loadBag, saveBag } from '../quest/forest';
-import Film, { filmArts } from './Film';
+import Film, { filmArts, filmWarm } from './Film';
+import { hush, talk, talkMs, talkWarm } from './talk';
 
 const Smash = dynamic(() => import('../quest/Smash'), { ssr: false });
 
@@ -42,6 +44,9 @@ const LEAD: Record<El, { a: string; b: string; c: string; d: string; kind: strin
 };
 const LAST: Record<El, string> = { fire: 'm003', water: 'm006', grass: 'm009' };
 const HUE: Record<string, string> = { fire: '#EF4444', water: '#3B82F6', grass: '#22C55E', thunder: '#EAB308', dark: '#8B5CF6', sky: '#93C5FD' };
+/** 仲間入りを 1枚の絵で見せる子(scripts/duel-rail-art.mjs)。草むらからは このうちの3体が出る */
+const SCENE = ['m010', 'm013', 'm016', 'm019', 'm022', 'm118'], sceneOf = (id: string) => SCENE.includes(id) ? `/duel/rail/g_${id}.webp` : '';
+const warm = (...s: string[]) => s.forEach(x => { const i = new Image(); i.src = x; });
 const BANDS = [500, 600, 700, 800, 900], TINT = ['#FFFDF2', '#A7F3D0', '#93C5FD', '#D8B4FE', '#FCD34D'];
 const RAIL = 'duel:quest:rail:v1';
 type Rail = { step: number; el: El; team: string[]; lv: number; got: string[]; miss: string[]; skill: number; seen: string[] };
@@ -71,7 +76,7 @@ export default function Rush() {
     const [lv, setLv] = useState(1), [got, setGot] = useState<Word[]>([]), [combo, setCombo] = useState(0);
     const [line, setLine] = useState<{ who: string; t: string } | null>(null);
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
-    const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string } | null>(null);
+    const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; talk?: string; low?: boolean } | null>(null);
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
     const [bgi, setBgi] = useState(''), [cart, setCart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
@@ -86,11 +91,12 @@ export default function Rush() {
         fetch('/quest/words.json').then(r => r.json()).then((d: { words: Word[] }) => { words.current = d.words; }).catch(() => { /* 押したあとに待つ */ });
         const on = () => { sndWarm(); if (!muted()) setTune(tune.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);
-        const air = window.setInterval(() => ambient('leaf'), 420);
-        return () => { alive.current = false; window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
+        const air = window.setInterval(() => { if (!root.current?.querySelector('[data-film-id], [data-rush-land], [data-rush-card], [data-rush-cut]')) ambient('leaf'); }, 420);
+        return () => { alive.current = false; hush(); window.removeEventListener('pointerdown', on); window.removeEventListener('keydown', on); setTune(null); window.clearInterval(air); };
     }, []);
     // 絵は 使う前に読んでおく(登場の瞬間に 空の箱が見えないように)
-    useEffect(() => { (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp`; } }, [ph, kind]);
+    useEffect(() => { if (ph === 'pick') { warm('/duel/rail/p_fire.webp', '/duel/rail/p_water.webp', '/duel/rail/p_grass.webp', sceneOf('m010')); talkWarm(['fire-hi', 'water-hi', 'grass-hi']); } if (kind) { warm(sceneOf('m010'), sceneOf('m013'), sceneOf('m016'), '/duel/rail/storm.webp', '/duel/story/o2.webp', '/duel/rail/page.webp'); talkWarm(['m010-two', 'm013-him', `${kind}-down`, `${kind}-back`]); }
+        (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp`; } }, [ph, kind]);
 
     const bandNow = () => BANDS[Math.min(4, Math.max(0, Math.floor(skill.current)))];
     /** つぎの言葉。いまの力(skill)の帯から。外した言葉は 1語あけて戻ってくる */
@@ -120,7 +126,7 @@ export default function Rush() {
     const fill = async (x: Word, n: number, other: string) => {
         const h = holeOf(x)!; for (; ;) { setPick(null); setQ({ x, c: mix([x.w, other]), n: 900 + n, a: x.w, s: h.s, ja: h.ja }); const c = auto.current ? x.w : await new Promise<string>(r => { answer.current = r; }); answer.current = null; if (!alive.current) throw new Error('left'); setPick(c); if (c === x.w) { if (!auto.current) markStar(x.i, true, false); say(x.i); snd('chime', 0, { rate: 1 + n * .06 }); return; } snd('weak'); shake(root.current, 1); await wait(1100); }
     };
-    const show = (id: string) => new Promise<void>((ok, no) => { filmArts(id).forEach(s => { const i = new Image(); i.src = s; }); setLine(null); filmEnd.current = () => { filmEnd.current = null; setFilm(null); if (alive.current) ok(); else no(new Error('left')); }; setFilm(id); });
+    const show = (id: string) => new Promise<void>((ok, no) => { warm(...filmArts(id)); filmWarm(id); setLine(null); filmEnd.current = () => { filmEnd.current = null; setFilm(null); if (alive.current) ok(); else no(new Error('left')); }; setFilm(id); });
     /** とどめ: 長押しで溜めて、画面いっぱいの壁を破る(quest/Smash.tsx)。5秒 手が止まっていても 勝手に進む */
     const smash = async (w: string, id: string, kind: 'paper' | 'rock' | 'glass' | 'ice') => { setQ(null); setCombo(0); await new Promise<void>(ok => setSm({ w, id, kind, ok })); setSm(null); if (!alive.current) throw new Error('left'); };
     /** 押す所を1つだけ出して待つ */
@@ -129,8 +135,8 @@ export default function Rush() {
     /** なかまになる: 絵を画面いっぱいに見せて、列に入る */
     const join = async (id: string) => {
         const f = $(`[data-foe="${id}"]`); vanish(f, el(id)); setFoes(a => a.filter(x => x.id !== id)); await wait(180);
-        setCard(id); snd('summon'); rim(HUE[M[id].type] || GOLD, 700); window.setTimeout(() => { const c = $('[data-card-img]'); if (c) burst(c, el(id), 3); }, 120);
-        await wait(1150); setCard(null); setAllies(a => [...a, id]); await wait(90); const me = root.current?.querySelector(`[data-mon="${id}"]`) || null; summon(me, el(id));
+        setCard(id); snd('summon'); if (sceneOf(id)) { snd(`${el(id)}-cast`, 260, { vol: .7 }); snd('chime', 620, { vol: .6 }); } rim(HUE[M[id].type] || GOLD, 700); window.setTimeout(() => { const c = $('[data-card-img]'); if (c) burst(c, el(id), 3); }, 120);
+        await wait(sceneOf(id) ? 1750 : 1150); setCard(null); setAllies(a => [...a, id]); await wait(90); const me = root.current?.querySelector(`[data-mon="${id}"]`) || null; summon(me, el(id));
     };
     /** 列の全員で撃つ。先頭の一撃に その英語が出る */
     const volley = (foe: string, w: Word, team: string[], kill: boolean) => {
@@ -145,42 +151,43 @@ export default function Rush() {
         const beat = async (id: string, n: number) => {
             const x = await ask(n); fc(`f_hit${n + 1}`); setLine(null); await wait(volley(id, x, team, true)); setQ(null); await join(id); team = [...team, id];
         };
-        setAllies(team); setLine({ who: L.a, t: L.hi }); await wait(900);
+        if (!auto.current) { const p = `/duel/rail/p_${e}.webp`; setCut({ src: p, name: nameOf(L.a), sub: `${L.kind}の相棒`, low: true }); snd('shatter', 60, { vol: .8 }); snd(`${fxEl(L.kind)}-cast`, 200); rim(L.c, 900); window.setTimeout(() => { if (alive.current) { shake(root.current, 2); burst({ x: innerWidth / 2, y: innerHeight * .4 }, fxEl(L.kind), 3); } }, 300); talk(`${e}-hi`); await wait(Math.max(1900, talkMs(`${e}-hi`) + 500)); setCut(null); }
+        setAllies(team); setLine({ who: L.a, t: L.hi }); await wait(700);
         await meet(['m010']); await beat('m010', 0); await level(2);
-        await meet(['m013', 'm016']); setLine({ who: 'm010', t: 'つぎ、2体いっぺんに 来た！' });
+        await meet(['m013', 'm016']); setLine({ who: 'm010', t: 'つぎ、2体いっぺんに 来た！' }); talk('m010-two');
         await beat('m013', 1); await level(3); await beat('m016', 2); await level(4); fc('f_team');
         // 空から紙
-        setLine(null); await wait(260); setStorm(true); music('battle-5'); snd('wind'); snd('rumble', 300); shake(root.current, 1); await wait(900); setCut({ src: '/duel/story/o2.webp', name: nameOf(BOSS), sub: '言葉を食う竜' }); snd('dark-cast', 200); snd('stomp', 950); snd('hit-3', 980); window.setTimeout(() => shake(root.current, 3), 960); await wait(2700); setCut(null);
+        setLine(null); await wait(260); setStorm(true); setBgi('/duel/rail/storm.webp'); music('battle-5'); snd('wind'); snd('rumble', 300); shake(root.current, 1); await wait(900); setCut({ src: '/duel/story/o2.webp', name: nameOf(BOSS), sub: '言葉を食う竜' }); snd('dark-cast', 200); snd('stomp', 950); snd('hit-3', 980); window.setTimeout(() => shake(root.current, 3), 960); await wait(2700); setCut(null);
         setFoes([{ id: BOSS, key: BOSS, hp: RUSH, max: RUSH }]); await wait(60); const g = grandEntry($(`[data-foe="${BOSS}"]`), 'dark', root.current); await wait(Math.max(1200, Math.min(2200, g || 0)));
-        setLine({ who: 'm013', t: 'あいつだ。言葉を ぜんぶ 食ったやつ。' }); await wait(1700); setLine(null);
+        setLine({ who: 'm013', t: 'あいつだ。言葉を ぜんぶ 食ったやつ。' }); talk('m013-him'); await wait(Math.max(1700, talkMs('m013-him') + 200)); setLine(null);
         const hit = cast('big', $(`[data-foe="${BOSS}"]`), $('[data-ally="0"]'), 'dark', { mon: BOSS, name: nameOf(BOSS), img: img(BOSS), power: 3, hurt: true, root: root.current }); await wait(hit + 120); setDown(true); snd('shatter'); shake(root.current, 3); await wait(1100);
-        setLine({ who: L.a, t: L.down }); await wait(500); setCall(true); fc('f_down');
+        setLine({ who: L.a, t: L.down }); talk(`${e}-down`); await wait(500); setCall(true); fc('f_down');
         if (!auto.current) await new Promise<void>(r => { called.current = r; }); called.current = null; if (!alive.current) throw new Error('left');
         setCall(false); setLine(null); snd('charge'); fc('f_call'); setEvo(1); await wait(90); evolveFx($('[data-evo-img]'), fxEl(L.kind)); await wait(1660); setEvo(2); setLv(5); team = [L.b, ...team.slice(1)]; setAllies(team); setDown(false); confetti(fxEl(L.kind), 60); fc('f_evo'); await wait(2300); setEvo(0);
-        music('battle-7'); setLine({ who: L.b, t: L.back }); await wait(1300); setLine(null);
+        music('battle-7'); setLine({ who: L.b, t: L.back }); talk(`${e}-back`); await wait(Math.max(1300, talkMs(`${e}-back`))); setLine(null);
         // 8連打。撃つのを待たずに 次の言葉が来る
         for (let n = 0; n < RUSH; n++) {
             const x = await ask(3 + n); setCombo(k => k + 1);
             const left = RUSH - n - 1; if (left > 0) { setFoes(a => a.map(f => ({ ...f, hp: left }))); volley(BOSS, x, team, false); await wait(430); }
             else { setLine(null); await wait(260); await smash(x.w, BOSS, 'paper'); await wait(120); const t = cast('big', $('[data-ally="0"]'), $(`[data-foe="${BOSS}"]`), fxEl(L.kind), { mon: L.b, name: nameOf(L.b), img: img(L.b), power: 3, tier: 3, crit: true, kill: true, text: x.w.toUpperCase(), root: root.current }); await wait(t + 200); setFoes(a => a.map(f => ({ ...f, hp: 0 }))); await wait(1100); vanish($(`[data-foe="${BOSS}"]`), 'light'); setFoes([]); }
         }
-        setCombo(0); setStorm(false); music('victory'); fc('f_win'); confetti('light', 90); await wait(700); await level(6);
+        setCombo(0); setStorm(false); setBgi('/study-monster/battle.webp'); music('victory'); fc('f_win'); confetti('light', 90); await wait(700); await level(6);
         setBlank(true); snd('spirit-cast'); await wait(3600); setBlank(false);
         return team;
     };
     /** 早押し: トワキより先に4つ取る。追いつかれても 3つまで。最後は かならず こっちが取れる */
     const kai = async (team: string[]) => {
-        setBgi('/duel/arena/502.webp'); await show('rail_kai'); music('battle-6'); setFoes([{ id: 'm001', key: 'kohaku', hp: 4, max: 4 }]); await wait(300); snd('stomp'); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
+        setBgi('/duel/arena/502.webp'); warm('/duel/rail/vs.webp'); await show('rail_kai'); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 260); snd('stomp', 950); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 960); await wait(2100); setCut(null); setFoes([{ id: 'm001', key: 'kohaku', hp: 4, max: 4 }]); await wait(300); snd('stomp'); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
         while (me < 4) {
-            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="m001"]'), $('[data-ally="0"]'), 'fire', { mon: 'm001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
+            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); talk(him === 3 ? 'late-3' : 'late-1'); cast('rush', $('[data-foe="m001"]'), $('[data-ally="0"]'), 'fire', { mon: 'm001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
             me++; setRace(r => r && { ...r, me, ms: 0 }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
         }
         setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="m001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); confetti('light', 70); await level(7); await show('rail_kai_win');
     };
     /** 草むらが3つ。さわった草から出てくる */
     const bush = async (team: string[]) => {
-        setBgi('/study-monster/battle.webp'); music('battle'); setGrass(true); setLine({ who: team[1], t: '草が ゆれてる。どれにする？' }); const n = auto.current ? (await wait(900), 1) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left');
-        setLine(null); setGrass(false); const id = mix(['m019', 'm022', 'm113', 'm117', 'm118', 'm116'].filter(x => !team.includes(x)))[n % 3]; await wait(Math.min(620, encounter(el(id)) || 400)); setFoes([{ id, key: id, hp: 2, max: 2 }]); snd('stomp'); await wait(420);
+        setBgi('/study-monster/battle.webp'); music('battle'); warm(...['m019', 'm022', 'm118'].map(sceneOf)); setGrass(true); snd('grass-cast', 0, { vol: .5 }); setLine({ who: team[1], t: '草が ゆれてる。どれにする？' }); const n = auto.current ? (await wait(900), 1) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left');
+        setLine(null); setGrass(false); snd('grass-hit'); burst({ x: innerWidth * (.2 + .3 * n), y: innerHeight * .4 }, 'grass', 3); const id = mix(['m019', 'm022', 'm118'].filter(x => !team.includes(x)))[n % 3]; await wait(Math.min(620, encounter(el(id)) || 400)); setFoes([{ id, key: id, hp: 2, max: 2 }]); snd('stomp'); await wait(420);
         let x = await ask(30); setFoes(a => a.map(f => ({ ...f, hp: 1 }))); volley(id, x, team, false); await wait(620); x = await ask(31); await wait(volley(id, x, team, true)); setQ(null); await join(id); return [...team, id];
     };
     const cartUp = async (team: string[]) => {
@@ -199,8 +206,8 @@ export default function Rush() {
     };
     /** 名前を呼ぶたびに、名前の字が消えていく */
     const steal = async () => {
-        setBgi('/duel/arena/506.webp'); music('r-steal'); snd('wind'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
-        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
+        warm('/duel/rail/whale.webp'); talkWarm(['call-0', 'call-1', 'call-2']); setBgi('/duel/arena/506.webp'); music('r-steal'); snd('wind'); await show('rail_steal'); setBgi('/duel/story/o4.webp'); setDown(true);
+        for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); talk(`call-${t.includes('ク') ? 0 : t.includes('コ') ? 1 : 2}`); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
         rim('#fff', 900); await wait(700); setDown(false); await show('rail_vow');
     };
     const run = async (e: El, from: Rail | null) => {
@@ -239,7 +246,8 @@ export default function Rush() {
     return (
         <div ref={root} data-rush={ph} data-fx-root style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#07050C', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', userSelect: 'none' }}>
             <style>{CSS}</style>
-            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgi.includes('o4') ? '50% 17%' : undefined, animation: bgi ? 'r-fade .7s both' : undefined, filter: ph === 'tale' ? 'none' : storm ? 'brightness(.42) saturate(.35) hue-rotate(20deg)' : 'none' }} />
+            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgi.includes('o4') ? '50% 17%' : undefined, animation: bgi ? 'r-fade .7s both' : undefined, filter: 'none' }} />
+            {storm && <div aria-hidden className="r-bolt" />}
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), transparent 22%, transparent 52%, rgba(7,5,12,.82) 84%, #07050C)' }} />
             {(storm || ph === 'tale') && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
 
@@ -276,9 +284,9 @@ export default function Rush() {
                 </div>}
                 {/* 相手 */}
                 <div style={{ position: 'absolute', left: 0, right: 0, top: '9%', height: '39%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4vw', transform: race ? 'translateX(min(20vw, 170px))' : undefined }}>
-                    {foes.map(f => <div key={f.key} style={{ position: 'relative', height: f.id === BOSS ? '112%' : '62%', maxWidth: foes.length > 1 ? '42vw' : '88vw', animation: 'r-drop .42s cubic-bezier(.2,1.4,.4,1) both' }}>
+                    {foes.map(f => <div key={f.key} style={{ position: 'relative', height: f.id === BOSS ? '110%' : '62%', maxWidth: foes.length > 1 ? '42vw' : '88vw', animation: 'r-drop .42s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.id === BOSS ? 'drop-shadow(0 0 26px rgba(200,170,255,.65)) brightness(1.25)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
+                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.id === BOSS ? 'drop-shadow(0 0 5px rgba(220,196,255,.85)) drop-shadow(0 22px 16px rgba(0,0,0,.5)) brightness(1.42)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
                         {f.max > 1 && !race && ph === 'play' && !down && lv >= 5 && <div data-rush-hp={f.hp} style={{ position: 'absolute', left: '50%', bottom: -14, transform: 'translateX(-50%)', width: 'min(300px, 66vw)', height: 12, borderRadius: 99, background: 'rgba(0,0,0,.65)', border: '1px solid rgba(255,246,200,.5)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${f.hp / f.max * 100}%`, background: 'linear-gradient(90deg, #F43F5E, #FB923C)', transition: 'width .3s .25s' }} /></div>}
                     </div>)}
                 </div>
@@ -293,10 +301,10 @@ export default function Rush() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {cart && <img key={cart} data-cart={cart} src={`/duel/forest/kd_cart_${cart}.webp`} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', top: '12%', height: '38%', maxWidth: '88vw', objectFit: 'contain', filter: 'drop-shadow(0 16px 16px rgba(0,0,0,.55))', animation: cart === 'b' ? 'r-slam .4s both, r-float 2s .4s ease-in-out infinite' : 'r-in .4s both' }} />}
                 {/* 草むら */}
-                {grass && <div style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, top: '33%', display: 'flex', justifyContent: 'center', gap: 'min(2vw, 40px)' }}>{[0, 1, 2].map(i => <button key={i} data-rush-grass={i} onClick={() => waitFor.current?.(i)} className="r-bush" style={{ animationDelay: `${i * .18}s` }}><Bush /></button>)}</div>}
+                {grass && <div style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, top: '18%', height: '31%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(1vw, 40px)' }}>{[0, 1, 2].map(i => <button key={i} data-rush-grass={i} onClick={() => waitFor.current?.(i)} className="r-bush" style={{ animationDelay: `${i * .18}s` }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/duel/rail/bush-${i}.webp`} alt="" /></button>)}</div>}
                 {/* なかまの列。先頭が大きい */}
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: `calc(env(safe-area-inset-bottom) + ${q?.s ? 282 : 218}px)`, height: '21%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(1.6vw, 18px)', transition: 'bottom .6s cubic-bezier(.2,.9,.2,1)', opacity: evo || film || land || cut || sm || bgi.includes('o4') ? 0 : 1 }}>
-                    {allies.slice(0, 5).map((id, i) => <div key={i ? id : 'lead'} data-ally={i} data-mon={id} style={{ order: i === 0 ? 1 : i === 1 ? 0 : i, height: i ? '62%' : '100%', maxWidth: i ? allies.length > 4 ? '15vw' : '19vw' : '34vw', animation: 'r-in .35s cubic-bezier(.2,1.5,.4,1) both' }}>
+                    {allies.slice(0, 5).map((id, i) => <div key={i ? id : 'lead'} data-ally={i} data-mon={id} style={{ order: i === 0 ? 1 : i === 1 ? 0 : i, height: i ? '58%' : '112%', maxWidth: i ? allies.length > 4 ? 'min(15vw, 128px)' : 'min(19vw, 136px)' : 'min(36vw, 330px)', animation: 'r-in .35s cubic-bezier(.2,1.5,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={img(id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', objectPosition: '50% 100%', transition: 'transform .5s, filter .5s', transform: down ? 'translateY(12%) rotate(14deg)' : undefined, filter: down ? 'grayscale(1) brightness(.6)' : `drop-shadow(0 6px 10px ${HUE[M[id].type] || GOLD}aa)`, animation: down ? undefined : `r-float 2.2s ${i * .3}s ease-in-out infinite` }} />
                     </div>)}
@@ -319,10 +327,10 @@ export default function Rush() {
                 {up > 0 && <div key={up} className="r-up"><small>LEVEL UP</small>{up}</div>}
                 {/* なかまになった */}
                 {card && <div data-rush-card={card} className="r-card" style={{ ['--c' as string]: HUE[M[card].type] || GOLD }}>
-                    <i className="r-rays" />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img data-card-img src={img(card)} alt="" />
-                    <b>{nameOf(card)}</b><span>なかまに なった！</span>
+                    {sceneOf(card) ? <><Tall src={sceneOf(card)} mark="card" /><i className="r-shade" /></> : <><i className="r-rays" />
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img data-card-img src={img(card)} alt="" /></>}
+                    <div className={sceneOf(card) ? 'r-name' : undefined} style={sceneOf(card) ? undefined : { display: 'contents' }}><b>{nameOf(card)}</b><span>なかまに なった！</span></div>
                 </div>}
                 {/* 進化 */}
                 {evo > 0 && <div data-rush-evo={evo} style={{ position: 'absolute', inset: 0, zIndex: 20, background: '#07050C' }}>
@@ -332,11 +340,12 @@ export default function Rush() {
                     {evo === 2 && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '12%', textAlign: 'center', fontFamily: serif, fontWeight: 900, textShadow: '0 4px 0 #000, 0 0 30px #000', animation: 'r-slam .45s .15s cubic-bezier(.2,1.3,.4,1) both' }}><span style={{ display: 'block', fontSize: 20, letterSpacing: 6 }}>進化</span><b style={{ fontSize: 'min(15vw, 92px)', letterSpacing: 4, color: '#FFF6C8' }}>{nameOf(L.b)}</b></div>}
                 </div>}
                 {/* 落ちてきた1枚 */}
-                {blank && <div data-rush-blank style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(7,5,12,.72)', animation: 'r-fade .4s both' }}><i className="r-sheet" /><div style={{ position: 'absolute', left: 0, right: 0, top: '66%', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 'min(5.6vw, 28px)', lineHeight: 1.8, letterSpacing: 2 }}><span style={{ display: 'block', animation: 'r-up .6s .9s both' }}>竜が 1枚だけ、落としていった。</span><span style={{ display: 'block', color: '#FFE9A0', animation: 'r-up .6s 1.9s both' }}>まっ白で、読めない。</span></div></div>}
+                {blank && <div data-rush-blank style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(7,5,12,.72)', animation: 'r-fade .4s both' }}><Tall src="/duel/rail/page.webp" /><i className="r-shade" /><div style={{ position: 'absolute', left: 0, right: 0, bottom: '9%', padding: '0 10px', textShadow: '0 2px 14px #000, 0 0 4px #000', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 'min(5.6vw, 28px)', lineHeight: 1.8, letterSpacing: 2 }}><span style={{ display: 'block', animation: 'r-up .6s .9s both' }}>竜が 1枚だけ、落としていった。</span><span style={{ display: 'block', color: '#FFE9A0', animation: 'r-up .6s 1.9s both' }}>まっ白で、読めない。</span></div></div>}
                 {wup > 0 && <div data-rush-wup={wup} className="r-wup"><b>{got.length}</b><span>語 取り戻した</span><em>ことばLv {wup}</em></div>}
                 {cut && <div data-rush-cut style={{ position: 'absolute', inset: 0, zIndex: 24, overflow: 'hidden', background: '#07050C', animation: 'r-fade .16s both' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={cut.src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 46%', animation: 'r-plunge 2.7s cubic-bezier(.2,.8,.3,1) both' }} />
+                    {cut.low ? <Tall src={cut.src} punch /> : <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={cut.src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 46%', animation: 'r-plunge 2.7s cubic-bezier(.2,.8,.3,1) both' }} /></>}
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '90px 16px calc(env(safe-area-inset-bottom) + 40px)', textAlign: 'center', background: 'linear-gradient(180deg, transparent, rgba(7,5,12,.9) 60%)' }}><span style={{ display: 'block', fontSize: 14, fontWeight: 900, letterSpacing: 4, color: '#E9D5FF', animation: 'r-up .3s 1.2s both' }}>{cut.sub}</span><b style={{ display: 'block', fontFamily: serif, fontSize: 'min(13vw, 84px)', lineHeight: 1.2, letterSpacing: 4, textShadow: '0 4px 0 #000, 0 0 40px #A78BFA', animation: 'r-slam .34s .95s cubic-bezier(.2,1.3,.4,1) both' }}>{cut.name}</b></div></div>}
                 {sm && <Smash key={sm.w} word={sm.w} color={L.c} foe={img(sm.id)} kind={sm.kind} gems={0} auto={auto.current ? 1 : undefined} sfx={n => snd(({ strike: 'crit', win: 'kill', hit: 'hit-2' } as Record<string, string>)[n] || n)} onDone={() => sm.ok()} />}
                 {film && <Film key={film} id={film} onEnd={() => filmEnd.current?.()} />}
@@ -350,9 +359,7 @@ export default function Rush() {
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: '12%', textAlign: 'center', fontFamily: serif, fontWeight: 900, fontSize: 'min(6.4vw, 44px)', letterSpacing: 2, whiteSpace: 'nowrap', textShadow: '0 3px 14px #000', animation: 'r-up .5s .6s both' }}>あと1レベルで、進化する。</div></div>}
                 {/* 第二章の題。港の主の影 */}
                 {land && <div data-rush-end data-rush-land style={{ position: 'absolute', inset: 0, zIndex: 25, overflow: 'hidden', background: '#07050C' }}>
-                    <div className="r-land" />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img('m147')} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', top: '14%', height: '46%', maxWidth: '100vw', objectFit: 'contain', filter: 'brightness(0) drop-shadow(0 0 26px rgba(186,230,253,.9))', animation: 'r-loom 4s 1s ease-out both' }} />
+                    <Tall src="/duel/rail/whale.webp" slow /><Air kind="sea" />
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '80px 22px calc(env(safe-area-inset-bottom) + 24px)', textAlign: 'center', background: 'linear-gradient(180deg, transparent, rgba(4,12,24,.9) 50%)' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 6, animation: 'r-up .5s .4s both' }}>第二章</div><div style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(20vw, 120px)', lineHeight: 1.15, letterSpacing: 6, textShadow: '0 5px 0 #06182c, 0 0 40px #38BDF8', animation: 'r-slam .5s .7s cubic-bezier(.2,1.3,.4,1) both' }}>港町</div>
                         <div style={{ fontSize: 16, fontWeight: 800, margin: '10px 0 20px', animation: 'r-up .5s 1.8s both' }}>沖に、なにか いる。</div>
@@ -363,8 +370,14 @@ export default function Rush() {
     );
 }
 
-/** ゆれる草むら */
-const Bush = () => <svg viewBox="0 0 100 80" width="100%" style={{ overflow: 'visible' }}>{Array.from({ length: 17 }, (_, i) => { const x = 8 + i * 5.2, h = 34 + (i * 37 % 29), t = (i * 23 % 25) - 12; return <path key={i} d={`M${x - 5} 78 Q${x + t * .3} ${70 - h * .6} ${x + t} ${76 - h} Q${x + t * .5 + 5} ${70 - h * .4} ${x + 6} 78Z`} fill={['#2F7D32', '#3E9A3B', '#1F5F2A', '#57B04A'][i % 4]} stroke="#0E3317" strokeWidth="1" />; })}</svg>;
+/** 横長の画面で、縦の絵のどこを見せるか(%)。[はじめ, おわり] = ゆっくり上下に動く。前は 両側をぼかして 細い帯で見せていた */
+const EYE: Record<string, [number, number]> = { p_fire: [62, 44], p_water: [22, 38], p_grass: [40, 12], g_m010: [46, 12], g_m013: [44, 90], g_m016: [36, 0], g_m019: [40, 68], g_m022: [60, 48], g_m118: [80, 26], vs: [52, 20], page: [28, 92], whale: [62, 26] };
+/** 縦長の絵を画面いっぱいに */
+const Tall = ({ src, mark, punch, slow }: { src: string; mark?: string; punch?: boolean; slow?: boolean }) => { const e = EYE[src.split('/').pop()!.split('.')[0]] || [50, 40];
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" className="r-tall" data-card-img={mark} style={{ ['--a' as string]: `${e[0]}%`, ['--b' as string]: `${e[1]}%`, ['--t' as string]: slow ? '7s' : '3.4s', animation: punch ? 'r-punch .5s cubic-bezier(.1,.9,.2,1) both, r-drift 5s .5s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' : slow ? 'r-fade .8s both, r-filmpan 9s ease-out both, r-tilt var(--t) cubic-bezier(.4,0,.2,1) both' : 'r-punch .42s cubic-bezier(.1,.9,.2,1) both, r-drift 4s .42s ease-out both, r-tilt var(--t) cubic-bezier(.3,0,.3,1) both' }} />; };
+/** ゆれる草むら(1版め。線で描いた図形。いまは絵を使う) */
+export const Bush = () => <svg viewBox="0 0 100 80" width="100%" style={{ overflow: 'visible' }}>{Array.from({ length: 17 }, (_, i) => { const x = 8 + i * 5.2, h = 34 + (i * 37 % 29), t = (i * 23 % 25) - 12; return <path key={i} d={`M${x - 5} 78 Q${x + t * .3} ${70 - h * .6} ${x + t} ${76 - h} Q${x + t * .5 + 5} ${70 - h * .4} ${x + 6} 78Z`} fill={['#2F7D32', '#3E9A3B', '#1F5F2A', '#57B04A'][i % 4]} stroke="#0E3317" strokeWidth="1" />; })}</svg>;
 
 const CSS = `
 @keyframes r-plunge { 0% { transform: scale(1.5) translateY(-16%); filter: brightness(.4); } 34% { transform: scale(1.04); filter: brightness(1.7); } 42%, 100% { filter: none; } 100% { transform: scale(1); } }
@@ -385,7 +398,7 @@ const CSS = `
 .r-race span i { width: 15px; height: 15px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1.5px solid rgba(255,255,255,.55); box-sizing: border-box; transition: background .2s; }
 .r-race > b { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 214px); height: 7px; border-radius: 9px; background: linear-gradient(90deg, #F43F5E, #60A5FA); box-shadow: 0 0 12px #60A5FA; transform-origin: 0 50%; animation: r-bar linear reverse both; }
 @keyframes r-rustle { 0%, 100% { transform: rotate(-3deg) scaleY(1); } 50% { transform: rotate(4deg) scaleY(1.07); } }
-.r-bush { width: min(29vw, 210px); padding: 14px 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%; animation: r-rustle .38s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
+.r-bush { padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%; animation: r-rustle .38s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
 .r-bush:hover { filter: drop-shadow(0 0 20px #FFE9A0); }
 @keyframes r-loom { from { opacity: 0; transform: translateY(60px) scale(.86); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
 .r-land { position: absolute; inset: 0; background: url(/quest/bg600.webp) 50% 40% / cover; animation: r-filmpan 9s ease-out both, r-fade .8s both; }
@@ -404,7 +417,7 @@ const CSS = `
 @keyframes r-lost { 0% { opacity: 1; color: #FFF6C8; filter: none; } 30% { color: #fff; filter: brightness(3); } 100% { opacity: 0; transform: translateY(46px) rotate(9deg); filter: blur(5px); } }
 .r-lost { position: absolute; font-family: ${serif}; font-weight: 900; font-size: min(6vw, 34px); text-shadow: 0 0 20px ${GOLD}; animation: r-lost 1.1s ease-in both; }
 @keyframes r-paper { from { transform: translateY(-12vh) rotate(0) rotateX(0); } to { transform: translateY(112vh) rotate(260deg) rotateX(540deg); } }
-.r-paper { position: absolute; top: 0; aspect-ratio: 3 / 4; background: linear-gradient(135deg, #fff, #CFCADB); opacity: .75; animation: r-paper linear infinite; }
+.r-paper { position: absolute; top: 0; aspect-ratio: 3 / 4; border-radius: 2px 5px 2px 6px; background: linear-gradient(118deg, #FFFDF6 0 44%, #B9B2C6 49%, #EDE8F4 56%, #D6D0E0); opacity: .8; animation: r-paper linear infinite; }
 .r-pick { flex: 1 1 0; min-width: 0; max-width: 230px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px 14px; border-radius: 22px; border: 2px solid var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--d) 90%, transparent)); color: #FFF8E2; font-family: inherit; cursor: pointer; animation: r-in .5s cubic-bezier(.2,1.4,.4,1) both; transition: box-shadow .2s, translate .2s; }
 .r-pick:hover, .r-pick:active { translate: 0 -6px; box-shadow: 0 0 40px var(--c); }
 .r-link { position: absolute; z-index: 30; right: 6px; top: calc(env(safe-area-inset-top) + 6px); min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; border: 0; background: none; color: #FFF8E2; font: 700 13px inherit; font-family: inherit; font-size: 13px; font-weight: 700; text-decoration: none; text-shadow: 0 1px 6px #000, 0 0 3px #000; cursor: pointer; }
@@ -426,8 +439,17 @@ const CSS = `
 .r-up { position: absolute; z-index: 12; left: 50%; top: 40%; font-family: ${impact}; font-size: min(34vw, 200px); line-height: .9; text-align: center; color: #FFF6C8; -webkit-text-stroke: 4px #7A5A14; paint-order: stroke fill; text-shadow: 0 0 50px ${GOLD}; pointer-events: none; animation: r-lvup .66s both; }
 .r-up small { display: block; font-size: .2em; letter-spacing: 3px; -webkit-text-stroke: 0; color: #fff; text-shadow: 0 3px 0 #000; }
 .r-card { position: absolute; inset: 0; z-index: 18; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, var(--c), #07050C 76%); animation: r-fade .12s both; }
-.r-card img { position: relative; width: min(66vw, 44vh); height: min(66vw, 44vh); object-fit: contain; filter: drop-shadow(0 0 30px #fff); animation: r-slam .32s cubic-bezier(.2,1.3,.4,1) both; }
-.r-card b { position: relative; font-family: ${serif}; font-size: min(14vw, 76px); letter-spacing: 4px; text-shadow: 0 4px 0 #000, 0 0 30px var(--c); animation: r-slam .3s .1s both; }
+@keyframes r-punch { from { transform: scale(1.32); filter: brightness(2.6); } to { transform: none; filter: none; } }
+@keyframes r-drift { from { scale: 1; } to { scale: 1.05; } }
+.r-tall { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+@media (min-aspect-ratio: 1/1) { @keyframes r-tilt { from { object-position: 50% var(--a); } to { object-position: 50% var(--b); } } }
+.r-shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(7,5,12,.82) 82%, #07050C); }
+.r-name { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; flex-direction: column; align-items: center; }
+@keyframes r-bolt { 0%, 41%, 45%, 78%, 100% { opacity: 0; } 42%, 44% { opacity: .5; } 43% { opacity: .1; } 79% { opacity: .32; } 82% { opacity: 0; } }
+.r-bolt { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 50% at 50% 4%, rgba(214,196,255,.95), rgba(150,120,255,.35) 50%, transparent 75%); mix-blend-mode: screen; animation: r-bolt 5.2s linear infinite; }
+.r-bush img { display: block; max-width: 32vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }
+.r-card > img:not(.r-tall) { position: relative; width: min(66vw, 44vh); height: min(66vw, 44vh); object-fit: contain; filter: drop-shadow(0 0 30px #fff); animation: r-slam .32s cubic-bezier(.2,1.3,.4,1) both; }
+.r-card b { position: relative; font-family: ${serif}; font-size: min(14vw, 76px); line-height: 1.25; letter-spacing: 4px; text-shadow: 0 4px 0 #000, 0 0 30px var(--c); animation: r-slam .3s .1s both; }
 .r-card span { position: relative; font-size: 19px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 6px #000; animation: r-up .3s .25s both; }
 @keyframes r-spin { to { transform: rotate(360deg); } }
 .r-rays { position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax; background: repeating-conic-gradient(rgba(255,255,255,.17) 0 9deg, transparent 9deg 18deg); animation: r-spin 16s linear infinite; }

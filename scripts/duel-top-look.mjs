@@ -34,8 +34,8 @@ await Promise.all([['sp', 390, 844], ['small', 360, 640], ['pc', 1440, 800]].map
             if (!res.move) bad++;
         } else {
             // バッジ試験: 模試11〜23 の問題が出て、答えが残るか
-            await page.evaluate(() => window.__exam(500)); await page.waitForSelector('[data-right]', { timeout: 10000 }); await wait(1200); await shot('5-exam');
-            const a = await page.$eval('[data-right]', e => +e.dataset.right); await page.evaluate(i => { const p = document.querySelector('[data-right]'); const b = [...p.querySelectorAll('button')]; b[i]?.click(); }, a); await wait(1200); await shot('6-exam-done');
+            await page.evaluate(() => window.__exam(500)); await page.waitForSelector('[data-trial=ask]', { timeout: 12000 }); await wait(600); await shot('5-exam');
+            await page.evaluate(() => { const e = document.querySelector('[data-trial]'); e.querySelector(`[data-trial-pick="${e.dataset.trialA}"]`).click(); }); await page.waitForSelector('[data-trial=why]', { timeout: 9000 }); await shot('6-exam-done');
             res.exam = Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem('toeic:items:v1') || '{}'))); if (!res.exam.length || res.exam.some(k => +k.split('-')[0] < 11)) bad++;
         }
         if (res.top.buttons > 5 || res.top.over || res.types !== 7) bad++;

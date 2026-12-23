@@ -10,6 +10,8 @@ function fade(a: HTMLAudioElement, to: number, ms: number, then?: () => void) {
     const id = window.setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { window.clearInterval(id); then?.(); } }, 40);
     timers.set(a, id);
 }
+/** 声が鳴っている間だけ 曲を下げる */
+export function duck(on: boolean) { if (el && name) fade(el, vol(name) * (on ? .42 : 1), on ? 160 : 500); }
 /** 曲を替える。前の曲は 0.6秒で消えていく。null で止める */
 export function setTune(n: string | null) {
     if (n === name) { if (n && el?.paused && !document.hidden) el.play().catch(() => { /* まだ操作が無い */ }); return; }

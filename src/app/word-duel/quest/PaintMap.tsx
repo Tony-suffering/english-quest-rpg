@@ -2,6 +2,7 @@
 
 import { loaded } from './warp';
 import Coin from './Coin';
+import MinatoMap from './MinatoMap';
 import { TUFT } from './Encounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dest, Npc, Wild } from './WalkMap';
@@ -661,7 +662,9 @@ const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 const KEYS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 
-export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel }: {
+export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel, minato }: {
+    /** 港町の進み。0 =「届ける」が消えたまま / 1 = 戻った / 2 = ジムに勝った(MinatoMap.tsx) */
+    minato?: 0 | 1 | 2;
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
     fill?: { top: number; bottom: number };
     /** 場所をつなぐ道に乗った / 立て札を読んだ */
@@ -973,6 +976,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'g') { const d = Math.abs(x - pos.x) + Math.abs(y - pos.y); if (d < bd) { bd = d; best = { x, y }; } }
         return best;
     })();
+    const errand = useMemo(() => minato == null ? [] : route(G, PTS.gym, PTS.house), [minato == null, G, PTS]);   // eslint-disable-line react-hooks/exhaustive-deps
     const worldW = W * TS, worldH = H * TS;
     const camX = Math.max(0, Math.min(worldW - vw, pos.x * TS + TS / 2 - vw / 2));
     // 画面いっぱいのときは、上下の札の間の真ん中に主人公を置く。端では札の下まで地面の色を見せてよい
@@ -1020,6 +1024,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     <img ref={el => { if (el?.complete && el.naturalWidth) setReady(true); }} onLoad={() => setReady(true)} src={ART} alt="" draggable={false} style={{ position: 'absolute', left: 0, top: 0, width: worldW, height: worldH, display: 'block', pointerEvents: 'none', userSelect: 'none' }} />
                     {/* 画面いっぱいのとき、絵の上下の外は同じ絵を裏返して続ける(端で地面の色だけの帯が出ないように) */}
                     {fill && [-1, 1].map(d => <img key={`mir${d}`} src={ART} alt="" aria-hidden draggable={false} style={{ position: 'absolute', left: 0, top: d * worldH, width: worldW, height: worldH, display: 'block', transform: 'scaleY(-1)', filter: 'brightness(.8)', pointerEvents: 'none', userSelect: 'none' }} />)}
+                    {minato != null && <MinatoMap stage={minato} TS={TS} W={W} H={H} G={G} walk={errand} />}
                     {/* 池のきらめき・滝のしぶき */}
                     {glints.map(([x, y], i) => <span key={`gl${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: TS * .34, height: 2, borderRadius: 2, background: '#fff', opacity: 0, animation: `pm-glint ${2.2 + (i % 3) * .7}s ease-in-out ${i * .45}s infinite`, pointerEvents: 'none' }} />)}
                     {mist && <div style={{ position: 'absolute', left: mist.x * TS, top: mist.y * TS, width: TS * 1.3, height: TS * .9, borderRadius: '50%', background: 'radial-gradient(rgba(255,255,255,.75), transparent 68%)', animation: 'pm-mist 1.6s ease-in-out infinite', pointerEvents: 'none' }} />}
@@ -1027,7 +1032,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {motes.map(([x, y], i) => <span key={`mo${i}`} style={{ position: 'absolute', left: x * TS, top: y * TS, width: 5, height: 5, borderRadius: '50%', background: '#FFF6C8', boxShadow: '0 0 8px 2px rgba(255,246,200,.8)', opacity: 0, animation: `pm-mote ${5 + (i % 4)}s ease-in-out ${i * .8}s infinite`, zIndex: 300, pointerEvents: 'none' }} />)}
 
                     {/* ジムのあるじ(道の奥に立つ) */}
-                    {dests.gym && (
+                    {dests.gym && minato !== 0 && minato !== 2 && (
                         <div style={stand({ x: PTS.gym.x, y: PTS.gym.y - 1 }, TS * 2.5, TS * 1.3)}>
                             <div style={{ position: 'absolute', left: '-40%', right: '-40%', bottom: -TS * .3, height: TS * 1.1, borderRadius: '50%', background: `radial-gradient(${dests.gym.locked ? 'rgba(255,255,255,.18)' : 'rgba(246,200,95,.6)'}, transparent 68%)`, animation: 'pm-pulse 1.8s ease-in-out infinite' }} />
                             {/* eslint-disable-next-line @next/next/no-img-element */}
