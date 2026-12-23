@@ -11,7 +11,7 @@ const MARKS = [600, 730, 860];
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', impact = '"Arial Black", Impact, Arial, sans-serif';
 const x = (s: number) => Math.max(0, Math.min(100, (s - 10) / 980 * 100));
 
-export default function Score({ before, after, reading, heard, words, ch, onNext }: { before: number | null; after: number; reading: number; heard?: [number, number]; words: number; ch: number; onNext: () => void }) {
+export default function Score({ before, after, reading, heard, words, ch, onNext, low, high, n: asked }: { /** 見積もりの幅と、材料になった答えの数。少ないうちは幅が広い */ low: number; high: number; n: number; before: number | null; after: number; reading: number; heard?: [number, number]; words: number; ch: number; onNext: () => void }) {
     const from = before ?? Math.max(10, after - 180), up = before !== null && after > before, [n, setN] = useState(from), [done, setDone] = useState(false);
     useEffect(() => {
         const t0 = performance.now() + 700, ms = 1500; let f = 0;
@@ -29,12 +29,12 @@ export default function Score({ before, after, reading, heard, words, ch, onNext
                 <div className="sc-num" data-done={done ? 1 : 0}>{n}{done && up && <b>+{after - before!}</b>}</div>
                 <div className="sc-bar"><i style={{ width: `${x(n)}%` }} />{MARKS.map(m => <span key={m} data-hit={n >= m ? 1 : 0} style={{ left: `${x(m)}%` }}><em>{m}</em></span>)}</div>
                 <div className="sc-two">
-                    <div><small>昼 ・ 読む</small><b>{reading}</b><span>取り戻した言葉 {words}</span></div>
-                    <div><small>夜 ・ 聞く</small><b>{listening}</b><span>{heard && heard[1] ? `聞き取れた声 ${heard[0]} / ${heard[1]}` : '読む力から出した数字'}</span></div>
+                    <div><small>読む</small><b>{reading}</b><span>取り戻した言葉 {words}</span></div>
+                    <div><small>聞く</small><b>{listening}</b><span>{heard && heard[1] ? `聞き取れた声 ${heard[0]} / ${heard[1]}` : 'まだ測っていない。読む力からの推定'}</span></div>
                 </div>
                 <div className="sc-next">{next ? <>つぎの目印 <b>{next}</b> まで あと <b>{next - after}</b></> : <>860 を こえた。あとは 満点まで</>}</div>
                 <button data-score-next className="sc-go" onClick={onNext}>つぎへ</button>
-                <div className="sc-note">遊んだ答えから出した見積もり(試作)</div>
+                <div className="sc-note" data-score-range>答え {asked} 問からの見積もり。いまの幅は {low}〜{high}。答えるほど 狭くなる</div>
             </div>
         </div>
     );
@@ -60,7 +60,7 @@ const CSS = `
 .sc-two span { display: block; font-size: 11.5px; opacity: .8; }
 .sc-next { margin: 2vh 0 1.6vh; font-size: 14px; font-weight: 800; animation: sc-up .5s 1.9s both; } .sc-next b { font-family: ${impact}; font-size: 19px; color: #FFE9A0; }
 .sc-go { display: block; width: min(100%, 420px); min-height: 56px; margin: 0 auto; border: 0; border-radius: 16px; background: linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E); color: #2A1F08; font-family: inherit; font-size: 19px; font-weight: 900; letter-spacing: 3px; cursor: pointer; box-shadow: 0 4px 0 #7A5A14; animation: sc-up .4s 2.3s both; }
-.sc-note { margin-top: 1vh; font-size: 10.5px; opacity: .5; }
+.sc-note { margin-top: 1vh; font-size: 11px; opacity: .7; }
 @media (orientation: landscape) and (max-height: 560px) { .sc-in { width: min(94vw, 760px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; } .sc-top, .sc-lab, .sc-num, .sc-bar { grid-column: 1; } .sc-two, .sc-next, .sc-go, .sc-note { grid-column: 2; } .sc-num { justify-self: center; font-size: 30vh; } .sc-two { grid-row: 1 / span 2; } .sc-next { grid-row: 3; margin: 0; } .sc-go { grid-row: 4; } .sc-note { grid-row: 5; } .sc-bar { margin-bottom: 26px; } }
 @keyframes sc-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sc-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

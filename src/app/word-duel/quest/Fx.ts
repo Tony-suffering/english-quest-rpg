@@ -86,7 +86,7 @@ export function burst(at: Element | { x: number; y: number }, el: FxEl = 'light'
     const [c0, c1, c2] = PALETTE[el];
     const quiet = still();
     // 白い芯
-    put(l, `width:${90 * power}px;height:${90 * power}px;margin:-${45 * power}px 0 0 -${45 * power}px;border-radius:50%;background:radial-gradient(circle,#fff 0,${c0} 30%,${c1} 55%,transparent 70%);mix-blend-mode:screen`,
+    put(l, `width:${90 * power}px;height:${90 * power}px;margin:-${45 * power}px 0 0 -${45 * power}px;border-radius:50%;background:radial-gradient(circle,#fff 0,${c0} 14%,${c1} 46%,transparent 70%);mix-blend-mode:screen`,
         [{ transform: `translate(${p.x}px,${p.y}px) scale(.2)`, opacity: 1 }, { transform: `translate(${p.x}px,${p.y}px) scale(1.5)`, opacity: 0 }], 380);
     // 輪が2つ
     for (let k = 0; k < 2; k++) put(l, `width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:${4 - k}px solid ${k ? c1 : c0};box-shadow:0 0 14px ${c1}`,
@@ -185,7 +185,7 @@ export function strike(from: Element | null, to: Element | null, el: FxEl, o: { 
         glImpact(el, bb, power); punch(root, bb, power); if (power >= 3) { invert(70); radial(bb, rgb(c0)); }
         window.setTimeout(() => hitStop([to, from], 50 + 30 * power), 0);
         burst(to, el, power, o.hurt ? undefined : o.text); if (o.hurt && o.text) word(bb.x, bb.y - bb.h * 1.75, o.text, '#FFE4E1', '#9F1D20', power);   // 自分が受けた時は 子のせりふの上に 赤で
-        if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(2.2)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
+        if (!quiet) (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * 22}px ${dy / len * 22}px`, rotate: `${dx > 0 ? 9 : -9}deg`, filter: 'brightness(2.2)', offset: .25 }, { translate: `${-dx / len * 8}px ${-dy / len * 8}px`, rotate: `${dx > 0 ? -4 : 4}deg`, filter: 'brightness(1.3)', offset: .6 }, { translate: '0 0', rotate: '0deg', filter: 'brightness(1)' }], { duration: 480, easing: 'ease-out' });
         shake(o.root ?? document.querySelector('[data-fx-root]'), power);
         rim(o.hurt ? 'rgba(220,38,38,.75)' : `${c1}99`, o.hurt ? 520 : 360);
     }, d0 + T - 20);
@@ -225,10 +225,10 @@ export function confetti(el: FxEl = 'light', n = 46) {
  */
 const el2 = (t: string) => document.createElement(t);
 function dim(color: string, ms: number, peak = .7) { const l = layer(); if (!l) return; put(l, `inset:0;width:100%;height:100%;background:${color}`, [{ opacity: 0 }, { opacity: peak, offset: .18 }, { opacity: peak, offset: .75 }, { opacity: 0 }], ms, { easing: 'linear' }); }
-function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .5 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
+function flash(color = '#fff', ms = 160) { const l = layer(); if (!l || still()) return; put(l, `inset:0;width:100%;height:100%;background:${color};mix-blend-mode:screen`, [{ opacity: .2 }, { opacity: 0 }], ms, { easing: 'ease-out' }); }
 function recoil(to: Element, dx: number, dy: number, power: number) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1, k = 14 + power * 6;
-    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(4) saturate(0)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, scale: power >= 3 ? '.84 1.12' : power >= 2 ? '.93 1.05' : '1 1', filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+    (to as HTMLElement).animate([{ translate: '0 0', filter: 'brightness(2) saturate(.4)' }, { translate: `${dx / len * k}px ${dy / len * k}px`, rotate: `${dx > 0 ? 8 : -8}deg`, scale: power >= 3 ? '.84 1.12' : power >= 2 ? '.93 1.05' : '1 1', filter: 'brightness(2)', offset: .25 }, { translate: `${-dx / len * 6}px ${-dy / len * 6}px`, rotate: '0deg', filter: 'none', offset: .6 }, { translate: '0 0', filter: 'none' }], { duration: 420, easing: 'ease-out' });
 }
 function lunge(from: Element, dx: number, dy: number, far = 30) {
     if (still()) return; const len = Math.hypot(dx, dy) || 1;
@@ -305,7 +305,7 @@ function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | n
     const [c0, c1, c2] = C3(el), k = Math.max(1, b.w / 110);
     sndKill(0);
     if (!still()) {
-        (to as HTMLElement).animate([{ filter: 'brightness(9) saturate(0)' }, { filter: 'brightness(9) saturate(0)', offset: .72 }, { filter: 'brightness(1.6) saturate(1)' }], { duration: 430, easing: 'linear' });
+        (to as HTMLElement).animate([{ filter: 'brightness(2.4) saturate(.3)' }, { filter: 'brightness(2.4) saturate(.3)', offset: .72 }, { filter: 'brightness(1.3) saturate(1)' }], { duration: 430, easing: 'linear' });
         if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement; h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
     }
     dim('rgba(0,0,0,1)', 620, .62); invert(90); focusLines(b, PALETTE[el][0], 560);

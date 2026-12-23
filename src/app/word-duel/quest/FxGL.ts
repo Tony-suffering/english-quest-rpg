@@ -95,7 +95,7 @@ function frame(now: number) {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
     // 煙(ふつうの重ね方)を先に、光(加算)をあとに
     for (let pass = 0; pass < 3; pass++) {
-        cx.globalCompositeOperation = pass === 2 ? 'lighter' : 'source-over';
+        cx.globalCompositeOperation = pass === 2 ? 'screen' : 'source-over';
         for (const p of ps) {
             if ((p.kind === 3 ? 0 : p.kind === 4 ? 1 : 2) !== pass) continue;
             const t = p.life / p.max, al = p.a * (t < .12 ? t / .12 : 1 - Math.pow(Math.max(0, (t - .12) / .88), 1.6));
@@ -108,7 +108,7 @@ function frame(now: number) {
             else { cx.strokeStyle = `rgb(${p.c[0]},${p.c[1]},${p.c[2]})`; cx.lineWidth = (p.w || 6) * (1 - t * .8); cx.beginPath(); cx.ellipse(p.x, p.y, sz, sz * (p.vy || 1), 0, 0, Math.PI * 2); cx.stroke(); }
         }
     }
-    cx.globalCompositeOperation = 'lighter';
+    cx.globalCompositeOperation = 'screen';
     for (const b of beams) {
         const t = b.life / b.max, al = t < .15 ? t / .15 : 1 - (t - .15) / .85, w = b.w * (.6 + .4 * Math.sin(b.life * 60)) * (t < .15 ? t / .15 : 1);
         cx.lineCap = 'round';

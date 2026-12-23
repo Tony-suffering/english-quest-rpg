@@ -214,7 +214,12 @@ void main(){vec4 o;
   else if(uKind==4)o=shock(v);else if(uKind==5)o=slash(v);else if(uKind==6)o=claw(v);else if(uKind==7)o=vortex(v);
   else if(uKind==8)o=crystal(v);else if(uKind==9)o=mist(v);else if(uKind==10)o=rune(v);else if(uKind==11)o=rays(v);
   else if(uKind==12)o=wave(v);else if(uKind==13)o=twister(v);else if(uKind==14)o=aurora(v);else o=flare(v);
-  gl_FragColor=clamp(o,0.,4.);}`;
+  // 明るさを 色あいを保ったまま 1 までに丸める(前は 4 まで出して 白く飛んでいた。2026-12-23 本人「光がどぎつい。色がとんでる」)
+  float wh=min(o.r,min(o.g,o.b));o.rgb-=wh*.6;
+  float m=max(o.r,max(o.g,o.b));vec3 c=o.rgb*((1.-exp(-m*1.05))/max(m,1e-4));
+  // いちばん明るい所だけ 少し白へ寄せる。全体は色のまま
+  c=mix(c,vec3(1.),smoothstep(.8,1.,1.-exp(-(m+wh)*.4))*.5);
+  gl_FragColor=vec4(c,max(o.a,(1.-exp(-m*.9))*.5));}`;
 
 let cv: HTMLCanvasElement | null = null, gl: WebGLRenderingContext | null = null, prog: WebGLProgram | null = null;
 let U: Record<string, WebGLUniformLocation | null> = {};
@@ -238,7 +243,7 @@ function ensure(): boolean {
         const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
         U = {}; for (const n of ['uRes', 'uRect', 'uRot', 'uKind', 'uT', 'uTime', 'uSeed', 'uC1', 'uC2', 'uP']) U[n] = gl.getUniformLocation(prog, n);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
+        gl.enable(gl.BLEND); /* 光どうしは スクリーンで重ねる(足し算だと 重なった所が白くなる) */ gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
         cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; list = []; });
     }
     const q = fxQuality();

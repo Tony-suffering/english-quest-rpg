@@ -14,6 +14,7 @@ import { farFrom } from '../quest/wordNear';
 import { BAG_KEY, loadBag, saveBag } from '../quest/forest';
 import Film, { filmArts } from './Film';
 import Score from './Score';
+import Papers from './Papers';
 import { logItem, measure } from '@/components/toeic/scoreMeter';
 import { wordItem } from '@/components/toeic/toeicIrt';
 
@@ -33,7 +34,7 @@ const Smash = dynamic(() => import('../quest/Smash'), { ssr: false });
 type El = 'fire' | 'water' | 'grass';
 type Word = { i: string; w: string; j: string; b: number; p?: string; l?: string; lj?: string };
 type Foe = { id: string; key: string; hp: number; max: number; out?: boolean; grey?: boolean };
-type Q = { x: Word; c: string[]; n: number; a: string; s?: [string, string]; ja?: string; head?: string };
+type Q = { x: Word; c: string[]; n: number; a: string; s?: [string, string]; ja?: string; /** 穴の言葉の意味。力が まだ低い人と、1回外した人に出す */ hint?: string; /** 力が高い人には 答えるまで 訳を見せない */ hideJa?: boolean; head?: string };
 type Mon = { id: string; name: string; type: string; art?: string };
 
 const M = Object.fromEntries((DEX as unknown as { mons: Mon[] }).mons.map(m => [m.id, m]));
@@ -84,10 +85,11 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
     const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; low?: boolean } | null>(null);
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
-    const [bgi, setBgi] = useState(''), [cart, setCart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [wup, setWup] = useState(0);
+    const [bgi, setBgi] = useState(''), [cart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
-    const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number } | null>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
+    const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number; low: number; high: number; n: number } | null>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
     const base = useRef<number | null>(null), evoPair = useRef<[string, string] | null>(null), ch2 = useRef(false), landGo = useRef<(() => void) | null>(null);
+    const [hide, setHide] = useState<string[]>([]), [took, setTook] = useState(-1);
     const root = useRef<HTMLDivElement | null>(null), alive = useRef(true), words = useRef<Word[]>([]), used = useRef(new Set<string>()), again = useRef<Word[]>([]);
     const answer = useRef<((c: string) => void) | null>(null), called = useRef<(() => void) | null>(null), auto = useRef(false), gotRef = useRef<Word[]>([]), missed = useRef<string[]>([]), skill = useRef(0), waitFor = useRef<((v: number) => void) | null>(null), filmEnd = useRef<(() => void) | null>(null), t0 = useRef(0), tune = useRef('r-open');
     const $ = (s: string) => root.current?.querySelector(s) || null;
@@ -107,9 +109,11 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         (ph === 'pick' ? ['m010', 'm013', 'm016', BOSS] : kind ? [LEAD[kind].b] : []).forEach(k => { const i = new Image(); i.src = img(k); }); if (kind) { const i = new Image(); i.src = `/duel/first/cut-${LEAD[kind].b}.webp`; } }, [ph, kind]);
 
     const bandNow = () => BANDS[Math.min(4, Math.max(0, Math.floor(skill.current)))];
-    /** つぎの言葉。いまの力(skill)の帯から。外した言葉は 1語あけて戻ってくる */
+    const asked = useRef(0), missAt = useRef<Record<string, number>>({}), redo = useRef(new Set<string>());
+    /** つぎの言葉。いまの力(skill)の帯から。外した言葉は 2語あけて戻ってくる */
     const draw = (back: boolean): Word => {
-        const k = back && again.current.length ? again.current.shift() : undefined; if (k) return k;
+        // 外した言葉は すぐには戻さない。ほかの言葉を2つ はさんでから(2026-12-23 本人「なんで間違っても同じのが出てくるの」)
+        asked.current++; const at = back ? again.current.findIndex(y => asked.current - (missAt.current[y.i] || 0) > 2) : -1; if (at >= 0) { const k = again.current.splice(at, 1)[0]; redo.current.add(k.i); return k; }
         const all = words.current, bnd = bandNow(), ok = (y: Word) => !used.current.has(y.i) && y.w.length <= 14 && !y.w.includes(' ');
         const x = mix(all.filter(y => y.b === bnd && ok(y)))[0] || mix(all.filter(ok))[0] || mix(all)[0]; used.current.add(x.i); return x;
     };
@@ -120,19 +124,21 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
             setPick(null); setQ({ x, c: mix([a, short(w.j)]), n: n * 10 + t, a }); say(x.i); const at = performance.now();
             if (o.ms) setRace(r => r && { ...r, ms: o.ms!, k: r.k + 1 });
             const c = auto.current ? a : await new Promise<string>(r => { answer.current = r; if (o.ms) window.setTimeout(() => { if (answer.current === r) { answer.current = null; r(''); } }, o.ms); }); answer.current = null; if (!alive.current) throw new Error('left');
-            setPick(c || a); const sec = (performance.now() - at) / 1000; if (c && !auto.current) note(`q2-${x.i}`, x.b, c === a);
+            setPick(c || a); const sec = (performance.now() - at) / 1000; const re = redo.current.has(x.i); if (c && !auto.current && !re) note(`q2-${x.i}`, x.b, c === a);
             if (c === a) {
-                if (!auto.current) { markStar(x.i, true, false); gotRef.current = [...gotRef.current, x]; setGot(gotRef.current); skill.current = Math.min(4, skill.current + (sec < 2.4 ? 1 : sec < 5 ? .5 : 0)); if (gotRef.current.length % 10 === 0) { setWup(1 + gotRef.current.length / 10); snd('level', 200); window.setTimeout(() => setWup(0), 1500); } }
+                if (!auto.current) { markStar(x.i, true, false); gotRef.current = [...gotRef.current, x]; setGot(gotRef.current); /* 2択は まぐれが半分ある。同じ帯で 2つ続けて当てて 1段上がる。戻ってきた言葉では上げない(前は 速く当てると1問で1段上がり、だれでも 900 に着いていた) */ if (!re) skill.current = Math.min(4, skill.current + (sec < 5 ? .5 : .25)); if (gotRef.current.length % 10 === 0) { setWup(1 + gotRef.current.length / 10); snd('level', 200); window.setTimeout(() => setWup(0), 1500); } }
                 setFly({ w: x, k: Date.now() }); snd('chime', 0, { rate: 1 + Math.min(8, n) * .05 }); return x;
             }
-            again.current.push(x);
+            again.current.push(x); missAt.current[x.i] = asked.current;
             if (!c) { o.late?.(); await wait(900); continue; }
-            skill.current = Math.max(0, skill.current - 1); fc('f_miss'); missed.current.push(x.i); setCombo(0); snd('weak'); shake(root.current, 1); rim('rgba(220,38,38,.6)', 360); await wait(1050);
+            skill.current = Math.max(0, Math.floor(skill.current) - 1); fc('f_miss'); missed.current.push(x.i); setCombo(0); snd('weak'); shake(root.current, 1); rim('rgba(220,38,38,.6)', 360); await wait(1050);
         }
     };
     /** さっき取り戻した言葉を、文の穴に入れる。外しても 正しい言葉が光って 次へ進む */
     const fill = async (x: Word, n: number, other: string) => {
-        const h = holeOf(x)!; for (; ;) { setPick(null); setQ({ x, c: mix([x.w, other]), n: 900 + n, a: x.w, s: h.s, ja: h.ja }); const c = auto.current ? x.w : await new Promise<string>(r => { answer.current = r; }); answer.current = null; if (!alive.current) throw new Error('left'); setPick(c); if (!auto.current) note(`h2-${x.i}`, x.b, c === x.w); if (c === x.w) { if (!auto.current) markStar(x.i, true, false); say(x.i); snd('chime', 0, { rate: 1 + n * .06 }); return; } snd('weak'); shake(root.current, 1); await wait(1100); }
+        // 文の穴うめは 人の力に合わせて 形を変える(2026-12-23 本人「問題は常に その人のレベルに合わせて最適化。わからないから やりたくない、とならないように」)
+        // 力が低い: 穴の意味を先に見せる / ふつう: 訳つき / 高い: 訳なし(答えたら出る)。外したら 1段やさしくして出し直す
+        const h = holeOf(x)!; for (let t = 0; ; t++) { const lv = Math.floor(skill.current) - t; setPick(null); setQ({ x, c: mix([x.w, other]), n: 900 + n + t * 50, a: x.w, s: h.s, ja: h.ja, hint: lv < 2 ? short(x.j) : undefined, hideJa: lv >= 3 }); const c = auto.current ? x.w : await new Promise<string>(r => { answer.current = r; }); answer.current = null; if (!alive.current) throw new Error('left'); setPick(c); if (!auto.current && t === 0) note(`h2-${x.i}`, x.b, c === x.w); if (c === x.w) { if (!auto.current) markStar(x.i, true, false); say(x.i); snd('chime', 0, { rate: 1 + n * .06 }); return; } snd('weak'); shake(root.current, 1); await wait(1100); }
     };
     const show = (id: string) => new Promise<void>((ok, no) => { warm(...filmArts(id)); setLine(null); filmEnd.current = () => { filmEnd.current = null; setFilm(null); if (alive.current) ok(); else no(new Error('left')); }; setFilm(id); });
     /** とどめ: 長押しで溜めて、画面いっぱいの壁を破る(quest/Smash.tsx)。5秒 手が止まっていても 勝手に進む */
@@ -194,15 +200,15 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     };
     /** 草むらが3つ。さわった草から出てくる */
     const bush = async (team: string[]) => {
-        setBgi('/study-monster/battle.webp'); music('battle'); warm(...['m019', 'm022', 'm118'].map(sceneOf)); setGrass(true); snd('grass-cast', 0, { vol: .5 }); setLine({ who: team[1], t: '草が ゆれてる。どれにする？' }); const n = auto.current ? (await wait(900), 1) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left');
-        setLine(null); setGrass(false); snd('grass-hit'); burst({ x: innerWidth * (.2 + .3 * n), y: innerHeight * .4 }, 'grass', 3); const id = mix(['m019', 'm022', 'm118'].filter(x => !team.includes(x)))[n % 3]; await wait(Math.min(620, encounter(el(id)) || 400)); setFoes([{ id, key: id, hp: 2, max: 2 }]); snd('stomp'); await wait(420);
+        setBgi('/study-monster/battle.webp'); music('battle'); warm(...['m019', 'm022', 'm118'].map(sceneOf)); const pool = mix(['m019', 'm022', 'm118'].filter(x => !team.includes(x))); setHide(pool); setTook(-1); setGrass(true); snd('grass-cast', 0, { vol: .5 }); snd('grass-cast', 900, { vol: .35 }); setLine({ who: team[1], t: 'なにか いる。どの子にする？' }); const n = auto.current ? (await wait(900), 1) : await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left');
+        setLine(null); setTook(n); snd('grass-hit'); shake(root.current, 1); burst({ x: innerWidth * (.2 + .3 * n), y: innerHeight * .36 }, 'grass', 4); await wait(520); setGrass(false); const id = pool[n % pool.length]; await wait(Math.min(620, encounter(el(id)) || 400)); setFoes([{ id, key: id, hp: 2, max: 2 }]); snd('stomp'); await wait(420);
         let x = await ask(30); setFoes(a => a.map(f => ({ ...f, hp: 1 }))); volley(id, x, team, false); await wait(620); x = await ask(31); await wait(volley(id, x, team, true)); setQ(null); await join(id); return [...team, id];
     };
     const cartUp = async (team: string[]) => {
-        setBgi('/duel/arena/505.webp'); music('home'); await show('rail_cart'); setCart('a'); await wait(500); const r = words.current.find(w => w.w === 'repair');
+        setBgi('/duel/arena/505.webp'); music('home'); await show('rail_cart'); warm('/duel/rail/cart-b.webp'); setBgi('/duel/rail/cart-a.webp'); await wait(700); const r = words.current.find(w => w.w === 'repair');
         if (r) { for (; ;) { setPick(null); setQ({ x: r, c: mix(['repair', 'retire']), n: 1000, a: 'repair', head: '車輪を なおす' }); const c = auto.current ? 'repair' : await new Promise<string>(z => { answer.current = z; }); answer.current = null; if (!alive.current) throw new Error('left'); setPick(c); if (c === 'repair') break; snd('weak'); shake(root.current, 1); await wait(1000); }
             say(r.i); if (!auto.current && !gotRef.current.some(g => g.i === r.i)) { markStar(r.i, true, false); gotRef.current = [...gotRef.current, r]; setGot(gotRef.current); setFly({ w: r, k: Date.now() }); } }
-        setQ(null); snd('charge'); const c = $('[data-cart]'); burst(c || { x: innerWidth / 2, y: innerHeight * .4 }, 'light', 3, 'REPAIR'); await wait(520); setCart('b'); snd('ok'); confetti('light', 50); shake(root.current, 1); await wait(1500); setCart(''); await show('rail_cart_ok'); return team;
+        setQ(null); snd('charge'); burst({ x: innerWidth * .4, y: innerHeight * .36 }, 'light', 3, 'REPAIR'); await wait(520); setBgi('/duel/rail/cart-b.webp'); rim('#FFE9A0', 700); snd('ok'); snd('chime', 300); confetti('light', 50); shake(root.current, 1); await wait(2100); await show('rail_cart_ok'); return team;
     };
     const gym = async (team: string[], e: El, o = { bg: '/duel/arena/504.webp', pre: 'rail_gym', G: 'm021', lv: 8, badge: 500, post: '', fx: 'grass' as Parameters<typeof grandEntry>[1] }) => {
         setBgi(o.bg); music('battle-3'); await show(o.pre); const G = o.G;
@@ -242,7 +248,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     /** 章の判定。英語をとばした人と、材料が足りない人には出さない */
     const judge = async (ch: number) => {
         if (auto.current) return; const m = measure(); if (m.thin) return;
-        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch }); snd('level'); snd('chime', 2200, { vol: .7 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
+        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch, low: m.totalLow, high: m.totalHigh, n: m.n }); snd('level'); snd('chime', 2200, { vol: .7 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
     };
     /** 港の章が終わった記録。森の終わりで作った記録(land 600)の人だけ 時計塔へ進める */
     const finish2 = (e: El, team: string[]) => {
@@ -263,7 +269,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         let team = from?.team || [LEAD[e].a], step = from?.step || 0; if (from) { setAllies(team); setLv(from.lv); skill.current = from.skill; used.current = new Set(from.seen); missed.current = from.miss; gotRef.current = words.current.filter(w => from.got.includes(w.i)); setGot(gotRef.current); }
         const keep = (l: number) => { step++; fc(`f_act_${step}`); try { localStorage.setItem(RAIL, JSON.stringify({ step, el: e, team, lv: l, got: gotRef.current.map(x => x.i), miss: missed.current, skill: skill.current, seen: [...used.current] } satisfies Rail)); } catch { /* 書けなくても続く */ } };
         if (step === 0) { team = await rush(e); keep(6); }
-        if (step === 1) { setBgi('/duel/arena/502.webp'); music('home'); await show('rail_haru'); await press('やる'); snd('ok'); keep(6); }
+        if (step === 1) { setBgi('/duel/arena/502.webp'); music('home'); await show('rail_haru'); await press('取り戻しに行く'); snd('ok'); keep(6); }
         if (step === 2) { await kai(team); keep(7); }
         if (step === 3) { team = await bush(team); keep(7); }
         if (step === 4) { team = await cartUp(team); keep(7); }
@@ -307,17 +313,24 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     return (
         <div ref={root} data-rush={ph} data-fx-root className={yoko ? 'yoko' : undefined} style={{ position: 'fixed', inset: 0, overflow: 'hidden', background: '#07050C', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', userSelect: 'none' }}>
             <style>{CSS}</style>
-            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgi.includes('o4') ? '50% 17%' : undefined, animation: bgi ? 'r-fade .7s both' : undefined, filter: 'none' }} />
+            <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgi.includes('o4') ? '50% 17%' : bgi.includes('/rail/cart-') ? '50% 26%' : undefined, animation: bgi ? 'r-fade .7s both' : undefined, filter: 'none' }} />
             {storm && <div aria-hidden className="r-bolt" />}
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), transparent 22%, transparent 52%, rgba(7,5,12,.82) 84%, #07050C)' }} />
-            {(storm || ph === 'tale') && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
+            {ph === 'tale' && <Papers />}
+            {storm && ph !== 'tale' && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
 
             {ph === 'tale' && (
                 <button data-rush-tale onClick={() => { if (yoko) { try { void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* できない端末は 手で横にする */ }); } catch { /* 同上 */ } } if (rail) { resume(); return; } if (ch2.current) { const e2: El = 'fire', r2: Rail = { step: 8, el: e2, team: [LEAD[e2].b, 'm010', 'm013', 'm016', 'm019'], lv: 8, got: [], miss: [], skill: 2, seen: [] }; t0.current = Date.now(); finish(e2, r2.team); setKind(e2); setPh('play'); snd('ok'); run(e2, r2).catch(() => { /* 途中で離れた */ }); return; } snd('ok'); fc('f_tale_done'); setPh('pick'); }} style={{ position: 'absolute', inset: 0, width: '100%', border: 0, padding: 0, background: 'none', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer' }}>
                     {LOST.map((w, i) => <span key={w} className="r-lost" style={{ left: `${[12, 58, 30, 72, 8, 44, 66, 20, 50, 80][i]}%`, top: `${[14, 10, 24, 28, 72, 80, 70, 62, 18, 84][i]}%`, animationDelay: `${.7 + i * .2}s` }}>{w}</span>)}
-                    <span style={{ position: 'absolute', left: 0, right: 0, top: '34%', fontFamily: serif, fontWeight: 900, fontSize: 'min(7vw, 50px)', letterSpacing: 2, whiteSpace: 'nowrap', lineHeight: 1.7, textShadow: '0 4px 24px #000' }}>
+                    <span className="r-t0" style={{ position: 'absolute', left: 0, right: 0, top: '30%', fontFamily: serif, fontWeight: 900, fontSize: 'min(6.3vw, 50px)', letterSpacing: 1, whiteSpace: 'nowrap', lineHeight: 1.7, textShadow: '0 4px 24px #000' }}>
                         <span style={{ display: 'block', animation: 'r-up .8s 1.7s both' }}>世界から、言葉が消えた。</span>
                         <span style={{ display: 'block', color: '#FFE9A0', animation: 'r-up .8s 2.6s both' }}>取り戻しに行こう。</span>
+                    </span>
+                    {/* 何のゲームかを 最初の画面で言い切る(2026-12-23 本人「遊んでいるだけで TOEIC の点数が上がる、をかっこよく決めないと 目的がわからない」) */}
+                    <span className="r-aim" data-rush-aim>
+                        <b>遊ぶほど、TOEIC の点が上がる。</b>
+                        <span className="r-aimbar"><i />{[600, 730, 860].map(m => <em key={m} style={{ left: `${(m - 10) / 9.8}%` }}>{m}</em>)}<u>990</u></span>
+                        <small>消えたのは、TOEIC に出る 990 の言葉。取り戻した数が、きみの予想スコアになる。</small>
                     </span>
                     <span style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 34px)', fontSize: 14, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', animation: 'r-blink 1.4s 2.6s infinite both' }}>{rail ? 'つづきから' : 'さわって はじめる'}</span>
                 </button>
@@ -363,7 +376,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 {cart && <img key={cart} data-cart={cart} src={`/duel/forest/kd_cart_${cart}.webp`} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', top: '12%', height: '38%', maxWidth: '88vw', objectFit: 'contain', filter: 'drop-shadow(0 16px 16px rgba(0,0,0,.55))', animation: cart === 'b' ? 'r-slam .4s both, r-float 2s .4s ease-in-out infinite' : 'r-in .4s both' }} />}
                 {/* 草むら */}
                 {shade.length > 0 && <div className="r-bushes" style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, top: '18%', height: '28%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(5vw, 60px)' }}>{shade.map((id, i) => <button key={id} data-rush-grass={i} onClick={() => waitFor.current?.(i)} className="r-shadow" style={{ animationDelay: `${i * .3}s` }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={img(id)} alt="" /></button>)}</div>}
-                {grass && <div className="r-bushes" style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, top: '18%', height: '31%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(1vw, 40px)' }}>{[0, 1, 2].map(i => <button key={i} data-rush-grass={i} onClick={() => waitFor.current?.(i)} className="r-bush" style={{ animationDelay: `${i * .18}s` }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/duel/rail/bush-${i}.webp`} alt="" /></button>)}</div>}
+                {grass && <div className="r-bushes" style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, top: '18%', height: '31%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(1vw, 40px)' }}>{[0, 1, 2].map(i => <button key={i} data-rush-grass={i} data-took={took < 0 ? undefined : took === i ? 'yes' : 'no'} onClick={() => took < 0 && waitFor.current?.(i)} className="r-bush" style={{ animationDelay: `${i * .18}s` }}>{/* 草の後ろから 中の子の影が のぞく(2026-12-23 本人「この演出もまだしょぼい」) */}{hide[i] && <img src={img(hide[i])} alt="" className="r-peek" style={{ animationDelay: `${.4 + i * .9}s` }} />}{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/duel/rail/bush-${i}.webp`} alt="" className="r-bushi" />{[0, 1, 2, 3].map(k => <i key={k} className="r-leaf" style={{ left: `${18 + k * 21}%`, animationDelay: `${i * .3 + k * .55}s`, ['--x' as string]: `${(k - 1.5) * 26}px` }} />)}<em className="r-q" style={{ animationDelay: `${i * .25}s` }}>?</em></button>)}</div>}
                 {/* なかまの列。先頭が大きい */}
                 <div className="r-allies" style={{ position: 'absolute', left: 0, right: 0, bottom: `calc(env(safe-area-inset-bottom) + ${q?.s ? 282 : 218}px)`, height: '21%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 'min(1.6vw, 18px)', transition: 'bottom .6s cubic-bezier(.2,.9,.2,1)', opacity: evo || film || land || cut || sm || bgi.includes('o4') ? 0 : 1 }}>
                     {allies.slice(0, 5).map((id, i) => <div key={i ? id : 'lead'} data-ally={i} data-mon={id} style={{ order: i === 0 ? 1 : i === 1 ? 0 : i, height: i ? '58%' : '112%', maxWidth: i ? allies.length > 4 ? 'min(15vw, 128px)' : 'min(19vw, 136px)' : 'min(36vw, 330px)', animation: 'r-in .35s cubic-bezier(.2,1.5,.4,1) both' }}>
@@ -374,18 +387,18 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 {/* 下: 言葉 */}
                 {ph === 'play' && <div className="r-panel" style={{ position: 'absolute', zIndex: 6, left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 14px)', height: 196, padding: '0 12px', maxWidth: 620, margin: '0 auto', boxSizing: 'border-box' }}>
                     {q && !evo && !card && !film && <div key={q.x.i + q.n} data-rush-q={q.x.i} style={{ animation: 'r-in .16s ease-out both' }}>
-                        {q.s ? <div data-rush-hole className="r-hole"><p>{q.s[0]}<u style={{ color: pick === q.a ? GOLD : 'transparent' }}>{q.a}</u>{q.s[1]}</p><span>{q.ja}</span></div>
+                        {q.s ? <div data-rush-hole className="r-hole"><p>{q.s[0]}<u style={{ color: pick === q.a ? GOLD : 'transparent' }}>{q.a}</u>{q.s[1]}</p>{q.hint && <em data-rush-hint>＿＿ ＝ {q.hint}</em>}<span style={{ visibility: q.hideJa && pick === null ? 'hidden' : undefined }}>{q.ja}</span></div>
                             : q.head ? <div className="r-head">{q.head}</div>
                                 : <button data-rush-band={q.x.b} onClick={() => say(q.x.i)} className="r-word" style={{ color: TINT[BANDS.indexOf(q.x.b)] || '#FFFDF2', fontSize: `min(${Math.min(13, 100 / Math.max(6, q.x.w.length) * 1.35)}vw, ${q.x.w.length > 10 ? 50 : 60}px)`, textShadow: `0 0 26px ${L.c}, 0 4px 0 #000, 0 0 5px #000` }}><small>{q.x.b}点の言葉</small>{q.x.w}</button>}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>{q.c.map(c => { const right = c === q.a, on = pick !== null;
                             return <button key={c} data-rush-choice={process.env.NODE_ENV !== 'production' ? (right ? 'right' : 'wrong') : undefined /* 検査用。本番では出さない */} disabled={on} onClick={() => tap(c)} className="r-choice" style={on ? right ? { background: 'linear-gradient(180deg, #22C55E, #0B6B30)', borderColor: '#BBF7D0', transform: 'scale(1.04)' } : { opacity: pick === c ? .75 : .3, background: '#3B1016' } : q.s || q.head ? { fontFamily: serif, fontSize: 24 } : undefined}>{c}</button>; })}</div>
                     </div>}
-                    {btn && <button key={btn.k} data-rush-btn onClick={() => waitFor.current?.(0)} className="r-call" style={{ ['--c' as string]: down ? '#334155' : L.c }}>{btn.t}</button>}
+                    {btn && (down ? <button key={btn.k} data-rush-btn onClick={() => waitFor.current?.(0)} className="r-call" style={{ ['--c' as string]: '#334155' }}>{btn.t}</button> : <div key={btn.k} className="r-gow"><span>990 の言葉を、ぜんぶ。</span><button data-rush-btn onClick={() => waitFor.current?.(0)} className="r-cta">{btn.t}</button></div>)}
                     {call && <button data-rush-call onClick={() => called.current?.()} className="r-call" style={{ ['--c' as string]: L.c }}>「{nameOf(L.a)}！」</button>}
                 </div>}
                 {line && !card && !evo && <div data-rush-line className="r-line" style={{ bottom: call || !q ? 'calc(env(safe-area-inset-bottom) + 150px)' : 'calc(env(safe-area-inset-bottom) + 46%)' }}><b style={{ color: HUE[M[line.who]?.type] || GOLD }}>{nameOf(line.who)}</b>{line.t}</div>}
                 {combo > 1 && q && <div key={combo} data-rush-combo={combo} className="r-combo">{combo}<small>連続</small></div>}
-                {fly && <div key={fly.k} className="r-fly"><b>{fly.w.w}</b><span>{short(fly.w.j)}</span></div>}
+                {/* 当てた言葉が 相棒の上を飛ぶ札は やめた(2026-12-23 本人「この表示はいらない」)。増えた数は 上の「言葉」で見える */}
                 {up > 0 && <div key={up} className="r-up"><small>LEVEL UP</small>{up}</div>}
                 {/* なかまになった */}
                 {card && <div data-rush-card={card} className="r-card" style={{ ['--c' as string]: HUE[M[card].type] || GOLD }}>
@@ -461,7 +474,7 @@ const CSS = `
 .r-word { display: block; width: 100%; height: 88px; padding: 0; border: 0; background: none; font-family: ${serif}; font-weight: 900; letter-spacing: 1px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .r-word small { display: block; margin-bottom: 5px; font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 12px; font-weight: 900; letter-spacing: 1px; }
 .r-hole { min-height: 140px; margin-top: -64px; margin-bottom: 10px; padding: 12px 16px; box-sizing: border-box; border-radius: 16px; background: rgba(11,9,7,.88); text-align: center; display: flex; flex-direction: column; justify-content: center; }
-.r-hole p { margin: 0 0 6px; font-family: ${serif}; font-size: 22px; font-weight: 700; line-height: 1.45; } .r-hole u { text-decoration-color: #F6C85F; text-underline-offset: 4px; font-weight: 900; } .r-hole span { font-size: 13px; line-height: 1.5; color: #E8D9A8; }
+.r-hole p { margin: 0 0 6px; font-family: ${serif}; font-size: 22px; font-weight: 700; line-height: 1.45; } .r-hole u { text-decoration-color: #F6C85F; text-underline-offset: 4px; font-weight: 900; } .r-hole em { display: block; margin: 0 auto 6px; padding: 2px 12px; border-radius: 99px; background: rgba(246,200,95,.16); border: 1px solid rgba(246,200,95,.5); font-style: normal; font-size: 13.5px; font-weight: 900; color: #FFE9A0; } .r-hole span { font-size: 13px; line-height: 1.5; color: #E8D9A8; }
 .r-head { height: 84px; display: grid; place-items: center; font-family: ${serif}; font-size: min(9.5vw, 46px); font-weight: 900; letter-spacing: 3px; text-shadow: 0 3px 12px #000; }
 .r-num i { font-style: normal; display: block; font-family: "Hiragino Sans", sans-serif; font-size: 12px; font-weight: 800; margin-top: 3px; }
 .r-race img { position: absolute; z-index: 2; left: 50%; top: 13%; height: 37%; transform: translateX(calc(-50% - min(24vw, 190px))); filter: drop-shadow(0 0 14px rgba(147,197,253,.75)) brightness(1.2); pointer-events: none; animation: r-fade .3s both; }
@@ -497,6 +510,7 @@ const CSS = `
 .r-choice { min-height: 88px; padding: 6px 10px; border-radius: 18px; border: 2px solid rgba(246,200,95,.85); background: linear-gradient(180deg, #3A2B0C, #150F04); color: #fff; font-family: inherit; font-size: 20px; font-weight: 900; cursor: pointer; transition: transform .1s; }
 .r-choice:active:not(:disabled) { transform: scale(.95); }
 @keyframes r-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 24px var(--c); } 50% { transform: scale(1.04); box-shadow: 0 0 60px var(--c); } }
+.r-gow { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 30px); padding: 0 22px; text-align: center; animation: r-up .45s both; } .r-gow span { display: block; margin-bottom: 12px; font-family: ${serif}; font-size: 17px; font-weight: 900; letter-spacing: 4px; color: #FFF6C8; text-shadow: 0 2px 12px #000; } .r-gow .r-cta { max-width: 440px; margin: 0 auto; }
 .r-call { position: absolute; left: 12px; right: 12px; bottom: 34px; min-height: 92px; border-radius: 22px; border: 2px solid #fff; background: var(--c); color: #fff; font-family: ${serif}; font-size: 34px; font-weight: 900; letter-spacing: 2px; cursor: pointer; animation: r-pulse 1s ease-in-out infinite; }
 .r-line { position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(92vw, 560px); padding: 9px 18px 11px; border-radius: 16px; background: rgba(11,9,7,.92); border: 1px solid rgba(255,246,200,.4); font-size: 17px; font-weight: 800; line-height: 1.5; animation: r-fade .2s both; }
 .r-line b { display: block; font-size: 11.5px; letter-spacing: 1px; }
@@ -519,12 +533,22 @@ const CSS = `
 @keyframes r-bolt { 0%, 41%, 45%, 78%, 100% { opacity: 0; } 42%, 44% { opacity: .5; } 43% { opacity: .1; } 79% { opacity: .32; } 82% { opacity: 0; } }
 .r-bolt { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 50% at 50% 4%, rgba(214,196,255,.95), rgba(150,120,255,.35) 50%, transparent 75%); mix-blend-mode: screen; animation: r-bolt 5.2s linear infinite; }
 .r-shadow { padding: 0; border: 0; background: none; cursor: pointer; animation: r-float 1.8s ease-in-out infinite; } .r-shadow img { display: block; width: min(24vw, 19vh, 170px); aspect-ratio: 1; object-fit: contain; filter: brightness(0) drop-shadow(0 0 10px #7DD3FC) drop-shadow(0 0 2px #fff); opacity: .92; }
+.r-aim { position: absolute; left: 0; right: 0; margin: 0 auto; box-sizing: border-box; bottom: calc(env(safe-area-inset-bottom) + 84px); width: min(88vw, 520px); padding: 16px 18px 14px; border-radius: 18px; background: linear-gradient(180deg, rgba(11,9,7,.5), rgba(11,9,7,.82)); border: 1px solid rgba(246,200,95,.45); box-shadow: 0 10px 40px rgba(0,0,0,.5); backdrop-filter: blur(6px); animation: r-up .8s 3.5s both; }
+.r-aim b { display: block; font-family: ${serif}; font-size: clamp(15px, 4.7vw, 28px); letter-spacing: 1px; white-space: nowrap; background: linear-gradient(180deg, #FFF6C8, #F6C85F 60%, #C8962E); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)); }
+.r-aimbar { position: relative; display: block; height: 6px; margin: 14px 26px 24px 4px; border-radius: 99px; background: rgba(255,255,255,.16); }
+.r-aimbar i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #C8962E, #FFE9A0); box-shadow: 0 0 12px #F6C85F; animation: r-aim 5.5s 4.2s cubic-bezier(.3,0,.2,1) infinite both; }
+.r-aimbar i::after { content: ''; position: absolute; right: -5px; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: #FFF6C8; box-shadow: 0 0 14px 4px #F6C85F; }
+.r-aimbar em, .r-aimbar u { position: absolute; top: 12px; transform: translateX(-50%); font-style: normal; text-decoration: none; font-family: "Arial Black", Impact, Arial, sans-serif; font-size: 11px; color: rgba(255,246,200,.8); }
+.r-aimbar em::before { content: ''; position: absolute; left: 50%; top: -15px; width: 1.5px; height: 12px; background: rgba(255,255,255,.5); } .r-aimbar u { left: 100%; color: #FFE9A0; font-size: 13px; top: 11px; }
+.r-aim small { display: block; font-size: 11.5px; font-weight: 700; line-height: 1.6; opacity: .86; text-wrap: balance; }
+@keyframes r-aim { 0% { width: 0; } 70%, 92% { width: 100%; } 100% { width: 100%; opacity: 0; } }
+@media (orientation: landscape) and (max-height: 560px) { .r-t0 { top: 12% !important; font-size: 30px !important; line-height: 1.45 !important; } .r-aim { bottom: 44px; padding: 10px 16px 8px; } .r-aimbar { margin: 10px 26px 20px 4px; } }
 .r-turn { display: none; }
 @media (orientation: portrait) { .yoko .r-turn { display: grid; place-items: center; position: absolute; inset: 0; z-index: 99; background: rgba(7,5,12,.94); font-family: ${serif}; font-size: 22px; font-weight: 900; letter-spacing: 3px; } }
 @media (orientation: landscape) and (max-height: 560px) {
 .yoko .r-foes { right: 43% !important; top: 12% !important; height: 44% !important; transform: none !important; }
 .yoko .r-allies { right: 43% !important; bottom: 4% !important; height: 36% !important; }
-.yoko .r-bushes { right: 43% !important; top: 4% !important; height: 42% !important; z-index: 9 !important; } .yoko .r-shadow img { width: min(15vw, 36vh); } .yoko .r-bush img { max-width: 16vw; max-height: 40vh; }
+.yoko .r-bushes { right: 43% !important; top: 4% !important; height: 42% !important; z-index: 9 !important; } .yoko .r-shadow img { width: min(15vw, 36vh); } .yoko .r-bush .r-bushi { max-width: 16vw; max-height: 40vh; }
 .yoko .r-panel { left: auto !important; right: 1.5% !important; width: 41% !important; top: 16% !important; bottom: 5% !important; height: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; justify-content: center; }
 .yoko .r-word { height: auto; min-height: 58px; padding: 2px 0 6px; overflow: hidden; font-size: clamp(20px, 3.5vw, 34px) !important; }
 .yoko .r-hole { margin-top: 0; min-height: 0; padding: 8px 12px; } .yoko .r-hole p { font-size: 17px; } .yoko .r-hole span { font-size: 12px; }
@@ -536,7 +560,17 @@ const CSS = `
 .yoko .r-landw { padding: 30px 22px 12px !important; } .yoko .r-landt { font-size: 58px !important; } .yoko .r-landw .r-cta { min-height: 52px; } .yoko .r-landw > div:nth-of-type(3) { margin: 2px 0 8px !important; }
 .yoko .r-card b { font-size: 44px; } .yoko .r-up { font-size: 110px; top: 34%; }
 }
-.r-bush img { display: block; max-width: 29vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }
+.r-bush { position: relative; } .r-bush .r-bushi { position: relative; }
+.r-bush .r-peek { position: absolute; left: 14%; bottom: 34%; width: 72%; max-width: none; height: auto; aspect-ratio: 1; object-fit: contain; filter: brightness(0) drop-shadow(0 0 6px #FFE9A0) drop-shadow(0 0 2px #fff); animation: r-peek 2.7s ease-in-out infinite both; }
+@keyframes r-peek { 0%, 38%, 100% { transform: translateY(46%) scale(.9); } 52%, 78% { transform: translateY(-8%) scale(1); } 60% { transform: translateY(-14%) rotate(-5deg); } 70% { transform: translateY(-10%) rotate(5deg); } }
+.r-leaf { position: absolute; bottom: 55%; width: 11px; height: 6px; border-radius: 0 80% 0 80%; background: linear-gradient(90deg, #BEF264, #4D7C0F); opacity: 0; pointer-events: none; animation: r-leaf 2.2s ease-out infinite; }
+@keyframes r-leaf { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), -90px) rotate(420deg); } }
+.r-q { position: absolute; left: 0; right: 0; top: -6%; font-style: normal; font-family: "Arial Black", Impact, Arial, sans-serif; font-size: clamp(22px, 7vw, 40px); color: #FFF6C8; text-shadow: 0 3px 0 #5A3F08, 0 0 18px #F6C85F; pointer-events: none; animation: r-float 1.1s ease-in-out infinite; }
+.r-bush[data-took="no"] { animation: none; opacity: .18; filter: grayscale(.6); transition: opacity .3s; } .r-bush[data-took] .r-q, .r-bush[data-took] .r-leaf { display: none; }
+.r-bush[data-took="yes"] { animation: r-took .5s cubic-bezier(.3,1.6,.5,1) both; filter: drop-shadow(0 0 26px #FFE9A0) brightness(1.25); } .r-bush[data-took="yes"] .r-peek { animation: r-leap .5s ease-out both; }
+@keyframes r-took { 0% { transform: scale(1); } 30% { transform: scale(1.12, .84) rotate(-6deg); } 60% { transform: scale(.9, 1.2) rotate(6deg); } 100% { transform: scale(1.18); } }
+@keyframes r-leap { from { transform: translateY(40%) scale(.9); } to { transform: translateY(-70%) scale(1.35); } }
+.r-bush .r-bushi { display: block; max-width: 29vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }
 .r-card > img:not(.r-tall) { position: relative; width: min(66vw, 44vh); height: min(66vw, 44vh); object-fit: contain; filter: drop-shadow(0 0 30px #fff); animation: r-slam .32s cubic-bezier(.2,1.3,.4,1) both; }
 .r-card b { position: relative; font-family: ${serif}; font-size: min(14vw, 76px); line-height: 1.25; letter-spacing: 4px; text-shadow: 0 4px 0 #000, 0 0 30px var(--c); animation: r-slam .3s .1s both; }
 .r-card span { position: relative; font-size: 19px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 6px #000; animation: r-up .3s .25s both; }
