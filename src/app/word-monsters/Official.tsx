@@ -318,6 +318,9 @@ export default function Official({ mons, gyms, types }: { mons: Mon[]; gyms: Gym
                             <p>消えた言葉は、野生のモンスターが一つずつ抱えている。勝負で当てれば取り戻せて、相棒の技になる。となえれば、止まった物が動きだす。</p>
                             <p>5つの土地をめぐり、言葉を消した「白紙団」を追う。990 ぜんぶ取り戻して、塔のてっぺんで言えた者が「言葉の王」。まだ誰もなっていない。</p>
                         </div>
+                        <a href="/word-monsters/chawan" data-chawan-card style={{ position: 'relative', display: 'block', marginTop: '1.8em', borderRadius: 16, overflow: 'hidden', color: '#FFF6EA', textDecoration: 'none' }}>
+                            <img src="/duel/story/chawan/og.jpg" alt="第0話「さめた茶碗」を読む" loading="lazy" style={{ display: 'block', width: '100%', height: 'auto' }} />
+                        </a>
                     </div>
                     <div className="wm-in wm-elder">
                         <div className="wm-stamp">消えた言葉<br />990</div>

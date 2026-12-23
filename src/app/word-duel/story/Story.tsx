@@ -22,7 +22,7 @@ const land = (b: number, x: string[]) => x.map(k => k.replace('*', String(b))).f
 export const CHAPS: Chap[] = [
     { id: '500', t: 'はじまりの森', s: '白い紙を受け取る。トワキの相棒の名前が、奪われる', img: '/duel/story/m1.webp', talk: land(500, ['rail_haru', 'rail_kai', 'rail_kai_win', 'rail_cart', 'rail_cart_ok', 'rail_gym', 'rail_takibi', 'rail_steal', 'rail_vow', 'yoru_*', 'maku_*', 'depart_*']) },
     { id: '600', t: '港町', s: '「届ける」が消えた町。三十日 渡せなかった手紙', img: '/duel/minato/alive.webp', pos: '50% 40%', talk: land(600, ['arrive_*', 'v*', 'rival_*', 'rival_*_win', 'dan_*', 'dan_*_win', 'gym_*_pre', 'gym_*_win', 'legend_*', 'yoru_*', 'maku_*', 'depart_*']) },
-    { id: '700', t: '時計塔', s: '時間が止まった町。名前を閉じた女の、名前', img: '/quest/bg700.webp', talk: land(700, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'maku_*', 'depart_*']) },
+    { id: '700', t: '時計塔', s: '時間が止まった町。名前を閉じた女の、名前', img: '/quest/bg700.webp', talk: land(700, ['arrive_*', 'pan_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'maku_*', 'depart_*']) },
     { id: '800', t: '雪の峠', s: '声まで凍る山。助けを呼べなかった人たち', img: '/quest/bg800.webp', talk: land(800, ['arrive_*', 'v*', 'rival_*', 'dan_*', 'dan_*_win', 'legend_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'maku_*', 'depart_*']) },
     { id: '900', t: '王城', s: '塔のてっぺん。十年 言えなかった一言', img: '/quest/bg900.webp', talk: land(900, ['arrive_*', 'v*', 'rival_*', 'gym_*_pre', 'gym_*_win', 'yoru_*', 'boss_*', 'boss_win', 'finale']) },
     { id: 'koe', t: '声の国', s: '第2部。言葉は戻った。こんどは、声の話', img: '/duel/koe/c01.webp', pos: '50% 12%', voice: 'koe' },
@@ -97,6 +97,9 @@ export default function Story() {
                             {TERMS.map(([n, d]) => <div key={n}><b style={{ fontSize: 14 }}>{n}</b><div style={{ fontSize: 12.5, lineHeight: 1.6, color: '#C9BB94' }}>{d}</div></div>)}
                         </div>
                     </details>
+                    <a href="/word-monsters/chawan" data-story-chawan style={{ position: 'relative', display: 'block', height: 132, borderRadius: 14, border: '1px solid rgba(246,200,95,.35)', overflow: 'hidden', marginBottom: 8, background: '#171009 url(/duel/story/chawan/c2.webp) 50% 26% / cover', color: '#FFF8E2', textDecoration: 'none' }}>
+                        <span style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 16px 12px', background: 'linear-gradient(180deg, rgba(11,9,7,0) 30%, rgba(11,9,7,.9))' }}><b style={{ fontFamily: serif, fontSize: 21, letterSpacing: 2 }}>第0話　さめた茶碗</b><span style={{ fontSize: 12, color: '#E8DFC8' }}>旅がはじまる 三十二年前。二つの茶碗の話</span></span>
+                    </a>
                     <div style={{ display: 'grid', gap: 8 }}>
                         {CHAPS.map((x, i) => (
                             <button key={x.id} data-chap={x.id} onClick={() => setAt([i, 0])} style={{ position: 'relative', height: 92, borderRadius: 14, border: '1px solid rgba(246,200,95,.35)', overflow: 'hidden', background: '#171009', color: '#FFF8E2', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>

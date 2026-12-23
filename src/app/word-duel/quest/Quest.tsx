@@ -1629,6 +1629,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     useEffect(() => {
         if (view !== 'field' || talk || !save || !el) return;
         if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) { scene(`arrive_${fieldCur}`); return; }
+        // 時計塔: 噴水のふちの固いパン。トワキが川で取られた言葉は まだ だれにも分からない(2026-12-24 足した場面。元の行は変えていない)
+        if (fieldCur === 700 && !seenIt('pan_700') && !beaten('rival700')) { scene('pan_700'); return; }
         // 森: 結末(ホサクとシオン、トワキの相棒の名前)の仕込み。入口を /first に変えてから、ここに出る人が だれにも会わないまま野原に立っていた(2026-12-22)
         if (fieldCur !== 500 || papers || bt || sk || enc || badgeGot || wlvUp || (save.badges || []).length || beaten('gym500')) return;
         const got = trail(500);
