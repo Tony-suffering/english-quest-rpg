@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
-import { CSS as KOE_CSS, Lines, Night, type L } from './Koe';
+import { CSS as KOE_CSS, Lines, Skip, Night, type L } from './Koe';
 
 export type RaiSet = { k: string; kind: string; ctx: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] };
 const TIGER = '/monster/m153.webp', RAY = '/duel/koe/s08.webp', CASTLE = '/quest/bg900.webp';
@@ -84,8 +84,8 @@ const proof = (tr: string, n: string) => {
     return null;
 };
 
-export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
-    act: 'open' | 'after'; skipNight?: boolean;
+export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+    auto?: boolean; act: 'open' | 'after'; skipNight?: boolean;
     /** 会話3本(3問ずつ) */ draw: () => Promise<RaiSet[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(オトヌキ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
 }) {
@@ -153,6 +153,10 @@ export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
         if (last) { snd('vanish'); setSt('lost'); return; }
         setSi(si + 1); setQi(0); setPick([null, null, null]); setPh('wait');
     };
+    const pass = () => { stop(); for (let i = ok; i < NEED; i++) w.current.fall.push(i); setOk(NEED); setSt('trap'); };
+    // 物語だけ見る時(/word-duel/story)は、英語の場面に入ったら すぐ続きへ
+    const passNow = useRef(pass); passNow.current = pass;
+    useEffect(() => { if (!auto || st !== 'trial') return; const t = window.setTimeout(() => passNow.current(), 0); return () => window.clearTimeout(t); }, [auto, st]);
     const key = useRef<(e: KeyboardEvent) => void>(() => 0);
     key.current = e => {
         if (st !== 'trial' || e.repeat || !s) return;
@@ -243,6 +247,7 @@ export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
             {st === 'down' && <Lines list={DOWN} onLine={line} onEnd={() => setSt('trial')} />}
             {st === 'trap' && <Lines list={TRAP} onLine={line} onEnd={() => setSt('roar')} />}
             {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
+            {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
             {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {showBeast && (
@@ -308,7 +313,7 @@ export default function Rai({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     </div>
                 </div>
             )}
-            {st === 'trial' && ph === 'wait' && <button data-rai-leave className="ra-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && st === 'trial' && ph === 'wait' && <button data-rai-leave className="ra-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '14%', textAlign: 'center', animation: 'ko-up .8s .5s both' }}>

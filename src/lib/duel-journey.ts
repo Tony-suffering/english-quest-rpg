@@ -16,7 +16,7 @@ export const J_BADGE = ['森', '港', '塔', '峠', '城'];
 export const J_TOWN = 'ことのは町';
 /** 道場で向かい合う人。旅で会った順に増える(ジムに勝つと、そのリーダーが道場に来る) */
 export const J_PEOPLE: { key: string; name: string; art: string; band?: number }[] = [
-    { key: 'kai', name: 'トワキ', art: '/study-monster/rival.webp' },
+    { key: 'kai', name: 'トワキ', art: '/quest/kai.webp' },
     { key: 'haru', name: 'ホサク', art: '/quest/haru.webp' },
     { key: 'g500', name: 'セノエ', art: '/quest/g500.webp', band: 500 },
     { key: 'g600', name: 'ゴウザク', art: '/quest/g600.webp', band: 600 },

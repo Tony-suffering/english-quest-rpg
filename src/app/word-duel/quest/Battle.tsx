@@ -116,7 +116,8 @@ const fxOf = (t: string): FxEl => (t === 'none' || !T[t] ? 'light' : (t as FxEl)
 const castKind = (mv: Move): 'rush' | 'type' | 'big' => (mv.id === 'rush' ? 'rush' : mv.id === 'big' || mv.id === 'word' ? 'big' : 'type');
 const tags = (s: St) => ([s.dot?.k === 'burn' && 'やけど', s.dot?.k === 'poison' && '毒', s.para && 'しびれ', s.frozen && '凍り', s.guard && '守り', s.up && '力↑', s.down && '弱り'].filter(Boolean) as string[]).map(en);
 
-export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft, hp0, mods }: {
+export default function Battle({ me, foe, kind, owner, bg, air, grand, types, ask, strip, onDone, say, sfx, soft, hp0, mods, skip }: {
+    /** 英語をとばす: その場で勝ちにする */ skip?: boolean;
     /** こちらの体力の持ち越し(0〜1、me と同じ並び)。森の1ラン用 */
     hp0?: number[];
     mods?: Mods;
@@ -215,6 +216,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
         if (k === 'lose' && left <= .35) setNear(Math.max(1, Math.round(left * 100)));
         window.setTimeout(() => onDone(k === 'win', S.right, S.wrong, S.used, S.foe.filter(x => x.hp <= 0).map(x => x.u.lv), left, S.me.map(x => x.hp / x.max)), k === 'win' ? 1500 : k === 'lose' && left <= .35 ? 2300 : 1300);
     };
+    useEffect(() => { if (skip && !done.current) finish('win'); }, [skip]);   // eslint-disable-line react-hooks/exhaustive-deps
     const mult = (mt: string, target: string) => (mt === 'none' ? 1 : BEATS[mt]?.includes(target) ? 1.6 : BEATS[target]?.includes(mt) ? .65 : 1);
     const hit = (a: F, d: F, mv: Move, crit: boolean, scale: number) => {
         const m = mult(mv.type, d.u.type);

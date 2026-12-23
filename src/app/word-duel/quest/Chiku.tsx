@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
-import { CSS as KOE_CSS, Lines, type L } from './Koe';
+import { CSS as KOE_CSS, Lines, Skip, type L } from './Koe';
 import ChikuScene, { type Scene } from './ChikuScene';
 
 /** 溝1本。t = 傷の前・傷・傷の後 / at = 鳴らす所 / gap = 傷の所(秒) */
@@ -107,8 +107,8 @@ const CSS = `
 .ch-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${AM};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
 `;
 
-export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
-    act: 'open' | 'after'; skipNight?: boolean; draw: () => Promise<Disc>;
+export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, setQuiet }: {
+    auto?: boolean; act: 'open' | 'after'; skipNight?: boolean; draw: () => Promise<Disc>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; setQuiet: (v: boolean) => void;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'reply' | 'far' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
@@ -119,7 +119,7 @@ export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onL
 
     useEffect(() => {
         let on = true; const im = (x: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = x; });
-        void Promise.race([Promise.all([im(CASTLE), im(OWL)]), new Promise(r => window.setTimeout(r, 2500))]).then(() => { if (on) setLit(true); }); for (const x of [QUEEN, RAY, ARMOR, '/monster/m153.webp', '/study-monster/rival.webp', '/duel/koe/c01.webp', '/duel/koe/c03.webp', '/duel/koe/c04.webp']) new Image().src = x;
+        void Promise.race([Promise.all([im(CASTLE), im(OWL)]), new Promise(r => window.setTimeout(r, 2500))]).then(() => { if (on) setLit(true); }); for (const x of [QUEEN, RAY, ARMOR, '/monster/m153.webp', '/quest/kai.webp', '/duel/koe/c01.webp', '/duel/koe/c03.webp', '/duel/koe/c04.webp']) new Image().src = x;
         sndWarm(['tick', 'click', 'chime', 'weak', 'rumble', 'whoosh-l', 'stomp', 'level', 'sky-cast', 'pop']);
         return () => { on = false; };
     }, []);
@@ -153,8 +153,12 @@ export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onL
         if (!out.length) setOnce(v => v + 1); w.current.flash = 1; snd('chime', 0, { vol: .8 }); setPh('done'); play(g, true, .5);
     };
     const toMem = () => { stop(); setSt('mem'); };
-    const memEnd = useCallback(() => { if (!disc) return; if (gi + 1 < disc.g.length) { setGi(gi + 1); setPh('wait'); setSt('trial'); } else { onUsed([disc.k]); setSt('last'); } }, [disc, gi, onUsed]);
+    const memEnd = useCallback(() => { if (gi + 1 < 5) { setGi(gi + 1); setPh('wait'); setSt('trial'); } else { if (disc) onUsed([disc.k]); setSt('last'); } }, [disc, gi, onUsed]);
     const reply = () => { if (said) return; setSaid(true); w.current.flash = 1.4; snd('sky-cast', .5, { vol: .7 }); window.setTimeout(() => setSt('far'), 2100); };
+    const pass = () => { w.current.flash = 1; snd('chime', 0, { vol: .6 }); setPh('done'); toMem(); };
+    // 物語だけ見る時(/word-duel/story)は、英語の場面に入ったら すぐ続きへ
+    const passNow = useRef(pass); passNow.current = pass;
+    useEffect(() => { if (!auto || st !== 'trial') return; const t = window.setTimeout(() => passNow.current(), 1100); return () => window.clearTimeout(t); }, [auto, st, gi]);
     const key = useRef<(e: KeyboardEvent) => void>(() => 0);
     key.current = e => {
         if (e.repeat || (e.key === 'Enter' && e.target instanceof HTMLButtonElement)) return;
@@ -233,7 +237,8 @@ export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onL
                 </button>
             )}
 
-            {st === 'trial' && (
+            {!auto && st === 'trial' && <Skip on={pass} />}
+            {st === 'trial' && !auto && (
                 <div data-chiku-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '62%', overflowY: 'auto', padding: '38px 18px calc(env(safe-area-inset-bottom) + 16px)', background: 'linear-gradient(180deg, rgba(11,6,14,0), rgba(11,6,14,.9) 15%, #0B060E 50%)' }}>
                     <div style={{ maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
                         {!g && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0' }}>レコードを、そっと持ち上げている</p>}
@@ -263,7 +268,7 @@ export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onL
                     </div>
                 </div>
             )}
-            {st === 'trial' && ph === 'wait' && <button data-chiku-leave className="ch-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && st === 'trial' && ph === 'wait' && <button data-chiku-leave className="ch-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'reply' && !said && (
                 <div style={{ position: 'absolute', left: 20, right: 20, bottom: '13%', textAlign: 'center', animation: 'ko-up .9s both' }}>
@@ -285,7 +290,7 @@ export default function Chiku({ act, skipNight, draw, onSeen, onUsed, onWin, onL
                 <div data-chiku-end style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', padding: '0 24px 9vh', textAlign: 'center' }}>
                     <div style={{ position: 'absolute', left: '50%', top: '9vh', width: 'min(92vw, 55vh)', marginLeft: 'calc(min(92vw, 55vh) / -2)', animation: 'ko-in 2s both' }}>
                         <img src={ARMOR} alt="" style={{ display: 'block', width: '100%', filter: 'brightness(.1) contrast(1.5) drop-shadow(0 0 9px rgba(255,150,170,.7))' }} />
-                        <img src={ARMOR} alt="" aria-hidden style={{ ...box, height: 'auto', maskImage: 'radial-gradient(ellipse 9% 13% at 49.5% 37%, #000 55%, transparent)', WebkitMaskImage: 'radial-gradient(ellipse 9% 13% at 49.5% 37%, #000 55%, transparent)', animation: 'ko-in 1.6s 2s both' }} />
+                        <img src={ARMOR} alt="" aria-hidden style={{ ...box, height: 'auto', maskImage: 'radial-gradient(ellipse 7% 12% at 57.8% 34%, #000 55%, transparent)', WebkitMaskImage: 'radial-gradient(ellipse 7% 12% at 57.8% 34%, #000 55%, transparent)', animation: 'ko-in 1.6s 2s both' }} />
                     </div>
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>あの船から、ひとりだけ</span><span style={{ display: 'inline-block' }}>帰ってきた子がいる。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: AM, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>

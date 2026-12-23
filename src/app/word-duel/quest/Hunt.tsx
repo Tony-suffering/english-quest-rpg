@@ -40,7 +40,8 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 
-export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek, hot }: {
+export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek, hot, skip }: {
+    /** 英語をとばす */ skip?: boolean;
     /** 連の熱で 言葉が上がっている帯(600〜900)。この土地の帯のままなら 無し */
     hot?: number;
     /** さがしている言葉(止まった物を動かす言葉)。手に出たら 印をつける */
@@ -98,6 +99,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
         sfx(win ? 'win' : 'end');
         later(() => onDone(win, used.current, right.current, wrong.current, { ...extra, stones: extra.stones + bonus.current, dug: dug.current }), ms);
     };
+    useEffect(() => { if (skip && !done.current) finish(true, '勝利', '', { stones: 0, shiny }, 900); }, [skip]);   // eslint-disable-line react-hooks/exhaustive-deps
     const open = (a: Ask) => { if (locked.current) return; locked.current = true; used.current.push(a.q); setAsk(a); setPick(undefined); setPhase('ask'); askAt.current = performance.now() + 250; };
     const choose = (k: number) => { const s = seats[k], u = team[k]; if (phase !== 'choose' || s.down) return; speak(u.id, 'pick'); open({ seat: k, q: s.q, pw: damage(s.tier, u.edge, u.lv, mon.lv, starsIn(stars, s.q.id)) }); };
     const gamble = () => { if (phase !== 'bet') return; sfx('ward'); open({ seat: null, q: draw(2), pw: BETS[bet].stones }); };

@@ -30,7 +30,7 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const KEY = 'duel:forest:v1';
 const PROG = 'duel:progress:v1:toeic-500';
 const MUTE = 'duel:quest:mute:v1';
-const FACE: Record<string, string> = { haru: '/quest/haru.webp', kai: '/study-monster/rival.webp', g500: '/quest/g500.webp', g600: '/quest/g600.webp', g700: '/quest/g700.webp', g800: '/quest/g800.webp', g900: '/quest/g900.webp' };
+const FACE: Record<string, string> = { haru: '/quest/haru.webp', kai: '/quest/kai.webp', g500: '/quest/g500.webp', g600: '/quest/g600.webp', g700: '/quest/g700.webp', g800: '/quest/g800.webp', g900: '/quest/g900.webp' };
 const nameOf = (k: string) => (k === 'narr' ? '' : ST.cast[k]?.name || '');
 const LEADS = ['m001', 'm004', 'm007'];
 const POOL = D.mons.filter(m => m.land === 500 && m.stage === 1 && !['legend', 'myth', 'partner'].includes(m.rarity)).map(m => m.id);

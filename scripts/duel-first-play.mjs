@@ -10,7 +10,7 @@ await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, d
 const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
 const shot = async n => { if (out) await p.screenshot({ path: `${out}/first-${el}-${n}.jpg`, type: 'jpeg', quality: 70 }); };
 const t0 = Date.now();
-await p.goto(`${base}/word-duel/first`, { waitUntil: 'networkidle2', timeout: 120000 }); await wait(1500); await shot('0tale');
+await p.goto(`${base}/word-duel/first?old`, { waitUntil: 'networkidle2', timeout: 120000 }); await wait(1500); await shot('0tale');
 ok(await p.$('[data-first-tale]'), 'はじまりの語りが出る');
 for (let i = 0; i < 6 && await p.$('[data-first-tale]'); i++) { await p.click('[data-first-tale]'); await wait(350); if (i === 2) await shot('0tale3'); }   // はじまりの語りを 送る
 await wait(900); await shot('1pick');

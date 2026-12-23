@@ -20,7 +20,8 @@ const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const LIMIT = 7000;
 
-export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx, nameless }: {
+export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, sfx, nameless, skip }: {
+    /** 英語をとばす */ skip?: boolean;
     mon: { name: string; img: string; el: string; color: string; lv: number; shiny?: boolean; had: boolean; trait?: string; quirk?: string };
     lead: { name: string; img: string; el?: string; color?: string };
     qs: SkQ[];
@@ -66,6 +67,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
         if (kind === 'win') window.setTimeout(() => { const m = monRef.current; if (m) burst(m, fxEl(lead.el), 2, 'とどめ'); }, 380);
         window.setTimeout(() => onDone(kind === 'win', r, w), kind === 'win' ? 900 : 1100);
     };
+    useEffect(() => { if (skip && !done.current) finish('win', right, wrong); }, [skip]);   // eslint-disable-line react-hooks/exhaustive-deps
     // 保留: 問題が出るたびに点き、考えている間に色が上がることがある(Pachi.tsx)
     const hold = useHold(q && !end && !nameless ? i : null, right.length, sfx);
     const answer = (c: string | null) => {

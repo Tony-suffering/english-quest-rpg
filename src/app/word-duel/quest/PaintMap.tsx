@@ -634,7 +634,7 @@ const ZONE_GLOW: Record<Zone, string> = { g: '#86EFAC', s: '#7DD3FC', r: '#FCD34
 /** 描いた一枚絵がある土地。ほかは WalkMap(ドットの地図) */
 export const PAINTED = new Set(Object.keys(MAPS).map(Number));
 /** 立っている人。住人(elder)は土地ごとの絵 /quest/v<土地>.webp(2026-12-11 描いた) */
-const STAND: Record<string, string> = { elder: '/quest/v500.webp', kai: '/study-monster/rival.webp', dan: '/quest/dan.webp', boss: '/quest/boss.webp', kol: '/duel/koe/c01.webp', isa: '/duel/koe/c03.webp' };
+const STAND: Record<string, string> = { elder: '/quest/v500.webp', kai: '/quest/kai.webp', dan: '/quest/dan2.webp', boss: '/quest/boss.webp', kol: '/duel/koe/c01.webp', isa: '/duel/koe/c03.webp' };
 const HERO = '/study-monster/hero.webp';
 
 const walkable = (t: string | undefined) => t === '.' || t === 'g' || t === 's' || t === 'r';
@@ -1039,7 +1039,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                         <div key={n.id} data-npc={n.id} style={stand(p, TS * 2.3, TS * 1.25)}>
                             {shadow}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={n.look === 'elder' ? `/quest/v${land}.webp` : STAND[n.look] || STAND.elder} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.4s ease-in-out infinite' }} />
+                            <img src={n.look === 'elder' ? `/quest/v${land}.webp` : n.look === 'dan' && land === 700 ? '/quest/danw.webp' : n.look === 'dan' && land === 800 ? '/quest/danb.webp' : STAND[n.look] || STAND.elder} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.55))', animation: 'pm-breath 2.4s ease-in-out infinite' }} />
                             {n.alert && <div style={{ position: 'absolute', left: '50%', top: -24, marginLeft: -11, width: 22, height: 24, borderRadius: '50% 50% 50% 3px', background: n.red ? '#B91C1C' : '#FFF6C8', color: n.red ? '#fff' : '#B91C1C', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 16, lineHeight: '24px', textAlign: 'center', boxShadow: '0 2px 6px rgba(0,0,0,.5)', animation: 'pm-bob .8s ease-in-out infinite' }}>!</div>}
                         </div>
                     ); })}

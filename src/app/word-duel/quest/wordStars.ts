@@ -16,8 +16,8 @@ export const loadStars = (): Stars => { try { const s = JSON.parse(localStorage.
 const save = (s: Stars) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 書けなくても続く */ } };
 export const starsIn = (s: Stars, id: string) => Math.min(STAR_MAX, (s[id] || []).length);
 /** 当てた / 外した を記録して、星がどう変わったかを返す */
-export const markStar = (id: string, ok: boolean): { from: number; to: number } => {
-    logResp(id, ok);
+export const markStar = (id: string, ok: boolean, log = true): { from: number; to: number } => {
+    if (log) logResp(id, ok);   // log = false: 2択の連打(first/Rush)は まぐれが多いので TOEIC の予想に入れない
     const s = loadStars(), d = s[id] || [], from = Math.min(STAR_MAX, d.length);
     if (ok) { if (d.length < STAR_MAX && d[d.length - 1] !== today()) s[id] = [...d, today()]; else return { from, to: from }; }
     else { if (!d.length) return { from, to: from }; s[id] = d.slice(0, -1); if (!s[id].length) delete s[id]; }

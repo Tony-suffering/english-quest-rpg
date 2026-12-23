@@ -17,7 +17,7 @@ type Who = 'narr' | 'kai' | 'haru' | 'kol' | 'unk' | 'moz' | 'shi' | 'isa' | 'ol
 /** cut = その文字数で声が途切れ、文字が飛び散る / gone = 口は動くが声にならない / hold = その間は送れない(ミリ秒) */
 export type L = { k: Who; t: string; bg?: 'castle' | 'grey' | 'dark' | 'dawn' | 'sky'; cut?: number; gone?: boolean; art?: string; fx?: 'ring' | 'bolt' | 'flash' | 'quake' | 'cut' | 'smash' | 'needle' | 'ray' | 'bell'; /** 後ろに敷く動く場面(ChikuScene) */ sc?: string };
 const NAME: Record<Who, string> = { narr: '', kai: 'トワキ', haru: 'ホサク', unk: '？？？', kol: '瓶の配達人 コルリ', moz: '音を狩る男 モズ', shi: '声を捨てた女王 シジマ', isa: '灯台の無線番 イサリ', old: 'レコードの声' };
-const ART: Partial<Record<Who, string>> = { kai: '/study-monster/rival.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp' };
+const ART: Partial<Record<Who, string>> = { kai: '/quest/kai.webp', haru: '/quest/haru.webp', unk: '/duel/koe/c01.webp', kol: '/duel/koe/c01.webp', moz: '/duel/koe/c04.webp', shi: '/duel/koe/c02.webp', isa: '/duel/koe/c03.webp' };
 const WOLF = '/monster/m152.webp', BOLT = '/duel/koe/s03.webp';
 const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif', num = '"Arial Black", Arial, sans-serif';
 const ICE = '#B9C8FF', PALE = '#F3F1FF', WARM = '#FFD98A';
@@ -91,6 +91,9 @@ export const Night = () => <><div aria-hidden style={{ position: 'absolute', ins
 export const Dawn = () => <><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, #5A5FB4, #E79AA0 48%, #8A6C9C)', mixBlendMode: 'multiply' }} /><div aria-hidden style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 14% 40%, rgba(255,226,170,.75), rgba(255,170,130,.22) 34%, transparent 62%)', mixBlendMode: 'screen' }} /></>;
 
 /** 会話の1行。film の場面と同じ、下に大きく出す形 */
+/** 英語の場面をとばして、物語の続きへ(2026-12-23 本人「ストーリーを確認したいので、英語の問題はスキップできるように 全部」) */
+export const Skip = ({ on }: { on: () => void }) => <button data-koe-skip onClick={on} style={{ position: 'absolute', zIndex: 5, right: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: PALE, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>英語をとばす →</button>;
+
 export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
     const [i, setI] = useState(0), [n, setN] = useState(0), [lost, setLost] = useState(false), born = useRef(0);
     const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length;
@@ -145,8 +148,8 @@ const Bottle = ({ s, st }: { s: number; st: 'full' | 'lit' | 'ok' | 'ng' }) => {
 type Cut = Record<string, [number, number][]>;
 type Ring = { t: number; c: string; w: number; v: number };
 
-export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
-    act: 'open' | 'after'; /** 夜の話を もう見た人は、狼の前から */ skipNight?: boolean;
+export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+    auto?: boolean; act: 'open' | 'after'; /** 夜の話を もう見た人は、狼の前から */ skipNight?: boolean;
     /** 新しい瓶の中身を5本 */ draw: () => Promise<KoeQ[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(ライゴク)へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
@@ -200,6 +203,10 @@ export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
         if (ng > BOTTLES - NEED) { onUsed(qs.slice(0, qi + 1).map(x => x.k)); snd('vanish'); setSt('lost'); return; }
         setPick(null); setOpen(false); setQi(qi + 1);
     };
+    const pass = () => { stop(); setHowlAt(performance.now()); setSt('howl'); };
+    // 物語だけ見る時(/word-duel/story)は、英語の場面に入ったら すぐ続きへ
+    const passNow = useRef(pass); passNow.current = pass;
+    useEffect(() => { if (!auto || st !== 'trial') return; const t = window.setTimeout(() => passNow.current(), 0); return () => window.clearTimeout(t); }, [auto, st]);
     const key = useRef<(e: KeyboardEvent) => void>(() => 0);
     key.current = e => {
         if (st !== 'trial' || e.repeat) return;
@@ -278,6 +285,7 @@ export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
             {st === 'night' && lit && <Lines list={NIGHT} onLine={line} onEnd={() => setSt('title')} />}
             {st === 'meet' && <Lines list={MEET} onLine={line} onEnd={() => setSt('trial')} />}
             {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
+            {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
             {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {showWolf && (
@@ -330,7 +338,7 @@ export default function Koe({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     </div>
                 </div>
             )}
-            {st === 'trial' && !open && <button data-koe-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && st === 'trial' && !open && <button data-koe-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '16%', textAlign: 'center', animation: 'ko-up .8s .5s both' }}>

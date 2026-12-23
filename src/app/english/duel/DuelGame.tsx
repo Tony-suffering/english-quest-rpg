@@ -823,7 +823,7 @@ const TUTOR: TStep[] = [
     { lesson: 4, kind: 'finish', who: 'gray', ja: '練習は終わりだ。雨は止まらなかったな。本番も、だいたいこんな調子だ。', en: 'Practice is over. The rain never stopped. The real thing goes about the same.' },
 ];
 // 旅(/word-duel/quest)から来た人の練習。本人の通し遊び(2026-12-07)で、20手は長く、案内役が旅と別の4人だった。9手にして、旅の人(ホサクとトワキ)が教える。旅の対戦は召喚酔いなし(RULES.noSick)なので、出した番に殴る。守護とひらめきは本番で覚える
-const HOSAKU = { face: '/quest/haru.webp', name: 'ホサク' }, TOWAKI = { face: '/study-monster/rival.webp', name: 'トワキ' };
+const HOSAKU = { face: '/quest/haru.webp', name: 'ホサク' }, TOWAKI = { face: '/quest/kai.webp', name: 'トワキ' };
 const TUTOR_QUEST: TStep[] = [
     { lesson: 0, kind: 'say', ...HOSAKU, spot: '[data-leader="1"]', ja: `まず練習を1回。光っている所を押すだけだ。上にいる相手の体力（${START_HP}）を0にすれば勝ち。`, en: 'One practice round. Just press what glows. Take the rival up there to zero and you win.' },
     { lesson: 0, kind: 'do', ...HOSAKU, act: { type: 'play', idx: 0 }, ja: '光っている札を押して、場に出す。', jaPhone: '光っている札を押す。大きく出たら「場に出す」を押す。', en: 'Press the glowing card to play it.' },

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
-import { CSS as KOE_CSS, Lines, type L } from './Koe';
+import { CSS as KOE_CSS, Lines, Skip, type L } from './Koe';
 
 export type OtoQ = { k: string; au: string; at: [number, number]; t: string; ja: string; w: string[] };
 const RAY = '/monster/m154.webp', HORN = '/duel/koe/s07.webp', CASTLE = '/quest/bg900.webp';
@@ -70,8 +70,8 @@ const wav = (b: AudioBuffer, from: number, to: number) => {
     return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
 };
 
-export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
-    act: 'open' | 'after'; skipNight?: boolean;
+export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+    auto?: boolean; act: 'open' | 'after'; skipNight?: boolean;
     /** 文6つ(短い順)と、まぎれこむ語 */ draw: () => Promise<{ list: OtoQ[]; noise: string[] }>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(チクオンジ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
 }) {
@@ -127,6 +127,10 @@ export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
         if (done || dead) { onUsed(qs.slice(0, qi + 1).map(x => x.k)); if (done) { setStep(0); setSt('call'); } else { snd('vanish'); setSt('lost'); } return; }
         setQi(qi + 1); setGot([]); setNg(0); setPh('wait');
     };
+    const pass = () => { au.current?.pause(); setTalk(false); setStep(0); setSt('call'); };
+    // 物語だけ見る時(/word-duel/story)は、英語の場面に入ったら すぐ続きへ
+    const passNow = useRef(pass); passNow.current = pass;
+    useEffect(() => { if (!auto || st !== 'trial') return; const t = window.setTimeout(() => passNow.current(), 0); return () => window.clearTimeout(t); }, [auto, st]);
     const key = useRef<(e: KeyboardEvent) => void>(() => 0);
     key.current = e => {
         if (e.repeat || e.target instanceof HTMLButtonElement && e.key === 'Enter') return;
@@ -194,6 +198,7 @@ export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
             {st === 'night' && lit && <Lines list={NIGHT} onLine={line} onEnd={() => setSt('title')} />}
             {st === 'up' && <Lines list={UP} onLine={line} onEnd={() => setSt('trial')} />}
             {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
+            {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
             {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {(st === 'trial' || st === 'lost' || st === 'call' || st === 'name') && (
@@ -254,7 +259,7 @@ export default function Oto({ act, skipNight, draw, onSeen, onUsed, onWin, onLea
                     </div>
                 </div>
             )}
-            {st === 'trial' && ph === 'wait' && <button data-oto-leave className="ot-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', color: PALE, textShadow: '0 1px 6px #111C52' }}>← いったん離れる</button>}
+            {!auto && st === 'trial' && ph === 'wait' && <button data-oto-leave className="ot-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', color: PALE, textShadow: '0 1px 6px #111C52' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '14%', textAlign: 'center', textShadow: '0 1px 10px #1A2466, 0 0 3px #1A2466', animation: 'ko-up .8s .5s both' }}>
