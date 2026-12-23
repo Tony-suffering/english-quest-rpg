@@ -16,11 +16,7 @@ import Film, { filmArts } from './Film';
 import Score from './Score';
 import { logItem, measure } from '@/components/toeic/scoreMeter';
 import { wordItem } from '@/components/toeic/toeicIrt';
-import { readPack } from '../quest/pack';
-import { KOE_DEX } from '../quest/koeDex';
-import type { KoeQ } from '../quest/Koe';
 
-const Koe = dynamic(() => import('../quest/Koe'), { ssr: false });
 
 const Smash = dynamic(() => import('../quest/Smash'), { ssr: false });
 
@@ -41,7 +37,6 @@ type Q = { x: Word; c: string[]; n: number; a: string; s?: [string, string]; ja?
 type Mon = { id: string; name: string; type: string; art?: string };
 
 const M = Object.fromEntries((DEX as unknown as { mons: Mon[] }).mons.map(m => [m.id, m]));
-KOE_DEX.forEach(m => { M[m.id] = { id: m.id, name: m.name, type: m.type }; });
 const img = (id: string) => M[id]?.art || `/monster/${id}.webp`, el = (id: string) => fxEl(M[id]?.type), nameOf = (id: string) => id === 'kai' ? 'トワキ' : M[id]?.name || '';
 const GOLD = '#F6C85F', serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', impact = '"Arial Black", Impact, Arial, sans-serif';
 const KEY = 'duel:quest:v1', MUTE = 'duel:quest:mute:v1', BOSS = 'm150';
@@ -91,8 +86,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
     const [bgi, setBgi] = useState(''), [cart, setCart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
-    const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number } | null>(null), [night, setNight] = useState<null | 'open' | 'after'>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
-    const base = useRef<number | null>(null), evoPair = useRef<[string, string] | null>(null), nightEnd = useRef<((n: number) => void) | null>(null), heard = useRef<[number, number]>([0, 0]), ch2 = useRef(false), landGo = useRef<(() => void) | null>(null);
+    const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number } | null>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
+    const base = useRef<number | null>(null), evoPair = useRef<[string, string] | null>(null), ch2 = useRef(false), landGo = useRef<(() => void) | null>(null);
     const root = useRef<HTMLDivElement | null>(null), alive = useRef(true), words = useRef<Word[]>([]), used = useRef(new Set<string>()), again = useRef<Word[]>([]);
     const answer = useRef<((c: string) => void) | null>(null), called = useRef<(() => void) | null>(null), auto = useRef(false), gotRef = useRef<Word[]>([]), missed = useRef<string[]>([]), skill = useRef(0), waitFor = useRef<((v: number) => void) | null>(null), filmEnd = useRef<(() => void) | null>(null), t0 = useRef(0), tune = useRef('r-open');
     const $ = (s: string) => root.current?.querySelector(s) || null;
@@ -224,7 +219,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         for (const [t, l] of [['「コハク！」', '……返事をしない。'], ['「コハ　！」', '……あれ。'], ['「　　　！」', '']] as const) { await press(t); await wait(520); snd('vanish'); shake(root.current, 1); if (l) { setLine({ who: 'kai', t: l }); await wait(1100); setLine(null); } }
         rim('#fff', 900); await wait(700); setDown(false); await show('rail_vow');
     };
-    /* ---- 第二章 港町(2026-12-23 本人「一本道で」「奥の話を 最初の方に」「点数が上がっていく演出」)。昼は言葉、夜は声、章の終わりに判定 ---- */
+    /* ---- 第二章 港町(2026-12-23 本人「一本道で」「奥の話を 最初の方に」「点数が上がっていく演出」)。昼は言葉を取り戻す、夜は その言葉が覚えている ホサクとムクサの昔、章の終わりに判定。第2部(声の国)は ここに混ぜない(本人「2部とまぜちゃだめ」) ---- */
     /** 波の下の影が3つ。さわった影が出てくる */
     const shadows = async (team: string[]) => {
         setBgi('/quest/bg600.webp'); music('battle'); const pool = mix(['m025', 'm064', 'm066', 'm072', 'm120'].filter(x => !team.includes(x))).slice(0, 3); warm(...pool.map(img));
@@ -244,17 +239,10 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         const to = LAST[e]; if (team[0] !== to) { evoPair.current = [team[0], to]; warm(img(to)); snd('charge'); setEvo(1); await wait(90); evolveFx($('[data-evo-img]'), fxEl(L.kind)); await wait(1660); setEvo(2); team = [to, ...team.slice(1)]; setAllies(team); confetti(fxEl(L.kind), 70); await wait(2400); setEvo(0); evoPair.current = null; }
         return team;
     };
-    /** 夜。声が消えて、狼ナカヌガに会う(quest/Koe.tsx を そのまま)。聞き取れた数は 判定の「聞く」に入る */
-    const koeDraw = async () => mix((await readPack<{ p2: KoeQ[] }>('/quest/listen.json')).p2).slice(0, 5);
-    const voiceNight = async (team: string[]) => {
-        setQ(null); setLine(null); setTune(null); heard.current = [0, 0]; setNight('open'); await new Promise<number>(r => { nightEnd.current = r; }); if (!alive.current) throw new Error('left');
-        setNight(null); await wait(200); setCard('m152'); snd('summon'); rim('#B9C8FF', 700); await wait(1900); setCard(null); team = [...team, 'm152']; setAllies(team);
-        setNight('after'); await new Promise<number>(r => { nightEnd.current = r; }); nightEnd.current = null; setNight(null); if (!alive.current) throw new Error('left'); music('home'); return team;
-    };
     /** 章の判定。英語をとばした人と、材料が足りない人には出さない */
     const judge = async (ch: number) => {
         if (auto.current) return; const m = measure(); if (m.thin) return;
-        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, heard: ch > 1 ? heard.current : undefined, ch }); snd('level'); snd('chime', 2200, { vol: .7 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
+        setQ(null); setLine(null); setScore({ before: base.current, after: m.total, reading: m.reading, ch }); snd('level'); snd('chime', 2200, { vol: .7 }); await new Promise<number>(r => { waitFor.current = r; }); waitFor.current = null; if (!alive.current) throw new Error('left'); setScore(null); base.current = m.total; fc(`f_score_${Math.round(m.total / 50) * 50}`);
     };
     /** 港の章が終わった記録。森の終わりで作った記録(land 600)の人だけ 時計塔へ進める */
     const finish2 = (e: El, team: string[]) => {
@@ -264,7 +252,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 const ok = [...new Set([...(s.ok || []), ...gotRef.current.map(x => x.i)])], party = [...new Set([...(s.party || []).map((k: string) => k === LEAD[e].b ? team[0] : k), ...team])], mxp = { ...(s.mxp || {}) };
                 mxp[team[0]] = Math.max(mxp[team[0]] || 0, mxp[LEAD[e].b] || 0, xpAt(10)); team.forEach(k => { if (!mxp[k]) mxp[k] = xpAt(6); });
                 localStorage.setItem(KEY, JSON.stringify({ ...s, ok, party, mxp, land: 700, badges: [...(s.badges || []), 600], beat: [...new Set([...(s.beat || []), 'rival600', 'dan600', 'gym600'])], wlv: 1 + Math.floor(ok.length / 10),
-                    seen: [...new Set([...(s.seen || []), 'arrive_600', 'v600', 'rival_600', 'rival_600_win', 'dan_600', 'dan_600_win', 'gym_600_pre', 'gym_600_win', 'maku_600', 'depart_600', 'koe_night'])] }));
+                    seen: [...new Set([...(s.seen || []), 'arrive_600', 'v600', 'rival_600', 'rival_600_win', 'dan_600', 'dan_600_win', 'gym_600_pre', 'gym_600_win', 'maku_600', 'depart_600', 'yoru_600', 'tegami_600'])] }));
             }
             localStorage.removeItem(RAIL);
         } catch { /* 書けなくても 旅の側で続けられる */ }
@@ -280,7 +268,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         if (step === 3) { team = await bush(team); keep(7); }
         if (step === 4) { team = await cartUp(team); keep(7); }
         if (step === 5) { await gym(team, e); await judge(1); keep(8); }
-        if (step === 6) { await steal(); await show('maku_500'); keep(8); }
+        if (step === 6) { await steal(); music('home'); await show('yoru_500'); await show('maku_500'); keep(8); }
         if (step === 7) {
             music('r-sea'); router.prefetch('/word-duel/quest?back'); await show('depart_500'); finish(e, team); setAllies([]); setLand(true); snd('intro'); snd('rumble', 900); fc(`f_sec_${Math.min(900, Math.round((Date.now() - t0.current) / 60000) * 60)}`);
             if (!ch2.current) { setPh('end'); return; }
@@ -292,8 +280,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         if (step === 9) { await kai(team, { bg: '/quest/bg600.webp', pre: 'rival_600', post: 'rival_600_win', lv: 9, grey: true }); keep(9); }
         if (step === 10) { team = await ship(team, e); keep(10); }
         if (step === 11) { await gym(team, e, { bg: '/quest/bg600.webp', pre: 'gym_600_pre', G: 'm027', lv: 11, badge: 600, post: 'gym_600_win', fx: 'water' }); await show('maku_600'); keep(11); }
-        if (step === 12) { team = await voiceNight(team); await level(12); await judge(2); keep(12); }
-        music('r-sea'); await show('depart_600'); finish2(e, team); setAllies([]); setLand(true); snd('intro'); snd('rumble', 900); fc('f_ch2_end'); setPh('end');
+        if (step === 12) { music('home'); await show('yoru_600'); await level(12); await judge(2); keep(12); }
+        music('home'); await show('tegami_600'); music('r-sea'); await show('depart_600'); finish2(e, team); setAllies([]); setLand(true); snd('intro'); snd('rumble', 900); fc('f_ch2_end'); setPh('end');
     };
     /** 旅の記録。トワキが竜のあとで言った所まで 済んだことにして、港町から始める。Lv は 次の1勝で最後の進化に届く手前 */
     const finish = (e: El, team: string[]) => {
@@ -359,7 +347,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 <div className="r-foes" style={{ position: 'absolute', left: 0, right: 0, top: '9%', height: '39%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4vw', transform: race ? 'translateX(min(20vw, 170px))' : undefined }}>
                     {foes.map(f => <div key={f.key} style={{ position: 'relative', height: f.id === BOSS ? '110%' : '62%', maxWidth: foes.length > 1 ? '42vw' : '88vw', animation: 'r-drop .42s cubic-bezier(.2,1.4,.4,1) both' }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.grey ? 'grayscale(.92) brightness(.85) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.id === BOSS ? 'drop-shadow(0 0 5px rgba(220,196,255,.85)) drop-shadow(0 22px 16px rgba(0,0,0,.5)) brightness(1.42)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
+                        <img data-foe={f.id} src={img(f.id)} alt="" style={{ height: '100%', maxWidth: '100%', objectFit: 'contain', animation: 'r-float 3s ease-in-out infinite', filter: f.grey ? 'grayscale(.92) brightness(.85) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.key === 'kohaku' ? 'hue-rotate(30deg) saturate(1.2) brightness(1.1) drop-shadow(0 12px 10px rgba(0,0,0,.5))' : f.id === BOSS ? 'drop-shadow(0 0 5px rgba(220,196,255,.85)) drop-shadow(0 22px 16px rgba(0,0,0,.5)) brightness(1.42)' : 'drop-shadow(0 12px 10px rgba(0,0,0,.5))' }} />
                         {f.max > 1 && !race && ph === 'play' && !down && lv >= 5 && <div data-rush-hp={f.hp} style={{ position: 'absolute', left: '50%', bottom: -14, transform: 'translateX(-50%)', width: 'min(300px, 66vw)', height: 12, borderRadius: 99, background: 'rgba(0,0,0,.65)', border: '1px solid rgba(255,246,200,.5)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${f.hp / f.max * 100}%`, background: 'linear-gradient(90deg, #F43F5E, #FB923C)', transition: 'width .3s .25s' }} /></div>}
                     </div>)}
                 </div>
@@ -435,12 +423,9 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                 {land && chap === 2 && <div data-rush-end data-rush-land="700" style={{ position: 'absolute', inset: 0, zIndex: 25, overflow: 'hidden', background: '#07050C' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/quest/bg700.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'brightness(.5) saturate(.8)', animation: 'r-fade .8s both, r-filmpan 9s ease-out both' }} />
-                    <i className="r-flash" />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/monster/m153.webp" alt="" className="r-lord" />
-                    <div className="r-landw" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '80px 22px calc(env(safe-area-inset-bottom) + 24px)', textAlign: 'center', background: 'linear-gradient(180deg, transparent, rgba(8,6,20,.92) 50%)' }}>
+                                        <div className="r-landw" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '80px 22px calc(env(safe-area-inset-bottom) + 24px)', textAlign: 'center', background: 'linear-gradient(180deg, transparent, rgba(8,6,20,.92) 50%)' }}>
                         <div style={{ fontFamily: serif, fontWeight: 900, fontSize: 20, letterSpacing: 6, animation: 'r-up .5s .4s both' }}>第三章</div><div className="r-landt" style={{ fontFamily: serif, fontWeight: 900, fontSize: 'min(20vw, 120px)', lineHeight: 1.15, letterSpacing: 6, textShadow: '0 5px 0 #1a1206, 0 0 40px #EAB308', animation: 'r-slam .5s .7s cubic-bezier(.2,1.3,.4,1) both' }}>時計塔</div>
-                        <div style={{ fontSize: 16, fontWeight: 800, margin: '10px 0 20px', animation: 'r-up .5s 1.8s both' }}>塔の下で、なにかが光った。音は、しない。</div>
+                        <div style={{ fontSize: 16, fontWeight: 800, margin: '10px 0 20px', animation: 'r-up .5s 1.8s both' }}>この町の時計は ぜんぶ、あの朝の時刻で 止まっている。</div>
                         <button data-rush-go onClick={() => { fc('f_go2'); router.push('/word-duel/quest?back'); }} className="r-cta" style={{ maxWidth: 440, margin: '0 auto', animation: 'r-up .4s 2.2s both' }}>時計塔へ</button></div></div>}
                 {land && chap === 1 && <div data-rush-end={ch2.current ? undefined : ''} data-rush-land style={{ position: 'absolute', inset: 0, zIndex: 25, overflow: 'hidden', background: '#07050C' }}>
                     <Tall src="/duel/rail/whale.webp" slow /><Air kind="sea" />
@@ -449,9 +434,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                         <div style={{ fontSize: 16, fontWeight: 800, margin: '10px 0 20px', animation: 'r-up .5s 1.8s both' }}>沖に、なにか いる。</div>
                         <button data-rush-go onClick={() => { fc('f_go'); if (landGo.current) landGo.current(); else router.push('/word-duel/quest?back'); }} className="r-cta" style={{ maxWidth: 440, margin: '0 auto', animation: 'r-up .4s 2.2s both' }}>港町へ</button></div></div>}
                 {score && <Score {...score} words={got.length} onNext={() => waitFor.current?.(0)} />}
-                {night && <Koe key={night} early auto={auto.current} act={night} draw={koeDraw} setQuiet={() => { /* 曲は こちらで止めてある */ }} onSeen={() => { /* 記録は 章の終わりに */ }} onUsed={() => { /* 同上 */ }} onAnswer={(k, ok) => { heard.current = [heard.current[0] + (ok ? 1 : 0), heard.current[1] + 1]; logItem(`L2-${k}`, [1, wordItem(600)[1], 1 / 3], ok); }} onWin={n => nightEnd.current?.(n)} onLeave={() => { /* 1本道では 離れない */ }} onAfter={() => nightEnd.current?.(0)} />}
                 {yoko && <div className="r-turn">スマホを 横にしてください</div>}
-                {ph === 'play' && !skip && !evo && !card && !blank && !film && !score && !night && <button data-rush-skip onClick={() => { auto.current = true; setSkip(true); answer.current?.(q ? q.a : ''); called.current?.(); waitFor.current?.(0); }} className="r-link" style={{ top: 'calc(env(safe-area-inset-top) + 74px)' }}>英語をとばす</button>}
+                {ph === 'play' && !skip && !evo && !card && !blank && !film && !score && <button data-rush-skip onClick={() => { auto.current = true; setSkip(true); answer.current?.(q ? q.a : ''); called.current?.(); waitFor.current?.(0); }} className="r-link" style={{ top: 'calc(env(safe-area-inset-top) + 74px)' }}>英語をとばす</button>}
             </>}
         </div>
     );
@@ -535,9 +519,6 @@ const CSS = `
 @keyframes r-bolt { 0%, 41%, 45%, 78%, 100% { opacity: 0; } 42%, 44% { opacity: .5; } 43% { opacity: .1; } 79% { opacity: .32; } 82% { opacity: 0; } }
 .r-bolt { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 50% at 50% 4%, rgba(214,196,255,.95), rgba(150,120,255,.35) 50%, transparent 75%); mix-blend-mode: screen; animation: r-bolt 5.2s linear infinite; }
 .r-shadow { padding: 0; border: 0; background: none; cursor: pointer; animation: r-float 1.8s ease-in-out infinite; } .r-shadow img { display: block; width: min(24vw, 19vh, 170px); aspect-ratio: 1; object-fit: contain; filter: brightness(0) drop-shadow(0 0 10px #7DD3FC) drop-shadow(0 0 2px #fff); opacity: .92; }
-.r-lord { position: absolute; left: 0; right: 0; margin: 0 auto; top: 6%; height: 56%; max-width: 96vw; object-fit: contain; filter: brightness(0) drop-shadow(0 0 22px #FDE047) drop-shadow(0 0 3px #fff); animation: r-loom 2.6s ease-out both, r-lordf 5.2s 2.6s linear infinite; }
-.r-flash { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 50% at 50% 60%, rgba(253,224,71,.55), transparent 70%); mix-blend-mode: screen; animation: r-bolt 5.2s linear infinite; }
-@keyframes r-lordf { 0%, 6%, 100% { filter: brightness(0) drop-shadow(0 0 22px #FDE047) drop-shadow(0 0 3px #fff); } 2%, 4% { filter: brightness(.55) drop-shadow(0 0 40px #FEF9C3) drop-shadow(0 0 3px #fff); } }
 .r-turn { display: none; }
 @media (orientation: portrait) { .yoko .r-turn { display: grid; place-items: center; position: absolute; inset: 0; z-index: 99; background: rgba(7,5,12,.94); font-family: ${serif}; font-size: 22px; font-weight: 900; letter-spacing: 3px; } }
 @media (orientation: landscape) and (max-height: 560px) {
@@ -546,7 +527,6 @@ const CSS = `
 .yoko .r-bushes { right: 43% !important; top: 4% !important; height: 42% !important; z-index: 9 !important; } .yoko .r-shadow img { width: min(15vw, 36vh); } .yoko .r-bush img { max-width: 16vw; max-height: 40vh; }
 .yoko .r-panel { left: auto !important; right: 1.5% !important; width: 41% !important; top: 16% !important; bottom: 5% !important; height: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; justify-content: center; }
 .yoko .r-word { height: auto; min-height: 58px; padding: 2px 0 6px; overflow: hidden; font-size: clamp(20px, 3.5vw, 34px) !important; }
-.yoko [data-koe-panel] { left: 36% !important; max-height: 100% !important; padding: 10px 16px 10px !important; background: linear-gradient(90deg, rgba(5,5,14,0), rgba(5,5,14,.9) 9%, #05050E 30%) !important; } .yoko .r-choice { min-height: 62px; font-size: 17px; } .yoko .r-head { height: 60px; font-size: 26px; }
 .yoko .r-hole { margin-top: 0; min-height: 0; padding: 8px 12px; } .yoko .r-hole p { font-size: 17px; } .yoko .r-hole span { font-size: 12px; }
 .yoko .r-call { left: 0; right: 0; bottom: calc(50% - 42px); min-height: 84px; font-size: 28px; }
 .yoko .r-line { left: 28.5% !important; bottom: 39% !important; max-width: 52vw; font-size: 15px; padding: 6px 14px 8px; }
@@ -554,7 +534,6 @@ const CSS = `
 .yoko .r-race > b { left: 57.5%; right: 1.5%; bottom: auto; top: 12%; } .yoko .r-race > div { left: 0; right: 43%; }
 .yoko .r-cap { padding: 44px 22px 12px !important; } .yoko .r-cap > span { min-height: 66px !important; }
 .yoko .r-landw { padding: 30px 22px 12px !important; } .yoko .r-landt { font-size: 58px !important; } .yoko .r-landw .r-cta { min-height: 52px; } .yoko .r-landw > div:nth-of-type(3) { margin: 2px 0 8px !important; }
-.yoko .r-lord { top: 2%; height: 60%; }
 .yoko .r-card b { font-size: 44px; } .yoko .r-up { font-size: 110px; top: 34%; }
 }
 .r-bush img { display: block; max-width: 29vw; height: min(27vh, 260px); object-fit: contain; object-position: 50% 100%; }

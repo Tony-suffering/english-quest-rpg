@@ -35,7 +35,7 @@ while (Date.now() - t0 < (slow ? 420000 : 280000)) {
         const did = await p.evaluate(() => { const q = s => document.querySelector(s), pn = q('[data-koe-panel]'), e = q('[data-koe-title]') || q('[data-koe-next]') || (pn && pn.dataset.koeA === undefined && q('[data-koe-skip]')) || q('[data-koe-retry]') || q('[data-koe-open]') || (pn && q(`[data-koe-abc="${pn.dataset.koeA}"]`)) || q('[data-koe-line]') || [...document.querySelectorAll('.ko-root button')].filter(b => !b.dataset.koeSkip && !b.dataset.koeAgain).at(-1); e?.click(); return e ? Object.keys(e.dataset)[0] || 'btn' : ''; });
         if (did === 'koeAbc') { await wait(700); await shot('koe-res'); } await wait(did === 'koeOpen' ? 2500 : 260); continue;
     }
-    if (s.film) { if (!seen.has(s.film)) { seen.add(s.film); if (s.film.endsWith('-0')) console.log(`${T()}s 話 ${s.film}`); await wait(700); await shot(s.film); } if (!slow) { await p.click('[data-film-id]').catch(() => { }); await wait(90); } continue; }
+    if (s.film) { if (!seen.has(s.film)) { seen.add(s.film); if (s.film.endsWith('-0')) console.log(`${T()}s 話 ${s.film}`); await wait(700); await shot(s.film); } if (slow) await wait(1200); await p.click('[data-film-id]').catch(() => { }); await wait(90); continue; }
     if (skip) await p.evaluate(() => document.querySelector('[data-rush-skip]')?.click());
     if (s.btn && !skip) { await p.click('[data-rush-btn]').catch(() => { }); await wait(500); continue; }
     if (s.grass && !skip) { await p.click('[data-rush-grass="1"]').catch(() => { }); await wait(500); continue; }

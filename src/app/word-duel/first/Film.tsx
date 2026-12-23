@@ -9,6 +9,7 @@ import MinatoScene, { minatoAt } from '../quest/MinatoScene';
 /**
  * 港町に着くまでの話(2026-12-23)。本人「導線がすべて。自動でストーリーが圧倒的な速度と面白さで進んでいくイメージ」。
  * 押さなくても進む。押せば すぐ次へ。せりふの間は 字の数で決める。台本は旅と同じ quest-story.json。
+ * 2026-12-23 本人「読ませる時間が必要だから 自動でいくのはない」。自動送りをやめた。押すと字が出きり、もう一度押すと次へ。
  */
 const ST = STORY as unknown as { cast: Record<string, { name: string }>; scenes: Record<string, [string, string][]>; art: Record<string, [number, string][]> };
 const FACE: Record<string, string> = { kai: '/quest/kai.webp', haru: '/quest/haru.webp', v500: '/quest/v500.webp', g500: '/quest/g500.webp', dan: '/quest/danw.webp', boss: '/quest/boss.webp', g600: '/quest/g600.webp', v600: '/quest/v600.webp' };
@@ -33,12 +34,10 @@ export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [], [i, setI] = useState(0), [n, setN] = useState(0), end = useRef(onEnd), over = useRef(false); end.current = onEnd;
     const line = lines[i], len = line?.[1].length || 0;
     const next = () => { if (i + 1 < lines.length) { setN(0); setI(i + 1); } else if (!over.current) { over.current = true; end.current(); } };
-    const ms = 950 + len * 74;
     useEffect(() => { (SE[`${id}-${i}`] || []).forEach(([n, v, at]) => snd(n, at || 0, { vol: v })); }, [id, i]);
     useEffect(() => {
         const a = window.setInterval(() => setN(k => { if (k >= len) window.clearInterval(a); return Math.min(len, k + 1); }), 22);
-        const b = window.setTimeout(next, ms);
-        return () => { window.clearInterval(a); window.clearTimeout(b); };
+        return () => window.clearInterval(a);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [i, id]);
     if (!line) return null;
@@ -63,7 +62,7 @@ export default function Film({ id, onEnd }: { id: string; onEnd: () => void }) {
                     <span style={{ display: 'block', fontSize: 'clamp(18px, 1.5vw + 10px, 25px)', fontWeight: 800, lineHeight: 1.7, textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>{text.slice(0, n)}<span style={{ opacity: 0 }}>{text.slice(n)}</span></span>
                 </span>
             </span>
-            <i key={`t${i}`} aria-hidden style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: '100%', background: '#F6C85F', transformOrigin: '0 50%', animation: `r-bar ${ms}ms linear both` }} />
+            {n >= len && <i key={`t${i}`} data-film-more aria-hidden style={{ position: 'absolute', right: 18, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', fontStyle: 'normal', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F', animation: 'r-fade .3s both, r-float 1.2s ease-in-out infinite' }}>{i + 1 < lines.length ? '▼' : 'つぎへ ▼'}</i>}
         </button>
     );
 }

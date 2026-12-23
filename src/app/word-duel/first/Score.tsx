@@ -30,7 +30,7 @@ export default function Score({ before, after, reading, heard, words, ch, onNext
                 <div className="sc-bar"><i style={{ width: `${x(n)}%` }} />{MARKS.map(m => <span key={m} data-hit={n >= m ? 1 : 0} style={{ left: `${x(m)}%` }}><em>{m}</em></span>)}</div>
                 <div className="sc-two">
                     <div><small>昼 ・ 読む</small><b>{reading}</b><span>取り戻した言葉 {words}</span></div>
-                    <div><small>夜 ・ 聞く</small><b>{listening}</b><span>{heard && heard[1] ? `聞き取れた声 ${heard[0]} / ${heard[1]}` : '声の話は つぎの夜から'}</span></div>
+                    <div><small>夜 ・ 聞く</small><b>{listening}</b><span>{heard && heard[1] ? `聞き取れた声 ${heard[0]} / ${heard[1]}` : '読む力から出した数字'}</span></div>
                 </div>
                 <div className="sc-next">{next ? <>つぎの目印 <b>{next}</b> まで あと <b>{next - after}</b></> : <>860 を こえた。あとは 満点まで</>}</div>
                 <button data-score-next className="sc-go" onClick={onNext}>つぎへ</button>
