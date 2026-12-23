@@ -363,7 +363,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'min(3vw, 26px)', padding: '0 min(4vw, 24px)' }}>
                         {(['m', 'f'] as const).map((g, k) => <button key={g} data-rush-who-pick={g} onClick={() => { try { localStorage.setItem('duel:quest:hero:v1', g); } catch { /* 保存できなくても続く */ } snd('ok'); fc(`f_who_${g}`); setPh('pick'); }} className="r-pick" style={{ ['--c' as string]: '#F6C85F', ['--d' as string]: '#1C160B', maxWidth: 260, animationDelay: `${k * .12}s` }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`/study-monster/hero-${g}-big.webp`} alt="" style={{ width: '100%', height: 'min(46vh, 420px)', objectFit: 'contain', filter: 'drop-shadow(0 12px 18px rgba(0,0,0,.6))', animation: `r-float 2.8s ${k * .4}s ease-in-out infinite` }} />
+                            <img src={`/study-monster/hero-${g === 'f' ? 'f2' : g}-big.webp`} alt="" style={{ width: '100%', height: 'min(46vh, 420px)', objectFit: 'contain', filter: 'drop-shadow(0 12px 18px rgba(0,0,0,.6))', animation: `r-float 2.8s ${k * .4}s ease-in-out infinite` }} />
                         </button>)}
                     </div>
                     <div style={{ flex: 'none', textAlign: 'center', paddingBottom: 'calc(env(safe-area-inset-bottom) + 44px)', fontSize: 14, fontWeight: 900, letterSpacing: 2, color: '#FFF6C8', animation: 'r-blink 1.4s infinite' }}>旅をする姿を えらぶ</div>

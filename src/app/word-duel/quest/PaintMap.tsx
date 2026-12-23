@@ -806,7 +806,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     useEffect(() => { if (!bugFx) return; const t = window.setTimeout(() => setBugFx(null), 700); return () => window.clearTimeout(t); }, [bugFx]);
     // 最初に選んだ姿(first/Rush の「旅をする姿を えらぶ」)。選んでいない人は 前の姿のまま
     const [heroSrc, setHeroSrc] = useState(HERO);
-    useEffect(() => { try { if (localStorage.getItem('duel:quest:hero:v1') === 'f') setHeroSrc('/study-monster/hero-f.webp'); } catch { /* 読めなくても続く */ } }, []);
+    useEffect(() => { try { if (localStorage.getItem('duel:quest:hero:v1') === 'f') setHeroSrc('/study-monster/hero-f2.webp'); } catch { /* 読めなくても続く */ } }, []);
     const [roam, setRoam] = useState<Roam[]>([]);
     const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
     const wildsRef = useRef(wilds); wildsRef.current = wilds;

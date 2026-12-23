@@ -30,7 +30,8 @@ const flow = (list: L[]) => { let sc = '', look = .5; return list.map(l => { if 
 
 type St = 'card' | 'a' | 'say' | 'said' | 'b' | 'name' | 'fin';
 
-export default function KoeTale({ auto, onEnd, onLeave, setQuiet }: {
+export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot }: {
+    /** 名前の札が出た子(仲間になる) */ onGot?: (id: string) => void;
     /** 物語だけ見る時(/word-duel/story)。山場は 正しいひとことだけ出す */ auto?: boolean;
     /** 最後まで読んだ */ onEnd: () => void; /** 途中で離れる(読んだ所までは残る) */ onLeave: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
@@ -72,7 +73,7 @@ export default function KoeTale({ auto, onEnd, onLeave, setQuiet }: {
         snd('weak', 0, { vol: .6 }); setMiss(m => m.includes(i) ? m : [...m, i]); setNote(s.ng.find(x => x[0] === t)?.[1] || '');
     };
     useEffect(() => { if (st !== 'said') return; const t = window.setTimeout(() => { if (b.length) go('b'); else close(); }, 2300); return () => window.clearTimeout(t); }, [st, b.length, go, close]);
-    useEffect(() => { if (st === 'name') { snd('stomp', 0, { vol: .9 }); snd('level', 260, { vol: .7 }); } }, [st]);
+    useEffect(() => { if (st === 'name') { snd('stomp', 0, { vol: .9 }); snd('level', 260, { vol: .7 }); if (act.mon) onGot?.(act.mon.id); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [st]);
 
     const last = at + 1 >= TALE.length, box = { position: 'absolute', inset: 0, width: '100%', height: '100%' } as const, bal = { wordBreak: 'auto-phrase', textWrap: 'balance' } as unknown as React.CSSProperties;
     const shake = (fx.k === 'quake' || fx.k === 'smash') && (st === 'a' || st === 'b');

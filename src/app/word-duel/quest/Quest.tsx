@@ -53,6 +53,8 @@ import { CHIKUONJI, GARANDON, HINOKAGE, KOE_CHARM, KOE_DEX, KOE_LAND, koeNext, K
 import STORY from '@/data/quest-story.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import { snd } from './FxSound';
+import { filmSe, filmAir } from '../first/Film';
+import Air from '../first/Air';
 import type { CapRes } from './Capture';
 import Flick from './Flick';
 type PaperWord = { id: string; en: string; ja: string };
@@ -433,7 +435,7 @@ const artAt = (id: string, i: number) => { let f = ''; for (const [n, a] of ST.a
 /** 映画の字幕の形で見せる場面(絵の中に本人がいるので 立ち絵を重ねない)。絵の名前のうしろの #drain = 色が抜ける、#back = 色が戻る */
 /** 縦の画面では横が切れる。絵ごとに [地の文で見せる横の位置(%), 台詞で見せる位置]。話す人のほうへ 絵が動く。台本に @数字 があれば そちら */
 const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: [50, 50], m4: [16, 48], m5: [12, 4], m6: [40, 40], j1: [34, 34], j2: [40, 40] };
-const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_|rail_|depart_)/.test(id) || /[mjo]\d\.webp/.test(art));
+const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_|rail_|depart_)/.test(id) || /\/duel\/story\//.test(art));
 /** 絵の無い場面は、その土地の絵をいっぱいに敷いて 話す人を立たせる(2026-12-23 本人「すごくいい　こういうのが人を引き付ける」: 絵いっぱいで話が進む形に、旅の会話ぜんぶをそろえた) */
 const landArt = (id: string) => { if (id.startsWith('rail_')) return id.includes('kai') ? '/duel/arena/502.webp' : id.includes('gym') ? '/duel/arena/504.webp' : id.includes('steal') ? '/duel/arena/506.webp' : '/duel/arena/505.webp'; const m = /_([5-9])00/.exec(id) || /^v([5-9])00$/.exec(id), b = m ? +m[1] * 100 : (() => { try { return Number(JSON.parse(localStorage.getItem(KEY) || '{}').land) || 0; } catch { return 0; } })(); return b === 500 ? '/duel/arena/502.webp' : b > 500 ? `/quest/bg${b}.webp` : ''; };
 export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
@@ -451,6 +453,7 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
         return () => window.clearInterval(t);
     }, [i, line]);
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
+    useEffect(() => { filmSe(id, i); }, [id, i]);
     if (!line) return null;
     const [k, text] = line;
     const own = artAt(id, i), [art0, tone] = (own || landArt(id)).split('#'), [art, at] = art0.split('@');
@@ -463,6 +466,7 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
             {port ? <MinatoScene {...port} /> : art && (art.endsWith('.mp4')
                 ? <video key={art} src={art} poster={art.replace('.mp4', '.webp')} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', animation: 'q-fade .5s both' }} />
                 : <img key={art} data-film={film ? tone || 'pan' : undefined} src={art} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: film ? `${at || (PAN[art.slice(12, 14)] || [50, 50])[k === 'narr' ? 0 : 1]}% ${/o\d\.webp/.test(art) ? 17 : 50}%` : undefined, transition: 'object-position 2.2s cubic-bezier(.4,0,.2,1)', animation: film ? `q-fade .9s both, q-pan 18s ease-in-out both${tone === 'drain' ? ', q-drain 2.6s .5s ease-in both' : tone === 'back' ? ', q-colorback 2.4s .5s ease-out both' : ''}` : 'q-fade .6s both' }} />)}
+            {own && filmAir(art) && <Air key={`a${art}`} kind={filmAir(art)} />}
             {art && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,9,7,.1), rgba(11,9,7,.15) 50%, rgba(11,9,7,.9) 86%)' }} />}
             {stand && faceOf(k, id) && <img key={k} data-talk-stand={k} src={faceOf(k, id)} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: '20%', height: '66%', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 14px 26px rgba(0,0,0,.7))', animation: 'q-in .35s cubic-bezier(.2,1.2,.4,1) both' }} />}
             {film && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 24px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.86) 46%, #0B0907)', textAlign: 'center' }}>
@@ -663,7 +667,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [okaeri, setOkaeri] = useState(false);
     useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
     // 練習の1段め: 自分で1体つかまえたら 2段めへ
-    useEffect(() => { if (save && save.tut === 1 && (save.party || []).length > (save.tutN ?? 99)) persist({ ...save, tut: 2 }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [save?.party?.length, save?.tut]);
+    useEffect(() => { if (save && save.tut === 1 && (save.party || []).length > (save.tutN ?? 99)) { qc('q_tut_catch'); persist({ ...save, tut: 2 }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [save?.party?.length, save?.tut]);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
     // 祠から戻った時: 新しく開いた紙があれば、その子の一族が 草むらに来ていると知らせる
     useEffect(() => {
@@ -729,7 +733,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [jack, setJack] = useState<{ foe: BUnit; team: BUnit[]; land: number; words?: PaperWord[] } | null>(null);
     /** 第2部「声の国」の開幕(Koe.tsx)。open = 声が消える夜〜遠吠え / after = 仲間にしたあとの引き */
     const [koe, setKoe] = useState<null | { act: KoeAct | 'after' | 'raiAfter' | 'otoAfter' | 'chikuAfter' | 'garanAfter' | 'hinoAfter' | 'koriAfter' | 'tale'; night?: boolean; then?: string }>(null), [koeQuiet, setKoeQuiet] = useState(false), koeAuto = useRef(false);
-    useEffect(() => { want.current = mute || listening || koeQuiet ? null : view === 'exam' ? (exam?.mode === 'badge' ? 'battle-3' : exam?.mode === 'awake' ? 'battle-7' : 'home') : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet]);
+    useEffect(() => { want.current = mute || listening || koeQuiet ? null : talk && /^(yoru_|tegami_|maku_|boss_win|rival_lose)/.test(talk.id) ? 'r-steal' : talk && /^depart_/.test(talk.id) ? 'r-sea' : talk && talk.id === 'finale' ? 'r-open' : view === 'exam' ? (exam?.mode === 'badge' ? 'battle-3' : exam?.mode === 'awake' ? 'battle-7' : 'home') : view === 'title' ? 'battle-7' : view === 'tour' ? (tourStep === 'slot-loud' ? null : tourStep === 'pool' ? 'battle-5' : tourStep === 'end' ? 'victory' : tourStep === 'end-loop' ? 'battle-7' : 'home') : view === 'slot' ? (jack ? 'battle-5' : slotLoud ? null : 'home') : bt ? (bt.kind === 'boss' ? 'battle-4' : bt.kind === 'gym' ? 'battle-3' : bt.kind === 'wild' ? 'battle' : 'battle-2') : fog !== null ? 'battle-2' : sk ? 'battle' : badgeGot ? 'victory' : view === 'battle' ? 'battle-3' : 'home'; setBgm(want.current); }, [view, mute, listening, bt, sk, badgeGot, tourStep, slotLoud, jack, koeQuiet, talk]);
     useEffect(() => {
         const on = () => { loadSfx(); setBgm(want.current); };
         window.addEventListener('pointerdown', on); window.addEventListener('keydown', on);   // 矢印キーだけで歩く人にも 曲が鳴るように
@@ -1349,6 +1353,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     const garanDraw = useCallback(async () => { const { l } = await loadPacks(), d = save?.qdone || [], a = mix(l.p1); return [...a.filter(x => !d.includes(x.k)), ...a.filter(x => d.includes(x.k))].slice(0, 5) as Look[]; }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
     const hinoDraw = useCallback(async () => { const { l } = await loadPacks(); return hinoPick(l.p2 as Reply[], save?.qdone || []); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
     const koriDraw = useCallback(async () => { const { l } = await loadPacks(); return koriPick(l.p34 as unknown as Cast[], save?.qdone || []); }, [save?.qdone]);   // eslint-disable-line react-hooks/exhaustive-deps
+    /** 続きの話(KoeTale)で 名前の札が出た子は、戦わずに 仲間になる */
+    const taleGot = (k: string) => setSave(s => { if (!s || (s.party || []).includes(k)) return s; qc(`q_tale_${k}`); const n = grow(s, 0, k).n; try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 保存できなくても続く */ } return n; });
     const koeWin = (n: number, key = NAKANUGA) => { if (!save) return; setKoe(null); cWord.current = null; qc(`q_${KOE_STORY.find(s => s.id === key)?.qc}_win_${n}`); settle(save, { key, win: true, at: Date.now() }, { kind: 'wild', land: 900, key }); setCst('done'); };
     const openTrial = (x: Omit<Exam, 'ok' | 'at'>, used: string[], more: Partial<Save> = {}) => {
         if (save) persist({ ...save, ...more, qdone: [...(save.qdone || []), ...used].slice(-400) });
@@ -1628,7 +1634,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 </button>
             )}
             {okaeri && view === 'field' && !talk && !paper && save && <Okaeri lead={(() => { const k = (save.party || [])[0]; return k && MON[mid(k)] ? { name: MON[mid(k)].n, img: monImg(k) } : undefined; })()} review={(() => { const ids = save.ok || [], d = Math.floor((Date.now() + 9 * 3600e3) / 864e5); if (!wl || !ids.length) return undefined; const x = wl.find(y => y.i === ids[d % ids.length]); if (!x) return undefined; const pool = wl.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j); return pool.length < 2 ? undefined : { en: x.w, ja: x.j, wrong: [pool[(d * 7) % pool.length].j, pool[(d * 13 + 5) % pool.length].j] }; })()} toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
-            {save?.tut && view === 'field' && !talk && <button data-tut-skip onClick={() => persist({ ...save, tut: 3 })} style={{ position: 'fixed', right: 10, top: 'calc(env(safe-area-inset-top) + 132px)', zIndex: 60, minHeight: 36, padding: '0 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(11,9,7,.72)', color: '#E8D9A8', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: save.tut >= 3 ? 'none' : undefined }}>練習をとばす</button>}
+            {save?.tut && view === 'field' && !talk && <button data-tut-skip onClick={() => { qc('q_tut_skip'); persist({ ...save, tut: 3 }); }} style={{ position: 'fixed', right: 10, top: 'calc(env(safe-area-inset-top) + 132px)', zIndex: 60, minHeight: 36, padding: '0 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(11,9,7,.72)', color: '#E8D9A8', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: save.tut >= 3 ? 'none' : undefined }}>練習をとばす</button>}
             {paper && view === 'field' && !talk && (
                 <div data-paper key={paper.k} style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(8,6,2,.84)', animation: 'q-fade .25s both', overflow: 'hidden' }}>
                     <style>{`@keyframes pp-ray{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes pp-drop{0%{opacity:0;transform:translateY(-70vh) rotate(var(--r0)) scale(.6)}70%{opacity:1;transform:translateY(8px) rotate(var(--r1)) scale(1.06)}100%{opacity:1;transform:translateY(0) rotate(var(--r1)) scale(1)}}@keyframes pp-glow{0%,100%{box-shadow:0 0 18px rgba(255,255,255,.7),0 8px 16px rgba(0,0,0,.5)}50%{box-shadow:0 0 38px rgba(255,236,170,1),0 8px 16px rgba(0,0,0,.5)}}@keyframes pp-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}@keyframes pp-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes pp-btn{0%,100%{box-shadow:0 0 0 0 rgba(246,200,95,.55),0 5px 0 #9A7420}50%{box-shadow:0 0 0 12px rgba(246,200,95,0),0 5px 0 #9A7420}}`}</style>
@@ -1681,10 +1687,10 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             {koe && save && (koe.act === 'hino' || koe.act === 'hinoAfter') && <Hino key={koe.act} act={koe.act === 'hino' ? 'open' : 'after'} skipNight={!koe.night} draw={hinoDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('hino_dusk')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
                 onWin={n => koeWin(n, HINOKAGE)} onNext={koe.then === 'view:field' && !(save.party || []).includes(KOORINOSUKE) ? () => { goNext(koe.then); koeNight('kori'); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
-            {koe && save && (koe.act === 'kori' || koe.act === 'koriAfter') && <Kori key={koe.act} act={koe.act === 'kori' ? 'open' : 'after'} skipNight={!koe.night} draw={koriDraw} setQuiet={setKoeQuiet}
+            {koe && save && (koe.act === 'kori' || koe.act === 'koriAfter') && <Kori key={koe.act} onGot={taleGot} act={koe.act === 'kori' ? 'open' : 'after'} skipNight={!koe.night} draw={koriDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('kori_sea')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
                 onWin={n => koeWin(n, KOORINOSUKE)} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}
-            {koe && save && koe.act === 'tale' && <KoeTale onEnd={() => setKoe(null)} onLeave={() => setKoe(null)} setQuiet={setKoeQuiet} />}
+            {koe && save && koe.act === 'tale' && <KoeTale onEnd={() => setKoe(null)} onLeave={() => setKoe(null)} setQuiet={setKoeQuiet} onGot={taleGot} />}
             {koe && save && (koe.act === 'open' || koe.act === 'after') && <Koe key={koe.act} act={koe.act} skipNight={!koe.night} draw={koeDraw} setQuiet={setKoeQuiet}
                 onSeen={() => markSeen('koe_night')} onUsed={ks => persist({ ...save, qdone: [...(save.qdone || []), ...ks].slice(-400) })}
                 onWin={n => koeWin(n)} onNext={koe.then === 'view:field' && !(save.party || []).includes(RAIGOKU) ? () => { goNext(koe.then); koeNight('rai'); } : undefined} onLeave={() => setKoe(null)} onAfter={() => { const t = koe.then; setKoe(null); goNext(t); window.scrollTo(0, 0); }} />}

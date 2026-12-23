@@ -16,7 +16,7 @@ import type { L } from './Koe';
 
 /** 山場のひとこと。ok を選ぶと進む。ng は [選択肢, 選んだ時に出る一行] */
 export type Say = { ask: string; ok: string; ja: string; ng: [string, string][] };
-export type TaleAct = { id: string; no: string; title: string; a: L[]; say?: Say; b?: L[]; /** 話の終わりに 名前が出る子 */ mon?: { name: string; tag: string; art: string } };
+export type TaleAct = { id: string; no: string; title: string; a: L[]; say?: Say; b?: L[]; /** 話の終わりに 名前が出る子 */ mon?: { /** 図鑑の番号(koeDex.ts)。読み終えると仲間になる */ id: string; name: string; tag: string; art: string } };
 
 const FOX = '/duel/koe/s05.webp', DRAGON = '/duel/koe/s02.webp', BLADE = '/duel/koe/s09.webp', APE = '/duel/koe/s06.webp', KING = '/duel/koe/s12.webp';
 const WOLF = '/monster/m152.webp', OWL = '/monster/m155.webp';
@@ -57,7 +57,7 @@ export const TALE: TaleAct[] = [
             { k: 'narr', t: '音の壁を ぬけた。波の音が しない。かいの音も、しない。', sc: 'kori/back' },
             { k: 'narr', t: '狐だけが、聞いていた。遠くで 鈴が鳴っている。同じ数を、何度も。', art: FOX },
         ],
-        mon: { name: 'キキツネ', tag: '四十年、たのまれごとを 待っていた耳', art: FOX },
+        mon: { id: 'm159', name: 'キキツネ', tag: '四十年、たのまれごとを 待っていた耳', art: FOX },
     },
     {
         id: 'ore', no: '四話め', title: '折れた剣',
@@ -88,7 +88,7 @@ export const TALE: TaleAct[] = [
             { k: 'narr', t: '橋を わたりきった。竜は、剣を見た。刃は、のびていなかった。', art: DRAGON },
             { k: 'narr', t: '今夜は、負けていない。', art: DRAGON },
         ],
-        mon: { name: 'オレバミ', tag: '負けた数だけ、刃がのびる竜', art: DRAGON },
+        mon: { id: 'm160', name: 'オレバミ', tag: '負けた数だけ、刃がのびる竜', art: DRAGON },
     },
     {
         id: 'hoto', no: '五話め', title: '一度だけ',
@@ -121,7 +121,7 @@ export const TALE: TaleAct[] = [
             { k: 'narr', t: '戸の向こうで、鈴が 一度 鳴った。', sc: '', art: BLADE, fx: 'bell' },
             { k: 'hot', t: '通れ。……聞き返す者が いるとは、思わなんだ。', art: BLADE },
         ],
-        mon: { name: 'ホトギリ', tag: 'ひとつの声に、抜くのは 一度だけ', art: BLADE },
+        mon: { id: 'm161', name: 'ホトギリ', tag: 'ひとつの声に、抜くのは 一度だけ', art: BLADE },
     },
     {
         id: 'hana', no: '六話め', title: '大きい腕',
@@ -154,7 +154,7 @@ export const TALE: TaleAct[] = [
             { k: 'narr', t: '涙が、ページに 落ちた。岩の手が、ゆっくり ひらいていく。' },
             { k: 'narr', t: '大きい腕は、盾だった。小さい腕が、花の鉢を 日なたへ 出した。', sc: '', art: APE },
         ],
-        mon: { name: 'ハナモリガン', tag: '四十年 にぎっていた手を、ひらいた山', art: APE },
+        mon: { id: 'm162', name: 'ハナモリガン', tag: '四十年 にぎっていた手を、ひらいた山', art: APE },
     },
     {
         id: 'gou', no: '七話め', title: 'どうぞ',
@@ -189,7 +189,7 @@ export const TALE: TaleAct[] = [
             { k: 'isa', t: '……もう一回は、きかねえか。そうか。' },
             { k: 'narr', t: 'イサリは、日誌に 一行 足した。「おやじの声、聞いた。いい声だった」', sc: 'garan/hand', look: .55 },
         ],
-        mon: { name: 'ゴウオン', tag: '聞いてもらえなかった声が、何万も あつまった王', art: KING },
+        mon: { id: 'm163', name: 'ゴウオン', tag: '聞いてもらえなかった声が、何万も あつまった王', art: KING },
     },
     {
         id: 'asa', no: '八話め', title: 'おはよう',

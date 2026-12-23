@@ -23,7 +23,10 @@ export const MOVIE: Record<string, string> = { o3: '/duel/story/v/o3.mp4', o4: '
 /** 縦長の絵を 横長の画面で見せる時の、縦の位置(%)。[はじめ, おわり] へ ゆっくり動く */
 const EYE: Record<string, [number, number]> = { o5: [40, 10], o6: [44, 20], o7: [20, 38], o8: [66, 0], o9: [52, 22], o10: [20, 72] };
 /** 場面ごとの空気 */
-const AIR: Record<string, string> = { m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote', t1: 'chip', t2: 'mote', t3: 'page', v1: 'blue', y1: 'mote', y2: 'mote', r1: 'page', r2: 'page', s1: 'petal', mi1: 'mote', g1: 'mote', f1: 'page', f2: 'page' };
+const AIR: Record<string, string> = { k1: 'mote', n1: 'mote', n2: 'mote', d1: 'mote', d2: 'mote', b1: 'page', b2: 'page', b3: 'mote', gs: 'mote', gr: 'page', gy: 'chip', h1: 'page', w1: 'page', c3: 'mote', m1: 'mote', o5: 'mote', m2: 'leaf', o6: 'petal', o7: 'mote', o8: 'chip', o9: 'fire', o3: 'page', o4: 'blue', m3: 'page', o10: 'mote', j1: 'sea', j2: 'mote', t1: 'chip', t2: 'mote', t3: 'page', v1: 'blue', y1: 'mote', y2: 'mote', r1: 'page', r2: 'page', s1: 'petal', mi1: 'mote', g1: 'mote', f1: 'page', f2: 'page' };
+/** 旅の会話(quest/Quest.tsx の Talk)でも 同じ音と 同じ舞う物を使う(2026-12-23: 港から王城までの場面に 音も舞う物も付いていなかった) */
+export const filmSe = (id: string, i: number) => { (SE[`${id}-${i}`] || []).forEach(([n, v, at]) => snd(n, at || 0, { vol: v })); };
+export const filmAir = (art: string) => AIR[(art.split('/').pop() || '').split('.')[0]] || '';
 export const filmArts = (id: string) => (ST.art[id] || []).map(([, a]) => `/duel/story/${a.split(/[@#]/)[0]}`);
 
 /** 場面の音。[台本の名前-行] で鳴らす。曲とせりふの邪魔をしないよう 小さめ */
@@ -34,6 +37,8 @@ const SE: Record<string, [string, number, number?][]> = {
     // 2026-12-23 に書き直した場面。1場面に 2〜3つまで、小さく
     'depart_600-0': [['wind', .3]], 'depart_600-5': [['wind', .35]], 'depart_600-7': [['vanish', .35]], 'dan_700-4': [['stomp', .35]], 'dan_700_win-4': [['wind', .3]],
     'gym_600_win-0': [['ok', .4]], 'gym_600_win-6': [['wind', .3]], 'gym_600_win-7': [['chime', .35]], 'depart_700-0': [['chime', .4]], 'depart_700-3': [['wind', .4]], 'depart_700-7': [['wind', .3]],
+    'yoru_600-2': [['stomp', .2], ['stomp', .2, 260], ['stomp', .2, 520]], 'yoru_800-3': [['weak', .3]], 'yoru_800-9': [['wind', .35]], 'yoru_900-3': [['vanish', .35]], 'yoru_900-10': [['vanish', .3]], 'yoru_900-14': [['whoosh-l', .4]],
+    'boss_win-6': [['stomp', .4]], 'boss_win-15': [['heal', .4]], 'finale-22': [['chime', .4]], 'depart_700-4': [['wind', .4]], 'depart_800-0': [['chime', .35]], 'gym_700_win-4': [['vanish', .3]], 'gym_800_win-3': [['wind', .4]],
     'finale-4': [['heal', .3]], 'finale-7': [['whoosh-l', .45]], 'finale-10': [['chime', .5]], 'boss_win-3': [['stomp', .3], ['stomp', .25, 700]], 'boss_win-16': [['chime', .4]], 'yoru_500-3': [['shatter', .3]], 'yoru_500-9': [['heal', .35]],
 };
 export default function Film({ id, onEnd, out }: { id: string; onEnd: () => void; /** 去りぎわ。fade = 薄くなって消える / hold = 次の話の下で そのまま待つ */ out?: 'fade' | 'hold' }) {

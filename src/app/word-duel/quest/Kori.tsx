@@ -185,7 +185,8 @@ const BARS = 48;
 const Wave = ({ h, at, gold }: { h: number[]; at: number; gold?: [number, number] }) => <div aria-hidden data-kori-wave={at.toFixed(2)} style={{ display: 'flex', alignItems: 'center', gap: 2, height: 30, margin: '0 2px' }}>{h.map((v, i) => { const p = i / BARS, g = !!gold && p >= gold[0] - .01 && p <= gold[1]; return <i key={i} style={{ flex: 1, height: `${12 + v * 88}%`, borderRadius: 2, background: g ? '#FFD36B' : p < at ? '#A6E6FF' : 'rgba(143,200,240,.28)', boxShadow: g ? '0 0 8px rgba(255,200,90,.8)' : undefined, transition: 'background .2s' }} />; })}</div>;
 
 type St = 'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'ask' | 'lie' | 'open' | 'shout' | 'meet' | 'name' | 'back' | 'after' | 'end' | /** 続きの話(KoeTale)。狐のもとへ行く所から、声の国のおわりまで */ 'tale';
-export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, onGot }: {
+    /** 続きの話で 仲間になった子 */ onGot?: (id: string) => void;
     auto?: boolean; act: 'open' | 'after'; /** 嵐の夜の話を もう見た人は、大将軍の前から */ skipNight?: boolean;
     /** 放送を3つ(koriPick で選ぶ) */ draw: () => Promise<Cast[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; /** 1回で聞き取れた問いの数(0〜6) */ onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void;
@@ -363,7 +364,7 @@ export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                     <span style={{ position: 'relative', marginTop: 14, fontSize: 11, color: ICE, animation: 'ko-hint 1.4s 1s ease-in-out infinite both' }}>▼</span>
                 </button>
             )}
-            {st === 'tale' && <KoeTale auto={auto} onEnd={onAfter} onLeave={onAfter} setQuiet={setQuiet} />}
+            {st === 'tale' && <KoeTale auto={auto} onEnd={onAfter} onLeave={onAfter} setQuiet={setQuiet} onGot={onGot} />}
             {st === 'end' && (
                 <div data-kori-end style={{ ...box, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', padding: '0 24px 8vh', boxSizing: 'border-box', textAlign: 'center', background: 'linear-gradient(180deg, rgba(5,11,24,0) 46%, rgba(5,11,24,.94) 76%)' }}>
                     <p style={{ fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={ib}>王の声の底に、</span><span style={ib}>だれか いる。</span></p>
