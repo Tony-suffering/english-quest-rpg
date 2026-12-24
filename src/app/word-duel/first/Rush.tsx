@@ -61,10 +61,10 @@ type Rail = { step: number; el: El; team: string[]; lv: number; got: string[]; m
 const readRail = (): Rail | null => { try { const r = JSON.parse(localStorage.getItem(RAIL) || 'null'); return r && LEAD[r.el as El] && Array.isArray(r.team) ? r : null; } catch { return null; } };
 /** 最初の画面の予告。文は GPT に編集させた(2026-12-24) */
 const TRAIL: { src: string; at: string; mv?: string; t: string[] }[] = [
-    { src: '/duel/story/o1.webp?v=2', at: '50% 82%', t: ['ある朝、島から', '言葉が消えた。'] },
+    { src: '/duel/first/key/kv1.webp', at: '50% 34%', t: ['ある朝、島から', '言葉が消えた。'] },
     { src: '/duel/story/chawan/c4.webp', at: '50% 30%', t: ['32年前、990語を知る男は、', '最後の1語だけ言えなかった。'] },
-    { src: '/duel/first/v/cut-m002.jpg', at: '50% 40%', mv: '/duel/first/v/cut-m002.mp4', t: ['英語を当てて、言葉を戻せ。', 'モンスターは仲間になり進化する。'] },
-    { src: '/duel/story/j8.webp', at: '50% 40%', t: ['消えた990語は、TOEIC頻出。', '戻した数で予想スコアが出る。'] },
+    { src: '/duel/first/key/kv3.webp', at: '50% 18%', t: ['英語を当てて、言葉を戻せ。', 'モンスターは仲間になり進化する。'] },
+    { src: '/duel/first/key/kv4.webp', at: '50% 30%', t: ['消えた990語は、TOEIC頻出。', '戻した数で予想スコアが出る。'] },
 ];
 const LOST = ['deliver', 'repair', 'promise', 'open', 'thanks', 'tomorrow', 'friend', 'home', 'listen', 'start'];
 const RUSH = 8;
@@ -345,17 +345,17 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
             {ph !== 'tale' && bgi && <div className="r-bg" style={{ backgroundImage: bgo ? `url(${bgo})` : undefined, backgroundPosition: bgAt(bgo), filter: 'none' }} />}
             <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp?v=2)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgAt(bgi), animation: bgi ? 'r-fade .3s both' : undefined, filter: 'none' }} />
             {/* 題の画面は 紙が舞う動画(絵と同じ構図。絵が先に出て、読みこめたら 動きだす) */}
-            {ph === 'tale' && <video data-rush-movie src="/duel/story/v/o1-loop.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', left: '-3%', top: '-3%', width: '106%', height: '106%', objectFit: 'cover', objectPosition: '50% 82%', opacity: 0, transition: 'opacity .8s' }} />}
+            {ph === 'tale' && oldTitle && <video data-rush-movie src="/duel/story/v/o1-loop.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', left: '-3%', top: '-3%', width: '106%', height: '106%', objectFit: 'cover', objectPosition: '50% 82%', opacity: 0, transition: 'opacity .8s' }} />}
             {storm && <div aria-hidden className="r-bolt" />}
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), transparent 22%, transparent 52%, rgba(7,5,12,.82) 84%, #07050C)' }} />
-            {ph === 'tale' && (oldTitle || beat === 0) && <Papers />}
+            {ph === 'tale' && oldTitle && <Papers />}
             {storm && ph !== 'tale' && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
 
             {/* 最初の画面(2026-12-24 作り直し): 絵4枚の予告で 物語・遊び方・TOEIC に効く理由を見せる。絵を押すと次の1枚、金のボタンで始める。前の1枚絵の題は ?title=1 で見られる */}
             {ph === 'tale' && !oldTitle && (
                 <div data-rush-tale2 style={{ position: 'absolute', inset: 0, color: '#FFF8E2' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {TRAIL.map((t, i) => i > 0 && (t.mv ? (beat === i && <video key={t.src} src={t.mv} poster={t.src} muted playsInline autoPlay loop preload="auto" className="r-tr on" style={{ objectPosition: t.at }} />) : <img key={t.src} src={t.src} alt="" className={`r-tr${beat === i ? ' on' : ''}`} style={{ objectPosition: t.at }} />))}
+                    {TRAIL.map((t, i) => (t.mv ? (beat === i && <video key={t.src} src={t.mv} poster={t.src} muted playsInline autoPlay loop preload="auto" className="r-tr on" style={{ objectPosition: t.at }} />) : <img key={t.src} src={t.src} alt="" className={`r-tr${beat === i ? ' on' : ''}`} style={{ objectPosition: t.at }} />))}
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.28), rgba(7,5,12,0) 22%, rgba(7,5,12,.1) 46%, rgba(7,5,12,.88) 74%, #07050C)' }} />
                     <button data-rush-next aria-label="次の絵" onClick={() => { snd('tick', 0, { vol: .3 }); held.current = true; setBeat(n => (n + 1) % TRAIL.length); }} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }} />
                     <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 16px)', textAlign: 'center', fontFamily: serif, fontSize: 12, letterSpacing: 5, fontWeight: 900, color: '#FFE9A0', textShadow: '0 2px 10px #000', pointerEvents: 'none' }}>WORD MONSTERS</div>
