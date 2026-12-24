@@ -1,61 +1,43 @@
 'use client';
 /**
  * 1日1話の縦読み漫画。第1話「990番の紙」。
- * 台詞は quest-story.json の rail_haru を そのまま使う(1文字も変えない)。足したのは 竜の場面の地の文2つと、言葉を当てる札。
- * 絵は白黒のコマ(scripts/duel-ep-manga.mjs で描いて コマごとに切り出した public/duel/ep/1)。吹き出しの字は ここで載せる。
+ * 台詞は quest-story.json の rail_haru を そのまま(1文字も変えない)絵の中に描かせてある。足したのは 竜の場面の地の文2つと、言葉を当てる札。
+ * 絵は白黒の漫画のページ(scripts/duel-ep-manga.mjs。字なしの p1… を下絵に、吹き出しと台詞ごと描いた m1… が public/duel/ep/1)。字は1文字ずつ目で照らしてある。
  * 言葉を当てるまで 続きのコマは出ない。音は鳴らさない(電車で読む)。言葉の声は、終わりの札で 押した時だけ。
  */
 import { useEffect, useRef, useState } from 'react';
-import STORY from '@/data/quest-story.json';
 import { track } from '@/lib/duel-track';
 import { logItem } from '@/components/toeic/scoreMeter';
 import { wordItem } from '@/components/toeic/toeicIrt';
 
-const H = (STORY as unknown as { scenes: Record<string, [string, string][]> }).scenes.rail_haru;
 const KEY = 'duel:ep1:v1', INK = '#14110D', PAPER = '#F8F6F0', serif = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif';
 const fc = (s: string, n?: string) => { try { track('quest', s, n); } catch { /* 送れなくても読める */ } };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const E = '/duel/ep/1/';
 
-/** 吹き出し(say)と 地の文の札(narr)。at があれば 絵の上に載せる(% で 上・右)。無ければ 絵の下の縁に かぶせて置く */
-type B = { t: number | string; k?: 'narr'; at?: [number, number]; side?: 'l' | 'r'; top?: boolean; h?: number };
+/** 1ページ = 字入りの漫画の1枚(吹き出しと台詞は絵の中)。間に「消えた言葉」の札 */
 type P =
-    | { k: 'pic'; src: string[]; b?: B[] }
+    | { k: 'page'; src: string }
     | { k: 'word'; id: string; en: string; ja: string; ng: [string, string]; band: number }
     | { k: 'nod' };
 const PANELS: P[] = [
-    { k: 'pic', src: ['p1-1'], b: [{ t: '森の入り口。紙でできた竜が、道をふさいでいた。', k: 'narr', at: [4, 4], h: 12 }] },
-    { k: 'pic', src: ['p1-2'] },
+    { k: 'page', src: 'm1' },
     { k: 'word', id: 'tw883', en: 'remove', ja: '取り除く', ng: ['replace', 'reduce'], band: 600 },
-    { k: 'pic', src: ['p2-1'], b: [{ t: '相棒が、ひと声鳴いた。竜は白い紙を一枚落とし、森の奥へ消えた。', k: 'narr', side: 'r', h: 11 }] },
-    { k: 'pic', src: ['p2-2'], b: [{ t: 0, k: 'narr', at: [5, 70], h: 13 }, { t: 1, side: 'l', h: 9 }] },
-    { k: 'pic', src: ['p2-3', 'p2-4'], b: [{ t: 2, k: 'narr', side: 'l', h: 12 }, { t: 3, side: 'r', h: 10 }] },
+    { k: 'page', src: 'm2' },
     { k: 'word', id: 'tw878', en: 'protect', ja: '守る', ng: ['permit', 'postpone'], band: 600 },
-    { k: 'pic', src: ['p3-1'], b: [{ t: 4, at: [5, 3], h: 13 }] },
+    { k: 'page', src: 'm3b' },
     { k: 'word', id: 'tw290', en: 'repair', ja: '直す', ng: ['renew', 'review'], band: 500 },
-    { k: 'pic', src: ['p4-1'], b: [{ t: 5, side: 'r', h: 12 }] },
-    { k: 'pic', src: ['p3-2', 'p3-3'], b: [{ t: 6, side: 'l', h: 11 }] },
-    { k: 'pic', src: ['p4-2', 'p4-3'], b: [{ t: 7, k: 'narr', side: 'r', h: 12 }] },
-    { k: 'pic', src: ['p4-4'], b: [{ t: 8, side: 'l', h: 12 }] },
-    { k: 'pic', src: ['p2-4'], b: [{ t: 9, side: 'r', h: 13 }, { t: 10, side: 'l', h: 13 }] },
+    { k: 'page', src: 'm4' },
+    { k: 'page', src: 'm4b' },
     { k: 'word', id: 'tw474', en: 'recover', ja: '取り戻す', ng: ['reduce', 'reject'], band: 600 },
-    { k: 'pic', src: ['p5-1'], b: [{ t: 11, k: 'narr', at: [30, 44], h: 10 }, { t: 12, side: 'r', h: 12 }] },
-    { k: 'pic', src: ['p5-2'], b: [{ t: 13, side: 'l', h: 12 }] },
-    { k: 'pic', src: ['p5-3'], b: [{ t: 14, k: 'narr', at: [8, 6], h: 11 }] },
+    { k: 'page', src: 'm5' },
     { k: 'word', id: 'tw330', en: 'absent', ja: '不在の', ng: ['ancient', 'absorb'], band: 500 },
-    { k: 'pic', src: ['p6'], b: [{ t: 15, side: 'r', top: true, h: 11 }, { t: 16, side: 'l', h: 12 }] },
+    { k: 'page', src: 'm6' },
     { k: 'nod' },
 ];
 const WORDS = PANELS.filter((p): p is Extract<P, { k: 'word' }> => p.k === 'word');
 type Save = { w: string[]; nod?: boolean; done?: string; exam?: string };
 const load = (): Save => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.w)) return s; } catch { /* 読めなければ最初から */ } return { w: [] }; };
-
-function Balloon({ b }: { b: B }) {
-    const text = typeof b.t === 'number' ? H[b.t][1] : b.t, narr = b.k === 'narr';
-    const box: React.CSSProperties = { writingMode: 'vertical-rl', textOrientation: 'upright', height: `${b.h || 11}em`, boxSizing: 'content-box', padding: narr ? '9px 8px' : '18px 15px', background: '#fff', color: INK, border: `${narr ? 1.5 : 2}px solid ${INK}`, borderRadius: narr ? 0 : 44, fontFamily: serif, fontSize: narr ? 12 : 13.5, fontWeight: narr ? 600 : 800, lineHeight: 1.55, letterSpacing: '.02em', textAlign: 'left', boxShadow: narr ? undefined : '0 0 0 3px #fff' };
-    if (b.at) return <div data-ep-bal style={{ position: 'absolute', top: `${b.at[0]}%`, right: `${b.at[1]}%`, ...box }}>{text}</div>;
-    return <div style={{ display: 'flex', justifyContent: b.side === 'l' ? 'flex-start' : 'flex-end', margin: b.top ? '0 14px -16px' : '-16px 14px 0', position: 'relative', zIndex: 2 }}><div data-ep-bal style={{ ...box, position: 'relative' }}>{!narr && <i aria-hidden style={{ position: 'absolute', [b.top ? 'bottom' : 'top']: -8, [b.side === 'l' ? 'left' : 'right']: 30, width: 13, height: 13, background: '#fff', transform: 'rotate(45deg)', [b.top ? 'borderRight' : 'borderLeft']: '2px solid ' + INK, [b.top ? 'borderBottom' : 'borderTop']: '2px solid ' + INK }} />}{text}</div></div>;
-}
 
 function Word({ p, got, onGot }: { p: Extract<P, { k: 'word' }>; got: boolean; onGot: (miss: number) => void }) {
     const [ng, setNg] = useState<string[]>([]), [opts] = useState(() => [p.en, ...p.ng].sort(() => Math.random() - .5));
@@ -80,16 +62,9 @@ export default function Ep() {
     for (const [n, p] of PANELS.entries()) {
         if (!open) break;
         const mark = after ? { 'data-ep-after': after } : {}; after = '';
-        if (p.k === 'pic') out.push(
-            <section key={n} {...mark} data-ep-pic style={{ margin: '22px 0 0', animation: 'ep-in .7s both' }}>
-                {(p.b || []).filter(b => !b.at && b.top).map((b, i) => <Balloon key={i} b={b} />)}
-                <div style={{ position: 'relative', display: 'flex', gap: 8, padding: '0 8px', alignItems: 'stretch' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {p.src.map(s => <img key={s} src={`${E}${s}.webp`} alt="" style={{ flex: '1 1 0', minWidth: 0, width: 0, objectFit: 'cover', display: 'block' }} />)}
-                    {(p.b || []).filter(b => b.at).map((b, i) => <Balloon key={i} b={b} />)}
-                </div>
-                {(p.b || []).filter(b => !b.at && !b.top).map((b, i) => <Balloon key={i} b={b} />)}
-            </section>);
+        if (p.k === 'page') out.push(
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={n} {...mark} data-ep-page src={`${E}${p.src}.webp`} alt="" width={1024} height={1536} style={{ display: 'block', width: '100%', height: 'auto', margin: '10px 0 0', animation: 'ep-in .7s both' }} />);
         else if (p.k === 'word') { const got = sv.w.includes(p.id); out.push(<div key={n} {...mark}><Word p={p} got={got} onGot={miss => { logItem(`ep1-${p.id}`, [1.2, wordItem(p.band)[1], .5], miss === 0); fc(`ep1_w${sv.w.length + 1}`, `${p.en} まちがい${miss}`); fresh.current = p.id; keep({ ...sv, w: [...sv.w, p.id] }); }} /></div>); if (!got) open = false; else after = p.id; }
         else if (p.k === 'nod') { if (!sv.nod) { out.push(<div key={n} style={{ margin: '40px 18px 70px', textAlign: 'center' }}><button data-ep-nod onClick={() => { fc('ep1_done'); fresh.current = 'nod'; keep({ ...sv, nod: true, done: sv.done || today() }); }} style={{ padding: '15px 56px', border: `2px solid ${INK}`, background: INK, color: '#fff', fontFamily: serif, fontSize: 19, fontWeight: 900, letterSpacing: 8, cursor: 'pointer' }}>うなずく</button></div>); open = false; } else after = 'nod'; }
     }
