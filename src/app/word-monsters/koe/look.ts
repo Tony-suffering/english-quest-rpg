@@ -44,13 +44,13 @@ export const SOLO_CSS = `
 .ks-sheet::before{content:"";position:absolute;left:13px;top:11px;bottom:11px;width:1px;background:rgba(185,200,255,.2)}
 .ks-head{margin:0 0 6px;padding-bottom:7px;border-bottom:1px solid rgba(185,200,255,.2);font-family:${serif};font-size:14px;font-weight:700;line-height:1.5;letter-spacing:.22em;color:${ICE}}
 .ks-faint{margin:0 0 3px}
-.ks-faint p{margin:0;font-family:${serif};font-size:12px;font-weight:700;line-height:1.45;color:rgba(201,207,238,.4);word-break:auto-phrase;animation:ks-in .7s .15s both}
-.ks-story{margin:0 0 4px;font-family:${serif};font-size:15px;font-weight:700;line-height:1.65;color:${PALE};word-break:auto-phrase;animation:ks-in .7s both}
+.ks-faint p{margin:0;font-family:${serif};font-size:12px;font-weight:700;line-height:1.45;color:rgba(201,207,238,.4);word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;animation:ks-in .7s .15s both}
+.ks-story{margin:0 0 4px;font-family:${serif};font-size:15px;font-weight:700;line-height:1.65;color:${PALE};word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;animation:ks-in .7s both}
 .ks-memo{margin:8px 0 0;padding-left:10px;border-left:2px solid rgba(185,200,255,.5);animation:ks-in .7s .9s both}
 .ks-memo b{display:block;font-size:12px;font-weight:700;line-height:1.5;letter-spacing:.24em;color:${ICE}}
 .ks-memo span{display:block;font-size:13px;line-height:1.65;color:#E4E7FA;word-break:auto-phrase;text-wrap:balance}
 .ks-memo small{display:block;margin-top:2px;font-size:12px;line-height:1.55;color:rgba(201,207,238,.74);word-break:auto-phrase;text-wrap:balance}
-.ks-memo .ks-rule{font-family:${serif};font-size:13.5px;font-weight:700;line-height:1.7;color:${PALE}}
+.ks-memo .ks-rule{word-break:keep-all;overflow-wrap:anywhere;font-family:${serif};font-size:13px;font-weight:700;line-height:1.7;color:${PALE}}
 .ks-caught{display:grid;grid-template-columns:max-content 1fr;column-gap:12px;row-gap:1px;margin:2px 0 0}
 .ks-caught div{display:contents}
 .ks-caught dt{margin:0;min-height:21px;font-size:12px;line-height:1.75;color:rgba(201,207,238,.72);white-space:nowrap}
@@ -58,9 +58,10 @@ export const SOLO_CSS = `
 .ks-tag{margin:8px 0 0;font-size:12px;line-height:1.5;letter-spacing:.08em;color:${ICE};animation:ks-in .7s 1.1s both}
 .ks-count{margin:2px 0 0;font-size:12px;line-height:1.6;color:#C9CFEE;animation:ks-in .7s 1.2s both}
 .ks-count span{white-space:nowrap}
-.ks-count b{font-family:${num};font-size:19px;font-weight:400;line-height:1;color:${PALE}}
+.ks-count b{font-family:${num};font-size:19px;font-weight:900;line-height:1;color:${PALE}}
 .ks-est{margin:5px 0 0;padding-top:5px;border-top:1px solid rgba(185,200,255,.14);animation:ks-in .7s 1.4s both}
 .ks-est-wait{margin:0;font-size:12px;line-height:1.6;color:#C9CFEE}
+.ks-est-wait span{white-space:nowrap}
 .ks-est-row{margin:0;font-size:12px;line-height:1.6;color:${ICE}}
 .ks-est-row span{white-space:nowrap}
 .ks-est-row b{font-family:${num};font-size:15px;font-weight:400;color:${PALE};white-space:nowrap}
@@ -85,8 +86,8 @@ export const SOLO_CSS = `
 .ks-sum-top{display:flex;align-items:baseline;gap:8px;margin:0;font-size:12.5px;line-height:1.5;color:${ICE}}
 .ks-sum-top b{font-family:${serif};font-size:13.5px;font-weight:700;color:${PALE}}
 .ks-sum-top i{margin-left:auto;font-style:normal;color:#C9CFEE;white-space:nowrap}
-.ks-sum-top em{font-style:normal;font-family:${num};font-size:16px;line-height:1;color:${PALE}}
-.ks-sum-memo{margin:3px 0 0;font-family:${serif};font-size:13.5px;font-weight:700;line-height:1.65;color:${PALE};word-break:auto-phrase;text-wrap:balance}
+.ks-sum-top em{font-style:normal;font-family:${num};font-size:16px;font-weight:900;line-height:1;color:${PALE}}
+.ks-sum-memo{margin:3px 0 0;font-family:${serif};font-size:13.5px;font-weight:700;line-height:1.65;color:${PALE};word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .ks-sum-who{margin:1px 0 0;font-size:12px;line-height:1.5;color:rgba(201,207,238,.66)}
 .ks-sum-tale{margin:2px 0 0;font-family:${serif};font-size:13px;font-weight:700;line-height:1.6;text-align:center;color:#C9CFEE}
 .ks-sum .ks-est{margin-top:10px;border-top:0;padding-top:0;animation:none}

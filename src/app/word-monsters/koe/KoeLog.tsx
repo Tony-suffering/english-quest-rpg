@@ -46,7 +46,7 @@ export function Estimate({ band, onAbout }: { band: Band; onAbout: () => void })
     const st = band.state, about = <button data-koe-about className="ks-est-about" onClick={onAbout}>{LOG_TEXT.about}</button>;
     if (st === 'few' || st === 'one' || st === 'thin') return (
         <div className="ks-est" data-koe-est={st} data-koe-band={`0,0,${band.k},${band.n}`}>
-            <p className="ks-est-wait">{st === 'few' ? LOG_TEXT.wait(BAND_FROM, band.n) : st === 'one' ? LOG_TEXT.waitPart(band.n) : LOG_TEXT.thin(band.k, band.n)}</p>
+            <p className="ks-est-wait">{(st === 'few' ? LOG_TEXT.wait(BAND_FROM, band.n) : st === 'one' ? LOG_TEXT.waitPart(band.n) : LOG_TEXT.thin(band.k, band.n)).split('|').map((t, j) => <span key={j}>{t}</span>)}</p>
             <p className="ks-est-note">{LOG_TEXT.rule}{st === 'thin' && about}</p>
         </div>
     );

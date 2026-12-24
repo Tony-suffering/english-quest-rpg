@@ -97,7 +97,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const [line, setLine] = useState<{ who: string; t: string } | null>(null);
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
     const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; low?: boolean } | null>(null);
-    const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number } | null>(null);
+    const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number; why?: boolean } | null>(null);
     const [[bgi, bgo], setBg] = useState<[string, string]>(['', '']), [cart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [walk, setWalk] = useState(false), [head, setHead] = useState<[string, string, string] | null>(null), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
     const [score, setScore] = useState<{ before: number | null; after: number; reading: number; heard?: [number, number]; ch: number; low: number; high: number; n: number } | null>(null), [shade, setShade] = useState<string[]>([]), [chap, setChap] = useState(1), [badgeN, setBadgeN] = useState(500);
@@ -142,7 +142,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         for (let t = 0; ; t++) {
             const x = draw(n >= 3 || t > 0), same = words.current.filter(y => y.b === x.b && (!x.p || y.p === x.p)), w = farFrom(x, mix(same), 1)[0] as Word, a = short(x.j);
             setPick(null); setQ({ x, c: mix([a, short(w.j)]), n: n * 10 + t, a }); say(x.i); const at = performance.now();
-            if (o.ms) setRace(r => r && { ...r, ms: o.ms!, k: r.k + 1 });
+            if (o.ms) setRace(r => r && { ...r, ms: o.ms!, k: r.k + 1, why: false });
             const c = auto.current ? a : await new Promise<string>(r => { answer.current = r; if (o.ms) window.setTimeout(() => { if (answer.current === r) { answer.current = null; r(''); } }, o.ms); }); answer.current = null; if (!alive.current) throw new Error('left');
             setPick(c || a); const sec = (performance.now() - at) / 1000; const re = redo.current.has(x.i); if (c && !auto.current && !re) note(`q2-${x.i}`, x.b, c === a);
             if (c === a) {
@@ -217,8 +217,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const kai = async (team: string[], o = { bg: '/duel/arena/502.webp', pre: 'rail_kai', post: 'rail_kai_win', lv: 7, grey: false }) => {
         setBgi(o.bg); warm('/duel/rail/vs.webp'); await show(o.pre); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 320, { vol: .7 }); snd('stomp', 1080); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 1080); await wait(1900); await fade('cut', () => setCut(null)); setFoes([{ id: 'k001', key: 'kohaku', hp: 4, max: 4, grey: o.grey }]); snd('stomp', 130); await wait(300); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
         while (me < 4) {
-            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0 }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="k001"]'), $('[data-ally="0"]'), 'fire', { mon: 'k001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
-            me++; setRace(r => r && { ...r, me, ms: 0 }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
+            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200 + (skill.current < 2 ? 2600 : skill.current < 3 ? 1300 : 0) + him * 1500, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0, why: true }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="k001"]'), $('[data-ally="0"]'), 'fire', { mon: 'k001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
+            me++; setRace(r => r && { ...r, me, ms: 0, why: false }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
         }
         setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="k001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); await level(o.lv); await show(o.post);
     };
@@ -434,6 +434,8 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     <img key={`h${race.him}`} src="/quest/kai.webp" alt="" />
                     <div>{[['きみ', race.me, GOLD], ['トワキ', race.him, '#60A5FA']].map(([t, v, c]) => <span key={t}><em>{t}</em>{[0, 1, 2, 3].map(i => <i key={i} style={i < +v ? { background: c as string, boxShadow: `0 0 12px ${c}` } : undefined} />)}</span>)}</div>
                     {race.ms > 0 && pick === null && <b key={race.k} style={{ animationDuration: `${race.ms}ms` }} />}
+                    {race.ms > 0 && pick === null && <small data-rush-race-tip>この線が消える前に答える</small>}
+                    {race.why && <small data-rush-race-why key={`w${race.him}`}>時間切れ。トワキが 先に取った</small>}
                 </div>}
                 {/* 荷車 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -560,6 +562,7 @@ const CSS = `
 .r-race img { position: absolute; z-index: 2; left: 50%; top: 13%; height: 37%; transform: translateX(calc(-50% - min(24vw, 190px))); filter: drop-shadow(0 0 14px rgba(147,197,253,.75)) brightness(1.2); pointer-events: none; animation: r-fade .3s both; }
 .r-race > div { position: absolute; z-index: 5; left: 0; right: 0; margin: 0 auto; width: 150px; top: calc(env(safe-area-inset-top) + 12px); pointer-events: none; } .r-race span { display: flex; align-items: center; gap: 7px; height: 24px; } .r-race em { width: 52px; font-style: normal; font-size: 12.5px; font-weight: 900; text-align: right; text-shadow: 0 2px 4px #000; }
 .r-race span i { width: 15px; height: 15px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1.5px solid rgba(255,255,255,.55); box-sizing: border-box; transition: background .2s; }
+.r-race > small { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 225px); font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #DCE9FF; text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; animation: r-fade .3s both; } .r-race > small[data-rush-race-why] { color: #FECACA; }
 .r-race > b { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 214px); height: 7px; border-radius: 9px; background: linear-gradient(90deg, #F43F5E, #60A5FA); box-shadow: 0 0 12px #60A5FA; transform-origin: 0 50%; animation: r-bar linear reverse both; }
 @keyframes r-rustle { 0%, 100% { transform: rotate(-3deg) scaleY(1); } 50% { transform: rotate(4deg) scaleY(1.07); } }
 .r-bush { padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%; animation: r-rustle .38s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
@@ -638,7 +641,7 @@ const CSS = `
 .yoko .r-call { left: 0; right: 0; bottom: calc(50% - 42px); min-height: 84px; font-size: 28px; }
 .yoko .r-line { left: 28.5% !important; bottom: 39% !important; max-width: 52vw; font-size: 15px; padding: 6px 14px 8px; }
 .yoko .r-fly { left: 28.5%; bottom: 44%; } .yoko .r-wup { left: 28.5%; } .yoko .r-combo { top: 30%; font-size: 64px; } .yoko .r-num { font-size: 30px; }
-.yoko .r-race > b { left: 57.5%; right: 1.5%; bottom: auto; top: 12%; } .yoko .r-race > div { left: 0; right: 43%; }
+.yoko .r-race > b { left: 57.5%; right: 1.5%; bottom: auto; top: 12%; } .yoko .r-race > small { left: 57.5%; right: 1.5%; bottom: auto; top: calc(12% - 20px); } .yoko .r-race > div { left: 0; right: 43%; }
 .yoko .r-cap { padding: 44px 22px 12px !important; } .yoko .r-cap > span { min-height: 66px !important; }
 .yoko .r-landw { padding: 30px 22px 12px !important; } .yoko .r-landt { font-size: 58px !important; } .yoko .r-landw .r-cta { min-height: 52px; } .yoko .r-landw > div:nth-of-type(3) { margin: 2px 0 8px !important; }
 .yoko .r-card b { font-size: 44px; } .yoko .r-up { font-size: 110px; top: 34%; }

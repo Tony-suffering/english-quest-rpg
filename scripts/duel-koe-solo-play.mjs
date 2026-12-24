@@ -625,7 +625,7 @@ const logPage = async n => {
         else ok(t.ok > 0 && t.ng === 0, `第${n}夜: 束から引いた答えで 全部 一度で通った(当たり ${t.ok} ・ 外れ ${t.ng})`);
     }
     ok(d.head === SAY.logHead(N.kana) && d.btn === 1 && d.go === (n === 7 ? SAY.logGoSum : SAY.logGo), `第${n}夜: 日誌の見出し「${d.head}」、押す所は1つ(${d.btn})「${d.go}」`);
-    ok(d.story === 2 && (n === 2 || n === 3 ? d.faint > 0 : d.faint === 0) && d.tag === N.tag, `第${n}夜: 日誌の形 = 薄い字の行 ${d.faint}(第二夜と第三夜だけ)・ その夜に書き足した行 ${d.story} ・ その夜の形式「${d.tag}」`);
+    ok(d.story === 2 && (n <= 3 ? d.faint > 0 : d.faint === 0) && d.tag === N.tag, `第${n}夜: 日誌の形 = 薄い字の行 ${d.faint}(第一夜から第三夜だけ)・ その夜に書き足した行 ${d.story} ・ その夜の形式「${d.tag}」`);
     const heard = (s && s.heard) || {}, e = estLook(d);
     ok(!!s && !!s.heard && !heardDiff(heard, est), `第${n}夜: 見積もりに数えた問い(保存の heard)${Object.keys(heard).length}問 = この検査が数えた ${e.n}問(一度で ${e.k})${heardDiff(heard, est)}`);
     if (EST_NONE.includes(n)) ok(!d.est, `第${n}夜: 日誌に 見積もりの行は 無い(すぐ次の 七夜の覚え書きに出る)${d.est ? `(${d.est} が出ている)` : ''}`);

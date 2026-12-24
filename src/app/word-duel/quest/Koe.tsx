@@ -345,7 +345,7 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             {st === 'trial' && (
                 <div data-koe-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: pick === null ? '58%' : '78%', overflowY: 'auto', padding: '18px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.86) 12%, #05050E 48%)' }}>
                     <div style={{ maxWidth: 460, margin: '0 auto', textAlign: 'center' }}>
-                        {!q && !err && <p data-koe-wait={carry && qs.length ? 'more' : 'first'} style={{ fontSize: 14, color: ICE, margin: '40px 0' }}>{carry && qs.length ? '待って。瓶なら、まだ集められる' : '瓶を取り出している'}</p>}
+                        {!q && !err && <p data-koe-wait={carry ? (qs.length ? 'more' : 'first') : undefined} style={{ fontSize: 14, color: ICE, margin: '40px 0' }}>{carry && qs.length ? '待って。瓶なら、まだ集められる' : '瓶を取り出している'}</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>瓶の声が、うまく届かなかった。</p><button className="ko-go" onClick={() => void (carry && !q && qs.length ? more() : load())}>もう一度 取り出す</button></div>}
                         {q && !err && pick === null && (<>
                             <p data-koe-tell style={{ fontFamily: serif, fontSize: 16, fontWeight: 700, lineHeight: 1.7, minHeight: 27, margin: '0 0 8px', color: ICE, textWrap: 'balance', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'] }}>{open ? (seg === 0 ? '問いかけている' : seg > 0 ? 'どの返事が、つながる？' : 'つながる返事を選ぶ') : res.length === 0 ? '闇の中に、目がある。' : res[res.length - 1] ? TELL[ok - 1] : '声は、闇に溶けた。'}</p>

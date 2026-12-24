@@ -85,7 +85,7 @@ function Door({ label, recap, onStart }: { label: string; /** 戻ってきた人
     );
 }
 
-/** 第一夜で 一度めに届かなかった瓶の印(save.first に入れる。あとで届いた時に消す) */
+/** 第一夜で 一度めに届かなかった瓶の印(save.first に入れる。あとで届いた時は 1y/ に替える。第二夜・第三夜のゆるめ方は 両方の印を数える) */
 const missId = (k: string) => `1x/${k}`;
 
 export default function KoeSolo() {
@@ -165,17 +165,21 @@ export default function KoeSolo() {
     }, [put]);
 
     // ── 部品へ渡す物。どれも 作り直さない(setQuiet と draw が変わると、部品が 鳴っている音を止めてしまう) ──
+    const usedHere = useRef(false);
     const onSeen = useCallback(() => put(s => (s.seen ? s : { ...s, seen: true })), [put]);
     /** 出した問題を覚える。勝っても負けても呼ばれるので、ここでは「負けたかもしれない」の印だけ付ける(印は 保存に置く。負けの画面で閉じて 開き直した人も 数えられるように) */
     const onUsed = useCallback((ks: string[]) => {
         // 第一夜は 負けの画面が無いので、ここへ来るのは 3本届いて 遠吠えに入る時だけ
         if (cur.current.at === 1) track('quest', 'k_n1_howl');
+        usedHere.current = true;
         put(s => ({ ...s, used: addUsed(s.used, [...new Set(ks)]), maybe: true }));
     }, [put]);
     /** 夜の問題を 頭から引くたびに呼ばれる。印が付いたまま もう一度 引いたなら、負けて やり直した(読みこみの失敗のやり直しは 印が無いので 数えない) */
     const onDraw = useCallback(() => {
+        const here = usedHere.current; usedHere.current = false;
         const s = cur.current; if (!s.maybe) return;
-        if (s.at === 2 || s.at === 3) track('quest', `k_n${s.at}_lost`);
+        // 勝ちの場面の途中で閉じて 開き直した人にも 印が残るので、この頁で負けた時(lost)と 開き直し(reopen)を 足あとでは分ける
+        if (s.at === 2 || s.at === 3) track('quest', `k_n${s.at}_${here ? 'lost' : 'reopen'}`);
         put(x => ({ ...x, maybe: false, loss: x.loss + 1 }));
     }, [put]);
     /** 第一夜を 0 から引いた時(開いた時・開き直した時・読みこみ失敗のやり直し)。届いた瓶の覚えを 空に戻す(部品の中の 届いた瓶も、その時 0 に戻っている) */
@@ -216,8 +220,9 @@ export default function KoeSolo() {
         // 一度めは届かなかった瓶が あとで届いた時は、その夜の数を「届かなかった」から「聞き直して届いた」へ 1つ移す(瓶1本は どれか1つの欄にだけ入る。見積もりは 最初の答えのまま)
         if (n === 1 && a.ok && s.caught.length < CAUGHT_MAX && !s.caught.includes(a.k)) {
             const mark = missId(a.k), late = s.first.includes(mark);
-            put(x => ({ ...x, caught: [...x.caught, a.k], ...(late ? { first: x.first.filter(i => i !== mark), nights: x.nights.map((t, i) => (i === 0 ? { ...t, again: t.again + 1, ng: Math.max(0, t.ng - 1) } : t)) } : {}) }));
+            put(x => ({ ...x, caught: [...x.caught, a.k], ...(late ? { first: x.first.map(i => (i === mark ? `1y/${a.k}` : i)), nights: x.nights.map((t, i) => (i === 0 ? { ...t, again: t.again + 1, ng: Math.max(0, t.ng - 1) } : t)) } : {}) }));
         }
+        if (cur.current.at !== n) return;   // もう1つの頁が 先の夜まで進めていた時(put が 進んでいる方を採った)。古い頁の答えを そこへ書かない
         if (!a.first) return;
         const id = `${n}/${a.k}`; if (s.first.includes(id)) return;   // 開き直したあとに 同じ問いが もう一度 出た時
         if (n === 1) track('quest', 'k_n1_ans');
@@ -241,7 +246,7 @@ export default function KoeSolo() {
     /** 検査が見る段の名前(door / zero / pre / n1〜n7 / log / bridge / sum / tale / last)。前口上は 第一夜の題の札を送るまで */
     const step = screen !== 'night' ? screen : n === 1 && save.step === 'open' && !save.seen ? 'pre' : `n${n}`;
     // 第一夜は 負けの画面なし(carry)。第二夜と第三夜は 負けの画面が在るので、第一夜で 届かなかった瓶が多かった人には 初めから 1段か2段 ゆるめる(2本で1段、4本で2段)。負けるたびに もう1段(2段まで)
-    const miss = save.nights[0].ng, ease = Math.min(2, (n === 2 || n === 3 ? (miss >= 4 ? 2 : miss >= 2 ? 1 : 0) : 0) + save.loss);
+    const miss = save.nights[0].ng + save.first.filter(i => i.startsWith('1y/')).length, ease = Math.min(2, (n === 2 || n === 3 ? (miss >= 4 ? 2 : miss >= 2 ? 1 : 0) : 0) + save.loss);
     const solo = useMemo<Solo>(() => (n === 1 ? { part: NIGHT_NAME[0], noSkip: true, noLeave: true, noStay: true, carry: true, onAnswer } : { part: NIGHT_NAME[n - 1], noSkip: true, noLeave: true, noStay: true, ease, onAnswer }), [n, ease, onAnswer]);
 
     // どこで離れたかが分かるように、いまの段を足あとの側へ伝える(管理画面で そのまま読める字で)
