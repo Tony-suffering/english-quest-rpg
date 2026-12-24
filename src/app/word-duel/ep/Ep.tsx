@@ -8,6 +8,8 @@
  */
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import dynamic from 'next/dynamic';
+import type { Scene as GaranSc } from '../quest/GaranScene';
 import { KAI } from './kaisetsu';
 import { track } from '@/lib/duel-track';
 import { logItem } from '@/components/toeic/scoreMeter';
@@ -21,7 +23,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 type P =
     | { k: 'page'; src: string }
     | { k: 'word'; id: string; en: string; ja: string; ng: [string, string]; band: number; /** 「勝負をはさむ」を選んだ人には、この札の代わりに 短い勝負が出る */ fight?: boolean }
-    | { k: 'art'; src: string; pos?: string }
+    | { k: 'art'; src: string; pos?: string; /** 旅(ゲーム)の その場面の演出を そのまま動かす。灯り・雨・波・泡(quest/GaranScene)。本人「既にストーリーも演出もエフェクトもある。それをミックス」 */ live?: GaranSc }
     | { k: 'nod' };
 const PANELS1: P[] = [
     { k: 'page', src: 'm1' },
@@ -149,11 +151,75 @@ const TALK2: Record<string, B[]> = {
         { r: [652, 928, 1012, 1424], ja: 'こ……。こ、こ……。……出ねえ。\nなんて、名前だっけ。百回、呼んだのに。', en: 'Ko... Ko, ko... ...It will not come out.\nWhat was his name? I called it a hundred times.' },
     ],
 };
+/** 声の国「海は、静かですか」前編(ガランドン)。台詞は quest/Garan.tsx の NIGHT / DOWN / MEM のまま */
+const PANELS3: P[] = [
+    { k: 'page', src: 'm1' },
+    { k: 'word', id: 'tw320', en: 'resident', ja: '住民', ng: ['president', 'resistant'], band: 500 },
+    { k: 'page', src: 'm2' },
+    { k: 'art', src: '/duel/garan/out.webp', pos: '50% 40%', live: 'out' },
+    { k: 'word', id: 'tw281', en: 'deliver', ja: '配達する', ng: ['delete', 'delay'], band: 500 },
+    { k: 'page', src: 'm3' },
+    { k: 'page', src: 'm4' },
+    { k: 'word', id: 'tw005', en: 'confirm', ja: '確認する', ng: ['conform', 'conflict'], band: 500 },
+    { k: 'page', src: 'm5' },
+    { k: 'art', src: '/duel/garan/seabed.webp', pos: '50% 50%', live: 'seabed' },
+    { k: 'page', src: 'm6' },
+    { k: 'word', id: 'tw553', en: 'retrieve', ja: '回収する', ng: ['relieve', 'retire'], band: 700 },
+    { k: 'page', src: 'm7' },
+    { k: 'art', src: '/duel/garan/sink.webp', pos: '50% 50%', live: 'sink' },
+    { k: 'word', id: 'tw878', en: 'protect', ja: '守る', ng: ['project', 'protest'], band: 600 },
+    { k: 'page', src: 'm8' },
+    { k: 'nod' },
+];
+const TALK3: Record<string, B[]> = {
+    m1: [
+        { r: [702, 470, 1002, 865], ja: '港に、ばけものが出た。\n夜中に、家の戸を 一軒ずつ たたいて回るんだと。', en: 'A monster showed up in the harbor.\nThey say it knocks on every door, one by one, at midnight.' },
+        { r: [258, 560, 414, 810], ja: '……出たら、どうなるの。', en: '...What happens when it comes?' },
+        { r: [758, 1120, 996, 1460], ja: 'じっと顔を見て、頭を下げて、となりの家へ行く。', en: 'It stares at your face, bows, and goes to the next house.' },
+        { r: [20, 1125, 136, 1380], ja: '礼儀正しいな。', en: 'How polite.' },
+    ],
+    m2: [
+        { r: [820, 30, 994, 178], ja: 'コン、コン。', en: 'Knock, knock.' },
+        { r: [502, 306, 676, 565], ja: '……おまえ、出ろよ。', en: '...You get it.' },
+        { r: [10, 300, 190, 588], ja: 'ここ、あんたの部屋でしょ。', en: 'This is your room, right?' },
+        { r: [788, 710, 970, 970], ja: '戸の外に、海が 立っていた。', en: 'Outside the door, the sea was standing.' },
+    ],
+    m3: [
+        { r: [762, 30, 970, 342], ja: 'さびた鎧。すきまから、花。\n胸に、小さな灯り。', en: 'Rusted armor. Flowers in the cracks.\nA small light in its chest.' },
+        { r: [848, 636, 974, 912], ja: '……中、からっぽだぞ。', en: '...It is empty inside.' },
+        { r: [26, 672, 188, 948], ja: '……そとは、どうなってるの。', en: '...What is it like outside?' },
+        { r: [770, 1098, 932, 1380], ja: '声は、胸のところでしか しなかった。', en: 'The voice came only from the chest.' },
+    ],
+    m4: [
+        { r: [24, 36, 282, 324], ja: '見えてるものを、そのまま言ってやれ。', en: 'Tell it what you see, just as it is.' },
+        { r: [24, 504, 360, 768], ja: 'うそが ひとつでも混じると、こいつは しまる。', en: 'If even one lie gets in, this one shuts.' },
+        { r: [60, 816, 350, 1270], ja: '町の窓を、ひとつずつ のぞこう。\n声が4つ する。ほんとうを言ってるのは、ひとつだけ。', en: "Let's look into the town's windows, one by one.\nYou will hear four voices. Only one tells the truth." },
+    ],
+    m5: [
+        { r: [778, 30, 968, 360], ja: '……だれ。', en: '...Who is it?' },
+        { r: [664, 564, 982, 888], ja: 'トワキだ。おまえが いま、たたいた戸のやつ。', en: 'Towaki. The one whose door you just knocked on.' },
+        { r: [694, 1110, 910, 1464], ja: 'そとは、こわい。うそを つくから。', en: 'Outside is scary. Because it lies.' },
+    ],
+    m6: [
+        { r: [766, 30, 974, 336], ja: '鎧は、海の底を 歩いて帰ってきた。何十年も。', en: 'The armor walked home along the bottom of the sea. For decades.' },
+        { r: [50, 708, 248, 960], ja: 'ずっと、ゴツン、ゴツンって。', en: 'All that time. Thud, thud.' },
+        { r: [14, 1062, 218, 1428], ja: '足音だ。……ずっと、中で聞いてたんだ。', en: 'Footsteps. ...All that time, listening from inside.' },
+    ],
+    m7: [
+        { r: [84, 30, 492, 324], ja: '……この鎧は、沈んだ船を引き上げる、潜水の鎧だ。\nおれの おやじが着てた。', en: '...This armor is a diving suit for pulling up sunken ships.\nMy father wore it.' },
+        { r: [732, 1038, 996, 1380], ja: 'あの夜。おやじの乗った船が、沈んだ。', en: 'That night, the ship my father was on went down.' },
+    ],
+    m8: [
+        { r: [820, 30, 994, 336], ja: '鎧は、ひとり用だった。', en: 'The armor was made for one.' },
+        { r: [22, 510, 238, 960], ja: 'おやじは 鎧を脱いで、いちばん小さい子を 中に入れた。', en: 'My father took it off and put the smallest child inside.' },
+    ],
+};
 /** 1話ぶんの材料。読み方(言葉・絵・札・ゲームの絵・勝負)は 全部の話で同じ物を使う(PREF)。どこまで読んだかは 話ごと */
-type EpData = { no: number; title: string; key: string; dir: string; cover: string; coverPos: string; panels: P[]; talk: Record<string, B[]>; color: string[]; /** 薄い・濃い の絵がある話か */ inks: boolean; /** 全ページの色の絵がある話か。無い話は 必要な所だけ色(2026-12-24 本人「必要なところだけカラーでいい」) */ full: boolean; nod: string; endArt: string; endPos: string; next: { title: string; href?: string } };
+type EpData = { no: number; title: string; key: string; dir: string; cover: string; coverPos: string; panels: P[]; talk: Record<string, B[]>; color: string[]; /** 薄い・濃い の絵がある話か */ inks: boolean; /** 全ページの色の絵がある話か。無い話は 必要な所だけ色(2026-12-24 本人「必要なところだけカラーでいい」) */ full: boolean; nod: string; /** 「第N話」の代わりに出す呼び名(別の入口の話) */ tag?: string; endArt: string; endPos: string; next: { title: string; href?: string } };
 const EPS: Record<number, EpData> = {
     1: { no: 1, title: '990番の紙', key: 'duel:ep1:v1', dir: '/duel/ep/1/', cover: '/duel/first/key/kv1.webp', coverPos: '50% 30%', panels: PANELS1, talk: TALK1, color: ['m1'], inks: true, full: true, nod: 'うなずく', endArt: '/duel/story/o3.webp', endPos: '50% 20%', next: { title: '第2話　百回呼んだ名前', href: '/word-duel/ep/2' } },
     2: { no: 2, title: '百回呼んだ名前', key: 'duel:ep2:v1', dir: '/duel/ep/2/', cover: '/duel/rail/vs.webp', coverPos: '50% 22%', panels: PANELS2, talk: TALK2, color: ['m1', 'm8'], inks: false, full: true, nod: '腕をつかむ', endArt: '/duel/story/o4.webp', endPos: '50% 40%', next: { title: '第3話　連れてけ' } },
+    3: { no: 3, tag: '声の国　前編', title: '海は、静かですか', key: 'duel:ep3:v1', dir: '/duel/ep/garan1/', cover: '/duel/garan/out.webp', coverPos: '50% 30%', panels: PANELS3, talk: TALK3, color: ['m1', 'm8'], inks: false, full: true, nod: '胸の扉に 手を当てる', endArt: '/duel/garan/doors.webp', endPos: '50% 50%', next: { title: '後編　さんぜん、ろく' } },
 };
 const PREF = 'duel:ep:pref';
 type Lang = 'ja' | 'en';
@@ -209,6 +275,13 @@ function Fight({ qs, onWin }: { qs: Extract<P, { k: 'word' }>[]; onWin: (miss: n
 
 /** 漫画の1ページ。吹き出しを押すと、その下に もう片方の言葉が出る(もう1度押すか 絵を押すと消える) */
 /** 色で見せるページ(巻頭カラー)。ほかは白黒 */
+/** 旅の演出を 漫画の間に はさむ。画面に入った時だけ動かす(電池と熱のため)。音は鳴らさない */
+const GaranLive = dynamic(() => import('../quest/GaranScene'), { ssr: false });
+function Live({ sc, src, pos }: { sc: GaranSc; src: string; pos: string }) {
+    const box = useRef<HTMLDivElement | null>(null), [on, setOn] = useState(false);
+    useEffect(() => { const el = box.current; if (!el || !('IntersectionObserver' in window)) return; const io = new IntersectionObserver(es => setOn(es.some(e => e.isIntersecting)), { rootMargin: '120px 0px' }); io.observe(el); return () => io.disconnect(); }, []);
+    return <div ref={box} data-ep-live={on ? sc : ''} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: `#0B0907 url(${src}) ${pos} / cover` }}>{on && <GaranLive sc={sc} v={{ open: 0 }} />}</div>;
+}
 function Page({ d, src, lang, ink, mark, onPeek, dbg }: { d: EpData; src: string; lang: Lang; ink: '' | 'u' | 'k' | 'c' | 'w'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
     const [at, setAt] = useState(-1), bs = d.talk[src] || [], b = bs[at], kai = b ? KAI[d.no]?.[`${src}-${at}`] : undefined;
     // 解説は 画面の下に1つだけ。ほかのページの吹き出しを押したら こちらは閉じる
@@ -263,7 +336,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
         if (!open) break;
         const mark: { 'data-ep-after'?: string } = after ? { 'data-ep-after': after } : {}; after = '';
         if (p.k === 'page') out.push(<Page key={n} d={D} src={p.src} lang={lang} ink={INKV} mark={mark} dbg={dbg} onPeek={id => { if (lang === 'en' && !(sv.pk || []).includes(id)) keep({ ...sv, pk: [...(sv.pk || []), id] }); }} />);
-        else if (p.k === 'art') { if (sv.art) out.push(<div key={n} data-ep-art {...mark} style={{ margin: '10px 0 0', aspectRatio: '4 / 5', background: `#0B0907 url(${p.src}) ${p.pos || '50% 30%'} / cover`, animation: 'ep-in .9s both' }} />); else after = mark['data-ep-after'] || ''; }
+        else if (p.k === 'art') { if (sv.art) out.push(<div key={n} data-ep-art {...mark} style={{ position: 'relative', margin: '10px 0 0', aspectRatio: '4 / 5', background: `#0B0907 url(${p.src}) ${p.pos || '50% 30%'} / cover`, animation: 'ep-in .9s both' }}>{p.live && <Live sc={p.live} src={p.src} pos={p.pos || '50% 30%'} />}</div>); else after = mark['data-ep-after'] || ''; }
         else if (p.k === 'word') { const got = !!sv.read || sv.w.includes(p.id); const onGot = (miss: number) => { logItem(`${T}-${p.id}`, [1.2, wordItem(p.band)[1], .5], miss === 0); fc(`${T}_w${sv.w.length + 1}`, `${p.en} まちがい${miss}`); fresh.current = p.id; keep({ ...sv, w: [...sv.w, p.id] }); };
             if (p.fight && sv.game && !got) { out.push(<div key={n} {...mark}><Fight qs={[...WORD_PS.filter(w => w.id !== p.id).slice(0, 2), p]} onWin={miss => { fc(`${T}_fight`, `まちがい${miss}`); onGot(miss); }} /></div>); open = false; continue; }
             out.push(<div key={n} {...mark}><Word p={p} got={got} onGot={miss => { logItem(`${T}-${p.id}`, [1.2, wordItem(p.band)[1], .5], miss === 0); fc(`${T}_w${sv.w.length + 1}`, `${p.en} まちがい${miss}`); fresh.current = p.id; keep({ ...sv, w: [...sv.w, p.id] }); }} /></div>); if (!got) open = false; else after = p.id; }
@@ -276,7 +349,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
                 <header data-ep-cover style={{ position: 'relative', height: 'min(100dvh, 760px)', color: '#FFF8E2', backgroundImage: `linear-gradient(180deg, rgba(11,9,7,.1) 40%, rgba(11,9,7,.85) 78%, #0B0907), url(${D.cover})`, backgroundSize: 'cover', backgroundPosition: D.coverPos }}>
                     <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 16px)', textAlign: 'center', fontFamily: serif, fontSize: 11, letterSpacing: 5, fontWeight: 900, color: '#FFE9A0', textShadow: '0 2px 10px #000' }}>WORD MONSTERS</div>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 54, textAlign: 'center', fontFamily: serif, textShadow: '0 3px 18px #000' }}>
-                        <div style={{ fontSize: 13, letterSpacing: 6, color: '#FFE9A0' }}>第{D.no}話</div>
+                        <div style={{ fontSize: 13, letterSpacing: 6, color: '#FFE9A0' }}>{D.tag || `第${D.no}話`}</div>
                         <h1 style={{ margin: '6px 0 10px', fontSize: 32, fontWeight: 900, letterSpacing: 3 }}>{D.title}</h1>
                         <div style={{ fontSize: 12, color: '#CFC6AE', letterSpacing: 1 }}>3分・きょうの言葉 5つ</div>
                         <div style={{ fontSize: 11, color: '#CFC6AE', marginTop: 8 }}>吹き出しを押すと 英語と日本語が入れかわる</div>
@@ -289,7 +362,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
                         ['言葉', 'lang', [['ja', '日本語'], ['en', 'English']], lang],
                         ['絵', 'ink', [['', 'ミックス'], ['w', '白黒'], ...(D.full ? [['c', 'カラー']] : []), ...(lang === 'ja' && D.inks ? [['u', '薄い'], ['k', '濃い']] : [])], INKV],
                         ['英語の札', 'read', [['', '当てて進む'], ['1', '読むだけ']], sv.read ? '1' : ''],
-                        ['ゲームの絵', 'art', [['', 'はさまない'], ['1', 'はさむ']], sv.art ? '1' : ''],
+                        ['ゲームの演出', 'art', [['', 'はさまない'], ['1', 'はさむ']], sv.art ? '1' : ''],
                         ...(hasFight ? [['勝負', 'game', [['', 'はさまない'], ['1', 'はさむ']], sv.game ? '1' : '']] : []),
                     ] as [string, string, string[][], string][]).map(([name, key, opts, now]) => (
                         <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 7px' }}>
@@ -316,7 +389,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
                             </div>
                         </div>
                         <div style={{ margin: '36px 22px 0', textAlign: 'center' }}>
-                            <div style={{ fontFamily: serif, fontSize: 13, letterSpacing: 6, fontWeight: 900 }}>第{D.no}話　おわり</div>
+                            <div style={{ fontFamily: serif, fontSize: 13, letterSpacing: 6, fontWeight: 900 }}>{D.tag || `第${D.no}話`}　おわり</div>
                             {sv.en && <div data-ep-enread style={{ margin: '22px 0 0', fontFamily: serif, fontSize: 15, fontWeight: 900, lineHeight: 1.8 }}>英語で読んだ。<br />日本語を見ずに読めた吹き出し {TALKS - (sv.pk || []).length} / {TALKS}</div>}
                             <div style={{ fontSize: 11, letterSpacing: 2, color: '#6B6355', margin: '24px 0 8px' }}>きょう戻った言葉</div>
                             {WORDS.map(w => <button key={w.id} data-ep-hear onClick={() => { try { void new Audio(`/duel/voice/w-${w.id}.mp3`).play(); } catch { /* 鳴らせなくてもよい */ } }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', padding: '11px 6px', border: 0, borderBottom: '1px solid rgba(20,17,13,.18)', background: 'none', color: INK, fontFamily: 'inherit', cursor: 'pointer' }}><b style={{ fontSize: 18, letterSpacing: 1 }}>{w.en}</b><span style={{ fontSize: 12, color: '#6B6355' }}>{w.ja}</span></button>)}
