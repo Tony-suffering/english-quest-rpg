@@ -441,7 +441,7 @@ const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_|rail_
 /** 絵の無い場面は、その土地の絵をいっぱいに敷いて 話す人を立たせる(2026-12-23 本人「すごくいい　こういうのが人を引き付ける」: 絵いっぱいで話が進む形に、旅の会話ぜんぶをそろえた) */
 const landArt = (id: string) => { if (id.startsWith('rail_')) return id.includes('kai') ? '/duel/arena/502.webp' : id.includes('gym') ? '/duel/arena/504.webp' : id.includes('steal') ? '/duel/arena/506.webp' : '/duel/arena/505.webp'; const m = /_([5-9])00/.exec(id) || /^v([5-9])00$/.exec(id), b = m ? +m[1] * 100 : (() => { try { return Number(JSON.parse(localStorage.getItem(KEY) || '{}').land) || 0; } catch { return 0; } })(); return b === 500 ? '/duel/arena/502.webp' : b > 500 ? `/quest/bg${b}.webp` : ''; };
 const EN_STORY = STORY_EN as unknown as { cast: Record<string, string>; scenes: Record<string, string[]> };
-export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
+export function Talk({ id, onEnd, manual }: { id: string; onEnd: () => void; /** 押すまで進まない(通し読みのページ。2026-12-24 本人「自動で再生しないでクリック再生で」) */ manual?: boolean }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
     const [shown, setShown] = useState(0);
@@ -453,7 +453,7 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const enT = en ? EN_STORY.scenes[id]?.[i] : undefined, tlen = line ? (enT || line[1]).length : 0;
     // 押さなくても進む。間は字の数で決める(first/Film.tsx と同じ)
     const go = useRef<() => void>(() => { /* 下で入れる */ }), full = !!line && shown >= tlen;
-    useEffect(() => { if (!full) return; const t = window.setTimeout(() => go.current(), 1000 + tlen * (enT ? 38 : 60)); return () => window.clearTimeout(t); }, [full, line, tlen, enT]);
+    useEffect(() => { if (!full || manual) return; const t = window.setTimeout(() => go.current(), 1000 + tlen * (enT ? 38 : 60)); return () => window.clearTimeout(t); }, [full, line, tlen, enT, manual]);
     // 消えた言葉を 自分で選んで取り戻す行(ST.say)。選ぶまで 文は出さない
     const sayAt = ST.say?.[id]?.find(s => s[0] === i);
     const [said, setSaid] = useState<number[]>([]), [ng, setNg] = useState<string[]>([]), [flash, setFlash] = useState(false);

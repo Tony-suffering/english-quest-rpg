@@ -111,7 +111,7 @@ export default function Story() {
                     </div>
                 </div>
             )}
-            {c?.talk && <Talk key={c.talk[at![1]]} id={c.talk[at![1]]} onEnd={next} />}
+            {c?.talk && <Talk key={c.talk[at![1]]} id={c.talk[at![1]]} onEnd={next} manual />}
             {c && c.tale && <KoeTale auto onEnd={() => setAt(null)} onLeave={() => setAt(null)} setQuiet={nop} />}
             {c && V && <V key={`${c.id}${at![1]}`} auto act={at![1] ? 'after' : 'open'} draw={never} onSeen={nop} onUsed={nop} onWin={next} onLeave={() => setAt(null)} onAfter={next} setQuiet={nop} />}
             {c && <button data-story-list onClick={() => setAt(null)} style={{ position: 'fixed', zIndex: 120, left: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: '#FFF8E2', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>← 一覧</button>}
