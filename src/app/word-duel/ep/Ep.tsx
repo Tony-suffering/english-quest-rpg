@@ -83,7 +83,7 @@ const TALK: Record<string, B[]> = {
 const TALKS = Object.values(TALK).reduce((n, a) => n + a.length, 0);
 const WORDS = PANELS.filter((p): p is Extract<P, { k: 'word' }> => p.k === 'word');
 type Lang = 'ja' | 'en';
-type Save = { w: string[]; nod?: boolean; done?: string; exam?: string; lang?: Lang; koi?: boolean; pk?: string[]; en?: boolean };
+type Save = { w: string[]; nod?: boolean; done?: string; exam?: string; lang?: Lang; koi?: boolean; /** 絵柄。無し=中間(表・2026-12-24 本人「中間のがいいに決まってて、時々カラーをはさむ」)、u=薄い、k=濃い。前の koi は k と同じ */ ink?: 'u' | 'k'; pk?: string[]; en?: boolean };
 const load = (): Save => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.w)) return s; } catch { /* 読めなければ最初から */ } return { w: [] }; };
 
 function Word({ p, got, onGot }: { p: Extract<P, { k: 'word' }>; got: boolean; onGot: (miss: number) => void }) {
@@ -100,9 +100,12 @@ function Word({ p, got, onGot }: { p: Extract<P, { k: 'word' }>; got: boolean; o
 }
 
 /** 漫画の1ページ。吹き出しを押すと、その下に もう片方の言葉が出る(もう1度押すか 絵を押すと消える) */
-function Page({ src, lang, koi, mark, onPeek, dbg }: { src: string; lang: Lang; koi: boolean; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
+/** 色で見せるページ(巻頭カラー)。ほかは白黒 */
+const COLOR = ['m1'];
+function Page({ src, lang, ink, mark, onPeek, dbg }: { src: string; lang: Lang; ink: '' | 'u' | 'k'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
     const [at, setAt] = useState(-1), bs = TALK[src] || [], b = bs[at];
-    const file = lang === 'en' ? `${src}-ue` : koi ? src : `${src}-u`, low = b ? b.r[3] > 1150 : false;
+    // 表は中間の白黒。色は巻頭の1ページ(COLOR)だけ。英語版は 表の絵柄だけ
+    const col = COLOR.includes(src), file = lang === 'en' ? `${src}${col ? '-ce' : '-ne'}` : ink === 'u' ? `${src}-u` : ink === 'k' ? src : `${src}${col ? '-c' : '-n'}`, low = b ? b.r[3] > 1150 : false;
     return (
         <div {...mark} data-ep-page={file} onClick={() => setAt(-1)} style={{ position: 'relative', margin: '10px 0 0', animation: 'ep-in .7s both' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -125,7 +128,7 @@ export default function Ep() {
     for (const [n, p] of PANELS.entries()) {
         if (!open) break;
         const mark = after ? { 'data-ep-after': after } : {}; after = '';
-        if (p.k === 'page') out.push(<Page key={n} src={p.src} lang={lang} koi={!!sv.koi} mark={mark} dbg={dbg} onPeek={id => { if (lang === 'en' && !(sv.pk || []).includes(id)) keep({ ...sv, pk: [...(sv.pk || []), id] }); }} />);
+        if (p.k === 'page') out.push(<Page key={n} src={p.src} lang={lang} ink={sv.ink || (sv.koi ? 'k' : '')} mark={mark} dbg={dbg} onPeek={id => { if (lang === 'en' && !(sv.pk || []).includes(id)) keep({ ...sv, pk: [...(sv.pk || []), id] }); }} />);
         else if (p.k === 'word') { const got = sv.w.includes(p.id); out.push(<div key={n} {...mark}><Word p={p} got={got} onGot={miss => { logItem(`ep1-${p.id}`, [1.2, wordItem(p.band)[1], .5], miss === 0); fc(`ep1_w${sv.w.length + 1}`, `${p.en} まちがい${miss}`); fresh.current = p.id; keep({ ...sv, w: [...sv.w, p.id] }); }} /></div>); if (!got) open = false; else after = p.id; }
         else if (p.k === 'nod') { if (!sv.nod) { out.push(<div key={n} style={{ margin: '40px 18px 70px', textAlign: 'center' }}><button data-ep-nod onClick={() => { fc('ep1_done'); fresh.current = 'nod'; keep({ ...sv, nod: true, done: sv.done || today(), en: sv.en || lang === 'en' }); }} style={{ padding: '15px 56px', border: `2px solid ${INK}`, background: INK, color: '#fff', fontFamily: serif, fontSize: 19, fontWeight: 900, letterSpacing: 8, cursor: 'pointer' }}>うなずく</button></div>); open = false; } else after = 'nod'; }
     }
@@ -145,7 +148,7 @@ export default function Ep() {
                 </header>
                 {out}
                 <div style={{ position: 'fixed', zIndex: 20, right: 10, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                    {lang === 'ja' && <button data-ep-ink onClick={() => { fc('ep1_ink', sv.koi ? 'usu' : 'koi'); keep({ ...sv, koi: !sv.koi }); }} style={{ padding: '7px 11px', border: `1px solid ${INK}`, background: 'rgba(248,246,240,.94)', color: INK, fontSize: 11, fontFamily: 'inherit', cursor: 'pointer' }}>{sv.koi ? '薄い絵にする' : '濃い絵にする'}</button>}
+                    {lang === 'ja' && <button data-ep-ink onClick={() => { const now = sv.ink || (sv.koi ? 'k' : ''), nx = now === '' ? 'u' : now === 'u' ? 'k' : undefined; fc('ep1_ink', nx || 'mid'); keep({ ...sv, koi: false, ink: nx as 'u' | 'k' | undefined }); }} style={{ padding: '7px 11px', border: `1px solid ${INK}`, background: 'rgba(248,246,240,.94)', color: INK, fontSize: 11, fontFamily: 'inherit', cursor: 'pointer' }}>{sv.ink === 'u' ? '濃い絵にする' : sv.ink === 'k' || sv.koi ? '中間の絵にする' : '薄い絵にする'}</button>}
                     <button data-ep-lang onClick={() => { fc('ep1_lang', lang === 'en' ? 'ja' : 'en'); keep({ ...sv, lang: lang === 'en' ? 'ja' : 'en' }); }} style={{ padding: '10px 14px', border: `1.5px solid ${INK}`, background: INK, color: '#fff', fontSize: 13, fontWeight: 800, letterSpacing: 1, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.3)' }}>{lang === 'en' ? '日本語で読む' : 'Read in English'}</button>
                 </div>
                 {sv.nod && (

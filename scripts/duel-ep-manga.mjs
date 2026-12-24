@@ -44,7 +44,9 @@ const E = {
 };
 async function redo(name, mode) {
     const en = mode.endsWith('en'), thin = mode.startsWith('thin');
-    const src = en ? `${OUT}${name}${thin ? '-u' : ''}.webp` : `${OUT}${name}.webp`, out = `${OUT}${name}-${thin ? 'u' : ''}${en ? 'e' : ''}${SFX}.webp`;
+    // --src=-n(中間) / --src=-c(カラー) を付けると その絵柄のページを下絵にして 英語版を作る → m1-ne / m1-ce
+    const SRC = (process.argv.slice(2).find(a => a.startsWith('--src=')) || '').slice(6);
+    const src = SRC ? `${OUT}${name}${SRC}.webp` : en ? `${OUT}${name}${thin ? '-u' : ''}.webp` : `${OUT}${name}.webp`, out = SRC ? `${OUT}${name}${SRC}e.webp` : `${OUT}${name}-${thin ? 'u' : ''}${en ? 'e' : ''}${SFX}.webp`;
     if (fs.existsSync(out)) { console.log(name, 'skip: already exists', out); return; }
     if (!fs.existsSync(src)) { console.log(name, 'no source', src); return; }
     const prompt = en ? `${TO_EN} THE ENGLISH TEXTS: ${E[name]}` : `${THIN} ${KEEP_JA} THE TEXTS: ${M[name].text.replace(/This is a NEW page[^.]*\.[^.]*\. Use varied shots, not three medium shots\. /, '')}`;
