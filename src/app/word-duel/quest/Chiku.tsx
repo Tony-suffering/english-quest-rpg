@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Lines, Skip, type L } from './Koe';
 import ChikuScene, { type Scene } from './ChikuScene';
+import type { Solo } from './solo';
 
 /** 溝1本。t = 傷の前・傷・傷の後 / at = 鳴らす所 / gap = 傷の所(秒) */
 export type Groove = { at: [number, number]; gap: [number, number]; t: [string, string, string]; c: string[]; a: number; n: string };
@@ -105,17 +106,24 @@ const CSS = `
 .ch-c:focus-visible,.ch-go:focus-visible{outline:3px solid ${AM};outline-offset:2px}
 .ch-go{min-height:52px;padding:0 28px;border-radius:99px;border:0;background:linear-gradient(180deg,#FFF0D8,#F0A95C);color:#2B1408;font-weight:900;font-size:16px;font-family:inherit;cursor:pointer;box-shadow:0 0 26px rgba(255,170,90,.42)}
 .ch-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${AM};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-chiku-panel]{max-height:97%!important}}
 `;
 
-export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; skipNight?: boolean; draw: () => Promise<Disc>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から開く時だけ渡す。渡さなければ いままでと同じ動き。この話に負けは無いので、ease は使わない */ solo?: Solo;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'reply' | 'far' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'done'>('wait'), [disc, setDisc] = useState<Disc | null>(null), [gi, setGi] = useState(0), [out, setOut] = useState<number[]>([]), [card, setCard] = useState(false), [once, setOnce] = useState(0), [err, setErr] = useState(false), [talk, setTalk] = useState(false), [said, setSaid] = useState(false), [lit, setLit] = useState(false), [sc, setSc] = useState<Scene | undefined>();
     const g = disc?.g[gi], healed = gi + (ph === 'done' || st === 'mem' ? 1 : 0);
     const cv = useRef<HTMLCanvasElement | null>(null), owl = useRef<HTMLDivElement | null>(null), ac = useRef<AudioContext | null>(null), an = useRef<AnalyserNode | null>(null), buf = useRef<AudioBuffer | null>(null), src = useRef<AudioBufferSourceNode | null>(null), skip = useRef(0);
     const w = useRef({ st, healed, talk, flash: 0, gapOn: false }); w.current.st = st; w.current.healed = ['last', 'reply', 'name'].includes(st) ? 5 : healed; w.current.talk = talk;
+    // 別の入口(solo)へ 当たり外れを知らせる。again = その溝で 答える前に聞き直した回数 / told = もう答えた溝(外したあとの選び直しは first を false にする)
+    const again = useRef(0), told = useRef(new Set<string>());
+    /** 溝の鍵 = 盤の鍵 + '#' + 何本めか(0〜4)。例 disc-83-85#0 */
+    const report = (hit: boolean) => { const tell = solo?.onAnswer; if (!tell || !disc) return; const k = `${disc.k}#${gi}`, one = !told.current.has(k); told.current.add(k); tell({ k, ok: hit, first: one, replay: again.current }); };
 
     useEffect(() => {
         let on = true; const im = (x: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = x; });
@@ -146,9 +154,10 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
         }
         s.onended = () => { if (src.current === s) { src.current = null; setTalk(false); } }; src.current = s; setTalk(true); s.start(t, x.at[0], x.at[1] - x.at[0]);
     };
-    const drop = () => { if (!g) return; setOut([]); setCard(false); setPh('run'); snd('click', 0, { vol: .8 }); play(g, false, .35); };
+    const drop = () => { if (!g) return; again.current = 0; setOut([]); setCard(false); setPh('run'); snd('click', 0, { vol: .8 }); play(g, false, .35); };
     const choose = (i: number) => {
         if (ph !== 'run' || !g || out.includes(i) || i >= g.c.length) return;
+        report(i === g.a);   // 選ぶたびに1回。物語だけ見る時の pass は ここを通らない
         if (i !== g.a) { stop(); setOut([...out, i]); setCard(true); snd('weak', 0, { vol: .5 }); return; }   // 外したら 歌詞カードを開く
         if (!out.length) setOnce(v => v + 1); w.current.flash = 1; snd('chime', 0, { vol: .8 }); setPh('done'); play(g, true, .5);
     };
@@ -231,15 +240,15 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
 
             {st === 'title' && (
                 <button data-chiku-title onClick={toDown} style={{ ...box, border: 0, background: 'rgba(11,6,14,.42)', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-                    <span style={{ fontSize: 13, letterSpacing: 8, color: AM, animation: 'ko-in 1.2s 1s both' }}>声の国</span>
+                    <span style={{ fontSize: 13, letterSpacing: 8, color: AM, animation: 'ko-in 1.2s 1s both' }}>{solo?.part ?? '声の国'}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(38px, 10.8vw, 90px)', lineHeight: 1.1, letterSpacing: '.08em', paddingLeft: '.08em', whiteSpace: 'nowrap', textShadow: '0 0 36px rgba(255,160,80,.8), 0 2px 10px #0B060E', animation: 'ko-in 1.8s .3s both' }}>捨てられた声</span>
                     <span style={{ marginTop: 30, fontSize: 11, color: AM, animation: 'ko-in 1s 2s both' }}>▼</span>
                 </button>
             )}
 
-            {!auto && st === 'trial' && <Skip on={pass} />}
+            {!auto && !solo?.noSkip && st === 'trial' && <Skip on={pass} />}
             {st === 'trial' && !auto && (
-                <div data-chiku-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '62%', overflowY: 'auto', padding: '38px 18px calc(env(safe-area-inset-bottom) + 16px)', background: 'linear-gradient(180deg, rgba(11,6,14,0), rgba(11,6,14,.9) 15%, #0B060E 50%)' }}>
+                <div data-chiku-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '62%', overflowY: 'auto', padding: '38px 18px calc(env(safe-area-inset-bottom) + 16px)', background: 'linear-gradient(180deg, rgba(11,6,14,0), rgba(11,6,14,.9) 15%, #0B060E 50%)' }}>
                     <div style={{ maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
                         {!g && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0' }}>レコードを、そっと持ち上げている</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>レコードを、うまく置けなかった。</p><button className="ch-go" onClick={() => { first.current = true; void load(); }}>もう一度</button></div>}
@@ -254,7 +263,7 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                             {card ? <p data-chiku-card style={{ margin: '0 0 10px', fontSize: 15.5, lineHeight: 1.55, fontWeight: 600, textAlign: 'left', animation: 'ko-up .3s both' }}>{g.t[0]}<span style={{ display: 'inline-block', width: 78, height: 15, margin: '0 4px', borderBottom: `2.5px solid ${AM}` }} />{g.t[2]}</p>
                                 : <p style={{ margin: '0 0 10px', fontFamily: serif, fontSize: 17, fontWeight: 700, color: AM }}>飛んだ所に、入る言葉は？</p>}
                             <div style={{ display: 'grid', gap: 7 }}>{g.c.map((v, i) => <button key={i} data-chiku-c={v} data-x={out.includes(i) ? 1 : 0} className="ch-c" onClick={() => choose(i)}><b style={{ fontFamily: num, color: AM, width: 14, flex: 'none' }}>{'ABCD'[i]}</b>{v}</button>)}</div>
-                            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}><button data-chiku-again className="ch-sub" onClick={() => play(g, false)}>もう一度 聞く</button>{!card && <button data-chiku-open className="ch-sub" onClick={() => setCard(true)}>歌詞カードを見る</button>}</div>
+                            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}><button data-chiku-again className="ch-sub" onClick={() => { again.current++; play(g, false); }}>もう一度 聞く</button>{!card && <button data-chiku-open className="ch-sub" onClick={() => setCard(true)}>歌詞カードを見る</button>}</div>
                         </>)}
                         {g && !err && ph === 'done' && (
                             <div data-chiku-res={out.length} style={{ animation: 'ko-up .4s both' }}>
@@ -268,7 +277,7 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-chiku-leave className="ch-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && !solo?.noLeave && st === 'trial' && ph === 'wait' && <button data-chiku-leave className="ch-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'reply' && !said && (
                 <div style={{ position: 'absolute', left: 20, right: 20, bottom: '13%', textAlign: 'center', animation: 'ko-up .9s both' }}>
@@ -295,7 +304,8 @@ export default function Chiku({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>あの船から、ひとりだけ</span><span style={{ display: 'inline-block' }}>帰ってきた子がいる。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: AM, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
                     {onNext && <button data-chiku-on className="ch-go" onClick={onNext} style={{ position: 'relative', marginBottom: 10, animation: 'ko-in 1s 2.6s both' }}>このまま、港へ</button>}
-                    <button data-chiku-close className={onNext ? 'ch-sub' : 'ch-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>チクオンジと、旅を続ける</button>
+                    {/* solo.noStay = 先へ進むボタン1つだけにする。onNext が無い時は 押す所が無くなるので、このボタンを残す */}
+                    {!(solo?.noStay && onNext) && <button data-chiku-close className={onNext ? 'ch-sub' : 'ch-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>チクオンジと、旅を続ける</button>}
                 </div>
             )}
         </div>

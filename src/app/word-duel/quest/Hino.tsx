@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Skip } from './Koe';
 import HinoScene, { FIRST, KAGE, warmScene, type Scene } from './HinoScene';
+import type { Solo } from './solo';
 
 /** 問い1つ。public/quest/listen.json の p2 と同じ形 */
 export type Reply = { k: string; au: string; p: string; c: string[]; a: number; n: string };
@@ -159,6 +160,8 @@ const CSS = `
 .hi-ask[data-x="1"]{opacity:.35;text-decoration:line-through;pointer-events:none}
 .hi-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${WARM};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
 .hi-go:focus-visible,.hi-abc:focus-visible,.hi-ask:focus-visible,.hi-sub:focus-visible{outline:3px solid ${WARM};outline-offset:2px}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-hino-panel]{max-height:97%!important}}
 `;
 
 /** 会話の1行。タップで送る。影の声は、うしろに ずれた影がつく */
@@ -190,11 +193,12 @@ function Talk({ list: raw, onLine, onEnd }: { list: L[]; onLine: (l: L, i: numbe
 const Mark = ({ t, w }: { t: string; w?: string }) => { const i = w ? t.toLowerCase().search(new RegExp(`\\b${w.toLowerCase()}\\b`)) : -1; return i < 0 || !w ? <>{t}</> : <>{t.slice(0, i)}<b data-hino-mark style={{ color: EMB, borderBottom: `2px solid ${EMB}` }}>{t.slice(i, i + w.length)}</b>{t.slice(i + w.length)}</>; };
 
 type St = 'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'ask' | 'lie' | 'open' | 'meet' | 'name' | 'back' | 'after' | 'end';
-export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; /** 夕日の話を もう見た人は、丘の上から */ skipNight?: boolean;
     /** 問いを5つ(hinoPick で選ぶ) */ draw: () => Promise<Reply[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から 1本道で遊ぶ時だけ渡す。省けば いままでと同じ動き。この話に負けは無いので ease は使わない */ solo?: Solo;
 }) {
     const [st, setSt] = useState<St>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'done'>('wait'), [qs, setQs] = useState<Reply[]>([]), [gi, setGi] = useState(0), [out, setOut] = useState<number[]>([]), [seg, setSeg] = useState(-1), [once, setOnce] = useState(0);
@@ -234,11 +238,16 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
     };
     useEffect(() => { if (st !== 'trial') return; const t = window.setInterval(() => { const p = playing.current, cut = p && cuts.current[p.k]; if (!p || !cut || !ac.current) return; const at = ac.current.currentTime - p.t0; let n = -1; cut.forEach(([a], i) => { if (at >= a - .12) n = i; }); setSeg(n); }, 60); return () => window.clearInterval(t); }, [st]);
 
-    const hear = () => { if (!q) return; setOut([]); setMock(-1); setPh('run'); snd('click', 0, { vol: .8 }); play(q, -1, .4); };
+    // 別の入口(solo)へ、A〜C を選ぶたびに 当たり外れを返す。ans = もう答えた問いの鍵 / rep = いまの問いで「もう一度 聞く」を押した回数
+    const ans = useRef(new Set<string>()), rep = useRef(0);
+    /** 自分の画面を進めたあとに呼ぶ(数える側で例外が出ても、問いは進む)。solo.onAnswer が無ければ 何もしない。最後の呼びかけ(「コハク」/「おい」)は 英語の問いではないので 返さない */
+    const emit = (x: Reply, ok: boolean) => { const f = solo?.onAnswer; if (!f) return; const a = { k: x.k, ok, first: !ans.current.has(x.k), replay: rep.current }; ans.current.add(x.k); f(a); };
+
+    const hear = () => { if (!q) return; setOut([]); setMock(-1); setPh('run'); rep.current = 0; snd('click', 0, { vol: .8 }); play(q, -1, .4); };
     const choose = (i: number) => {
         if (ph !== 'run' || !q || out.includes(i) || i >= q.c.length) return; stop();
-        if (i !== q.a) { setOut([...out, i]); setMock(i); snd('dark-cast', 0, { vol: .6 }); snd('weak', 140, { vol: .4 }); return; }   // まね。影がぶれて増える。負けは無い
-        if (!out.length) setOnce(v => v + 1); setMock(-1); setPh('done'); snd('fire-cast', 0, { vol: .6 }); snd('chime', 160, { vol: .7 }); play(q, i, .7);
+        if (i !== q.a) { setOut([...out, i]); setMock(i); snd('dark-cast', 0, { vol: .6 }); snd('weak', 140, { vol: .4 }); emit(q, false); return; }   // まね。影がぶれて増える。負けは無い
+        if (!out.length) setOnce(v => v + 1); setMock(-1); setPh('done'); snd('fire-cast', 0, { vol: .6 }); snd('chime', 160, { vol: .7 }); play(q, i, .7); emit(q, true);
     };
     const toMem = () => { stop(); setMock(-1); setSt('mem'); };
     const memEnd = useCallback(() => { if (gi + 1 < 5) { setGi(gi + 1); setOut([]); setPh('wait'); setSt('trial'); } else { if (qs.length) onUsed(qs.map(x => x.k)); setSt('last'); } }, [gi, onUsed, qs]);
@@ -293,7 +302,7 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
             {st === 'title' && (
                 <button data-hino-title onClick={toDown} style={{ ...box, border: 0, background: 'none', color: PALE, cursor: 'pointer', fontFamily: serif, padding: 0 }}>
                     <span aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: '34%', animation: 'hi-part 3.4s .2s both' }}>
-                        <span style={{ display: 'block', fontSize: 'clamp(15px, 4vw, 22px)', letterSpacing: '.7em', textIndent: '.7em', fontWeight: 700, color: '#FFE2B8', textShadow: '0 1px 8px #000' }}>第三部</span>
+                        <span style={{ display: 'block', fontSize: 'clamp(15px, 4vw, 22px)', letterSpacing: '.7em', textIndent: '.7em', fontWeight: 700, color: '#FFE2B8', textShadow: '0 1px 8px #000' }}>{solo?.part ?? '第三部'}</span>
                         <span style={{ display: 'block', fontSize: 'clamp(66px, 20vw, 170px)', lineHeight: 1.25, fontWeight: 900, letterSpacing: '.04em', whiteSpace: 'nowrap', textShadow: '0 0 40px #FF7A1E, 0 0 90px #FF5A14, 0 5px 0 #2C0A06' }}>声の王</span>
                     </span>
                     <span style={{ position: 'absolute', left: 0, right: 0, bottom: '12vh', animation: 'hi-ep 1.4s 3.4s both' }}>
@@ -303,9 +312,9 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                 </button>
             )}
 
-            {!auto && st === 'trial' && <Skip on={pass} />}
+            {!auto && !solo?.noSkip && st === 'trial' && <Skip on={pass} />}
             {st === 'trial' && !auto && (
-                <div data-hino-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'done' ? '72%' : '58%', overflowY: 'auto', padding: `${ph === 'done' ? 26 : 30}px 18px calc(env(safe-area-inset-bottom) + 14px)`, background: 'linear-gradient(180deg, rgba(14,6,16,0), rgba(14,6,16,.84) 15%, #0E0610 48%)' }}>
+                <div data-hino-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'done' ? '72%' : '58%', overflowY: 'auto', padding: `${ph === 'done' ? 26 : 30}px 18px calc(env(safe-area-inset-bottom) + 14px)`, background: 'linear-gradient(180deg, rgba(14,6,16,0), rgba(14,6,16,.84) 15%, #0E0610 48%)' }}>
                     <div style={{ maxWidth: 500, margin: '0 auto', textAlign: 'center' }}>
                         <p style={{ margin: '0 0 6px', fontSize: 12.5, fontWeight: 700, color: DIM, textShadow: '0 1px 5px #000' }}>届いていない返事 <b key={done} data-hino-count style={{ ...ib, fontFamily: num, fontSize: 22, color: WARM, margin: '0 2px', animation: done ? 'hi-cnt .7s both' : undefined }}>{100 - done * 20}</b> 回</p>
                         {!q && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0' }}>影の声に、耳をすましている</p>}
@@ -324,7 +333,7 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                                         <p style={{ margin: '4px 0 0', fontSize: 14, lineHeight: 1.6, color: PALE, ...small }}>{echo ? <>問いの <b style={{ color: EMB }}>{echo[0]}</b> を聞いて、<b style={{ color: EMB }}>{echo[1]}</b> と返しただけ。</> : '問いに、答えていない。'}</p></>}
                             </div>
                             <div style={{ display: 'flex', gap: 10 }}>{q.c.map((_, i) => <button key={i} data-hino-c={i} data-now={seg === i + 1 ? 1 : 0} data-x={out.includes(i) ? 1 : 0} className="hi-abc" onClick={() => choose(i)}>{'ABC'[i]}</button>)}</div>
-                            <button data-hino-again className="hi-sub" onClick={() => { setMock(-1); play(q); }}>もう一度 聞く</button>
+                            <button data-hino-again className="hi-sub" onClick={() => { rep.current += 1; setMock(-1); play(q); }}>もう一度 聞く</button>
                         </>)}
                         {q && !err && ph === 'done' && (
                             <div data-hino-res={out.length} style={{ animation: 'ko-up .4s both' }}>
@@ -338,7 +347,7 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-hino-leave className="hi-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000' }}>← いったん離れる</button>}
+            {!auto && !solo?.noLeave && st === 'trial' && ph === 'wait' && <button data-hino-leave className="hi-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000' }}>← いったん離れる</button>}
 
             {st === 'ask' && !said && (
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '90px 20px calc(env(safe-area-inset-bottom) + 9vh)', background: 'linear-gradient(180deg, rgba(14,6,16,0), rgba(14,6,16,.88) 50%)', textAlign: 'center', animation: 'ko-up .9s both' }}>
@@ -365,7 +374,7 @@ export default function Hino({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                     <p style={{ fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={ib}>王は、覚えた声で</span><span style={ib}> うそをつく。</span></p>
                     <p style={{ fontSize: 14, letterSpacing: 6, color: WARM, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
                     {onNext && <button data-hino-on className="hi-go" onClick={onNext} style={{ marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>このまま、嵐の海へ</button>}
-                    <button data-hino-close className={onNext ? 'hi-sub' : 'hi-go'} onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>ヒノカゲと、旅を続ける</button>
+                    {!(solo?.noStay && onNext) && <button data-hino-close className={onNext ? 'hi-sub' : 'hi-go'} onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>ヒノカゲと、旅を続ける</button>}
                 </div>
             )}
         </div>

@@ -257,7 +257,8 @@ export const TALE: TaleAct[] = [
 
 /** どこまで読んだか(つぎに読む話の番号)。旅のセーブとは別に、この端末に置く */
 export const TALE_KEY = 'duel:koe:tale:v1';
-export const taleAt = () => { try { const n = Number(localStorage.getItem(TALE_KEY) ?? 0); return Number.isInteger(n) && n >= 0 && n <= TALE.length ? n : 0; } catch { return 0; } };
-export const taleSet = (n: number) => { try { localStorage.setItem(TALE_KEY, String(n)); } catch { /* 書けなくても読める */ } };
+/** key = 読んだ所を置く鍵。省くと 旅と同じ鍵。別の入口(/word-monsters/koe)は 自分の鍵を渡して、旅の進みと混ぜない */
+export const taleAt = (key: string = TALE_KEY) => { try { const n = Number(localStorage.getItem(key) ?? 0); return Number.isInteger(n) && n >= 0 && n <= TALE.length ? n : 0; } catch { return 0; } };
+export const taleSet = (n: number, key: string = TALE_KEY) => { try { localStorage.setItem(key, String(n)); } catch { /* 書けなくても読める */ } };
 /** まだ読んでいない話が 残っているか */
 export const taleLeft = () => taleAt() < TALE.length;

@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const src = readFileSync(path.join(root, 'src/app/word-duel/quest/KoeStory.ts'), 'utf8');
-const koe = readFileSync(path.join(root, 'src/app/word-duel/quest/Koe.tsx'), 'utf8');
+// 改行は \n にそろえて読む(Windows の取り出しは CRLF で、そのままだと 話が 0 個に切れて 何も見ないまま「よし」になっていた)
+const read = f => readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
+const src = read('src/app/word-duel/quest/KoeStory.ts');
+const koe = read('src/app/word-duel/quest/Koe.tsx');
 const NAME = Object.fromEntries([...koe.match(/const NAME: Record<Who, string> = \{([^}]*)\}/)[1].matchAll(/(\w+): '([^']*)'/g)].map(m => [m[1], m[2]]));
 const CONST = Object.fromEntries([...src.matchAll(/\b([A-Z]+) = '(\/[^']+)'/g)].map(m => [m[1], m[2]]));
 const MAX = 45, bad = [], show = process.argv.includes('--text');
@@ -39,5 +41,6 @@ for (const a of acts) {
 }
 for (const [k, f] of Object.entries(CONST)) if (!existsSync(path.join(root, 'public', f))) bad.push(`絵が無い ${k} ${f}`);
 console.log(`\n${acts.length} 話 ${all} 行`);
+if (!acts.length || !all) bad.push('話が 1つも読めていない(ファイルの形が変わった)');
 if (bad.length) { console.error('\n直す所:\n' + bad.join('\n')); process.exit(1); }
 console.log('長さ・絵・話す人、ぜんぶ よし');

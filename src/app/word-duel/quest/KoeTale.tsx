@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Lines, type L } from './Koe';
 import { TALE, taleAt, taleSet } from './KoeStory';
+import type { SoloTale } from './solo';
 
 const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif', num = '"Arial Black", Arial, sans-serif';
 const ICE = '#B9C8FF', PALE = '#F3F1FF', WARM = '#FFD98A', INK = '#05050E';
@@ -30,13 +31,16 @@ const flow = (list: L[]) => { let sc = '', look = .5; return list.map(l => { if 
 
 type St = 'card' | 'a' | 'say' | 'said' | 'b' | 'name' | 'fin';
 
-export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot }: {
+export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot, solo }: {
     /** 名前の札が出た子(仲間になる) */ onGot?: (id: string) => void;
     /** 物語だけ見る時(/word-duel/story)。山場は 正しいひとことだけ出す */ auto?: boolean;
     /** 最後まで読んだ */ onEnd: () => void; /** 途中で離れる(読んだ所までは残る) */ onLeave: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から読む時だけ渡す。渡さなければ いままでと同じ(読んだ所は 旅と同じ鍵) */ solo?: SoloTale;
 }) {
-    const [at, setAt] = useState(() => { const n = taleAt(); return n >= TALE.length ? 0 : n; }), [st, setSt] = useState<St>('card');
+    /** 読んだ所を置く鍵。別の入口は 自分の鍵を渡す(旅の進みと混ぜない)。無ければ 旅と同じ鍵 */
+    const taleKey = solo?.taleKey;
+    const [at, setAt] = useState(() => { const n = taleAt(taleKey); return n >= TALE.length ? 0 : n; }), [st, setSt] = useState<St>('card');
     const [pic, setPic] = useState<{ sc: string; look: number; old: string; was: number }>({ sc: '', look: .5, old: '', was: .5 }), [fx, setFx] = useState<{ k: string; n: number }>({ k: '', n: 0 }), [miss, setMiss] = useState<number[]>([]), [note, setNote] = useState('');
     const act = TALE[at], a = useMemo(() => flow(act.a), [act]), b = useMemo(() => flow(act.b || []), [act]);
     // 並びは 話ごとに決まった形(毎回 同じ)。正しいひとことが いつも同じ段に来ないように、話の番号で ずらす
@@ -62,7 +66,7 @@ export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot }: {
 
     const go = useCallback((next: St) => { setMiss([]); setNote(''); setSt(next); }, []);
     /** この話を読み終えた。つぎの話へ(最後なら おわりの札)。読み返している時は、前に読んだ所の印を 戻さない */
-    const done = useCallback(() => { taleSet(Math.max(at + 1, taleAt())); if (at + 1 >= TALE.length) { go('fin'); return; } setPic({ sc: '', look: .5, old: '', was: .5 }); setAt(at + 1); go('card'); }, [at, go]);
+    const done = useCallback(() => { taleSet(Math.max(at + 1, taleAt(taleKey)), taleKey); if (at + 1 >= TALE.length) { go('fin'); return; } setPic({ sc: '', look: .5, old: '', was: .5 }); setAt(at + 1); go('card'); }, [at, go, taleKey]);
     /** 会話のあと: 名前の出る子がいれば 名前へ、いなければ つぎの話へ */
     const close = useCallback(() => { if (act.mon) go('name'); else done(); }, [act, go, done]);
     const endA = useCallback(() => { if (act.say) go('say'); else close(); }, [act, go, close]);
@@ -93,13 +97,13 @@ export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot }: {
 
             {st === 'card' && (
                 <button data-tale-card onClick={() => go('a')} style={{ ...box, border: 0, background: 'none', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '0 20px', fontFamily: 'inherit' }}>
-                    <span style={{ fontSize: 12.5, letterSpacing: 6, color: ICE, animation: 'ko-in 1.2s .3s both' }}>第三部　声の王</span>
-                    <span style={{ fontSize: 14, letterSpacing: 4, color: WARM, animation: 'ko-in 1.2s .6s both' }}>{act.no}</span>
+                    <span style={{ fontSize: 12.5, letterSpacing: 6, color: ICE, animation: 'ko-in 1.2s .3s both' }}>{solo?.part || '第三部　声の王'}</span>
+                    <span style={{ fontSize: 14, letterSpacing: 4, color: WARM, animation: 'ko-in 1.2s .6s both' }}>{solo?.nos?.[at] || act.no}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(30px, 8.6vw, 60px)', lineHeight: 1.4, textAlign: 'center', textShadow: '0 0 34px rgba(140,165,255,.7)', animation: 'ko-up 1.4s .5s both', ...bal }}>{act.title}</span>
                     <span style={{ marginTop: 26, fontSize: 11, color: ICE, animation: 'ko-hint 1.4s 1.6s ease-in-out infinite both' }}>▼</span>
                 </button>
             )}
-            {!auto && st === 'card' && <button data-tale-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', zIndex: 2, left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && st === 'card' && !solo?.noLeave && <button data-tale-leave className="ko-sub" onClick={onLeave} style={{ position: 'absolute', zIndex: 2, left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'say' && act.say && (
                 <div data-tale-say style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 20px calc(env(safe-area-inset-bottom) + 22px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.9) 26%, #05050E 60%)', animation: 'ko-up .6s both' }}>
@@ -131,7 +135,7 @@ export default function KoeTale({ auto, onEnd, onLeave, setQuiet, onGot }: {
                     <span style={{ fontSize: 12.5, letterSpacing: 6, color: ICE }}>声の国</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(40px, 12vw, 84px)', letterSpacing: '.2em', paddingLeft: '.2em', textShadow: '0 0 34px rgba(255,217,138,.6)', animation: 'ko-up 1.6s .4s both' }}>おわり</span>
                     <p style={{ fontSize: 14.5, lineHeight: 1.9, color: ICE, margin: '10px 0 22px', animation: 'ko-in 1s 1.6s both', ...bal }}>きょうも 島のどこかで、だれかが「どうぞ」と言っている。</p>
-                    <button data-tale-end className="ko-go" onClick={onEnd} style={{ animation: 'ko-in 1s 2.4s both' }}>旅へ もどる</button>
+                    <button data-tale-end className="ko-go" onClick={onEnd} style={{ animation: 'ko-in 1s 2.4s both' }}>{solo?.endLabel || '旅へ もどる'}</button>
                 </div>
             )}
         </div>

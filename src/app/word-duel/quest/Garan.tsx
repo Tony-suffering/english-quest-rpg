@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Skip } from './Koe';
 import GaranScene, { ARMOR, FIRST, ISARI, warmScene, type Scene } from './GaranScene';
+import type { Solo } from './solo';
 
 /** 写真1枚。public/quest/listen.json の p1 と同じ形 */
 export type Look = { k: string; au: string; ph: string; c: string[]; a: number; n: string };
@@ -158,6 +159,8 @@ const CSS = `
 .ga-ask[data-x="1"]{opacity:.35;text-decoration:line-through;pointer-events:none}
 .ga-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${WARM};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
 .ga-go:focus-visible,.ga-abc:focus-visible,.ga-ask:focus-visible,.ga-sub:focus-visible{outline:3px solid ${WARM};outline-offset:2px}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-garan-panel]{max-height:97%!important}}
 `;
 
 /** 会話の1行。Koe の Lines と同じ出かた・同じ送りかた。景色は後ろの GaranScene が描く */
@@ -187,11 +190,12 @@ function Talk({ list: raw, onLine, onTalk, onEnd }: { list: L[]; onLine: (l: L, 
 }
 
 type St = 'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'ask' | 'lie' | 'open' | 'meet' | 'name' | 'back' | 'after' | 'end';
-export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; /** 夜の話を もう見た人は、鎧の前から */ skipNight?: boolean;
     /** 新しい写真を5枚 */ draw: () => Promise<Look[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から 1本道で遊ぶ時だけ渡す。省けば いままでと同じ動き。この話に負けは無いので ease は使わない */ solo?: Solo;
 }) {
     const [st, setSt] = useState<St>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'done'>('wait'), [qs, setQs] = useState<Look[]>([]), [gi, setGi] = useState(0), [out, setOut] = useState<number[]>([]), [seg, setSeg] = useState(-1), [once, setOnce] = useState(0);
@@ -232,11 +236,16 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
     };
     useEffect(() => { if (st !== 'trial') return; const t = window.setInterval(() => { const p = playing.current, cue = p && CUE[p.k]; if (!p || !cue || !ac.current) return; const at = ac.current.currentTime - p.t0; let n = -1; cue.forEach(([a], i) => { if (at >= a - .06) n = i; }); setSeg(n); }, 60); return () => window.clearInterval(t); }, [st]);
 
-    const look = () => { if (!q) return; setOut([]); setPh('run'); snd('click', 0, { vol: .8 }); play(q, -1, .5); };
+    // 別の入口(solo)へ、A〜D を選ぶたびに 当たり外れを返す。ans = もう答えた写真の鍵 / rep = いまの写真で「もう一度 聞く」を押した回数
+    const ans = useRef(new Set<string>()), rep = useRef(0);
+    /** 自分の画面を進めたあとに呼ぶ(数える側で例外が出ても、窓は進む)。solo.onAnswer が無ければ 何もしない。最後の問い(静かだよ / 荒れてる)は 英語の問いではないので 返さない */
+    const emit = (x: Look, ok: boolean) => { const f = solo?.onAnswer; if (!f) return; const a = { k: x.k, ok, first: !ans.current.has(x.k), replay: rep.current }; ans.current.add(x.k); f(a); };
+
+    const look = () => { if (!q) return; setOut([]); setPh('run'); rep.current = 0; snd('click', 0, { vol: .8 }); play(q, -1, .5); };
     const choose = (i: number) => {
         if (ph !== 'run' || !q || out.includes(i) || i >= q.c.length) return; stop();
-        if (i !== q.a) { setOut([...out, i]); setShut(v => v + 1); snd('stomp', 0, { vol: .8, rate: .8 }); snd('weak', .12, { vol: .4 }); later(() => setShut(0), 2100); return; }   // うそ。扉が閉まって、少しすると またすきまが開く
-        if (!out.length) setOnce(v => v + 1); setShut(0); setPh('done'); snd('chime', 0, { vol: .8 }); play(q, i, .6);
+        if (i !== q.a) { setOut([...out, i]); setShut(v => v + 1); snd('stomp', 0, { vol: .8, rate: .8 }); snd('weak', .12, { vol: .4 }); later(() => setShut(0), 2100); emit(q, false); return; }   // うそ。扉が閉まって、少しすると またすきまが開く
+        if (!out.length) setOnce(v => v + 1); setShut(0); setPh('done'); snd('chime', 0, { vol: .8 }); play(q, i, .6); emit(q, true);
     };
     const toMem = () => { stop(); setSt('mem'); };
     const memEnd = useCallback(() => { if (gi + 1 < 5) { setGi(gi + 1); setOut([]); setPh('wait'); setSt('trial'); } else { if (qs.length) onUsed(qs.map(x => x.k)); setSt('last'); } }, [gi, onUsed, qs]);
@@ -291,15 +300,15 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
 
             {st === 'title' && (
                 <button data-garan-title onClick={toDown} style={{ ...box, border: 0, background: 'linear-gradient(180deg, rgba(6,8,24,0) 62%, rgba(6,8,24,.72) 80%)', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingBottom: '9vh' }}>
-                    <span style={{ fontSize: 13, letterSpacing: 8, color: WARM, textShadow: '0 1px 6px #000', animation: 'ko-in 1.2s 1s both' }}>声の国</span>
+                    <span style={{ fontSize: 13, letterSpacing: 8, color: WARM, textShadow: '0 1px 6px #000', animation: 'ko-in 1.2s 1s both' }}>{solo?.part ?? '声の国'}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(32px, 9.2vw, 84px)', lineHeight: 1.2, letterSpacing: '.04em', whiteSpace: 'nowrap', textShadow: '0 0 34px rgba(140,170,255,.9), 0 2px 10px #060818', animation: 'ko-in 1.8s .3s both' }}>海は、静かですか</span>
                     <span style={{ marginTop: 10, fontSize: 11, color: WARM, animation: 'ko-in 1s 2s both' }}>▼</span>
                 </button>
             )}
 
-            {!auto && st === 'trial' && <Skip on={pass} />}
+            {!auto && !solo?.noSkip && st === 'trial' && <Skip on={pass} />}
             {st === 'trial' && !auto && (
-                <div data-garan-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'done' ? '80%' : '66%', overflowY: 'auto', padding: `${ph === 'done' ? 18 : 30}px 18px calc(env(safe-area-inset-bottom) + 14px)`, background: 'linear-gradient(180deg, rgba(10,7,22,0), rgba(10,7,22,.86) 16%, #0A0716 55%)' }}>
+                <div data-garan-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'done' ? '80%' : '66%', overflowY: 'auto', padding: `${ph === 'done' ? 18 : 30}px 18px calc(env(safe-area-inset-bottom) + 14px)`, background: 'linear-gradient(180deg, rgba(10,7,22,0), rgba(10,7,22,.86) 16%, #0A0716 55%)' }}>
                     <div style={{ maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
                         {!q && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0' }}>窓の灯りを、さがしている</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>窓の声が、うまく届かなかった。</p><button className="ga-go" onClick={() => void load()}>もう一度</button></div>}
@@ -314,7 +323,7 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                             <img key={q.ph} data-garan-photo className="ga-p" src={q.ph} alt="窓の向こうのようす" style={{ ['--ph' as string]: 'clamp(150px, 27vh, 300px)', animation: 'ko-in .5s both' }} />
                             <p data-garan-tell style={{ margin: '7px 0 6px', fontFamily: serif, fontSize: shut ? 22 : 17, lineHeight: '32px', fontWeight: 900, color: shut ? '#FFB3BC' : WARM, textShadow: shut ? '0 0 16px rgba(255,90,120,.9)' : undefined, whiteSpace: 'nowrap' }}>{shut ? '「……うそ。」' : 'ほんとうのことを、言っているのは？'}</p>
                             <div style={{ display: 'flex', gap: 9 }}>{q.c.map((_, i) => <button key={i} data-garan-c={i} data-now={seg === i ? 1 : 0} data-x={out.includes(i) ? 1 : 0} className="ga-abc" onClick={() => choose(i)}>{'ABCD'[i]}</button>)}</div>
-                            <button data-garan-again className="ga-sub" onClick={() => play(q)}>もう一度 聞く</button>
+                            <button data-garan-again className="ga-sub" onClick={() => { rep.current += 1; play(q); }}>もう一度 聞く</button>
                         </>)}
                         {q && !err && ph === 'done' && (
                             <div data-garan-res={out.length} style={{ animation: 'ko-up .4s both' }}>
@@ -328,7 +337,7 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-garan-leave className="ga-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000' }}>← いったん離れる</button>}
+            {!auto && !solo?.noLeave && st === 'trial' && ph === 'wait' && <button data-garan-leave className="ga-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000' }}>← いったん離れる</button>}
 
             {st === 'ask' && !said && (
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '90px 20px calc(env(safe-area-inset-bottom) + 9vh)', background: 'linear-gradient(180deg, rgba(10,7,22,0), rgba(10,7,22,.88) 50%)', textAlign: 'center', animation: 'ko-up .9s both' }}>
@@ -354,7 +363,7 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                     <p style={{ fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>奪われた声が、</span><span style={{ display: 'inline-block' }}>獅子の姿で 目をさます。</span></p>
                     <p style={{ fontSize: 14, letterSpacing: 6, color: WARM, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
                     {onNext && <button data-garan-on className="ga-go" onClick={onNext} style={{ marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>このまま、声の王のもとへ</button>}
-                    <button data-garan-close className={onNext ? 'ga-sub' : 'ga-go'} onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>ガランドンと、旅を続ける</button>
+                    {!(solo?.noStay && onNext) && <button data-garan-close className={onNext ? 'ga-sub' : 'ga-go'} onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>ガランドンと、旅を続ける</button>}
                 </div>
             )}
         </div>

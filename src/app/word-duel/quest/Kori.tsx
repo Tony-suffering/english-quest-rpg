@@ -16,6 +16,7 @@ import { CSS as KOE_CSS, Skip } from './Koe';
 import KoriScene, { FIRST, GENERAL, warmScene, type Scene } from './KoriScene';
 import KoeTale from './KoeTale';
 import { TALE, taleAt } from './KoeStory';
+import type { Solo } from './solo';
 
 /** 放送1つ。public/quest/listen.json の p34 と同じ形 */
 export type Cast = { k: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] };
@@ -156,6 +157,8 @@ const CSS = `
 .kr-ask[data-x="1"]{opacity:.35;text-decoration:line-through;pointer-events:none}
 .kr-sub{min-height:44px;padding:0 14px;border:0;background:none;color:${ICE};font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
 .kr-go:focus-visible,.kr-c:focus-visible,.kr-ask:focus-visible,.kr-sub:focus-visible{outline:3px solid ${WARM};outline-offset:2px}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-kori-panel]{max-height:97%!important}}
 `;
 
 /** 会話の1行。タップで送る */
@@ -188,20 +191,24 @@ const BARS = 48;
 const Wave = ({ h, at, gold }: { h: number[]; at: number; gold?: [number, number] }) => <div aria-hidden data-kori-wave={at.toFixed(2)} style={{ display: 'flex', alignItems: 'center', gap: 2, height: 30, margin: '0 2px' }}>{h.map((v, i) => { const p = i / BARS, g = !!gold && p >= gold[0] - .01 && p <= gold[1]; return <i key={i} style={{ flex: 1, height: `${12 + v * 88}%`, borderRadius: 2, background: g ? '#FFD36B' : p < at ? '#A6E6FF' : 'rgba(143,200,240,.28)', boxShadow: g ? '0 0 8px rgba(255,200,90,.8)' : undefined, transition: 'background .2s' }} />; })}</div>;
 
 type St = 'night' | 'title' | 'down' | 'trial' | 'mem' | 'last' | 'ask' | 'lie' | 'open' | 'shout' | 'meet' | 'name' | 'back' | 'after' | 'end' | /** 続きの話(KoeTale)。狐のもとへ行く所から、声の国のおわりまで */ 'tale';
-export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, onGot }: {
+export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, onGot, solo, soloTaleKey }: {
     /** 続きの話で 仲間になった子 */ onGot?: (id: string) => void;
     auto?: boolean; act: 'open' | 'after'; /** 嵐の夜の話を もう見た人は、大将軍の前から */ skipNight?: boolean;
     /** 放送を3つ(koriPick で選ぶ) */ draw: () => Promise<Cast[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; /** 1回で聞き取れた問いの数(0〜6) */ onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から 1本道で遊ぶ時だけ渡す。渡さなければ いままでと同じ動き。渡すと、終わりの画面から 中の続きの話(旅の鍵に書く)へは入らず、onNext(無ければ onAfter)を呼ぶ */ solo?: Solo;
+    /** 別の入口が 続きの話の読んだ所を置く鍵。solo の時だけ見る。終わりのボタンの字が ここを読む(省くと まだ読んでいない人の字になる。旅の鍵は見ない) */ soloTaleKey?: string;
 }) {
     const [st, setSt] = useState<St>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'done'>('wait'), [qs, setQs] = useState<Cast[]>([]), [cuts, setCuts] = useState<Record<string, Cut>>({}), [gi, setGi] = useState(0), [qi, setQi] = useState(0), [out, setOut] = useState<number[]>([]), [no, setNo] = useState(0), [got, setGot] = useState(0), [once, setOnce] = useState(0);
     const [err, setErr] = useState(false), [lit, setLit] = useState(false), [line, setLine] = useState<L | null>(null), [at, setAt] = useState(0), [on, setOn] = useState(false), [lied, setLied] = useState(false), [hs, setHs] = useState<Record<string, number[]>>({});
     const x = qs[gi], cut = x && cuts[x.k], qc = cut?.q[qi], q = qc && x.qs[qc.i], thaw = st === 'trial' || (st === 'mem' && gi < 3) ? Math.min(6, got) : st === 'down' || st === 'night' ? 0 : 6;
     const ac = useRef<AudioContext | null>(null), bufs = useRef<Record<string, AudioBuffer>>({}), playing = useRef<{ s: AudioBufferSourceNode; k: string; t0: number } | null>(null);
-    /** 続きの話を どこまで読んだか(0 = まだ) */
-    const [read] = useState(taleAt);
+    /** 続きの話を どこまで読んだか(0 = まだ)。別の入口(solo)は 旅の鍵を読まない。自分の鍵を渡されていれば それを読む */
+    const [read] = useState(() => !solo ? taleAt() : soloTaleKey ? taleAt(soloTaleKey) : 0);
+    /** 別の入口へ返す答え(solo.onAnswer)の覚え。qk = いまの問いの鍵「放送の k # その放送の中の問いの番号(kori-cut の i)」/ tried = もう答えた鍵 / rep = 放送ごとの、流し直した回数 */
+    const qk = x && qc ? `${x.k}#${qc.i}` : '', tried = useRef(new Set<string>()), rep = useRef<Record<string, number>>({});
 
     useEffect(() => {
         let live = true; warmScene(act === 'after'); const im = (s: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = s; });
@@ -240,12 +247,15 @@ export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin
 
     const hear = () => { if (!x || !cut) return; setOut([]); setNo(0); setAt(0); setPh('run'); snd('click', 0, { vol: .8 }); play(x, cut.on - .25, undefined, .4); };
     /** 2つめの問いは、1つめの答えのあとから流し直す */
-    const again = () => { if (!x || !cut) return; setNo(0); play(x, qi ? cut.q[0].at[1] : cut.on - .25, undefined, .2); };
+    const again = () => { if (!x || !cut) return; if (solo?.onAnswer) rep.current[x.k] = (rep.current[x.k] || 0) + 1; setNo(0); play(x, qi ? cut.q[0].at[1] : cut.on - .25, undefined, .2); };
+    /** 選んだ答えを 別の入口へ1つ返す(solo.onAnswer がある時だけ)。氷と放送を進めたあとに呼ぶので、入口の側で こけても 遊びは止まらない。auto と「とばす」は choose を通らないので 呼ばれない。replay は その放送を流し直した回数(1つめの問いの間に流し直した分も、2つめの問いに数える。同じ音声を もう一度聞いているので) */
+    const tell = (ok: boolean) => { if (!solo?.onAnswer || !qk) return; const fresh = !tried.current.has(qk); tried.current.add(qk); solo.onAnswer({ k: qk, ok, first: fresh, replay: rep.current[x.k] || 0 }); };
     const choose = (i: number) => {
         if (ph !== 'run' || !q || !x || !cut || out.includes(i) || i >= q.c.length) return;
-        if (i !== q.a) { setOut([...out, i]); setNo(v => v + 1); snd('stomp', 0, { vol: .8, rate: .7 }); snd('weak', 90, { vol: .4 }); return; }   // はじかれる。放送は止めない。負けは無い
+        if (i !== q.a) { setOut([...out, i]); setNo(v => v + 1); snd('stomp', 0, { vol: .8, rate: .7 }); snd('weak', 90, { vol: .4 }); tell(false); return; }   // はじかれる。放送は止めない。負けは無い
         if (!out.length) setOnce(v => v + 1); setGot(v => v + 1); setNo(0); setOut([]); snd('ice-hit', 0, { vol: .8 }); snd('shatter', 80, { vol: .8 }); snd('chime', 260, { vol: .6 });
         if (qi + 1 < cut.q.length) setQi(qi + 1); else { setPh('done'); setQi(0); play(x, cut.q[0].at[0] - .12, cut.q[0].at[1] + .12, .9); }
+        tell(true);
     };
     /** 答えの頁: 1つめ → 2つめ → 続きの話 */
     const turn = () => { if (!x || !cut) return; if (qi + 1 < cut.q.length) { setQi(qi + 1); snd('click', 0, { vol: .6 }); play(x, cut.q[qi + 1].at[0] - .12, cut.q[qi + 1].at[1] + .12, .35); } else toMem(); };
@@ -309,16 +319,16 @@ export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin
             {st === 'title' && (
                 <button data-kori-title onClick={toDown} style={{ ...box, border: 0, background: 'none', color: PALE, cursor: 'pointer', fontFamily: serif, padding: 0 }}>
                     <span style={{ position: 'absolute', left: 0, right: 0, top: '30%' }}>
-                        <span style={{ display: 'block', fontSize: 'clamp(14px, 3.6vw, 20px)', letterSpacing: '.5em', textIndent: '.5em', fontWeight: 700, color: '#D5EFFF', textShadow: '0 1px 8px #000', animation: 'ko-in 1.2s .2s both' }}>声の王　二</span>
+                        <span style={{ display: 'block', fontSize: 'clamp(14px, 3.6vw, 20px)', letterSpacing: '.5em', textIndent: '.5em', fontWeight: 700, color: '#D5EFFF', textShadow: '0 1px 8px #000', animation: 'ko-in 1.2s .2s both' }}>{solo?.part || '声の王　二'}</span>
                         <span style={{ display: 'block', marginTop: 12, fontSize: 'clamp(50px, 15.4vw, 128px)', lineHeight: 1.28, fontWeight: 900, textShadow: '0 0 34px #4FB4FF, 0 0 80px #2F86E8, 0 4px 0 #06203F', animation: 'kr-ice 1.5s .5s both' }}><span style={ib}>四十年</span><span style={ib}>おそい放送</span></span>
                         <span style={{ display: 'block', marginTop: 22, fontSize: 11, color: ICE, animation: 'ko-in .8s 2s both' }}>▼</span>
                     </span>
                 </button>
             )}
 
-            {!auto && st === 'trial' && <Skip on={pass} />}
+            {!auto && st === 'trial' && !solo?.noSkip && <Skip on={pass} />}
             {st === 'trial' && !auto && (
-                <div data-kori-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '74%', overflowY: 'auto', padding: '34px 16px calc(env(safe-area-inset-bottom) + 10px)', background: 'linear-gradient(180deg, rgba(5,11,24,0), rgba(5,11,24,.86) 14%, #050B18 40%)' }}>
+                <div data-kori-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '74%', overflowY: 'auto', padding: '34px 16px calc(env(safe-area-inset-bottom) + 10px)', background: 'linear-gradient(180deg, rgba(5,11,24,0), rgba(5,11,24,.86) 14%, #050B18 40%)' }}>
                     <div style={{ maxWidth: 500, margin: '0 auto', textAlign: 'center' }}>
                         {!x && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0 60px' }}>大将軍が、ラジオを つけている</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>放送が、うまく届かなかった。</p><button className="kr-go" onClick={() => void load()}>もう一度</button></div>}
@@ -346,7 +356,7 @@ export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-kori-leave className="kr-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000', color: PALE, fontSize: 13 }}>← いったん離れる</button>}
+            {!auto && st === 'trial' && ph === 'wait' && !solo?.noLeave && <button data-kori-leave className="kr-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', textShadow: '0 1px 6px #000', color: PALE, fontSize: 13 }}>← いったん離れる</button>}
 
             {st === 'ask' && (
                 <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '90px 18px calc(env(safe-area-inset-bottom) + 8vh)', background: 'linear-gradient(180deg, rgba(5,11,24,0), rgba(5,11,24,.9) 50%)', textAlign: 'center', animation: 'ko-up .9s both' }}>
@@ -372,8 +382,8 @@ export default function Kori({ auto, act, skipNight, draw, onSeen, onUsed, onWin
                 <div data-kori-end style={{ ...box, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', padding: '0 24px 8vh', boxSizing: 'border-box', textAlign: 'center', background: 'linear-gradient(180deg, rgba(5,11,24,0) 46%, rgba(5,11,24,.94) 76%)' }}>
                     <p style={{ fontFamily: serif, fontSize: 'clamp(19px, 5.1vw, 29px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={ib}>王の声の底に、</span><span style={ib}>だれか いる。</span></p>
                     <p style={{ fontSize: 14, letterSpacing: 6, color: ICE, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
-                    <button data-kori-on className="kr-go" onClick={onNext || (() => setSt('tale'))} style={{ marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>{read > 0 && read < TALE.length ? `続きから(${TALE[read].no})` : read >= TALE.length ? 'もう一度、狐のもとへ' : 'このまま、狐のもとへ'}</button>
-                    <button data-kori-close className="kr-sub" onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>コオリノスケと、旅を続ける</button>
+                    <button data-kori-on className="kr-go" onClick={onNext || (solo ? onAfter : () => setSt('tale'))} style={{ marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>{read > 0 && read < TALE.length ? `続きから(${TALE[read].no})` : read >= TALE.length ? 'もう一度、狐のもとへ' : 'このまま、狐のもとへ'}</button>
+                    {!solo?.noStay && <button data-kori-close className="kr-sub" onClick={onAfter} style={{ animation: 'ko-in 1s 2.6s both' }}>コオリノスケと、旅を続ける</button>}
                 </div>
             )}
         </div>

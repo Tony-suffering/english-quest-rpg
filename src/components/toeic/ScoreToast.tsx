@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 import { measure, record, signature } from './scoreMeter';
 import { syncLater } from './scoreSync';
 
-const QUIET = [/^\/english\/scorepass\/print/, /^\/english\/debate/, /^\/karuta/, /^\/mine/, /^\/score/, /^\/admin/, /^\/english\/students/, /^\/word-monsters\/eater/, /^\/word-monsters\/stuck/, /^\/word-duel\/(quest|first)/ /* 上の帯が同じ点を出している(2026-12-22) */];
+const QUIET = [/^\/english\/scorepass\/print/, /^\/english\/debate/, /^\/karuta/, /^\/mine/, /^\/score/, /^\/admin/, /^\/english\/students/, /^\/word-monsters\/eater/, /^\/word-monsters\/stuck/, /^\/word-duel\/(quest|first)/ /* 上の帯が同じ点を出している(2026-12-22) */, /^\/word-monsters\/koe/ /* 物語の上に 点の札を出さない。見積もりは 無線日誌に出る(2026-12-24) */];
 const GREET = 'toeic:meter:greet:v1';
 const day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 

@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
       { source: '/', destination: '/english/home', permanent: false },
       // TikTok やインスタは 投稿文の URL を押せない。手で打てる短い入口(2026-12-24 第0話「さめた茶碗」)
       { source: '/chawan', destination: '/word-monsters/chawan?ref=sns', permanent: false },
+      { source: '/koe', destination: '/word-monsters/koe?ref=sns', permanent: false },   // 声の国の別の入口(同じく 手で打てる短い道)
     ];
   },
   // カード対戦の絵・声・曲。サイトは Cloudflare の後ろに Vercel があり、指定が無いと Cloudflare は1枚ごとに Vercel まで確認に行く(1枚 0.4〜0.6 秒)。
