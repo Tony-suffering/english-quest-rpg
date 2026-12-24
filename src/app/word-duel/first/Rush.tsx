@@ -432,7 +432,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     {btn && (down ? <button key={btn.k} data-rush-btn onClick={() => waitFor.current?.(0)} className="r-call" style={{ ['--c' as string]: '#334155' }}>{btn.t}</button> : <div key={btn.k} className="r-gow"><span>990 の言葉を、ぜんぶ。</span><button data-rush-btn onClick={() => waitFor.current?.(0)} className="r-cta">{btn.t}</button></div>)}
                     {call && <button data-rush-call onClick={() => called.current?.()} className="r-call" style={{ ['--c' as string]: L.c }}>「{nameOf(L.a)}！」</button>}
                 </div>}
-                {line && !card && !evo && <div data-rush-line className="r-line" style={{ bottom: call || !q ? 'calc(env(safe-area-inset-bottom) + 150px)' : 'calc(env(safe-area-inset-bottom) + 46%)' }}><b style={{ color: HUE[M[line.who]?.type] || GOLD }}>{nameOf(line.who)}</b>{line.t}</div>}
+                {line && !card && !evo && <div data-rush-line data-with-q={q && !call ? '' : undefined} className="r-line" style={{ bottom: call || !q ? 'calc(env(safe-area-inset-bottom) + 150px)' : 'calc(env(safe-area-inset-bottom) + 46%)' }}><b style={{ color: HUE[M[line.who]?.type] || GOLD }}>{nameOf(line.who)}</b>{line.t}</div>}
                 {combo > 1 && q && <div key={combo} data-rush-combo={combo} className="r-combo">{combo}<small>連続</small></div>}
                 {/* 当てた言葉が 相棒の上を飛ぶ札は やめた(2026-12-23 本人「この表示はいらない」)。増えた数は 上の「言葉」で見える */}
                 {up > 0 && <div key={up} className="r-up"><small>LEVEL UP</small>{up}</div>}
@@ -641,4 +641,6 @@ const CSS = `
 .r-cta { display: block; width: 100%; min-height: 64px; border: 0; border-radius: 18px; background: linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E); color: #2A1F08; font-family: inherit; font-size: 21px; font-weight: 900; letter-spacing: 3px; cursor: pointer; box-shadow: 0 5px 0 #7A5A14, 0 0 26px rgba(246,200,95,.5); }
 .r-cta:active { transform: translateY(3px); }
 @media (max-height: 700px) { .r-choice { min-height: 74px; } }
+/* X やインスタの中で開くと 縦の画面でも高さが 500 前後。吹き出しが相棒をかくし、相手と相棒が重なっていた(2026-12-24)。相手を上げ、吹き出しは いちばん上の空いた所へ */
+@media (orientation: portrait) and (max-height: 620px) { .r-foes { top: 8% !important; height: 32% !important; } .r-line[data-with-q] { bottom: auto !important; top: calc(env(safe-area-inset-top) + 6px) !important; left: 76px !important; right: 76px !important; transform: none !important; text-align: center; width: auto !important; max-width: none !important; margin: 0 auto !important; padding: 4px 8px 5px; font-size: 13.5px; line-height: 1.35; border-radius: 12px; } .r-line[data-with-q] b { font-size: 10px; line-height: 1.3; } }
 `;
