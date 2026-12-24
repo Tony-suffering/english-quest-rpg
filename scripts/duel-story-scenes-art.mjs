@@ -208,6 +208,25 @@ const T = {
         prompt: `Night in a small plain wooden attic room, one small window with stars. ${KORURI_IN} sits on the bare floor in the centre of the frame with her back against the side of a simple bed, knees drawn up. With both hands she presses ONE small open glass bottle (its cork out, lying beside her) flat against her ear like a seashell; from the mouth of the bottle a soft warm gold light glows onto her cheek and hair, the only light in the room. Her eyes are shut tight and she is laughing with her mouth open in a wide helpless smile while big tears run down both cheeks at the same time: laughing and crying at once. Draped over one of her knees is a pair of small hand-knitted woollen socks. Her wicker pack with the other bottles, all dark and corked, rests against the wall behind her; an open drawer of a small chest stands nearby. Correct anatomy, two hands with five fingers each. Only her in the room.`,
         low: 'bare dark floorboards and the edge of a worn rug in deep brown-blue shadow',
     },
+    // 最初の画面の予告の絵(2026-12-24 本人「モンスターも写真も もっとかっこいいの使ってよ」)。public/duel/first/key/
+    kv1: {
+        dir: 'public/duel/first/key/',
+        refs: [[S + 'o1.webp', 'the town, the flying paper sheets and the painting style'], [M + 'hero-m-big.webp', 'the hero costume (paint the hero ONLY from behind)']],
+        prompt: `An awe-inspiring wide establishing shot at dawn seen from a high rooftop. ${HERO} stands small on the roof edge in the lower middle of the frame, back to us, scarf whipping in the wind. Before the hero a whole island city of clock towers, bridges and harbours falls away into the distance, and from every window and street tens of thousands of glowing white paper sheets are being torn upward into one colossal spiral vortex in the sky that pours into the top of a single impossibly tall stone tower on the horizon. Golden dawn light breaks through storm clouds behind the tower; the vortex glows from inside. Immense scale, the hero tiny against it.`,
+        low: 'dark roof tiles and chimney shadows under the hero\'s feet',
+    },
+    kv3: {
+        dir: 'public/duel/first/key/',
+        refs: [['public/monster/m153.webp', 'Raigoku, the thunder tiger (keep this exact design)'], ['public/monster/m152.webp', 'Nakanuga, the dark wolf (keep this exact design)'], ['public/monster/m158.webp', 'Koorinosuke, the ice general (keep this exact design)'], ['public/duel/first/cut-m003.webp', 'the great fire phoenix (keep this exact design) and the painting style'], [M + 'hero-m-big.webp', 'the hero costume (paint the hero ONLY from behind)']],
+        prompt: `A dramatic low-angle key visual of four legendary monsters towering together against a storm sky, each exactly as designed in its reference and rendered with the same weight, detail and painterly light: in the centre top the great fire phoenix with wings spread wide, blazing; on the left the thunder tiger roaring with white-blue lightning crawling over its body; on the right the armoured ice general standing with frost streaming from its blade; between them, lower, the dark wolf with glowing eyes stepping forward out of black mist. Lightning, embers, snow and torn paper sheets swirl together in the air. Far below them in the lower middle, very small, ${HERO} stands with back to us looking up at them, one fist raised. The monsters are allies, magnificent and fierce, not attacking the hero.`,
+        low: 'dark broken stone ground and drifting mist around the tiny hero',
+    },
+    kv4: {
+        dir: 'public/duel/first/key/',
+        refs: [[S + 'j8.webp', 'the tower, the river of paper in the sky and the painting style'], [S + 'o1.webp', 'the paper sheets'], [M + 'hero-m-big.webp', 'the hero costume (paint the hero ONLY from behind)'], ['public/duel/first/cut-m002.webp', 'the hero\'s partner firebird (keep this design)']],
+        prompt: `Seen from the foot of the impossibly tall stone Tower of Words looking almost straight up its side: the tower fills the centre of the frame and vanishes into a glowing spiral of clouds. A wide shining river of white paper sheets streams down out of the sky and around the tower like a galaxy, and where it passes, hundreds of sheets catch fire with warm gold light and turn into rising golden motes. ${HERO} stands at the bottom centre on the first step of a long stair, back to us, one arm reaching up toward the paper river, and the firebird partner from the reference flies up beside the hero trailing flame. Triumphant golden light from above against deep blue shadow.`,
+        low: 'wide dark stone steps and the long shadows of the hero in deep blue',
+    },
 };
 const args = process.argv.slice(2), suffix = (args.find(a => a.startsWith('--suffix=')) || '').slice(9);
 let names = args.filter(a => !a.startsWith('--')); if (names[0] === 'all') names = Object.keys(T);

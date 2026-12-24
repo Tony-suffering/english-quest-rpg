@@ -59,6 +59,13 @@ const RAIL = 'duel:quest:rail:v1';
 const bgAt = (s: string) => s.includes('o4') ? '50% 17%' : s.includes('/rail/cart-') ? '50% 26%' : undefined;
 type Rail = { step: number; el: El; team: string[]; lv: number; got: string[]; miss: string[]; skill: number; seen: string[] };
 const readRail = (): Rail | null => { try { const r = JSON.parse(localStorage.getItem(RAIL) || 'null'); return r && LEAD[r.el as El] && Array.isArray(r.team) ? r : null; } catch { return null; } };
+/** 最初の画面の予告。文は GPT に編集させた(2026-12-24) */
+const TRAIL: { src: string; at: string; mv?: string; t: string[] }[] = [
+    { src: '/duel/first/key/kv1.webp', at: '50% 34%', t: ['ある朝、島から', '言葉が消えた。'] },
+    { src: '/duel/story/chawan/c4.webp', at: '50% 30%', t: ['32年前、990語を知る男は、', '最後の1語だけ言えなかった。'] },
+    { src: '/duel/first/key/kv3.webp', at: '50% 18%', t: ['英語を当てて、言葉を戻せ。', 'モンスターは仲間になり進化する。'] },
+    { src: '/duel/first/key/kv4.webp', at: '50% 30%', t: ['消えた990語は、TOEIC頻出。', '戻した数で予想スコアが出る。'] },
+];
 const LOST = ['deliver', 'repair', 'promise', 'open', 'thanks', 'tomorrow', 'friend', 'home', 'listen', 'start'];
 const RUSH = 8;
 const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -80,6 +87,8 @@ const note = (k: string, band: number, ok: boolean) => logItem(k, [1.2, wordItem
 
 export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-duel/yoko)。縦の版は そのまま */ yoko?: boolean } = {}) {
     const [ph, setPh] = useState<'tale' | 'who' | 'pick' | 'play' | 'end'>('tale');
+    const [beat, setBeat] = useState(0), held = useRef(false), [oldTitle] = useState(() => typeof window !== 'undefined' && /[?&]title=1\b/.test(window.location.search));
+    useEffect(() => { if (ph !== 'tale' || oldTitle) return; const t = window.setInterval(() => { if (held.current) { held.current = false; return; } setBeat(n => (n + 1) % TRAIL.length); }, 3600); return () => window.clearInterval(t); }, [ph, oldTitle]);
     const [kind, setKind] = useState<El | null>(null);
     const [has, setHas] = useState(false), [rail, setRail] = useState<Rail | null>(null);
     const [allies, setAllies] = useState<string[]>([]), [foes, setFoes] = useState<Foe[]>([]);
@@ -336,13 +345,32 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
             {ph !== 'tale' && bgi && <div className="r-bg" style={{ backgroundImage: bgo ? `url(${bgo})` : undefined, backgroundPosition: bgAt(bgo), filter: 'none' }} />}
             <div key={ph === 'tale' ? 'tale' : bgi} className="r-bg" style={{ backgroundImage: ph === 'tale' ? 'url(/duel/story/o1.webp?v=2)' : bgi ? `url(${bgi})` : undefined, backgroundPosition: ph === 'tale' ? '50% 82%' : bgAt(bgi), animation: bgi ? 'r-fade .3s both' : undefined, filter: 'none' }} />
             {/* 題の画面は 紙が舞う動画(絵と同じ構図。絵が先に出て、読みこめたら 動きだす) */}
-            {ph === 'tale' && <video data-rush-movie src="/duel/story/v/o1-loop.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', left: '-3%', top: '-3%', width: '106%', height: '106%', objectFit: 'cover', objectPosition: '50% 82%', opacity: 0, transition: 'opacity .8s' }} />}
+            {ph === 'tale' && oldTitle && <video data-rush-movie src="/duel/story/v/o1-loop.mp4" muted playsInline autoPlay loop preload="auto" onCanPlay={ev => { ev.currentTarget.style.opacity = '1'; }} style={{ position: 'absolute', left: '-3%', top: '-3%', width: '106%', height: '106%', objectFit: 'cover', objectPosition: '50% 82%', opacity: 0, transition: 'opacity .8s' }} />}
             {storm && <div aria-hidden className="r-bolt" />}
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.35), transparent 22%, transparent 52%, rgba(7,5,12,.82) 84%, #07050C)' }} />
-            {ph === 'tale' && <Papers />}
+            {ph === 'tale' && oldTitle && <Papers />}
             {storm && ph !== 'tale' && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{Array.from({ length: 22 }, (_, i) => <i key={i} className="r-paper" style={{ left: `${(i * 37) % 100}%`, width: 12 + (i * 7) % 20, animationDuration: `${3 + (i * 13) % 5}s`, animationDelay: `${-((i * 17) % 60) / 10}s` }} />)}</div>}
 
-            {ph === 'tale' && (
+            {/* 最初の画面(2026-12-24 作り直し): 絵4枚の予告で 物語・遊び方・TOEIC に効く理由を見せる。絵を押すと次の1枚、金のボタンで始める。前の1枚絵の題は ?title=1 で見られる */}
+            {ph === 'tale' && !oldTitle && (
+                <div data-rush-tale2 style={{ position: 'absolute', inset: 0, color: '#FFF8E2' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {TRAIL.map((t, i) => (t.mv ? (beat === i && <video key={t.src} src={t.mv} poster={t.src} muted playsInline autoPlay loop preload="auto" className="r-tr on" style={{ objectPosition: t.at }} />) : <img key={t.src} src={t.src} alt="" className={`r-tr${beat === i ? ' on' : ''}`} style={{ objectPosition: t.at }} />))}
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(7,5,12,.28), rgba(7,5,12,0) 22%, rgba(7,5,12,.1) 46%, rgba(7,5,12,.88) 74%, #07050C)' }} />
+                    <button data-rush-next aria-label="次の絵" onClick={() => { snd('tick', 0, { vol: .3 }); held.current = true; setBeat(n => (n + 1) % TRAIL.length); }} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }} />
+                    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 16px)', textAlign: 'center', fontFamily: serif, fontSize: 12, letterSpacing: 5, fontWeight: 900, color: '#FFE9A0', textShadow: '0 2px 10px #000', pointerEvents: 'none' }}>WORD MONSTERS</div>
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom) + 14px)', padding: '0 20px', textAlign: 'center', pointerEvents: 'none' }}>
+                        <div key={beat} data-rush-cap style={{ maxWidth: 520, margin: '0 auto', minHeight: '3.5em', fontFamily: serif, fontWeight: 900, fontSize: 'min(5.5vw, 30px)', lineHeight: 1.6, textShadow: '0 3px 18px #000, 0 0 4px #000', animation: 'r-up .7s both' }}>{TRAIL[beat].t.map((s, k) => <span key={s} style={{ display: 'block', color: k ? '#FFE9A0' : undefined }}>{s}</span>)}</div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, margin: '10px 0 12px' }}>{TRAIL.map((t, i) => <i key={t.src} style={{ width: i === beat ? 22 : 6, height: 4, borderRadius: 4, background: i === beat ? '#F6C85F' : 'rgba(255,255,255,.35)', transition: 'all .4s' }} />)}</div>
+                        <button data-rush-tale onClick={() => { if (yoko) { try { void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* できない端末は 手で横にする */ }); } catch { /* 同上 */ } } if (rail) { resume(); return; } if (ch2.current) { const e2: El = 'fire', r2: Rail = { step: 8, el: e2, team: [LEAD[e2].b, 'm010', 'm013', 'm016', 'm019'], lv: 8, got: [], miss: [], skill: 2, seen: [] }; t0.current = Date.now(); finish(e2, r2.team); setKind(e2); setPh('play'); snd('ok'); run(e2, r2).catch(() => { /* 途中で離れた */ }); return; } snd('ok'); fc('f_tale_done'); setPh('who'); }} style={{ pointerEvents: 'auto', display: 'block', width: '100%', maxWidth: 420, margin: '0 auto', padding: '15px 0', borderRadius: 16, border: 0, background: 'linear-gradient(180deg, #FFE08A, #E9A93A)', boxShadow: '0 5px 0 #8A5A12, 0 12px 26px rgba(0,0,0,.55)', color: '#2A1A06', fontFamily: 'inherit', fontSize: 18, fontWeight: 900, letterSpacing: 3, cursor: 'pointer' }}>{rail ? 'つづきから' : '言葉を取り戻しに行く'}</button>
+                        <div style={{ pointerEvents: 'auto', display: 'flex', justifyContent: 'center', gap: 18, marginTop: 12, fontSize: 11.5, color: '#CFC6AE' }}>
+                            <a data-rush-ep0 href="/word-monsters/chawan?from=first" onClick={() => fc('f_ep0')} style={{ color: '#CFC6AE', textDecoration: 'underline', textUnderlineOffset: 3 }}>第0話「さめた茶碗」を読む</a>
+                            <a data-rush-about href="/english/home?from=game" onClick={() => fc('f_about')} style={{ color: '#CFC6AE', textDecoration: 'underline', textUnderlineOffset: 3 }}>このゲームについて</a>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {ph === 'tale' && oldTitle && (
                 <button data-rush-tale onClick={() => { if (yoko) { try { void document.documentElement.requestFullscreen?.().then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* できない端末は 手で横にする */ }); } catch { /* 同上 */ } } if (rail) { resume(); return; } if (ch2.current) { const e2: El = 'fire', r2: Rail = { step: 8, el: e2, team: [LEAD[e2].b, 'm010', 'm013', 'm016', 'm019'], lv: 8, got: [], miss: [], skill: 2, seen: [] }; t0.current = Date.now(); finish(e2, r2.team); setKind(e2); setPh('play'); snd('ok'); run(e2, r2).catch(() => { /* 途中で離れた */ }); return; } snd('ok'); fc('f_tale_done'); setPh('who'); }} style={{ position: 'absolute', inset: 0, width: '100%', border: 0, padding: 0, background: 'none', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer' }}>
                     {LOST.map((w, i) => <span key={w} className="r-lost" style={{ left: `${[12, 58, 30, 72, 8, 44, 66, 20, 50, 80][i]}%`, top: `${[14, 10, 24, 28, 72, 80, 70, 62, 18, 84][i]}%`, animationDelay: `${.7 + i * .2}s` }}>{w}</span>)}
                     <span className="r-t0" style={{ position: 'absolute', left: 0, right: 0, top: '30%', fontFamily: serif, fontWeight: 900, fontSize: 'min(6.3vw, 50px)', letterSpacing: 1, whiteSpace: 'nowrap', lineHeight: 1.7, textShadow: '0 4px 24px #000' }}>
@@ -542,6 +570,7 @@ const CSS = `
 .r-wup { position: absolute; z-index: 13; left: 50%; top: 20%; text-align: center; white-space: nowrap; pointer-events: none; color: #FFF6C8; text-shadow: 0 3px 0 #000, 0 0 30px ${GOLD}; animation: r-wup 1.5s both; }
 .r-wup b { font-family: ${impact}; font-size: 92px; line-height: 1; } .r-wup span { font-size: 20px; font-weight: 900; margin-left: 8px; } .r-wup em { display: block; font-style: normal; font-size: 24px; font-weight: 900; }
 .r-bg { position: absolute; inset: -3%; background: center 46% / cover url(/study-monster/battle.webp); transition: filter 1s; }
+.r-tr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s ease; } .r-tr.on { opacity: 1; animation: r-trzoom 4.4s ease-out both; } @keyframes r-trzoom { from { transform: scale(1.1); } to { transform: scale(1.02); } }
 @keyframes r-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes r-in { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
 @keyframes r-fade { from { opacity: 0; } to { opacity: 1; } }
