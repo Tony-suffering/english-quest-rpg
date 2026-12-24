@@ -1,0 +1,634 @@
+{
+ "cast": {
+  "narr": "",
+  "haru": "Hosaku",
+  "kai": "Towaki",
+  "g500": "Senoe",
+  "g600": "Gouzaku",
+  "g700": "Risene",
+  "g800": "Yukimasa",
+  "g900": "Valena",
+  "dan": "Blank Paper Order member",
+  "boss": "Shion",
+  "v500": "Woodcutter Somakichi",
+  "v600": "Net boss Nagi",
+  "v700": "Bell ringer Kokuto",
+  "v800": "Rescue worker Mine",
+  "v900": "Gatekeeper Sakaki",
+  "me": "you"
+ },
+ "scenes": {
+  "exam_intro": [
+   "This is the gym leader's last technique. Questions like the real exam will fly at you.",
+   "There will also be voice questions. Play the sound and listen carefully.",
+   "Hit them back toward the correct answer."
+  ],
+  "dan_600": [
+   "Behind the warehouse at night. A man in white is pressing a white sheet against a frightened child.",
+   "Do not fight. Give me every one of those words.",
+   "What, just a kid? If you get in the Blank Paper Order's way, I will suck up your words too!"
+  ],
+  "dan_600_win": [
+   "Tch... I will tell the leader!",
+   "The ship's hold was full of white paper, from floor to ceiling. One word was trapped in each sheet.",
+   "Which one is his name? ...Which one!",
+   "Even after turning over thousands of sheets, only his partner's name was not there. It had already been sent to the royal castle.",
+   "In your hand, one sheet was shining. \"deliver\".",
+   "When you opened the sheet, lights came on in the port.",
+   "Carts ran. Letters flew. A month's worth of deliveries all began to move at once.",
+   "...Good for this town."
+  ],
+  "legend_600": [
+   "The night sea rose up like a mountain. Village lights sat on its back.",
+   "Wet letters were drying between the lights. It had picked up every letter from the sunken ships, without throwing away even one.",
+   "The lord of the strait, Nadakuon."
+  ],
+  "legend_700": [
+   "The clock tower bell began to ring by itself.",
+   "There it is, Chronogaku! We will take this one's word!",
+   "You stand in front of Chronogaku before the Blank Paper Order can reach it."
+  ],
+  "legend_800": [
+   "Beyond the snowstorm stood a great deer made of ice.",
+   "The lord of the pass, Hyouruga."
+  ],
+  "intro": [
+   "Kotonoha Island. Here, words have power.",
+   "Monsters give their power to those who know words. The more words you know, the stronger you are.",
+   "One month ago, in the morning. White paper spread all across the sky, and 990 words disappeared from the island.",
+   "A thing that loses its word stops. In the port that lost \"deliver,\" not one ship can leave.",
+   "Oh, you came. You are fifteen today. Take one partner with you.",
+   "The lost words are held by the wild ones, one by one. If you get it right in a match, the word comes back.",
+   "Whoever recovers all 990 and can say them at the top of the royal tower is called the King of Words. No one has made it yet.",
+   "Now, which one will you choose?"
+  ],
+  "after_judge": [
+   "Hey! Did you get your partner already? I got mine this morning too!",
+   "Let’s see who recovers the 990 first. I won’t lose!",
+   "...If you see people in white, be careful. They are the Blank Paper Order. They are the ones who erased the words."
+  ],
+  "rival_600": [
+   "You came. It’s that white ship. This one’s name is loaded over there.",
+   "When I try to call him, my mouth goes completely white. ...But when I call, only his ears turn this way.",
+   "Before we get on board, show me what you can do. You decide if I will slow you down. It’s a match."
+  ],
+  "rival_700": [
+   "...You came.",
+   "You were going to thank me for protecting you at the river, right? I could tell by your face. ...I tried to say something back too.",
+   "It won’t come out. That word. That is probably what they took.",
+   "A woman from the Blank Paper Order told me, \"If there are no words, nothing can be taken from you, and you will not cry.\" For a moment, I thought maybe she was right.",
+   "...That makes me angry. Don’t go easy on me. If I’m wrong, stop me with words."
+  ],
+  "rival_800": [
+   "...Hey. I heard they carried me. I must have been heavy.",
+   "Towaki’s mouth stopped as he tried to say something. It was the word taken at the river.",
+   "...Damn it. It still won’t come out. When I get it back at the tower, I’ll say it to you first.",
+   "Yesterday, in the snowstorm, this one used a skill. I still can’t call his name. But he answered the English I shouted. Even without a name, words can reach him.",
+   "So I won’t be lost anymore. Let me check if my body can move. Come on."
+  ],
+  "rival_900": [
+   "The royal castle. The top of the tower is right there.",
+   "You have the paper. You are the one who will climb. I’ll stay below and stop the people in white.",
+   "...You heard me in the forest, right? I asked why you were going. I don’t need the answer now. You came this far. That is the answer, isn’t it?",
+   "Before that, just once. Let’s fight for real, like the morning we met. I want to show Kohaku too."
+  ],
+  "gym_700_pre": [
+   "To the clock tower gym. I am Risene.",
+   "Omen form. I can already see the word you will use next."
+  ],
+  "gym_700_win": [
+   "I could see it, but I could not stop it.",
+   "All the clocks in this town stopped at the time from the morning the words disappeared. Because resume disappeared. The word that makes stopped things move again.",
+   "...We were the ones who erased it. I was in the Blank Paper Order. I grew up in the same library as Shion, and I was the first to follow him.",
+   "I watched him unable to sleep for ten years. If losing words would let him sleep, I thought that was fine.",
+   "But that morning, in this town, my father's clock stopped. My father has been stopped for a month, in the middle of a word he was trying to say. I am a worker who reads what comes next, but I could not read that.",
+   "resume. To start again. ...The only word I closed away was leave. But if a hundred people's share gathers, my father's clock stops too.",
+   "If you meet Shion, tell him. Risene left. But she does not hate you, she says.",
+   "The clock tower badge. ...Do not let your time stop."
+  ],
+  "gym_800_pre": [
+   "This is the pass gym. I am Yukimasa, captain of the rescue team.",
+   "Freezing form. I will freeze your words and stop your movement."
+  ],
+  "gym_800_win": [
+   "...That was a good fight.",
+   "Long ago, I was in the Blank Paper Order. They are not just thieves. They are people hurt by words. People who were laughed at. People who were lied to. People who cannot forget one cruel word.",
+   "I killed one team member with words. I said, \"You can still go.\" He could not go. After that, words frightened me.",
+   "But in a mountain with no words, lost people could not call for help. Under the snow, only their mouths moved. That is why I left the Order.",
+   "rescue. It means to help. Without a voice calling, this word cannot move even one step.",
+   "We will take care of the boy from before. We will take off the white clothes. We will teach him from how to tie a rope.",
+   "This is the pass badge. ...At the royal castle, let the leader hear them. Your words."
+  ],
+  "gym_900_pre": [
+   "This is the royal castle gym. Valena, captain of the knights, will be your opponent.",
+   "Ten years ago, on that morning, I was the one who saw that old man leave the castle at the gate. I also knew he had come to the library door for thirty days.",
+   "I should have opened the door for him. The rules allowed it. I did not open it. I thought I should not step into other people's talk. ...That became ten years.",
+   "permit. To allow. For a gatekeeper, it is the easiest word to use, and the heaviest word.",
+   "Dragon vein form. I store power and burn everything away at once. If you beat me, you will have five badges. This time, I will open the gate to the tower of words."
+  ],
+  "gym_900_win": [
+   "Excellent. Take your fifth badge.",
+   "I opened the gate. I will leave the door open too. ...This time, whoever comes, I will let them pass.",
+   "It is noisy outside the castle. Has the Blank Paper Order come this far with the blank book?"
+  ],
+  "arrive_600": [
+   "The port town. Not one boat has gone out.",
+   "One month of letters and goods has piled up, without reaching anyone.",
+   "In the morning mist, a big man stopped in front of one door. He was holding one letter tight.",
+   "...What did I come here to do?",
+   "The man tilted his head and went back.",
+   "This is a town where “deliver” has disappeared."
+  ],
+  "arrive_700": [
+   "The clock tower town. All the clocks in the houses have stopped at the same time.",
+   "It is the time of that morning, when the words disappeared."
+  ],
+  "arrive_800": [
+   "The pass is in a snowstorm. There is only the sound of the wind.",
+   "On the snow, one line of footprints continues ahead.",
+   "They are Towaki’s footprints. His steps are smaller than usual."
+  ],
+  "arrive_900": [
+   "Deep inside the royal castle. A tower of piled stone rose silently into the sky. It was the tower of words.",
+   "At the water gate behind the castle, one fishing boat had arrived. It was Gouzaku’s boat. The bell from the clock tower town could be heard even here.",
+   "At the earthen entrance, Hosaku was watching the hot water. Two tea bowls were lined up.",
+   "Hey. So you finally crawled up here. ...And that boy too. Sit. There are not enough bowls, though.",
+   "I went as far as 989. The last one just would not come out of my mouth.",
+   "One is your tea. The other is... has been cold for ten years.",
+   "Drink, then go. I will come after you. Four hundred steps are long for an old man."
+  ],
+  "v500": [
+   "You are the new one from Hosaku’s place, right? I am Somakichi. I cut trees in the forest.",
+   "Look at this cart. Since the morning the word “repair” disappeared, the wheel has stayed off.",
+   "My hands remember how to fix it. But if the word will not come out, my hands will not move.",
+   "When you recover repair, say it in front of the cart for me. If the word returns, things move."
+  ],
+  "v600": [
+   "I am Nagi. I am the net owner of this port.",
+   "We can catch fish. But since “deliver” disappeared, we cannot send even one fish out of town.",
+   "Did you see that big man just now? Every morning, he comes to my door, then goes back. Today is the thirtieth day.",
+   "He holds a letter. It seems he forgets why he came, right in front of the door. ...It makes you laugh, doesn’t it.",
+   "At night, the people in white load white paper onto the boats. “deliver” is in there too.",
+   "Please recover deliver. Someone is waiting."
+  ],
+  "rival_win": [
+   "...You really are strong.",
+   "Go. You do not need to look back."
+  ],
+  "rival_lose": [
+   "...Sorry. Right now, I cannot hold back.",
+   "Again. If you do not climb, this one's name will not come back."
+  ],
+  "gym_500_pre": [
+   "Welcome to the forest gym. I am Senoe. I am a woodcutter's daughter.",
+   "When I was little, I carried wood to the royal castle on my father's cart. While I waited, a young man in the library taught me letters.",
+   "He was kind. His voice was small, and he was good at making tea. ...So I will not give up a single word of this forest. They are the words he taught me.",
+   "The first word he taught me was preserve. It means to protect. He said the forest and words could be protected in the same way.",
+   "Show me if your words are real. If they are real, I will give you the forest badge."
+  ],
+  "gym_500_win": [
+   "I could not protect them all. You are strong. Here is the forest badge.",
+   "Next is the port town. The woodcutter's cart leaves first thing in the morning.",
+   "...That boy Towaki, is he your friend? Just now, at the forest exit, he was surrounded by people in white.",
+   "The forest exit. Towaki was on his knees, holding the dirt tight. A woman in white closed one white sheet of paper.",
+   "Sorry. I am taking this child's name. If this child has no name, no one can call it and hurt it, right?",
+   "The moment the paper closed, the colour fell from the eyes of Towaki's partner.",
+   "Hey. Look at me. It is me. ...What was your name again? I called you a hundred times.",
+   "The port. That woman went to the port. ...I am going ahead. I will get it back. No matter what."
+  ],
+  "gym_600_pre": [
+   "Hey, welcome to the port gym! I am Gouzaku, captain of a fishing boat!",
+   "...I will say this first. Until one month ago, it was my ship that carried the cargo of the people in white to the royal castle.",
+   "I was told they were bundles of paper. I did not know what was inside was people's words. I did not even try to know. The pay for carrying it was good.",
+   "deliver. It means to deliver. I made my living with that for twenty years. I did not look at what I delivered.",
+   "That must be my punishment. For thirty days, I could not give Nagi the letter. In front of her door, I forget what I came to do.",
+   "Beat me. If you win, I will go. This is the army style. Line up small words and push through!"
+  ],
+  "gym_600_win": [
+   "Ha ha ha! I lost, I lost! Here is the port badge. Take it!",
+   "All the white paper is in the royal castle. ...Boy there. It may have been my ship that carried your partner's name too.",
+   "...",
+   "You can hit me.",
+   "I will not hit you. ...Just tell me which port you brought it to. That is enough.",
+   "The water gate behind the castle. I will run the return boat. For free. As many times as needed. ...Good. I am going.",
+   "Evening. The man did not stop in front of the door.",
+   "Nagi! ...I came to deliver this.",
+   "You are late.",
+   "The name on it was visible for all thirty days.",
+   "On the letter, there was only one line. The two of them read it until the light went out."
+  ],
+  "v700": [
+   "I’m Kokuto. I’m an apprentice bell ringer at the clock tower.",
+   "Since the clocks stopped, no one knows when to ring the bell.",
+   "Chronogaku, at the top of the tower, remembers all the time on the island. It remembers the morning the words disappeared too.",
+   "How do you say “saikai suru” in English? When that word comes back, I’ll be the first to ring the bell."
+  ],
+  "v800": [
+   "I’m Mine from the rescue team. There will be a snowstorm ahead.",
+   "A boy climbed up alone a little while ago. He was holding his partner the whole time.",
+   "He was a child who did not answer when we called his name. Still, he kept speaking to it in English.",
+   "Since the words disappeared, more people in the mountains cannot call for help. That is why the captain came back."
+  ],
+  "v900": [
+   "Stop. ...You are the child with the badges. I am Sakaki, the gatekeeper.",
+   "Do you know the leader of the Blank Paper Order? It is Shion. Long ago, in this castle, that child studied words later than anyone else.",
+   "I remember the day that child stopped smiling. ...Go through."
+  ],
+  "dan_500": [
+   "At the edge of the forest, a man in white was pressing a white sheet of paper against the grass.",
+   "Good, it got sucked in... That makes three. If I can make words get sucked into blank paper, I’ll be a full member too.",
+   "Whoa, you saw me! Don’t look down on me just because I’m new to the Blank Paper Order!"
+  ],
+  "dan_500_win": [
+   "Damn it, remember this! ...Oh, I’ll leave the paper here. It’s heavy.",
+   "The white paper he dropped scattered in the wind. Inside the paper, the sucked-up words were struggling.",
+   "Your partner bent down. If the paper is torn, the words can come out."
+  ],
+  "dan_700": [
+   "Under the clock tower. Towaki was staring down a woman in white. She was the woman who sealed Kohaku’s name in the forest.",
+   "Give it back! Give back its name!",
+   "If I give it back, this child will be hurt by its name again. Is that still fine with you?",
+   "Of course it is! When its name was called, it smiled!",
+   "The gray partner stepped out in front of Towaki. It still did not remember its name, or whose partner it was. With its small body, it stood between Towaki and the woman."
+  ],
+  "dan_700_win": [
+   "...You are strong.",
+   "I am Miori. My real name is different. I cannot say my real name. In the classroom, every day, they added cruel words to that name when they called me. For three years.",
+   "Each time I heard my own name, my body went hard. So I asked the leader. I asked him to erase my name first.",
+   "It became easier. ...But that child stands in front of you, even without a name. I had no one like that.",
+   "The paper has already been sent to the royal castle. The leader remembers every word he erased. Every single one. He is a person who cannot forget, even if he wants to.",
+   "...I’ll go ahead. I’ll take it back. If your name is there too, I’ll bring it back while I’m at it. If you don’t want it, throw it away."
+  ],
+  "dan_800": [
+   "In front of the hut on the pass, there was one boy in white clothes. He held a bundle of white paper and was shaking.",
+   "Do not come closer. If I carry this, I will be a full member too.",
+   "The leader said it is better without words. He said fights and cruel words will disappear."
+  ],
+  "dan_800_win": [
+   "I lost. ...Hey. At school, they said things to me. Cruel things. Are your words different from that?",
+   "You did not answer. Your partner pushed the boy’s hand with its nose. The boy watched it for a while.",
+   "The boy put the bundle of paper on the snow and walked toward Yukimasa’s gym."
+  ],
+  "slot_intro": [
+   "Deep in the grass, there is a stone stand covered with moss. Three round windows are lined up.",
+   "Oh, you found it. That is the word-leaf spinning stand. It is the oldest one on the island.",
+   "When you guess one word right, the windows turn once. If three pictures of the same child line up, that child comes out and follows you.",
+   "Words you miss come back after a short wait. If you hit one just as it comes back, it spins best. It has always been that way.",
+   "If you get tired of walking through the grass, spin it here."
+  ],
+  "depart_500": [
+   "Before dawn. Hosaku had already made two bowls of tea.",
+   "Drink before you go. ...That one is not your tea bowl, but only for this morning.",
+   "You did not ask whose tea bowl it was. The tea was hot and a little bitter.",
+   "No. 990 is the word I could never say. I will not tell you what word it is. Hear it with your own ears at the top of the tower.",
+   "When you looked back from the bottom of the slope, Hosaku was washing the tea bowls. He carefully wiped the one you had used and placed it upside down in its old place.",
+   "The cart, just repaired, was waiting with wood loaded on it. Towaki was in the corner of the cart bed. He had wrapped his colourless partner in his jacket.",
+   "...This one is cold. When it has no name, does its body get cold too?",
+   "You put half of your own blanket over it. Towaki said nothing. After a short time, you heard him sniff.",
+   "Hey. Why are you going? The old man only gave you a sheet of paper.",
+   "You could not answer. The answer was not inside you yet.",
+   "If you mean the woman in white clothes, I saw her last night. She loaded a bundle of paper onto a boat and went down the river.",
+   "At the top of the slope, the sea opened out. Offshore, there was one completely white ship.",
+   "But then, one step before the gate of the port town, the cart stopped completely.",
+   "Strange. The wheels turn. ...Where were we going, and what were we going to do? It will not come out.",
+   "Beyond the gate, there was a mountain of goods. They had piled up, still delivered to no one.",
+   "...In this town, “deliver” is gone."
+  ],
+  "first_500": [
+   "The forest entrance. An old man was making tea, alone. Two bowls. Only one person sitting.",
+   "Oh. That child chose you. I am Hosaku. The card keeper of this forest.",
+   "If you recover the 990 words and can say them at the top of the royal tower, you are the King of Words. I made it to 989.",
+   "I know the last one too. I know what it means. I know how to spell it. ...My mouth just will not say it.",
+   "The old man looked at the cold tea bowl in front of the seat where no one was sitting.",
+   "First, go and get more companions in this forest. They are holding the words."
+  ],
+  "rail_haru": [
+   "The forest entrance. An old man was making tea, alone. Two bowls. Only one person sitting.",
+   "Was it you who drove off the dragon? ...Show me that paper in your hand.",
+   "The white paper the dragon dropped. In the corner, a small number was printed: “990.” There were no words anywhere.",
+   "I am Hosaku, the card keeper of this island. I wrote words on cards. My job was to protect them.",
+   "On this island, words have power. Say 'repair' and a thing is repaired. Say 'deliver' and the goods arrive. But only for those who say it right.",
+   "One month ago, in the morning, people in white spread paper all across the sky. The Blank Paper Order. They took 990 words from this island and sucked them all into paper.",
+   "A thing that loses its word stops. Carts, ships, clocks. People too. What they try to say will not come out.",
+   "You tried to answer. No voice came out. It has been that way since that morning a month ago.",
+   "...You cannot speak? You are the kid who stood in the middle of the square that morning. Right under the paper vortex. You lost more words than anyone.",
+   "Do not worry. Each time you get one right in English, you recover one of your words. Your voice comes last. It comes out when you have decided what you most want to say.",
+   "The wild ones ran off with the sheets in their mouths. Get the word right in a match and the sheet tears. The word returns. Just as your partner did back there.",
+   "The old man held the white sheet up to the evening sun.",
+   "The 990 words are numbered. From No. 1 on, they get harder. When I was young, I could say up to No. 989. I was the best on the island.",
+   "This is the next one. No. 990. The last one. ...I know what it means. I know how to spell it. My mouth just will not say it.",
+   "The old man looked at the cold tea bowl in front of the absent one's seat.",
+   "At the top of the royal tower, whoever can say all 990 is called the King of Words. No one has made it yet.",
+   "Take this sheet with you. I cannot open it. ...Will you do it?"
+  ],
+  "rail_kai": [
+   "Hey! Did you get a partner too?",
+   "I am Towaki. This is Kohaku. When I call his name, he smiles. Kohaku! See!",
+   "I have called him a hundred times since this morning. ...All right, a match. Let’s see who is faster!"
+  ],
+  "rail_kai_win": [
+   "Damn, I lost! Kohaku, let’s go home and train!",
+   "Oh, watch out for the people in white. They are the Blank Paper Order. They released that dragon."
+  ],
+  "rail_cart": [
+   "I am Somakichi, a woodcutter. Look at this cart. It has not moved for a month.",
+   "My hands remember how to repair it. But when the word will not come out, my hands will not move."
+  ],
+  "rail_cart_ok": [
+   "O... oh, my hands are moving! All the ways to repair it are coming back!",
+   "If you are going to the port, come first thing in the morning. I will take you there with this."
+  ],
+  "rail_gym": [
+   "Welcome to the forest gym. I am Senoe.",
+   "When I was little, an older boy in the royal library taught me letters. The first word was preserve. It means to protect.",
+   "His voice was quiet, and he was kind. ...Now that person is the leader of the people in white. So I will protect the words of this forest.",
+   "Words do not move just because you remember them. Show me how you use the word you just recovered in a sentence."
+  ],
+  "kai_500": [
+   "Hey! You got a partner too! Look at mine. This is Kohaku.",
+   "When I call its name, it smiles. I have called it a hundred times since this morning.",
+   "I am Towaki. When your team is ready, come to the forest gym. Let’s see who gets there first!",
+   "Oh, be careful of the people in white. The ones who erased the words were them, the Blank Paper Order."
+  ],
+  "gate_500": [
+   "When one more word returned, deep in the forest, a wooden gate creaked open.",
+   "I heard that just now. ...Come in. The forest gym is this way."
+  ],
+  "maku_500": [
+   "That night. The royal castle library. Not a single book remained on the shelves.",
+   "Leader. The word of the forest was taken back. By one child, alone.",
+   "Who taught that child?",
+   "Hosaku, the card keeper.",
+   "The hand binding the white paper stopped.",
+   "...I see. I wonder if that man is still making two bowls of tea."
+  ],
+  "maku_600": [
+   "The lights of the port began to move out to sea, one by one. A man was watching them from a tower window.",
+   "The word “deliver” has returned. ...Leader, you remember all the words you erased, don’t you?",
+   "Because I cannot erase words I do not know. I learned all 990.",
+   "That means... you are the King of Words, aren’t you?",
+   "I suppose so. I could say them alone in a tower with no one else there.",
+   "On the desk, there was one old tea bowl. No one had poured tea into it for ten years."
+  ],
+  "maku_700": [
+   "The clock tower bell reached the royal castle. Time that had stopped was moving again.",
+   "Leader. Do you know the last one, the one Hosaku could not say?",
+   "I know it. It is not a hard word. Even a child can say it.",
+   "Then why can’t that man say it?",
+   "Because he knows who he must say it to.",
+   "...I have been waiting for it for ten years."
+  ],
+  "maku_800": [
+   "A snowy night. The forest hut. Hosaku threw away the cold tea and made new tea. Tonight too, two bowls.",
+   "A...",
+   "Nothing came after that.",
+   "I remembered 989, and this is what I am. ...Funny, isn’t it.",
+   "The old man picked up his coat. For the first time in ten years, he meant to go to the royal castle.",
+   "That child is going. I can’t just sit here drinking tea, can I?"
+  ],
+  "legend_caught": [
+   "You recovered the word of one of the legends. ...Not bad."
+  ],
+  "boss_900": [
+   "You came. The kid from Hosaku's place.",
+   "I am Shion. I used to be the keeper of the library in this tower, and Hosaku's student.",
+   "I wanted to become the King of Words. Every night, I learned words. On the day I reached 988, my teacher said, \"You cannot do it.\"",
+   "Just one line. For ten years, I could not sleep. Words hurt people deeper than knives.",
+   "That is why I erased them. Without words, no one gets hurt. There are no fights, no insults, no lies. A quiet, gentle world.",
+   "That word your partner cries out will hurt someone one day too. Will you still recover it?",
+   "Then let the winner decide."
+  ],
+  "boss_win": [
+   "...You win. So, what will you do? Will you hurt me with that word?",
+   "The words you recovered on the journey lined up in your chest. The repaired cart. The ship that left the port. The clock that started moving. The voice that reached someone in the snowstorm.",
+   "You said nothing. Instead, you took the paper from inside your coat. No. 990. The last sheet, which you had carried all the way from the forest.",
+   "Footsteps came up the stairs. Four hundred steps. They stopped many times on the way, but still came up.",
+   "...Those footsteps.",
+   "Shion looked toward the door. They were the footsteps he had counted for thirty days when he was a child. Footsteps that came, stopped, and went away.",
+   "Today, they did not stop.",
+   "...Shion.",
+   "Teacher.",
+   "I said you could not do it. That was a lie. I was afraid you would pass me.",
+   "For thirty days from the next morning, I went as far as your door. My mouth would not say it. ...Even today, I came this far and it still will not come out.",
+   "You placed the No. 990 paper in Hosaku's hand. The paper was still white. That hand was shaking.",
+   "Behind you, Towaki spoke softly, still holding his colourless partner.",
+   "Old man. I get stuck. On the first sound. ...But once the first sound comes out, the rest comes out.",
+   "...A.",
+   "I apologize. ...I am sorry.",
+   "Letters appeared on the white paper."
+  ],
+  "boss_lose": [
+   "It is still too soon. Go and recover more words. Only words you have made your own can reach me."
+  ],
+  "finale": [
+   "...That is not fair, teacher. We have not recovered \"forgive\" yet.",
+   "Two tea bowls came out from inside Hosaku's coat. He had carried them up the four hundred steps. A new crack ran through one of them.",
+   "...I fell on the stairs.",
+   "Shion traced the crack with a finger. It was right beside the old gold line. The line from when Shion broke it at nine, and his teacher mended it.",
+   "repair. ...I will fix it. There will be two lines now.",
+   "A thing that is fixed is,",
+   "stronger than before it broke. ...You said that, teacher.",
+   "White paper flew up and filled the whole sky. One by one, the sheets became words and fell onto the island.",
+   "The clock tower clocks all started moving at once. The ships in the port sounded their whistles. On the pass, rescue whistles rang out.",
+   "In Towaki's arms, colour returned. Fur the colour of fire. A wet nose. That child opened its mouth and said its own name.",
+   "\"Kohaku\"",
+   "...Ko, Ko, Ko...",
+   "He got stuck. Just like when he was seven. Kohaku wagged his tail and waited. Just like in that winter shed.",
+   "...You're late, Kohaku.",
+   "Towaki turned toward you. His mouth moved slowly. The word taken at the river had returned.",
+   "...Thank you. I could not say that for so long.",
+   "You opened your mouth. The voice that had not come out once for one month and a long journey came out.",
+   "...Towaki.",
+   "It was the answer to the question asked in the forest. Why are you going? You had wanted to call his name with your own voice.",
+   "............You're late. You too.",
+   "At the foot of the tower, a woman in white opened one sheet of paper. It was her own name. She read it aloud, just once. She did not tremble.",
+   "Shion stood by the window. Long ago, every morning, Shion delivered the first word from here to the island. Today's word had been kept secret all this time.",
+   "Thank you. ...Teacher. The tea is getting cold.",
+   "Yes. I will make it again. ...Three bowls. I bought a tea bowl for the kid there, too.",
+   "Words had returned. But they had only returned. Whether they can become your own words starts now.",
+   "The gate of the tower of words is open. ...Will you try saying all 990 at the top?"
+  ],
+  "myth": [
+   "A small child made of starlight is looking at you.",
+   "Hoshifuwara... They say this is the child who first spoke words on the island. So you were real."
+  ],
+  "rail_steal": [
+   "When you looked up, a woman in white was standing under the moon.",
+   "I'm sorry. I will take this one's name. Without a name, it will not be called and hurt.",
+   "The woman closed one white sheet. The colour began to disappear from Kohaku."
+  ],
+  "rail_vow": [
+   "Ko... Ko, Ko... ...It won't come out. What was the name again? I called it a hundred times.",
+   "The woman in white suddenly looked at your hands. It was the No. 990 sheet.",
+   "...That sheet. You are the kid from Hosaku's place. I will tell the leader.",
+   "The woman disappeared toward the river. You grabbed Towaki's arm as he tried to run after her.",
+   "If he went alone, even his words would be sucked away. You showed him the white sheet. The destination was the same. The top of the royal tower.",
+   "...Take me with you. I'll carry bags or anything. If this one's name is there, I will follow you anywhere."
+  ],
+  "depart_600": [
+   "Daybreak. For the first time in a month, all the boats in the port went out at once. The letters that had been stopped flew up into the sky.",
+   "There was only one piece of luggage on your boat. It was a small package for Towaki.",
+   "...It's the card for his collar. I had this one's name carved on it. I asked for it on the day we became partners.",
+   "The card was smooth and shining. There was nothing where the name had been.",
+   "It was delivered. ...But I can't read it.",
+   "On the second night, as you went up the river. A flock of white sheets came down onto the boat from the mist. Like birds, without a sound.",
+   "One sheet flew straight toward your mouth. It meant to suck up your words. There was no time to dodge.",
+   "Towaki put his body in front of you. The sheet stuck to Towaki's chest, shone white, and disappeared into the mist.",
+   "...I'm fine. Nothing's wrong. I can say my name too. Towaki. See.",
+   "But something was taken from me. I don't know what was taken. ...This feels bad.",
+   "Kohaku pressed his grey body against Towaki's leg. Without being called by name, he did not move from there until morning.",
+   "Day three.",
+   "...Hey. That bird hasn't moved for a while.",
+   "The fountain water is stopped in the middle of falling. In this town, no one can start the next part of yesterday."
+  ],
+  "depart_700": [
+   "The bell rang. The water fell, and the bird flew. All over town, people began to say the rest of the words they had started one month ago.",
+   "Among the laughter, only Towaki was missing.",
+   "From the town gate, there was one trail of footprints. It went toward the snowy mountains.",
+   "The wind on the pass freezes even voices. Words someone had said were frozen and had fallen onto the snow.",
+   "When you picked one up, it melted in your hand.",
+   "“Ko... Ko, Ko... No. Ko...”",
+   "The next one too. And the next. Dozens lay beside the footprints. Towaki had been alone the whole time, trying to call the name.",
+   "At the end of the footprints, Towaki lay fallen in the snow. His grey partner was curled up on his chest. Even without colour, the body was still warm.",
+   "You carried Towaki on your back. His partner followed at your feet all the way to the light of the hut."
+  ],
+  "depart_800": [
+   "Morning sun shone. All over the mountain, the frozen voices melted at once.",
+   "“I'm back.” “Wait there.” “I'm here.” Even voices from many years ago returned to the valley.",
+   "Among them, there was only one. A young voice from ten years ago.",
+   "“Teacher. The tea will get cold.”",
+   "...Whose voice is that?",
+   "The answer was beyond the mountain. A river of white paper was flowing through the sky.",
+   "Words from all over the island were being sucked into the royal tower.",
+   "He is there, isn't he. This one's name too. ...And the one who erased the words."
+  ],
+  "rival_600_win": [
+   "...You're strong.",
+   "The grey ears twitched and turned this way. Only the tips were a little red.",
+   "Did you see that just now? ...He's still here, really. Inside this.",
+   "When the sun goes down, we take the boat. You go first. I'll guard the back."
+  ],
+  "rival_600_lose": [
+   "...Sorry. Right now, I can't hold back.",
+   "Again. Alone, I can't beat that ship. I need your words."
+  ],
+  "yoru_500": [
+   "That night. The card keeper's hut. In your hand, the word you had just recovered was still warm.",
+   "Words remember. They remember the night when they were spoken with the most care.",
+   "'repair' showed you. Fourteen years ago. The royal library.",
+   "Between the shelves, a thin child was shaking. At his feet, a broken tea bowl.",
+   "I... I am sorry. I am sorry. Your tea bowl, Teacher.",
+   "The library keeper's apprentice, Shion. Nine years old. He could read better than anyone, but his voice was small.",
+   "Do not cry. If something is broken, we can repair it.",
+   "Listen. repair. It means fix. Say it.",
+   "...r... repair.",
+   "The crack shone gold and closed. If you say it right, things answer. That is the kind of island this is.",
+   "Teacher. It is repaired, but a line is still there.",
+   "Of course it is. A repaired thing is stronger than before it broke. The line is the sign of that.",
+   "From that day, the child stayed in the library every night. He made tea for his teacher, learned one word, and went home.",
+   "There were always two tea bowls.",
+   "...When you woke, it was morning. Hosaku was already awake and boiling water.",
+   "The old man's tea bowl had a gold line in it. He was still drinking from it."
+  ],
+  "yoru_600": [
+   "That night. An inn at the port. Outside the window, many lights were going out to sea.",
+   "'deliver' showed you. Twelve years ago. The long stairs of the royal tower.",
+   "Shion, eleven. The library was at the bottom of the tower. His teacher's room was at the top. Between them were four hundred stairs.",
+   "Teacher! This is today's word. deliver. It means to take something to someone!",
+   "Get your breath first, then say it. Your words are all in pieces.",
+   "The word he learned was delivered to his teacher on the same day. That was their rule.",
+   "One hundred. Three hundred. Five hundred. The sound of feet climbing the stairs grew faster each year.",
+   "...Seven hundred. I reached seven hundred when I was thirty.",
+   "You are at 989, Teacher. I am still far below you.",
+   "Hosaku smiled and poured tea. The child did not see his hand stop for just a moment.",
+   "989. After that point, Hosaku had not moved forward one word in twenty years.",
+   "Teacher. When I can say all 990, I have already decided what I will say first at the top of the tower.",
+   "Oh. What is it?",
+   "It is a secret. I will deliver it at the top.",
+   "...The lights of the port grew small out at sea.",
+   "A word that was never delivered is still on this island."
+  ],
+  "yoru_700": [
+   "That night. The sound of the bell was still in your ears. 'resume' showed you. Ten years ago. The room at the top of the tower.",
+   "Shion, thirteen. That night's footsteps were not running. He climbed one step at a time, as if checking each one.",
+   "Teacher. 988.",
+   "Hosaku's hand stopped. Two more. He was just below the place Hosaku himself had not been able to pass in twenty years.",
+   "Tomorrow, I will say 989 and 990. At the top. Teacher, please listen.",
+   "His head told him to be happy. His mouth said something else.",
+   "...You cannot do it.",
+   "Only the sound of the clock was in the room.",
+   "The child did not get angry. He did not cry. He quietly put the tea bowl in its usual place.",
+   "Teacher. Your tea is getting cold.",
+   "Those became the last words. The next night, the stairs made no sound. The night after that too.",
+   "...The clocks in this town had stopped for one month. For those two, the clock has stayed on that night for ten years."
+  ],
+  "yoru_800": [
+   "Another frozen voice melted. It was not a voice. It was footsteps. A morning ten years ago. In front of the library door.",
+   "Hosaku came down the four hundred stairs. He had already chosen the word to say. apologize. No. 990, the last one.",
+   "Beyond the door, he heard paper turning. That child was there.",
+   "Shi...",
+   "Inside his mouth, everything went white. The mouth of the man who could say up to 989.",
+   "If he apologized, he would have to admit it. That child would pass him. He could go no farther.",
+   "He came the next morning too. And the morning after that. For thirty days he went there, and for thirty days he went home.",
+   "On the thirty-first morning, Hosaku left the castle. At the forest entrance, he began to make tea for two.",
+   "Inside the door, the child counted the footsteps for thirty days. Footsteps that came, stopped, and went away.",
+   "On the thirty-first day. The footsteps did not come.",
+   "...The first word Shion erased was 'apologize.' So he would not have to wait anymore."
+  ],
+  "tegami_600": [
+   "Dawn. The first mail in a month knocked on the inn door. It was a small package for you.",
+   "From the forest. The letters were thick, straight, and trembling a little.",
+   "“Are you eating? Give your partner water. Say the words out loud before you sleep.”",
+   "“When you reach the royal castle, to the man who used to be the library keeper”",
+   "There, the writing stopped. Ink had soaked into the paper. It was the mark of trying to write many times, then stopping.",
+   "“...No, it is all right. I will make two bowls of tea.”",
+   "At the bottom of the package, there was a pinch of tea leaves. Enough for three people.",
+   "You put the No. 990 sheet away with the package. The person you must deliver it to is at the top of the tower."
+  ],
+  "rail_takibi": [
+   "When you left the gym, the sun had set. At the edge of the forest, Towaki was making a fire.",
+   "Hey. You won, right? It is written on your face. ...Sit down.",
+   "Kohaku was on Towaki's knees, already half asleep.",
+   "I... I could not speak until I was seven.",
+   "The words came this far, but I got stuck on the first sound. \"O, o, o.\" Everyone laughed. So I stayed quiet.",
+   "When you stay quiet, it is easy. No one laughs at you. ...But no one calls your name either.",
+   "The fire popped.",
+   "In the winter when I was seven, this one wandered into our shed. He was thin and shaking. I guess he thought we would throw him out. He was frozen in the corner.",
+   "I wanted to call him. Come here, I wanted to say. But I got stuck on \"ko.\" \"Ko, ko, ko.\"",
+   "Then he wagged his tail and came over. I guess he thought \"ko, ko\" was his name.",
+   "Towaki laughed. Kohaku's ear moved a little, though he was still asleep.",
+   "He was the first one who did not laugh. So I wanted to call him properly, and I practised every day. Ko, ha, ku. Kohaku.",
+   "It was the first word in my life I could say without getting stuck. His name.",
+   "You said nothing. Towaki did not say any more.",
+   "...You do not talk. That is nice. I am still a little afraid of being silent.",
+   "The fire grew small. The forest was too quiet."
+  ],
+  "yoru_900": [
+   "That night. The inn below the tower. The No. 990 sheet was faintly warm in your hand.",
+   "The white paper showed this. Ten years ago. The thirty-first night. The library.",
+   "Shion was thirteen. No footsteps came. Shion placed one sheet of paper on the desk. Nothing was written on it.",
+   "apologize. ...apologize.",
+   "Shion said it aloud, and closed the paper. That word disappeared from inside Shion.",
+   "Nothing happened. The sky did not fall. There was only no reason to wait anymore. Only that night, Shion slept for the first time in thirty days.",
+   "The next morning, the clockmaker's daughter came to the library. Risene. She was the only friend who had grown up in the same library.",
+   "...Did you sleep? It is not dark under your eyes.",
+   "I closed one word. Then I could sleep.",
+   "I have one too. The last word my mother said on the morning she left. ...leave.",
+   "The second sheet of paper was closed. The Blank Paper Order was born that morning. It was only a group of two people, made so they could sleep.",
+   "It lasted only one night. The next night, \"You cannot do it\" came back to Shion's ears. If one word was closed, Shion could sleep for one night. So Shion kept closing them.",
+   "The rumor reached only people with wounds. A mountain captain came, unable to get \"You can still go\" out of his ears. A girl came, hit again and again with her own name.",
+   "No one said they wanted to break the world. They only said they wanted one thing erased.",
+   "In ten years, there were more than one hundred people in white. One month ago, in the morning. One hundred people closed papers all over the island at the same time. 990 sheets.",
+   "...Now no one will cry because of words anymore.",
+   "That night, at the top of the tower, Shion could say all 990 words. There was no one to listen.",
+   "On the desk was one tea bowl. It had a gold line in it. Shion had broken it that day. Shion had repaired it too."
+  ],
+  "pan_700": [
+   "The two of you sat on the edge of the fountain. You broke the hard bread in half, and gave the bigger piece to Towaki.",
+   "Towaki took it and opened his mouth. He closed it, then opened it again.",
+   "............",
+   "Towaki broke the bread in half again. He put one piece in front of Kohaku, and placed the other in your hand.",
+   "...Eat it. This is hard."
+  ]
+ }
+}

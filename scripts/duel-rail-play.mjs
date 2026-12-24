@@ -12,6 +12,7 @@ const b = await puppeteer.launch({ headless: true, args: ['--mute-audio', '--ena
 await p.setViewport({ width: W, height: H, isMobile: W < 700, hasTouch: W < 700 });
 b.process().on('exit', c => console.log('ブラウザが落ちた', c)); const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (r.status() === 404) errs.push('404 ' + r.url().slice(-70)); });
 const team = { fire: ['m002'], water: ['m005'], grass: ['m008'] }[el].concat(['m010', 'm013', 'm016']);
+if (process.argv.includes('--en')) await p.evaluateOnNewDocument(() => { localStorage.setItem('duel:lang', 'en'); }); // 物語を英語で通す
 await p.evaluateOnNewDocument((from, el, team) => { localStorage.setItem('duel:quest:mute:v1', '1'); if (from && !sessionStorage.getItem('seed')) { sessionStorage.setItem('seed', '1'); localStorage.setItem('duel:quest:rail:v1', JSON.stringify({ step: from, el, team, lv: from > 2 ? 7 : 6, got: ['tw290'], miss: [], skill: 2, seen: ['tw290'] })); } }, from, el, team);
 let k = 0; const shot = async n => { if (out) await p.screenshot({ path: `${out}/${W}-${el}-${String(k++).padStart(2, '0')}-${n}.jpg`, type: 'jpeg', quality: 72 }); };
 const CH2 = process.argv.includes('--ch2'), YOKO = process.argv.includes('--yoko');

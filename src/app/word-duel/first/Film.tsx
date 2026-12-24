@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { snd } from '../quest/FxSound';
 import Air from './Air';
 import STORY from '@/data/quest-story.json';
+import STORY_EN from '@/data/quest-story-en.json';
 import MinatoScene, { minatoAt } from '../quest/MinatoScene';
 
 /**
@@ -11,6 +12,8 @@ import MinatoScene, { minatoAt } from '../quest/MinatoScene';
  * 押さなくても進む。押せば すぐ次へ。せりふの間は 字の数で決める。台本は旅と同じ quest-story.json。
  * 2026-12-23 本人「読ませる時間が必要だから 自動でいくのはない」。自動送りをやめた。押すと字が出きり、もう一度押すと次へ。
  */
+/** 英語版(scripts/duel-story-en.mjs が作る。場面ごとに 行数は日本語と同じ)。右上の切りかえで出す。選んだ言葉は duel:lang に残る */
+const EN = STORY_EN as unknown as { cast: Record<string, string>; scenes: Record<string, string[]> };
 const ST = STORY as unknown as { cast: Record<string, { name: string }>; scenes: Record<string, [string, string][]>; art: Record<string, [number, string][]> };
 const FACE: Record<string, string> = { kai: '/quest/kai.webp', haru: '/quest/haru.webp', v500: '/quest/v500.webp', g500: '/quest/g500.webp', dan: '/quest/danw.webp', boss: '/quest/boss.webp', g600: '/quest/g600.webp', v600: '/quest/v600.webp' };
 /** 縦の画面で見せる横の位置(%)。台本の @ があれば そちら */
@@ -43,17 +46,20 @@ const SE: Record<string, [string, number, number?][]> = {
 };
 export default function Film({ id, onEnd, out }: { id: string; onEnd: () => void; /** 去りぎわ。fade = 薄くなって消える / hold = 次の話の下で そのまま待つ */ out?: 'fade' | 'hold' }) {
     const lines = ST.scenes[id] || [], [i, setI] = useState(0), [n, setN] = useState(0), end = useRef(onEnd), over = useRef(false); end.current = onEnd;
-    const line = lines[i], len = line?.[1].length || 0;
+    const [en, setEn] = useState(false), [peek, setPeek] = useState(false);
+    useEffect(() => { try { setEn(localStorage.getItem('duel:lang') === 'en'); } catch { /* 読めなければ日本語 */ } }, []);
+    useEffect(() => { setPeek(false); }, [i, id]);
+    const line = lines[i], enT = en ? EN.scenes[id]?.[i] : undefined, len = (enT || line?.[1] || '').length;
     const next = () => { if (i + 1 < lines.length) { setN(0); setI(i + 1); } else if (!over.current) { over.current = true; end.current(); } };
     useEffect(() => { (SE[`${id}-${i}`] || []).forEach(([n, v, at]) => snd(n, at || 0, { vol: v })); }, [id, i]);
     useEffect(() => {
-        const a = window.setInterval(() => setN(k => { if (k >= len) window.clearInterval(a); return Math.min(len, k + 1); }), 22);
+        const a = window.setInterval(() => setN(k => { if (k >= len) window.clearInterval(a); return Math.min(len, k + (enT ? 2 : 1)); }), 22);
         return () => window.clearInterval(a);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [i, id]);
+    }, [i, id, en]);
     if (!line) return null;
     const port = minatoAt(id, i);
-    const [k, text] = line, raw = artAt(id, i), art = raw.split(/[@#]/)[0];
+    const [k, ja] = line, text = enT || ja, raw = artAt(id, i), art = raw.split(/[@#]/)[0];
     /** 絵が変わる時は 前の絵を下に残して、上に重ねて出す(黒をはさまない)。前の絵 = さかのぼって 最初に見つかる 別の絵 */
     let was = -1; for (let j = i - 1; art && j >= 0; j--) { const a = artAt(id, j).split(/[@#]/)[0]; if (a !== art) { was = a ? j : -1; break; } }
     const shot = (r: string, who: string) => { const [rest, tone] = r.split('#'), [a, at] = rest.split('@'), pan = at || (PAN[a.slice(0, 2)] || [50, 50])[who === 'narr' ? 0 : 1], e = EYE[a.split('.')[0]];
@@ -75,10 +81,15 @@ export default function Film({ id, onEnd, out }: { id: string; onEnd: () => void
             {!art && !port && FACE[k] && <img key={k} src={FACE[k]} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: '20%', height: '66%', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 14px 26px rgba(0,0,0,.75))', animation: 'r-in .35s cubic-bezier(.2,1.2,.4,1) both' }} />}
             <span className="r-cap" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '90px 22px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, transparent, rgba(7,5,12,.88) 46%, #07050C)' }}>
                 <span style={{ display: 'block', maxWidth: 660, minHeight: 112, margin: '0 auto' }}>
-                    <span style={{ display: 'block', height: 22, fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{k === 'narr' ? '' : ST.cast[k]?.name}</span>
+                    <span style={{ display: 'block', height: 22, fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{k === 'narr' ? '' : (enT && EN.cast[k]) || ST.cast[k]?.name}</span>
                     <span style={{ display: 'block', fontSize: 'clamp(18px, 1.5vw + 10px, 25px)', fontWeight: 800, lineHeight: 1.7, textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>{text.slice(0, n)}<span style={{ opacity: 0 }}>{text.slice(n)}</span></span>
+                    {enT && peek && <span data-film-ja style={{ display: 'block', marginTop: 8, fontSize: 13, fontWeight: 600, lineHeight: 1.6, color: '#D8CFB8', textShadow: '0 2px 8px #000' }}>{ja}</span>}
                 </span>
             </span>
+            {!out && <span style={{ position: 'absolute', zIndex: 3, right: 12, top: 'calc(env(safe-area-inset-top) + 12px)', display: 'flex', gap: 6 }}>
+                {enT && <span role="button" tabIndex={0} data-film-peek onClick={e => { e.stopPropagation(); setPeek(v => !v); }} style={{ padding: '6px 10px', border: '1px solid rgba(255,248,226,.5)', background: 'rgba(7,5,12,.55)', fontSize: 11, fontWeight: 700, letterSpacing: 1 }}>{peek ? '訳を消す' : '訳'}</span>}
+                <span role="button" tabIndex={0} data-film-lang onClick={e => { e.stopPropagation(); const v = !en; setEn(v); setN(0); try { localStorage.setItem('duel:lang', v ? 'en' : 'ja'); } catch { /* 残せなくても切りかわる */ } }} style={{ padding: '6px 10px', border: '1px solid rgba(255,248,226,.5)', background: 'rgba(7,5,12,.55)', fontSize: 11, fontWeight: 700, letterSpacing: 1 }}>{en ? '日本語' : 'English'}</span>
+            </span>}
             {n >= len && !out && <i key={`t${i}`} data-film-more aria-hidden style={{ position: 'absolute', right: 18, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', fontStyle: 'normal', fontSize: 13, fontWeight: 900, letterSpacing: 2, color: '#F6C85F', animation: 'r-fade .3s both, r-float 1.2s ease-in-out infinite' }}>{i + 1 < lines.length ? '▼' : 'つぎへ ▼'}</i>}
         </button>
     );
