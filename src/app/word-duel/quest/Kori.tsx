@@ -9,6 +9,7 @@
  *
  * act 'open' = 嵐へ向かう船 → 放送3つ → 声をとかす → 名前。終わったら onWin / act 'after' = 女王が顔を上げる
  */
+import { enLines, enName, LangChip, useKoeEn } from './koeEn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Skip } from './Koe';
@@ -162,7 +163,8 @@ const CSS = `
 
 /** 会話の1行。タップで送る */
 function Talk({ list: raw, onLine, onEnd }: { list: L[]; onLine: (l: L, i: number) => void; onEnd: () => void }) {
-    const list = useMemo(() => raw.map(x => ({ ...x, t: x.t.replace(/([。！？　])……/g, '$1\u200B……').replace(/……(?=.)/g, '……\u2060') })), [raw]);   // 「……」のすぐあとで行を折らない
+    const en = useKoeEn();
+    const list = useMemo(() => enLines(raw, en).map(x => ({ ...x, t: x.t.replace(/([。！？　])……/g, '$1\u200B……').replace(/……(?=.)/g, '……\u2060') })), [raw, en]);   // 「……」のすぐあとで行を折らない
     const [i, setI] = useState(0), [n, setN] = useState(0), l = list[i], art = l.art && ART[l.k];
     useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => { if (v >= l.t.length) { window.clearInterval(t); return v; } return v + 1; }), l.k === 'gou' ? 90 : l.k === 'kori' ? 52 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
     const run = n < l.t.length, king = l.k === 'gou', gen = l.k === 'kori', voice = l.k === 'shi' || l.k === 'old', deep = king || gen || voice;
@@ -170,10 +172,11 @@ function Talk({ list: raw, onLine, onEnd }: { list: L[]; onLine: (l: L, i: numbe
     useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tap(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [tap]);
     return (
         <div data-koe-line={i} data-koe-who={l.k} onClick={tap} style={{ position: 'absolute', inset: 0, cursor: 'pointer', overflow: 'hidden' }}>
+            <LangChip ja={(l as { ja?: string }).ja} />
             {art && <img key={art + l.sc} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(64vh, 620px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: 'brightness(.86) saturate(.9) drop-shadow(0 0 20px rgba(110,190,255,.6))', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '96px 24px calc(env(safe-area-inset-bottom) + 30px)', background: 'linear-gradient(180deg, rgba(5,11,24,0), rgba(5,11,24,.8) 44%, #050B18)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 122 }}>
-                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: COL[l.k] || ICE, textShadow: '0 1px 6px #000' }}>{NAME[l.k]}</div>
+                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: COL[l.k] || ICE, textShadow: '0 1px 6px #000' }}>{enName(NAME[l.k], en)}</div>
                     <div data-koe-text style={{ fontFamily: deep ? serif : undefined, fontSize: king ? 'clamp(28px, 3vw + 16px, 50px)' : l.small ? 15 : `clamp(${deep ? 20 : 17}px, 1.6vw + ${deep ? 11 : 8}px, ${deep ? 28 : 23}px)`, lineHeight: king ? 1.5 : 1.8, fontWeight: deep ? 900 : 700, color: king ? '#FFE3A0' : gen ? '#D8F3FF' : l.k === 'old' ? '#FFF2CE' : l.k === 'shi' ? '#E4EAFF' : PALE, textShadow: king ? '0 0 26px #FF9A2E, 0 3px 0 #3A1206' : gen ? '0 0 18px rgba(90,190,255,.9), 0 2px 8px #000' : l.k === 'old' ? '0 0 20px rgba(255,200,90,.9), 0 2px 8px #000' : l.k === 'shi' ? '0 0 16px #8FA6FF, 0 2px 8px #000' : '0 2px 10px #000, 0 0 3px #000', wordBreak: 'keep-all', overflowWrap: 'anywhere', textWrap: 'balance' }}>
                         {l.t.slice(0, n)}<span style={{ opacity: 0 }}>{l.t.slice(n)}</span>
                     </div>

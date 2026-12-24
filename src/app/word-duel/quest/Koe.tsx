@@ -9,6 +9,7 @@
  * act 'open' = 声が消える夜 → 瓶 → 遠吠え。終わったら onWin(呼ぶ側が仲間にする)
  * act 'after' = 仲間にしたあとの引き。遠吠えを聞いた者がいる
  */
+import { enLines, enName, LangChip, useKoeEn } from './koeEn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import type { Solo } from './solo';
@@ -97,7 +98,8 @@ export const Dawn = () => <><div aria-hidden style={{ position: 'absolute', inse
 /** 英語の場面をとばして、物語の続きへ(2026-12-23 本人「ストーリーを確認したいので、英語の問題はスキップできるように 全部」) */
 export const Skip = ({ on }: { on: () => void }) => <button data-koe-skip onClick={on} style={{ position: 'absolute', zIndex: 5, right: 4, top: 'max(4px, env(safe-area-inset-top))', minHeight: 44, padding: '0 14px', border: 0, background: 'none', color: PALE, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textShadow: '0 1px 6px #000, 0 0 3px #000' }}>英語をとばす →</button>;
 
-export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
+export function Lines({ list: raw, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
+    const en = useKoeEn(), list = useMemo(() => enLines(raw, en), [raw, en]);
     const [i, setI] = useState(0), [n, setN] = useState(0), [lost, setLost] = useState(false), born = useRef(0);
     const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length;
     useEffect(() => { setN(0); setLost(false); born.current = performance.now(); onLine?.(l, i); if (l.gone) return; const t = window.setInterval(() => setN(v => { if (v >= len) { window.clearInterval(t); return v; } return v + 1; }), 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -113,6 +115,7 @@ export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; o
     const bg = l.bg || 'dark', art = l.bare ? undefined : l.art || ART[l.k];
     return (
         <div data-koe-line={i} data-koe-who={l.k} onClick={tap} style={{ position: 'absolute', inset: 0, cursor: 'pointer', overflow: 'hidden' }}>
+            <LangChip ja={(l as { ja?: string }).ja} />
             {bg !== 'dark' && bg !== 'sky' && <img src="/quest/bg900.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 30%', transition: 'filter 1.4s', filter: bg === 'grey' || lost ? 'grayscale(1) brightness(.3) contrast(1.15)' : 'brightness(1) saturate(.8)' }} />}
             {bg === 'castle' && <Night />}
             {bg === 'dawn' && <Dawn />}
@@ -121,7 +124,7 @@ export function Lines({ list, onEnd, onLine }: { list: L[]; onEnd: () => void; o
             {art && <img key={art} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${bg === 'grey' || lost ? 'grayscale(1) brightness(.6) ' : l.k === 'moz' && art === ART.moz ? 'brightness(.62) contrast(1.1) ' : ''}drop-shadow(0 0 26px ${l.k === 'unk' || l.k === 'kol' || l.k === 'isa' ? 'rgba(255,217,138,.35)' : l.k === 'moz' && art === ART.moz ? 'rgba(220,38,60,.5)' : 'rgba(120,140,255,.35)'})`, transition: 'filter 1s', animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '96px 24px calc(env(safe-area-inset-bottom) + 30px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.88) 44%, #05050E)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 122 }}>
-                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: l.k === 'moz' ? '#FF8E9B' : l.k === 'kol' || l.k === 'unk' || l.k === 'isa' ? WARM : ICE }}>{NAME[l.k]}</div>
+                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: l.k === 'moz' ? '#FF8E9B' : l.k === 'kol' || l.k === 'unk' || l.k === 'isa' ? WARM : ICE }}>{enName(NAME[l.k], en)}</div>
                     <div data-koe-text style={{ fontSize: 'clamp(17px, 1.6vw + 8px, 23px)', lineHeight: 1.8, fontWeight: 700, color: PALE, textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>
                         {l.gone ? [...l.t].map((c, k) => <span key={k} style={{ display: 'inline-block', minWidth: c === '　' ? '1em' : undefined, opacity: 0, animation: `ko-ghost 1s ${(k * .09).toFixed(2)}s both` }}>{c}</span>)
                             : lost ? [...l.t.slice(0, n)].map((c, k) => <span key={k} style={{ display: 'inline-block', ['--x' as string]: `${Math.round(Math.sin(k * 7.3) * 120)}px`, ['--y' as string]: `${-60 - (k * 53) % 170}px`, ['--r' as string]: `${(k * 67) % 180 - 90}deg`, animation: `ko-fly 1.1s ${((l.t.length - k) * .012).toFixed(2)}s ease-in both` }}>{c}</span>)

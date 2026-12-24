@@ -1,0 +1,183 @@
+'use client';
+/**
+ * 1日1話の縦読み漫画。第1話「990番の紙」。
+ * 台詞は quest-story.json の rail_haru を そのまま(1文字も変えない)絵の中に描かせてある。足したのは 竜の場面の地の文2つと、言葉を当てる札。
+ * 絵は白黒の漫画のページ(scripts/duel-ep-manga.mjs。字なしの p1… を下絵に、吹き出しと台詞ごと描いた m1… が public/duel/ep/1)。字は1文字ずつ目で照らしてある。
+ * 絵柄は2つ(薄い -u が今の表、濃い 無印 が前の版。右下で切りかえ)。英語版(-ue)にも切りかえられ、吹き出しを押すと その下に もう片方の言葉が出る。
+ * 言葉を当てるまで 続きのコマは出ない。音は鳴らさない(電車で読む)。言葉の声は、終わりの札で 押した時だけ。
+ */
+import { useEffect, useRef, useState } from 'react';
+import { track } from '@/lib/duel-track';
+import { logItem } from '@/components/toeic/scoreMeter';
+import { wordItem } from '@/components/toeic/toeicIrt';
+
+const KEY = 'duel:ep1:v1', INK = '#14110D', PAPER = '#F8F6F0', serif = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif';
+const fc = (s: string, n?: string) => { try { track('quest', s, n); } catch { /* 送れなくても読める */ } };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const E = '/duel/ep/1/';
+
+/** 1ページ = 字入りの漫画の1枚(吹き出しと台詞は絵の中)。間に「消えた言葉」の札 */
+type P =
+    | { k: 'page'; src: string }
+    | { k: 'word'; id: string; en: string; ja: string; ng: [string, string]; band: number }
+    | { k: 'nod' };
+const PANELS: P[] = [
+    { k: 'page', src: 'm1' },
+    { k: 'word', id: 'tw883', en: 'remove', ja: '取り除く', ng: ['replace', 'reduce'], band: 600 },
+    { k: 'page', src: 'm2' },
+    { k: 'word', id: 'tw878', en: 'protect', ja: '守る', ng: ['permit', 'postpone'], band: 600 },
+    { k: 'page', src: 'm3b' },
+    { k: 'word', id: 'tw290', en: 'repair', ja: '直す', ng: ['renew', 'review'], band: 500 },
+    { k: 'page', src: 'm4' },
+    { k: 'page', src: 'm4b' },
+    { k: 'word', id: 'tw474', en: 'recover', ja: '取り戻す', ng: ['reduce', 'reject'], band: 600 },
+    { k: 'page', src: 'm5' },
+    { k: 'word', id: 'tw330', en: 'absent', ja: '不在の', ng: ['ancient', 'absorb'], band: 500 },
+    { k: 'page', src: 'm6' },
+    { k: 'nod' },
+];
+/** 吹き出し1つ = 絵の中の場所(1024x1536 の中の 左・上・右・下)と、日本語・英語。押すと もう片方の言葉が出る */
+type B = { r: [number, number, number, number]; ja: string; en: string };
+const TALK: Record<string, B[]> = {
+    m1: [{ r: [790, 30, 1000, 390], ja: '森の入り口。\n紙でできた竜が、道をふさいでいた。', en: 'The forest entrance.\nA dragon made of paper was blocking the road.' }],
+    m2: [
+        { r: [725, 30, 955, 235], ja: '相棒が、ひと声鳴いた。\n竜は白い紙を一枚落とし、森の奥へ消えた。', en: 'My partner gave one cry.\nThe dragon dropped a single white sheet and vanished into the forest.' },
+        { r: [35, 305, 305, 540], ja: '森の入り口。\n老人がひとり、茶をいれていた。\n茶碗は二つ。\n座っているのは、一人。', en: 'The forest entrance.\nAn old man was making tea, alone.\nTwo bowls.\nOnly one person sitting.' },
+        { r: [60, 585, 375, 945], ja: '竜を追い払ったのは、おまえか。\n……その手の紙、見せてみろ。', en: 'So you drove off the dragon.\n...That paper in your hand. Show me.' },
+        { r: [28, 1168, 285, 1320], ja: '竜が落としていった、白い紙。\nすみに小さく「990」と番号が打ってある。\n字は、どこにもない。', en: 'The white sheet the dragon dropped.\nIn the corner, a small number: 990.\nNot a single word on it.' },
+        { r: [465, 1175, 665, 1505], ja: 'おれはホサク。\nこの島の札守だ。\n言葉を札に書いて、守る仕事をしていた。', en: 'I am Hosaku, the card keeper of this island.\nI wrote words on cards.\nMy job was to protect them.' },
+    ],
+    m3b: [
+        { r: [805, 50, 1000, 400], ja: 'この島ではな、言葉に力がある。', en: 'On this island, words have power.' },
+        { r: [585, 100, 810, 470], ja: '「直す」と言えば 物が直る。\n「届ける」と言えば 荷が届く。', en: "Say 'repair' and a thing is repaired.\nSay 'deliver' and the goods arrive." },
+        { r: [640, 470, 835, 830], ja: '正しく言えた者にだけ、だ。', en: 'But only for those who say it right.' },
+    ],
+    m4: [
+        { r: [765, 30, 1005, 300], ja: 'ひと月前の朝、白い服の連中が 空いっぱいに紙を広げた。\n白紙団だ。', en: 'One month ago, in the morning, people in white spread paper all across the sky.\nThe Blank Paper Order.' },
+        { r: [655, 225, 880, 480], ja: '島の言葉を 990、ぜんぶ 紙に吸いとっていった。', en: 'They took 990 words from this island and sucked them all into paper.' },
+        { r: [565, 570, 740, 790], ja: '言葉をなくした物は、止まる。\n荷車も、船も、時計も。', en: 'A thing that loses its word stops.\nCarts, ships, clocks.' },
+        { r: [555, 790, 705, 1020], ja: '人も、言おうとした事が 口から出なくなる。', en: 'People too.\nWhat they try to say will not come out.' },
+        { r: [28, 565, 200, 885], ja: 'きみは 答えようとした。\n声が、出なかった。\nひと月前の あの朝から、ずっと そうだ。', en: 'You tried to answer.\nNo voice came out.\nIt has been that way since that morning a month ago.' },
+        { r: [70, 1085, 360, 1470], ja: '……声が出んのか。\nあの朝、広場の まん中にいた子だな。', en: '...You cannot speak?\nYou are the kid who stood in the middle of the square that morning.' },
+    ],
+    m4b: [
+        { r: [780, 25, 1000, 330], ja: '紙の渦の、真下に。\n言葉を いちばん多く 持っていかれた。', en: 'Right under the paper vortex.\nYou lost more words than anyone.' },
+        { r: [680, 545, 960, 810], ja: '案ずるな。\n英語で一つ当てるたびに、おまえの言葉も 一つ戻る。', en: 'Do not worry.\nEach time you get one right in English, you recover one of your words.' },
+        { r: [600, 800, 880, 1100], ja: '声は、いちばん最後だ。\nいちばん言いたい事が 決まったときに、出る。', en: 'Your voice comes last.\nIt comes out when you have decided what you most want to say.' },
+        { r: [790, 1140, 985, 1380], ja: '紙は、野生の子らが くわえて逃げた。', en: 'The wild ones ran off with the sheets in their mouths.' },
+        { r: [85, 1135, 350, 1430], ja: '勝負で その言葉を当てりゃ、紙は破れて、言葉が戻る。\nさっき おまえの相棒が やったようにな。', en: 'Get the word right in a match and the sheet tears. The word returns.\nJust as your partner did back there.' },
+    ],
+    m5: [
+        { r: [145, 40, 350, 300], ja: '老人は、白い紙を 夕日にかざした。', en: 'The old man held the white sheet up to the evening sun.' },
+        { r: [545, 75, 770, 390], ja: '990 の言葉には 番号がある。\n1番から順に、むずかしくなる。', en: 'The 990 words are numbered.\nFrom No. 1 on, they get harder.' },
+        { r: [520, 375, 740, 710], ja: 'おれは若いころ、989番まで言えた。\n島で、いちばんだった。', en: 'When I was young, I could say up to No. 989.\nI was the best on the island.' },
+        { r: [660, 840, 990, 1110], ja: 'これが、その次だ。\n990番。最後の一つ。\n……意味も、つづりも 知っとる。\n口が、言わねえんだ。', en: 'This is the next one.\nNo. 990. The last one.\n...I know what it means. I know how to spell it.\nMy mouth just will not say it.' },
+        { r: [805, 1130, 1000, 1420], ja: '老人は、だれもいない席の さめた茶碗を見た。', en: "The old man looked at the cold tea bowl in front of the absent one's seat." },
+    ],
+    m6: [
+        { r: [270, 20, 665, 300], ja: '王城の塔のてっぺんで、990 ぜんぶ言えた者は「言葉の王」と呼ばれる。\nまだ、だれも なっとらん。', en: 'At the top of the royal tower, whoever can say all 990 is called the King of Words.\nNo one has made it yet.' },
+        { r: [15, 480, 320, 730], ja: 'この紙は、おまえが持ってけ。\nおれには開けられん。', en: 'Take this sheet with you.\nI cannot open it.' },
+        { r: [390, 810, 640, 1065], ja: '……おまえ、やるか。', en: '...Will you do it?' },
+    ],
+};
+const TALKS = Object.values(TALK).reduce((n, a) => n + a.length, 0);
+const WORDS = PANELS.filter((p): p is Extract<P, { k: 'word' }> => p.k === 'word');
+type Lang = 'ja' | 'en';
+type Save = { w: string[]; nod?: boolean; done?: string; exam?: string; lang?: Lang; koi?: boolean; /** 絵柄。無し=中間(表・2026-12-24 本人「中間のがいいに決まってて、時々カラーをはさむ」)、u=薄い、k=濃い。前の koi は k と同じ */ ink?: 'u' | 'k'; pk?: string[]; en?: boolean };
+const load = (): Save => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.w)) return s; } catch { /* 読めなければ最初から */ } return { w: [] }; };
+
+function Word({ p, got, onGot }: { p: Extract<P, { k: 'word' }>; got: boolean; onGot: (miss: number) => void }) {
+    const [ng, setNg] = useState<string[]>([]), [opts] = useState(() => [p.en, ...p.ng].sort(() => Math.random() - .5));
+    if (got) return <div data-ep-got style={{ margin: '34px auto', textAlign: 'center', animation: 'ep-in .5s both' }}><div style={{ display: 'inline-block', padding: '9px 28px', borderTop: `2px solid ${INK}`, borderBottom: `2px solid ${INK}`, fontFamily: serif, color: INK }}><div style={{ fontSize: 27, fontWeight: 900, letterSpacing: 2 }}>{p.en}</div><div style={{ fontSize: 12, color: '#6B6355', marginTop: 1 }}>{p.ja}</div></div></div>;
+    return (
+        <div data-ep-word style={{ margin: '34px 14px 60px', padding: '24px 18px 14px', background: INK, color: '#fff', textAlign: 'center', animation: 'ep-in .5s both' }}>
+            <div style={{ fontSize: 11, letterSpacing: 4, color: '#B9B2A2' }}>消えた言葉</div>
+            <div style={{ fontFamily: serif, fontSize: 32, fontWeight: 900, margin: '6px 0 18px' }}>{p.ja}</div>
+            {opts.map(w => { const no = ng.includes(w); return <button key={w} data-ep-pick={w === p.en ? 'ok' : 'ng'} disabled={no} onClick={() => { if (w === p.en) onGot(ng.length); else setNg(a => [...a, w]); }} style={{ display: 'block', width: '100%', margin: '0 0 8px', padding: '13px 0', borderRadius: 0, border: `1.5px solid ${no ? '#4A443A' : '#fff'}`, background: no ? 'transparent' : '#fff', color: no ? '#6B6355' : INK, fontSize: 19, fontWeight: 800, letterSpacing: 1, fontFamily: 'inherit', textDecoration: no ? 'line-through' : undefined, cursor: 'pointer' }}>{w}</button>; })}
+            <div style={{ fontSize: 11, color: '#B9B2A2', marginTop: 8 }}>当てると、続きが出る</div>
+        </div>
+    );
+}
+
+/** 漫画の1ページ。吹き出しを押すと、その下に もう片方の言葉が出る(もう1度押すか 絵を押すと消える) */
+/** 色で見せるページ(巻頭カラー)。ほかは白黒 */
+const COLOR = ['m1'];
+function Page({ src, lang, ink, mark, onPeek, dbg }: { src: string; lang: Lang; ink: '' | 'u' | 'k'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
+    const [at, setAt] = useState(-1), bs = TALK[src] || [], b = bs[at];
+    // 表は中間の白黒。色は巻頭の1ページ(COLOR)だけ。英語版は 表の絵柄だけ
+    const col = COLOR.includes(src), file = lang === 'en' ? `${src}${col ? '-ce' : '-ne'}` : ink === 'u' ? `${src}-u` : ink === 'k' ? src : `${src}${col ? '-c' : '-n'}`, low = b ? b.r[3] > 1150 : false;
+    return (
+        <div {...mark} data-ep-page={file} onClick={() => setAt(-1)} style={{ position: 'relative', margin: '10px 0 0', animation: 'ep-in .7s both' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${E}${file}.webp`} alt="" width={1024} height={1536} style={{ display: 'block', width: '100%', height: 'auto' }} />
+            {bs.map((s, i) => <button key={i} data-ep-spot aria-label={lang === 'en' ? '日本語を見る' : '英語を見る'} onClick={e => { e.stopPropagation(); if (at === i) setAt(-1); else { setAt(i); onPeek(`${src}-${i}`); } }} style={{ position: 'absolute', left: `${s.r[0] / 10.24}%`, top: `${s.r[1] / 15.36}%`, width: `${(s.r[2] - s.r[0]) / 10.24}%`, height: `${(s.r[3] - s.r[1]) / 15.36}%`, padding: 0, border: dbg ? '2px solid red' : 0, background: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />)}
+            {b && <div data-ep-yaku lang={lang === 'en' ? 'ja' : 'en'} style={{ position: 'absolute', zIndex: 3, left: '5%', right: '5%', ...(low ? { bottom: `${100 - b.r[1] / 15.36 + 1}%` } : { top: `${b.r[3] / 15.36 + 1}%` }), padding: '12px 15px', background: INK, color: '#fff', fontSize: lang === 'en' ? 15 : 16, fontWeight: 700, lineHeight: 1.75, whiteSpace: 'pre-line', boxShadow: '0 8px 26px rgba(0,0,0,.35)', animation: 'ep-in .25s both' }}>{lang === 'en' ? b.ja : b.en}</div>}
+        </div>
+    );
+}
+
+export default function Ep() {
+    const [sv, setSv] = useState<Save | null>(null), [exam, setExam] = useState(''), fresh = useRef<string>(''), [dbg, setDbg] = useState(false);
+    useEffect(() => { setDbg(new URLSearchParams(location.search).has('waku')); }, []);
+    useEffect(() => { const s = load(); setSv(s); setExam(s.exam || ''); fc(s.done && s.done !== today() ? 'ep1_back' : s.w.length ? 'ep1_again' : 'ep1_open'); }, []);
+    const keep = (s: Save) => { setSv(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 書けなくても読める */ } };
+    useEffect(() => { if (!fresh.current) return; const el = document.querySelector(`[data-ep-after="${fresh.current}"]`); fresh.current = ''; el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [sv]);
+    if (!sv) return <div style={{ minHeight: '100dvh', background: PAPER }} />;
+    const lang: Lang = sv.lang || 'ja';
+    const out: React.ReactNode[] = []; let open = true, after = '';
+    for (const [n, p] of PANELS.entries()) {
+        if (!open) break;
+        const mark = after ? { 'data-ep-after': after } : {}; after = '';
+        if (p.k === 'page') out.push(<Page key={n} src={p.src} lang={lang} ink={sv.ink || (sv.koi ? 'k' : '')} mark={mark} dbg={dbg} onPeek={id => { if (lang === 'en' && !(sv.pk || []).includes(id)) keep({ ...sv, pk: [...(sv.pk || []), id] }); }} />);
+        else if (p.k === 'word') { const got = sv.w.includes(p.id); out.push(<div key={n} {...mark}><Word p={p} got={got} onGot={miss => { logItem(`ep1-${p.id}`, [1.2, wordItem(p.band)[1], .5], miss === 0); fc(`ep1_w${sv.w.length + 1}`, `${p.en} まちがい${miss}`); fresh.current = p.id; keep({ ...sv, w: [...sv.w, p.id] }); }} /></div>); if (!got) open = false; else after = p.id; }
+        else if (p.k === 'nod') { if (!sv.nod) { out.push(<div key={n} style={{ margin: '40px 18px 70px', textAlign: 'center' }}><button data-ep-nod onClick={() => { fc('ep1_done'); fresh.current = 'nod'; keep({ ...sv, nod: true, done: sv.done || today(), en: sv.en || lang === 'en' }); }} style={{ padding: '15px 56px', border: `2px solid ${INK}`, background: INK, color: '#fff', fontFamily: serif, fontSize: 19, fontWeight: 900, letterSpacing: 8, cursor: 'pointer' }}>うなずく</button></div>); open = false; } else after = 'nod'; }
+    }
+    const days = exam ? Math.ceil((new Date(`${exam}T00:00:00`).getTime() - new Date(`${today()}T00:00:00`).getTime()) / 86400000) : null;
+    return (
+        <div data-ep style={{ minHeight: '100dvh', background: PAPER, color: INK }}>
+            <div style={{ maxWidth: 480, margin: '0 auto', paddingBottom: 80 }}>
+                <header data-ep-cover style={{ position: 'relative', height: 'min(100dvh, 760px)', color: '#FFF8E2', backgroundImage: 'linear-gradient(180deg, rgba(11,9,7,.1) 40%, rgba(11,9,7,.85) 78%, #0B0907), url(/duel/first/key/kv1.webp)', backgroundSize: 'cover', backgroundPosition: '50% 30%' }}>
+                    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 16px)', textAlign: 'center', fontFamily: serif, fontSize: 11, letterSpacing: 5, fontWeight: 900, color: '#FFE9A0', textShadow: '0 2px 10px #000' }}>WORD MONSTERS</div>
+                    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 54, textAlign: 'center', fontFamily: serif, textShadow: '0 3px 18px #000' }}>
+                        <div style={{ fontSize: 13, letterSpacing: 6, color: '#FFE9A0' }}>第1話</div>
+                        <h1 style={{ margin: '6px 0 10px', fontSize: 32, fontWeight: 900, letterSpacing: 3 }}>990番の紙</h1>
+                        <div style={{ fontSize: 12, color: '#CFC6AE', letterSpacing: 1 }}>3分・きょうの言葉 5つ</div>
+                        <div style={{ fontSize: 11, color: '#CFC6AE', marginTop: 8 }}>吹き出しを押すと 英語と日本語が入れかわる</div>
+                    </div>
+                    <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 16, textAlign: 'center', fontSize: 11, color: '#CFC6AE', letterSpacing: 4, animation: 'ep-bob 1.6s ease-in-out infinite' }}>下へ</div>
+                </header>
+                {out}
+                <div style={{ position: 'fixed', zIndex: 20, right: 10, bottom: 'calc(env(safe-area-inset-bottom) + 12px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                    {lang === 'ja' && <button data-ep-ink onClick={() => { const now = sv.ink || (sv.koi ? 'k' : ''), nx = now === '' ? 'u' : now === 'u' ? 'k' : undefined; fc('ep1_ink', nx || 'mid'); keep({ ...sv, koi: false, ink: nx as 'u' | 'k' | undefined }); }} style={{ padding: '7px 11px', border: `1px solid ${INK}`, background: 'rgba(248,246,240,.94)', color: INK, fontSize: 11, fontFamily: 'inherit', cursor: 'pointer' }}>{sv.ink === 'u' ? '濃い絵にする' : sv.ink === 'k' || sv.koi ? '中間の絵にする' : '薄い絵にする'}</button>}
+                    <button data-ep-lang onClick={() => { fc('ep1_lang', lang === 'en' ? 'ja' : 'en'); keep({ ...sv, lang: lang === 'en' ? 'ja' : 'en' }); }} style={{ padding: '10px 14px', border: `1.5px solid ${INK}`, background: INK, color: '#fff', fontSize: 13, fontWeight: 800, letterSpacing: 1, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 6px 18px rgba(0,0,0,.3)' }}>{lang === 'en' ? '日本語で読む' : 'Read in English'}</button>
+                </div>
+                {sv.nod && (
+                    <div data-ep-after="nod" data-ep-end style={{ animation: 'ep-in .8s both' }}>
+                        <div style={{ position: 'relative', aspectRatio: '4 / 5', marginTop: 34, color: '#FFF8E2', backgroundImage: 'linear-gradient(180deg, rgba(11,9,7,.5), rgba(11,9,7,.25) 50%, rgba(11,9,7,.92)), url(/duel/story/o3.webp)', backgroundSize: 'cover', backgroundPosition: '50% 20%', filter: 'grayscale(1) contrast(1.15)' }}>
+                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 34, textAlign: 'center', fontFamily: serif, textShadow: '0 3px 16px #000' }}>
+                                <div style={{ fontSize: 11, letterSpacing: 6 }}>次回</div>
+                                <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: 2, margin: '6px 0 8px' }}>第2話　百回呼んだ名前</div>
+                                <div style={{ fontSize: 13 }}>第2話は、あす届く。</div>
+                            </div>
+                        </div>
+                        <div style={{ margin: '36px 22px 0', textAlign: 'center' }}>
+                            <div style={{ fontFamily: serif, fontSize: 13, letterSpacing: 6, fontWeight: 900 }}>第1話　おわり</div>
+                            {sv.en && <div data-ep-enread style={{ margin: '22px 0 0', fontFamily: serif, fontSize: 15, fontWeight: 900, lineHeight: 1.8 }}>英語で読んだ。<br />日本語を見ずに読めた吹き出し {TALKS - (sv.pk || []).length} / {TALKS}</div>}
+                            <div style={{ fontSize: 11, letterSpacing: 2, color: '#6B6355', margin: '24px 0 8px' }}>きょう戻った言葉</div>
+                            {WORDS.map(w => <button key={w.id} data-ep-hear onClick={() => { try { void new Audio(`/duel/voice/w-${w.id}.mp3`).play(); } catch { /* 鳴らせなくてもよい */ } }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', padding: '11px 6px', border: 0, borderBottom: '1px solid rgba(20,17,13,.18)', background: 'none', color: INK, fontFamily: 'inherit', cursor: 'pointer' }}><b style={{ fontSize: 18, letterSpacing: 1 }}>{w.en}</b><span style={{ fontSize: 12, color: '#6B6355' }}>{w.ja}</span></button>)}
+                            <div style={{ fontSize: 10.5, color: '#8F877A', marginTop: 6 }}>押すと声が出る</div>
+                            <div style={{ margin: '24px 0 4px', fontFamily: serif, fontSize: 32, fontWeight: 900 }}>{sv.w.length}<span style={{ fontSize: 14, color: '#6B6355' }}> / 990</span></div>
+                            <div style={{ height: 3, background: 'rgba(20,17,13,.14)' }}><i style={{ display: 'block', height: 3, width: `${Math.max(1.5, sv.w.length / 9.9)}%`, background: INK }} /></div>
+                            <label style={{ display: 'block', margin: '36px 0 0', fontSize: 13 }}>TOEICはいつ受ける？
+                                <input data-ep-exam type="date" min={today()} value={exam} onChange={e => { setExam(e.target.value); keep({ ...sv, exam: e.target.value }); if (e.target.value) fc('ep1_exam'); }} style={{ display: 'block', margin: '10px auto 0', padding: '10px 14px', border: `1.5px solid ${INK}`, borderRadius: 0, background: '#fff', color: INK, fontSize: 16, fontFamily: 'inherit' }} />
+                            </label>
+                            {days !== null && days >= 0 && <div data-ep-days style={{ marginTop: 14, fontFamily: serif, fontSize: 16, fontWeight: 900, lineHeight: 1.9 }}>試験まであと{days}日。<br />1日1話で{Math.min(990, (days + 1) * 5)}語。</div>}
+                            <a data-ep-main href="/word-duel/first?utm_source=ep1" onClick={() => fc('ep1_to_main')} style={{ display: 'inline-block', marginTop: 36, fontSize: 12, color: '#6B6355', textDecoration: 'underline', textUnderlineOffset: 3 }}>待てない人は、旅の本編へ</a>
+                        </div>
+                    </div>
+                )}
+            </div>
+            <style>{`@keyframes ep-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } } @keyframes ep-bob { 50% { transform: translateY(5px); } } body { background: ${PAPER}; }`}</style>
+        </div>
+    );
+}
