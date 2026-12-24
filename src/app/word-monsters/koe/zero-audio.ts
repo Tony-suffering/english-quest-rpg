@@ -13,18 +13,32 @@ export const ZERO_MS = Math.round(LEN * 1000);
 type Ctor = typeof AudioContext;
 let ac: AudioContext | null = null, raw: Promise<ArrayBuffer | null> | null = null, buf: Promise<AudioBuffer | null> | null = null, now: AudioBufferSourceNode | null = null;
 
-/** 入口が見えている間に呼ぶ: 音のファイルを 先に取っておく(取れなくても 止めない。瓶の画面は 物語へ進む) */
+/** 回線が詰まっている時に 待つ長さ。これを過ぎたら あきらめる(瓶の画面は 物語へ進む) */
+const FETCH_MS = 8000;
+/** 入口が見えている間に呼ぶ: 音のファイルを 先に取っておく(取れなくても 止めない。瓶の画面は 物語へ進む)。取れなかった時は 覚えておかず、つぎに呼ばれた時に もう一度 取りに行く */
 export function zeroFetch() {
-    if (!raw) raw = fetch(AU).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    if (!raw) {
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = window.setTimeout(() => ctl?.abort(), FETCH_MS);
+        const mine: Promise<ArrayBuffer | null> = fetch(AU, ctl ? { signal: ctl.signal } : undefined).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+            .then(x => { window.clearTimeout(t); if (!x && raw === mine) raw = null; return x; });
+        raw = mine;
+    }
     return raw;
 }
+/** 音のファイルを 鳴らせる形にする。約束を返さない古い decodeAudioData(古い iPhone)でも動くように、合図の関数も渡す */
+const decode = (a: AudioContext, x: ArrayBuffer) => new Promise<AudioBuffer | null>(done => {
+    try { const p = a.decodeAudioData(x, b => done(b), () => done(null)) as Promise<AudioBuffer> | undefined; if (p && typeof p.then === 'function') p.then(b => done(b), () => done(null)); } catch { done(null); }
+});
 /** 入口のボタンを押した その手の中で呼ぶ。「もう一度鳴らす」を押した時も ここ(止まっていた AudioContext を 起こし直す) */
 export function zeroUnlock() {
     try {
         if (!ac) { const C: Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: Ctor }).webkitAudioContext; ac = new C(); }
         void ac.resume();
         const a = ac;
-        if (!buf) buf = zeroFetch().then(x => (x ? a.decodeAudioData(x.slice(0)) : null)).catch(() => null);
+        if (!buf) {
+            const mine: Promise<AudioBuffer | null> = zeroFetch().then(x => (x ? decode(a, x.slice(0)) : null)).catch(() => null).then(b => { if (!b && buf === mine) buf = null; return b; });
+            buf = mine;
+        }
     } catch { /* 鳴らせない端末は 瓶の画面が 物語へ進める */ }
 }
 /** 問いを1回鳴らす。鳴らせたら true。onEnd は 鳴り終わった時(止めた時は呼ばない) */

@@ -75,7 +75,7 @@ let voice: HTMLAudioElement | null = null;
 const say = (id: string) => { if (muted()) return; try { voice?.pause(); voice = new Audio(`/duel/voice/${id}.mp3`); voice.play().catch(() => { /* 文字はある */ }); } catch { /* 同上 */ } };
 /** その言葉が入っている1文だけを取り出して、穴をあける */
 const holeOf = (x: Word): { s: [string, string]; ja: string } | null => {
-    const en = (x.l || '').split(/(?<=[.!?])\s+/), ja = (x.lj || '').split(/(?<=[。！？])\s*/).filter(Boolean), re = new RegExp(`\\b${x.w}\\b`, 'i'), k = en.findIndex(t => re.test(t)); if (k < 0) return null;
+    const en = (x.l || '').replace(/([.!?])\s+/g, '$1\u0001').split('\u0001'), ja = (x.lj || '').replace(/([。！？])\s*/g, '$1\u0001').split('\u0001').filter(Boolean), re = new RegExp(`\\b${x.w}\\b`, 'i'), k = en.findIndex(t => re.test(t)); if (k < 0) return null;
     const m = re.exec(en[k])!; return en[k].length > 90 ? null : { s: [en[k].slice(0, m.index), en[k].slice(m.index + x.w.length)], ja: ja.length === en.length ? ja[k] : x.lj || '' };
 };
 const xpAt = (lv: number) => (lv - 1) * (lv - 1) * 12;

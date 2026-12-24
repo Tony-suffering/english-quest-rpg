@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { preload } from 'react-dom';
 import KoeSolo from './KoeSolo';
+import { META } from './script';
 
 /** 声の国の別の入口。第1部を遊んでいない人が、ここから 第2部・第3部を 最後まで聞ける(短い道は /koe)。検索にも出す */
-const title = '声の国｜今夜の海は、静かです。 - WORD MONSTERS';
-const description = '音の消えた島に、英語の声だけが瓶で残っている。TOEIC L&R のリスニング形式(Part 1〜4)を、物語の中で聞く。全七夜。無料・登録なし。';
+const { title, description } = META;
 const url = 'https://www.toniolab.com/word-monsters/koe', image = 'https://www.toniolab.com/duel/koe/og.jpg';
 
 export const metadata: Metadata = {

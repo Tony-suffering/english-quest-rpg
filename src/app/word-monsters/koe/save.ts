@@ -25,6 +25,8 @@ export type Save = {
     seen: boolean;
     /** その夜の負けた回数(2回までは 負けるたびに 1段ゆるめる) */
     loss: number;
+    /** 「負けたかもしれない」の印。問題を出し終えた時に付け、勝った時に消す。付いたまま もう一度 引いたら 負けを1つ数える(負けの画面で閉じて 開き直した人も 数えられるように、ここに置く) */
+    maybe: boolean;
     /** 出した問題の鍵(つぎに引く時、まだ出していない物を先にする) */
     used: string[];
     /** 最初の答えを数えた問い。「夜の番号/問いの鍵」(同じ問いが 別の夜に出ても、夜ごとの数が合うように 夜を頭に付ける) */
@@ -34,11 +36,11 @@ export type Save = {
     zero: 0 | 1 | 2;
     /** リスニングの見積もり(band.ts)に数える問い。鍵 = 問いの鍵 / 値 1 = 一度で聞き取れた・0 = 聞き直した か 届かなかった。鍵ごとに 最初の1回だけ入れる */
     heard: Record<string, 0 | 1>;
-    /** 七夜の覚え書きを見たか(見たら 終章へ) */
+    /** 七夜の覚え書きを見たか(第七夜の日誌のあとに 1回 出す。見たら 第七夜の引きへ) */
     sum: boolean;
 };
 
-export const fresh = (): Save => ({ v: 1, at: 1, step: 'open', seen: false, loss: 0, used: [], first: [], nights: Array.from({ length: NIGHTS }, () => ({ ok: 0, again: 0, ng: 0 })), zero: 0, heard: {}, sum: false });
+export const fresh = (): Save => ({ v: 1, at: 1, step: 'open', seen: false, loss: 0, maybe: false, used: [], first: [], nights: Array.from({ length: NIGHTS }, () => ({ ok: 0, again: 0, ng: 0 })), zero: 0, heard: {}, sum: false });
 
 const int = (x: unknown, lo: number, hi: number, d: number) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const strs = (x: unknown, max: number) => { const a: unknown[] = Array.isArray(x) ? x : []; return a.filter((s): s is string => typeof s === 'string').slice(-max); };
@@ -49,7 +51,7 @@ export function tidy(x: unknown): Save {
     const o = obj(x), at = int(o.at, 1, NIGHTS + 2, 1), rows: unknown[] = Array.isArray(o.nights) ? o.nights : [];
     const step: Step = o.step === 'log' ? 'log' : o.step === 'after' ? 'after' : 'open';
     return {
-        v: 1, at, step: at <= NIGHTS ? step : 'open', seen: o.seen === true, loss: int(o.loss, 0, 99, 0),
+        v: 1, at, step: at <= NIGHTS ? step : 'open', seen: o.seen === true, loss: int(o.loss, 0, 99, 0), maybe: o.maybe === true,
         used: strs(o.used, USED_MAX), first: strs(o.first, FIRST_MAX),
         nights: Array.from({ length: NIGHTS }, (_, i) => { const r = obj(rows[i]); return { ok: int(r.ok, 0, 999, 0), again: int(r.again, 0, 999, 0), ng: int(r.ng, 0, 999, 0) }; }),
         zero: int(o.zero, 0, 2, 0) as 0 | 1 | 2,
@@ -69,6 +71,9 @@ export function writeSolo(s: Save) {
 export function clearSolo() {
     try { localStorage.removeItem(SOLO_KEY); localStorage.removeItem(SOLO_TALE_KEY); } catch { /* 消せなくても 開ける */ }
 }
+
+/** 終章を 最後の話まで読んだか(len = 話の数)。終章の部品(KoeTale)が 自分の鍵に 読んだ話の数を書いている */
+export const taleRead = (len: number) => { try { return Number(localStorage.getItem(SOLO_TALE_KEY)) >= len; } catch { return false; } };
 
 /** 出した問題を足す(同じ鍵は1つ。古い物から落とす) */
 export const addUsed = (used: string[], ks: string[]) => [...used, ...ks.filter(k => !used.includes(k))].slice(-USED_MAX);

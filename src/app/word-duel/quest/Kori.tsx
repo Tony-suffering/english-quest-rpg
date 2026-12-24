@@ -166,7 +166,8 @@ function Talk({ list: raw, onLine, onEnd }: { list: L[]; onLine: (l: L, i: numbe
     const en = useKoeEn();
     const list = useMemo(() => enLines(raw, en).map(x => ({ ...x, t: x.t.replace(/([。！？　])……/g, '$1\u200B……').replace(/……(?=.)/g, '……\u2060') })), [raw, en]);   // 「……」のすぐあとで行を折らない
     const [i, setI] = useState(0), [n, setN] = useState(0), l = list[i], art = l.art && ART[l.k];
-    useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => { if (v >= l.t.length) { window.clearInterval(t); return v; } return v + 1; }), l.k === 'gou' ? 90 : l.k === 'kori' ? 52 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const full = useRef(l.t.length); useEffect(() => { full.current = l.t.length; });   // 字送りは いまの文の長さまで(英語に切りかわった時、最初に描いた日本語の字数で 止まらないように)
+    useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => (v >= full.current ? v : v + 1)), l.k === 'gou' ? 90 : l.k === 'kori' ? 52 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
     const run = n < l.t.length, king = l.k === 'gou', gen = l.k === 'kori', voice = l.k === 'shi' || l.k === 'old', deep = king || gen || voice;
     const tap = useCallback(() => { if (n < l.t.length) setN(l.t.length); else if (i + 1 < list.length) { setN(0); setI(i + 1); } else onEnd(); }, [i, l, n, list.length, onEnd]);
     useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tap(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [tap]);

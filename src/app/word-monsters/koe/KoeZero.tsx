@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/duel-track';
 import { Bottle, CSS } from '../../word-duel/quest/Koe';
 import { snd } from '../../word-duel/quest/FxSound';
+import { tr, useEn } from './lang';
 import { INK, ICE, PALE, serif } from './look';
 import { ZERO } from './script';
 import { ZERO_MS, zeroClose, zeroPlay, zeroStop, zeroUnlock } from './zero-audio';
@@ -24,6 +25,8 @@ const Chunks = ({ t }: { t: string }) => <>{(t.match(/[^、。]+[、。]?/g) || 
 /** in = 地の文が出ている / play = 問いが鳴っている / ask = 選ぶ / told = 選んだあと / out = 押すと 物語へ */
 type Ph = 'in' | 'play' | 'ask' | 'told' | 'out';
 const WARM = '#FFD98A';
+/** 声が鳴り出すのを待つ長さ。回線が詰まって 音が届かない時も、これを過ぎたら 物語へ進む(光る瓶を 無音で見たまま 止めない) */
+const WAIT_MS = 7000;
 
 const ZERO_CSS = `
 @keyframes kz-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -56,13 +59,13 @@ const ZERO_CSS = `
 .kz-again{min-height:44px;padding:0 20px;border-radius:99px;border:0;background:linear-gradient(180deg,#F4F1FF,#AFC0FF);color:#14183A;font-family:inherit;font-size:14.5px;font-weight:900;cursor:pointer}
 .kz-close{min-height:44px;padding:0 10px;border:0;background:none;color:${ICE};font-family:inherit;font-size:13px;cursor:pointer}
 @media (max-height:560px){.kz-col{gap:9px;padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}.kz-jar{height:92px}.kz-line{font-size:16px;line-height:1.7}.kz-lines{min-height:82px}.kz-pick{min-height:52px}}
-@media (prefers-reduced-motion:reduce){.kz *{animation-duration:.01s!important;animation-delay:0s!important}}
+@media (prefers-reduced-motion:reduce){.kz *,.kz *::before,.kz *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 `;
 
 export default function KoeZero({ onEnd }: { /** 物語へ進む。heard = 問いを聞いて 選んだ(true)/ 音を鳴らせずに通った(false) */ onEnd: (heard: boolean) => void }) {
     const [ph, setPh] = useState<Ph>('in'), [shown, setShown] = useState(0), [ringing, setRinging] = useState(false);
     const [pick, setPick] = useState(-1), [after, setAfter] = useState(0), [help, setHelp] = useState(false);
-    const timers = useRef<number[]>([]), done = useRef(false);
+    const timers = useRef<number[]>([]), done = useRef(false), en = useEn();
     const at = useCallback((ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); }, []);
     /** 物語へ。瓶の音の AudioContext は ここで閉じる(片づけの effect では閉じない: 開発中の2度描きで、押した手の中で起こした物を 失うため) */
     const leave = useCallback((heard: boolean) => { if (done.current) return; done.current = true; zeroClose(); onEnd(heard); }, [onEnd]);
@@ -81,10 +84,12 @@ export default function KoeZero({ onEnd }: { /** 物語へ進む。heard = 問�
         ZERO.lines.forEach((_, i) => at(500 + i * 1400, () => setShown(i + 1)));
         at(500 + ZERO.lines.length * 1400 + 300, () => {
             snd('pop', 0, { vol: .9 }); setPh('play'); track('quest', 'k_zero');
-            // 栓の音の ひと呼吸あとに 声。取れていない・鳴らせない時は 少し待って、だめなら 物語へ(ここで止めない)
-            at(420, async () => {
-                if (await ring(() => setPh('ask'))) return;
-                at(2600, async () => { if (await ring(() => setPh('ask'))) return; leave(false); });
+            // 栓の音の ひと呼吸あとに 声。鳴らせない時は 少し待って もう一度(音を取り直す)、それでも だめなら 物語へ。
+            // 回線が詰まって 音が届かない間も、WAIT_MS を過ぎたら 物語へ進む(ここで止めない)
+            at(420, () => {
+                const cap = window.setTimeout(() => leave(false), WAIT_MS); timers.current.push(cap);
+                const go = async () => { if (done.current) return true; if (!(await ring(() => setPh('ask')))) return false; window.clearTimeout(cap); return true; };
+                void go().then(ok => { if (ok || done.current) return; at(2600, () => { if (done.current) return; zeroUnlock(); void go().then(ok2 => { if (!ok2) leave(false); }); }); });
             });
         });
         return () => { list.forEach(t => window.clearTimeout(t)); zeroStop(); };
@@ -98,7 +103,8 @@ export default function KoeZero({ onEnd }: { /** 物語へ進む。heard = 問�
         track('quest', 'k_zero_pick', hit ? 'ok' : 'ng');
         snd(hit ? 'chime' : 'tick', 0, { vol: .7 });
         // はずれた人には 問いを もう一度(字を見ながら聞ける)
-        const tail = () => { at(700, () => setAfter(1)); at(2100, () => { setAfter(2); setPh('out'); }); };
+        // 最後の行が出きってから 押せるようにする(同時に有効にすると、待ちきれずに たたいていた指で 行を読む前に抜けてしまう)
+        const tail = () => { at(700, () => setAfter(1)); at(2100, () => setAfter(2)); at(3000, () => setPh('out')); };
         if (hit) at(1500, tail); else at(900, async () => { if (!(await ring(tail))) tail(); });
     };
     /** 「音が聞こえない」の中の「もう一度鳴らす」。押した手の中で AudioContext を 起こし直してから鳴らす(段は そのまま)。案内は閉じる(選ぶ言葉の上に かぶっているため) */
@@ -111,12 +117,12 @@ export default function KoeZero({ onEnd }: { /** 物語へ進む。heard = 問�
             <div className="kz-col">
                 <div className="kz-jar" data-on={ringing ? 1 : 0} data-away={after >= 2 ? 1 : 0}><Bottle s={64} st={ph === 'in' || after >= 2 ? 'full' : 'lit'} /></div>
                 <div className="kz-lines">
-                    {!told && ZERO.lines.slice(0, shown).map((t, i) => <p key={i} className="kz-line" style={{ opacity: i < shown - 1 && ph === 'in' ? .6 : undefined }}><Chunks t={t} /></p>)}
+                    {!told && ZERO.lines.slice(0, shown).map((t, i) => <p key={i} className="kz-line" style={{ opacity: i < shown - 1 && ph === 'in' ? .6 : undefined }}><Chunks t={tr(t, en)} /></p>)}
                     {told && after === 0 && (<>
                         <p className="kz-en" data-koe-zero-en><b>{ZERO.en[0]}</b>{ZERO.en[1]}</p>
                         <p className="kz-tell"><Chunks t={pick === ZERO.a ? ZERO.ok : ZERO.ng} /></p>
                     </>)}
-                    {told && after >= 1 && ZERO.after.slice(0, after).map((t, i) => <p key={`a${i}`} className="kz-line"><Chunks t={t} /></p>)}
+                    {told && after >= 1 && ZERO.after.slice(0, after).map((t, i) => <p key={`a${i}`} className="kz-line"><Chunks t={tr(t, en)} /></p>)}
                 </div>
                 {ph === 'ask' && (
                     <div className="kz-ask">

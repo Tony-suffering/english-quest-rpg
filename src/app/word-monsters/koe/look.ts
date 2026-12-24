@@ -10,7 +10,7 @@ export const serif = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "N
 export const SOLO_CSS = `
 @keyframes ks-in{from{opacity:0}to{opacity:1}}
 @keyframes ks-wait{0%,100%{opacity:.15;transform:scaleX(.35)}50%{opacity:.85;transform:scaleX(1)}}
-.ks-root{position:fixed;inset:0;z-index:92;background:${INK};color:${PALE};overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.ks-root{position:fixed;inset:0;z-index:92;background:${INK};color:${PALE};overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .ks-wait{position:absolute;inset:0;background:${INK}}
 .ks-wait::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:1px;margin-left:-32px;background:${ICE};animation:ks-wait 1.6s ease-in-out infinite}
 .ks-go{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:52px;min-width:208px;padding:0 26px;border-radius:99px;border:0;background:linear-gradient(180deg,#F4F1FF,#AFC0FF);color:#14183A;font-weight:900;font-size:17px;line-height:1.3;font-family:inherit;text-decoration:none;cursor:pointer;box-shadow:0 0 26px rgba(150,175,255,.45);transition:transform .1s}
@@ -53,7 +53,7 @@ export const SOLO_CSS = `
 .ks-est-row span{white-space:nowrap}
 .ks-est-row b{font-family:${num};font-size:15px;font-weight:400;color:${PALE}}
 .ks-est-note{margin:1px 0 0;font-size:12px;line-height:1.5;color:rgba(243,241,255,.6)}
-.ks-est-about{margin:-10px 0 -10px 6px;padding:10px 2px;border:0;background:none;color:${ICE};font-family:inherit;font-size:12px;line-height:1.5;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer}
+.ks-est-about{margin:-13px 0 -13px 6px;padding:13px 2px;border:0;background:none;color:${ICE};font-family:inherit;font-size:12px;line-height:1.5;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer}
 .ks-next{margin:10px 0 0;min-height:48px;text-align:center}
 .ks-next .ks-go{min-height:48px;font-size:16px;animation:ks-in .5s both}
 
@@ -91,5 +91,5 @@ export const SOLO_CSS = `
 
 .ks-oops{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;text-align:center}
 .ks-oops-line{margin:0;font-size:15px;line-height:1.8;color:${PALE}}
-@media (prefers-reduced-motion:reduce){.ks-door *,.ks-page *,.ks-wait::after{animation-duration:.01s!important;animation-delay:0s!important}}
+@media (prefers-reduced-motion:reduce){.ks-door *,.ks-page *,.ks-wait::after{animation-duration:.01s!important;animation-delay:0s!important}.ks-root *,.ks-root *::before,.ks-root *::after{animation-iteration-count:1!important}}
 `;

@@ -31,7 +31,7 @@ function ctx(): AudioContext | null {
             const comp = ac.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 3; comp.attack.value = .002; comp.release.value = .16;
             out.connect(comp); comp.connect(ac.destination);
         }
-        if (ac.state === 'suspended') void ac.resume();
+        if (ac.state !== 'running') void ac.resume();   // iPhone は 電話や別のアプリのあと 'interrupted' になる。'suspended' だけ見ていると 効果音が戻らない
         return ac;
     } catch { return null; }
 }
