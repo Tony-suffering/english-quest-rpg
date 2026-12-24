@@ -11,7 +11,7 @@ const run = async (name, f, patch = {}) => {
     const c = await b.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: W, height: H, isMobile: W < 700, hasTouch: W < 700 });
     const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)));
     const aus = []; p.on('request', r => { const m = r.url().match(/\/toeic\/10\/p2-\d+\.mp3/); if (m) aus.push(m[0]); });
-    await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); if (!localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); },
+    await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); /* きょうの受け取り(旅の はじまり)は 済ませた事にする。夜の場面の上に重なると 字が送れない */ localStorage.setItem('duel:okaeri:v1', JSON.stringify({ day: Math.floor((Date.now() + 9 * 3600e3) / 864e5), streak: 1, best: 1, total: 1, snap: { toeic: null, words: 0, dex: 0 } })); if (!localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); },
         { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m003', 'm012', 'm149', 'm021'], land: 700, badges: [500, 600, 700, 800, 900], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500', 'v700', 'v900', 'first_500', 'kai_500', 'gate_500', 'arrive_900', 'arrive_700', 'legend_caught'], beat: ['gym900', 'boss900'], mxp: { m003: 3000, m012: 1500, m149: 1500, m021: 900 }, day: 0, full: true, caughtAt: Date.now(), ...patch });
     await p.goto(`${base}/word-duel/quest?back`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     let n = 0; const shot = async t => { if (out) await p.screenshot({ path: `${out}/${name}-${String(n++).padStart(2, '0')}-${t}.jpg`, type: 'jpeg', quality: 78 }); };

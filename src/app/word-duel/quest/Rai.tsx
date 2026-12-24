@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Lines, Skip, Night, type L } from './Koe';
+import type { Solo } from './solo';
 
 export type RaiSet = { k: string; kind: string; ctx: string; au: string; tr: string; qs: { q: string; c: string[]; a: number; n: string }[] };
 const TIGER = '/monster/m153.webp', RAY = '/duel/koe/s08.webp', CASTLE = '/quest/bg900.webp';
@@ -68,6 +69,8 @@ const CSS = `
 .ra-go{min-height:52px;padding:0 28px;border-radius:99px;border:0;background:linear-gradient(180deg,#FFF6DA,#F2C25C);color:#2A1C04;font-weight:900;font-size:16px;font-family:inherit;cursor:pointer;box-shadow:0 0 26px rgba(255,206,110,.42)}
 .ra-go:disabled{opacity:.35;box-shadow:none;cursor:default}
 .ra-sub{min-height:44px;padding:0 16px;border:0;background:none;color:${GOLD};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-rai-panel]{max-height:97%!important}}
 `;
 /** 切れる前の鎖: 虎の枠に対する 左右の高さ と たるみ */
 const CHAIN = [[.1, .6, .1], [.72, .2, .09], [.44, .94, .08], [.98, .5, .1]];
@@ -84,19 +87,25 @@ const proof = (tr: string, n: string) => {
     return null;
 };
 
-export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; skipNight?: boolean;
     /** 会話3本(3問ずつ) */ draw: () => Promise<RaiSet[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(オトヌキ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から 1本道で遊ぶ時だけ渡す。省くと いままでと同じ動き */ solo?: Solo;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'down' | 'trial' | 'lost' | 'trap' | 'roar' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'light' | 'hear' | 'rev'>('wait');
     const [sets, setSets] = useState<RaiSet[]>([]), [si, setSi] = useState(0), [qi, setQi] = useState(0), [pick, setPick] = useState<(number | null)[]>([null, null, null]);
     const [ok, setOk] = useState(0), [err, setErr] = useState(false), [talking, setTalking] = useState(false), [full, setFull] = useState(false), [cry, setCry] = useState(0), [lit, setLit] = useState(false);
     const s = sets[si], q = s?.qs[qi], hit = !!q && pick[qi] === q.a;
+    // ── 別の入口(solo)から来た時だけ 効く物。solo が無ければ、鎖は いままでどおり 4本 ──
+    /** 切る鎖の本数。負けが続いた人には 1本ずつ下げる(2本まで)。描く鎖も 同じ数にして、勝った時に 1本も残さない */
+    const need = solo ? Math.max(2, NEED - Math.max(0, Math.floor(solo.ease || 0))) : NEED;
+    /** その雷で「もう一度 聞く」を押した回数 / 問いごとの、選んだ時までの その回数 / もう答えた問いの鍵 */
+    const again = useRef(0), rep = useRef([0, 0, 0]), asked = useRef(new Set<string>());
     const cv = useRef<HTMLCanvasElement | null>(null), beast = useRef<HTMLDivElement | null>(null), glow = useRef<HTMLImageElement | null>(null), sky = useRef<HTMLDivElement | null>(null), veins = useRef<HTMLImageElement | null>(null);
     const ac = useRef<AudioContext | null>(null), an = useRef<AnalyserNode | null>(null), raw = useRef<Record<string, ArrayBuffer>>({}), starts = useRef<Record<string, number>>({}), playing = useRef<AudioBufferSourceNode | null>(null), turn = useRef(0);
-    const w = useRef({ st, ok, light: 0, hold: false, white: 0, bolts: [] as Bolt[], bits: [] as Bit[], net: 0, cut: 0, fall: [] as number[], rings: [] as number[] }); w.current.st = st; w.current.ok = ok;
+    const w = useRef({ st, ok, need, light: 0, hold: false, white: 0, bolts: [] as Bolt[], bits: [] as Bit[], net: 0, cut: 0, fall: [] as number[], rings: [] as number[] }); w.current.st = st; w.current.ok = ok; w.current.need = need;
 
     useEffect(() => { let on = true; const im = (x: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = x; }); void Promise.race([Promise.all([im(CASTLE), im('/duel/koe/c03.webp'), im(TIGER)]), new Promise(r => window.setTimeout(r, 2500))]).then(() => { if (on) setLit(true); }); for (const x of [RAY, '/duel/koe/c01.webp', '/duel/koe/c02.webp', '/duel/koe/c04.webp']) new Image().src = x; sndWarm(['thunder-hit', 'thunder-cast', 'rumble', 'shatter', 'zap', 'stomp', 'super', 'weak', 'vanish', 'whoosh-l', 'crit', 'tick']); return () => { on = false; }; }, []);
     useEffect(() => { setQuiet(st !== 'night' && st !== 'back'); }, [st, setQuiet]);
@@ -132,24 +141,28 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
 
     // ── 光 → 声 → 答え ──
     const flash = (i: number) => { setQi(i); strike(.22 + i * .28); snd('zap', 0, { vol: .55 }); };
-    const begin = () => { if (!s) return; engine(); setPick([null, null, null]); setFull(false); setPh('light'); flash(0); };
+    const begin = () => { if (!s) return; again.current = 0; rep.current = [0, 0, 0]; engine(); setPick([null, null, null]); setFull(false); setPh('light'); flash(0); };
     const nextLight = useCallback(() => {
         if (!s) return;
         if (qi < 2) { flash(qi + 1); return; }
         setQi(0); setPh('hear'); snd('thunder-hit', 0, { vol: .7, rate: .75 }); snd('rumble', .15, { vol: .8, rate: .7 }); void play(s, 1.1);
     }, [s, qi]);   // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { if (ph !== 'light' || st !== 'trial') return; const t = window.setTimeout(nextLight, READ); return () => window.clearTimeout(t); }, [ph, qi, st, nextLight]);
-    const choose = (i: number) => { if (ph !== 'hear' || !q || i >= q.c.length) return; const p = pick.map((v, k) => k === qi ? i : v); setPick(p); snd('tick', 0, { vol: .7 }); const n = [1, 2].map(d => (qi + d) % 3).find(k => p[k] === null); if (n !== undefined) window.setTimeout(() => setQi(v => v === qi ? n : v), 260); };
+    const choose = (i: number) => { if (ph !== 'hear' || !q || i >= q.c.length) return; rep.current[qi] = again.current; const p = pick.map((v, k) => k === qi ? i : v); setPick(p); snd('tick', 0, { vol: .7 }); const n = [1, 2].map(d => (qi + d) % 3).find(k => p[k] === null); if (n !== undefined) window.setTimeout(() => setQi(v => v === qi ? n : v), 260); };
     const show = (i: number) => {
         setQi(i); setFull(false); if (!s) return;
-        if (pick[i] === s.qs[i].a) { const n = Math.min(NEED, ok + 1); if (n > ok) { w.current.fall.push(n - 1); setOk(n); } strike(.5, 1.2); snd('thunder-hit', .05, { vol: .85 }); snd('shatter', .18, { vol: .8 }); if (n > ok) snd('stomp', .5, { vol: .5 }); } else snd('weak', 0, { vol: .6 });
+        if (pick[i] === s.qs[i].a) { const n = Math.min(need, ok + 1); if (n > ok) { w.current.fall.push(n - 1); setOk(n); } strike(.5, 1.2); snd('thunder-hit', .05, { vol: .85 }); snd('shatter', .18, { vol: .8 }); if (n > ok) snd('stomp', .5, { vol: .5 }); } else snd('weak', 0, { vol: .6 });
     };
-    const decide = () => { if (pick.some(v => v === null)) return; stop(); setPh('rev'); show(0); };
+    const decide = () => {
+        if (pick.some(v => v === null)) return; stop(); setPh('rev'); show(0);
+        // 別の入口: 3つの問いの当たり外れを、入口の側へ返す。鍵は「束の鍵#問いの番号」。聞き直しは、その問いを選んだ時までの回数
+        const cb = solo?.onAnswer; if (cb && s) s.qs.slice(0, 3).forEach((x, i) => { const k = `${s.k}#${i}`, fresh = !asked.current.has(k); asked.current.add(k); cb({ k, ok: pick[i] === x.a, first: fresh, replay: rep.current[i] }); });
+    };
     const go = () => {
         if (qi < 2) { show(qi + 1); return; }
         const last = si + 1 >= SETS;
-        if (ok >= NEED || last) onUsed(sets.slice(0, si + 1).map(x => x.k));
-        if (ok >= NEED) { setSt('trap'); return; }
+        if (ok >= need || last) onUsed(sets.slice(0, si + 1).map(x => x.k));
+        if (ok >= need) { setSt('trap'); return; }
         if (last) { snd('vanish'); setSt('lost'); return; }
         setSi(si + 1); setQi(0); setPick([null, null, null]); setPh('wait');
     };
@@ -206,7 +219,7 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             if (o.st === 'trial' && !o.ok && !o.fall.length) dead.clear();
             if (r && (o.st === 'trial' || o.st === 'lost')) CHAIN.forEach(([a, b, sag], i) => {
                 const z = Math.max(20, r.width / 15), x0 = -z, x1 = W + z, n = Math.ceil((x1 - x0) / (z * .92)), falls = o.fall.includes(i);
-                if (dead.has(i)) return;
+                if (dead.has(i) || i >= o.need) return;   // 別の入口で 鎖を減らした時は、その数だけ描く(いつもは 4本ぜんぶ)
                 const at = (k: number) => { const u = k / n, m = .5 + Math.tanh((x0 + (x1 - x0) * u - r.left) / r.width - .5) * 1.08; return [x0 + (x1 - x0) * u, r.top + r.height * (a + (b - a) * m + sag * (1 - (2 * m - 1) ** 2)) + (lv * 3 + (l > .8 ? 1.5 : 0)) * Math.sin(k * 1.7 + t / 24)]; };
                 for (let k = 0; k < n; k++) { const [x, y] = at(k), [nx, ny] = at(k + 1), an2 = Math.atan2(ny - y, nx - x); if (falls) o.bits.push({ x, y, vx: (x - W / 2) * (.5 + Math.random()) + (Math.random() - .5) * 160, vy: -120 - Math.random() * 300, a: an2, va: (Math.random() - .5) * 12, s: z, odd: k % 2 === 1, t: 0 }); else link(x, y, an2, z, k % 2 === 1, l); }
                 if (falls) dead.add(i);
@@ -247,7 +260,7 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             {st === 'down' && <Lines list={DOWN} onLine={line} onEnd={() => setSt('trial')} />}
             {st === 'trap' && <Lines list={TRAP} onLine={line} onEnd={() => setSt('roar')} />}
             {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
-            {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
+            {!auto && !solo?.noSkip && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
             {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {showBeast && (
@@ -264,21 +277,21 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
 
             {st === 'title' && (
                 <button data-rai-title onClick={toDown} style={{ ...box, border: 0, background: 'none', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-                    <span style={{ fontSize: 13, letterSpacing: 8, color: GOLD, animation: 'ko-in 1.2s .9s both' }}>声の国</span>
+                    <span style={{ fontSize: 13, letterSpacing: 8, color: GOLD, animation: 'ko-in 1.2s .9s both' }}>{solo?.part ?? '声の国'}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(48px, 14vw, 100px)', lineHeight: 1.1, paddingLeft: '.2em', letterSpacing: '.2em', whiteSpace: 'nowrap', textShadow: '0 0 40px rgba(255,205,100,.8)', animation: 'ko-name .5s .1s both' }}>千年の雷</span>
                     <span style={{ marginTop: 30, fontSize: 11, color: GOLD, animation: 'ko-in 1s 1.6s both' }}>▼</span>
                 </button>
             )}
 
             {st === 'trial' && (
-                <div data-rai-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'rev' ? '78%' : '70%', overflowY: 'auto', padding: '26px 18px calc(env(safe-area-inset-bottom) + 16px)', background: 'linear-gradient(180deg, rgba(7,6,5,0), rgba(7,6,5,.88) 11%, #070605 46%)' }}>
+                <div data-rai-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: ph === 'rev' ? '78%' : '70%', overflowY: 'auto', padding: '26px 18px calc(env(safe-area-inset-bottom) + 16px)', background: 'linear-gradient(180deg, rgba(7,6,5,0), rgba(7,6,5,.88) 11%, #070605 46%)' }}>
                     <div style={{ maxWidth: 480, margin: '0 auto' }}>
                         {!s && !err && <p style={{ textAlign: 'center', fontSize: 14, color: DIM, margin: '40px 0' }}>闇に、目を慣らしている</p>}
                         {err && <div style={{ textAlign: 'center', margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>声が、うまく届かなかった。</p><button className="ra-go" onClick={() => void load()}>もう一度</button></div>}
                         {s && !err && ph === 'wait' && (
                             <div style={{ textAlign: 'center', animation: 'ko-up .6s both' }}>
-                                <p data-rai-tell style={{ fontFamily: serif, fontSize: 19, fontWeight: 900, lineHeight: 1.7, margin: '0 0 4px' }}>{si === 0 ? '鎖は、あと4本。' : ok ? TELL[ok] : '虎は、まだ動かない。'}</p>
-                                <p style={{ fontSize: 13.5, lineHeight: 1.7, color: DIM, margin: '0 0 18px', textWrap: 'balance', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'] }}>{si === 0 ? '光っている間に、問いを3つ読む。声は、そのあと来る。' : `鎖は あと${NEED - ok}本。${si + 1 === SETS ? '雷は、これが最後。' : ''}`}</p>
+                                <p data-rai-tell style={{ fontFamily: serif, fontSize: 19, fontWeight: 900, lineHeight: 1.7, margin: '0 0 4px' }}>{si === 0 ? (need === NEED ? '鎖は、あと4本。' : `鎖は、あと${need}本。`) : ok ? TELL[ok] : '虎は、まだ動かない。'}</p>
+                                <p style={{ fontSize: 13.5, lineHeight: 1.7, color: DIM, margin: '0 0 18px', textWrap: 'balance', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'] }}>{si === 0 ? '光っている間に、問いを3つ読む。声は、そのあと来る。' : `鎖は あと${need - ok}本。${si + 1 === SETS ? '雷は、これが最後。' : ''}`}</p>
                                 <button data-rai-begin className="ra-go" onClick={begin}>光を待つ</button>
                             </div>
                         )}
@@ -293,7 +306,7 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                             </div>
                         </>)}
                         {s && q && !err && ph === 'hear' && (<>
-                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>{[0, 1, 2].map(i => <button key={i} className="ra-tab" data-rai-tab={i} data-on={i === qi ? 1 : 0} data-done={pick[i] !== null ? 1 : 0} aria-label={`問い${i + 1}`} onClick={() => setQi(i)}>{i + 1}</button>)}<button data-rai-again className="ra-sub" disabled={talking} onClick={() => void play(s)} style={{ marginLeft: 'auto', paddingRight: 0, opacity: talking ? .5 : 1 }}>{talking ? '声が、届いている' : 'もう一度 聞く'}</button></div>
+                            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>{[0, 1, 2].map(i => <button key={i} className="ra-tab" data-rai-tab={i} data-on={i === qi ? 1 : 0} data-done={pick[i] !== null ? 1 : 0} aria-label={`問い${i + 1}`} onClick={() => setQi(i)}>{i + 1}</button>)}<button data-rai-again className="ra-sub" disabled={talking} onClick={() => { again.current++; void play(s); }} style={{ marginLeft: 'auto', paddingRight: 0, opacity: talking ? .5 : 1 }}>{talking ? '声が、届いている' : 'もう一度 聞く'}</button></div>
                             <p style={{ margin: '0 0 9px', fontSize: 16.5, lineHeight: 1.4, fontWeight: 800 }}>{q.q}</p>
                             <div style={{ display: 'grid', gap: 7 }}>{q.c.map((c, i) => <button key={i} className="ra-c" data-rai-c={i} data-on={pick[qi] === i ? 1 : 0} onClick={() => choose(i)}><b style={{ fontFamily: num, color: GOLD, width: 14, flex: 'none' }}>{'ABCD'[i]}</b>{c}</button>)}</div>
                             <div style={{ textAlign: 'center', marginTop: 12 }}><button data-rai-decide className="ra-go" disabled={pick.some(v => v === null)} onClick={decide}>これで決める</button></div>
@@ -307,20 +320,20 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                                 {ev && !full && <p data-rai-proof style={{ margin: '0 0 10px', padding: '9px 12px', borderRadius: 11, background: 'rgba(255,226,160,.09)', fontSize: 14, lineHeight: 1.55, color: '#E9DEC6' }}>{ev[0]}<b style={{ color: '#fff', background: 'rgba(255,196,70,.32)', borderRadius: 4, padding: '1px 3px' }}>{ev[1]}</b>{ev[2]}</p>}
                                 {full && <div style={{ margin: '0 0 10px', padding: '9px 12px', borderRadius: 11, background: 'rgba(255,226,160,.09)', fontSize: 14, lineHeight: 1.6 }}>{s.tr.split('\n').map((r, i) => <p key={i} style={{ margin: '0 0 6px' }}>{r}</p>)}</div>}
                                 <p style={{ margin: '0 0 4px', fontSize: 12.5, lineHeight: 1.7, color: '#CFC5B0' }}>{q.n}</p>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}><button className="ra-sub" style={{ paddingLeft: 0 }} onClick={() => setFull(!full)}>{full ? 'たたむ' : s.kind === 'conversation' ? '会話を全部読む' : '話を全部読む'}</button><button data-rai-next className="ra-go" onClick={go}>{qi < 2 ? 'つぎの答え' : ok >= NEED ? '鎖が、ぜんぶ落ちた' : si + 1 >= SETS ? 'つづける' : 'つぎの雷へ'}</button></div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}><button className="ra-sub" style={{ paddingLeft: 0 }} onClick={() => setFull(!full)}>{full ? 'たたむ' : s.kind === 'conversation' ? '会話を全部読む' : '話を全部読む'}</button><button data-rai-next className="ra-go" onClick={go}>{qi < 2 ? 'つぎの答え' : ok >= need ? '鎖が、ぜんぶ落ちた' : si + 1 >= SETS ? 'つづける' : 'つぎの雷へ'}</button></div>
                             </div>
                         )}
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-rai-leave className="ra-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
+            {!auto && !solo?.noLeave && st === 'trial' && ph === 'wait' && <button data-rai-leave className="ra-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '14%', textAlign: 'center', animation: 'ko-up .8s .5s both' }}>
                     <p style={{ fontFamily: serif, fontSize: 22, fontWeight: 900, lineHeight: 1.8, margin: '0 0 8px' }}>光が、消えた。</p>
                     <p style={{ fontSize: 14.5, lineHeight: 1.8, color: DIM, margin: '0 0 22px' }}>「千年 待ったんだ。もう一晩くらい、待てる」</p>
-                    <button data-rai-retry className="ra-go" onClick={() => { setSt('trial'); setSets([]); setOk(0); void load(); }}>新しい雷で、もう一度</button><br />
-                    <button className="ra-sub" onClick={onLeave} style={{ marginTop: 8 }}>いったん離れる</button>
+                    <button data-rai-retry className="ra-go" onClick={() => { setSt('trial'); setSets([]); setOk(0); void load(); }}>新しい雷で、もう一度</button>
+                    {!solo?.noLeave && <><br /><button className="ra-sub" onClick={onLeave} style={{ marginTop: 8 }}>いったん離れる</button></>}
                 </div>
             )}
             {st === 'roar' && cryT && <p key={cry} data-rai-cry={cry} style={{ position: 'absolute', left: 24, right: 24, bottom: gone ? '24%' : '13%', margin: 0, textAlign: 'center', fontFamily: serif, fontSize: 'clamp(23px, 6.2vw, 36px)', fontWeight: 900, textShadow: '0 2px 14px #000', animation: 'ko-up .5s both' }}>{cryT}</p>}
@@ -338,7 +351,7 @@ export default function Rai({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(20px, 5.4vw, 30px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>音より速いものが、</span><span style={{ display: 'inline-block' }}>空を切った。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: GOLD, margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
                     {onNext && <button data-rai-chase className="ra-go" onClick={onNext} style={{ position: 'relative', marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>白い線を、追いかける</button>}
-                    <button data-rai-close className={onNext ? 'ra-sub' : 'ra-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ライゴクと、旅を続ける</button>
+                    {!(solo?.noStay && onNext) && <button data-rai-close className={onNext ? 'ra-sub' : 'ra-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>ライゴクと、旅を続ける</button>}
                 </div>
             )}
         </div>

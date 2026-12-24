@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Lines, Skip, type L } from './Koe';
+import type { Solo } from './solo';
 
 export type OtoQ = { k: string; au: string; at: [number, number]; t: string; ja: string; w: string[] };
 const RAY = '/monster/m154.webp', HORN = '/duel/koe/s07.webp', CASTLE = '/quest/bg900.webp';
@@ -60,6 +61,8 @@ const CSS = `
 .ot-w:focus-visible,.ot-go:focus-visible{outline:3px solid ${CY};outline-offset:2px}
 .ot-go{min-height:52px;padding:0 28px;border-radius:99px;border:0;background:linear-gradient(180deg,#F2FDFF,#7FD9F5);color:#0A2342;font-weight:900;font-size:16px;font-family:inherit;cursor:pointer;box-shadow:0 0 26px rgba(120,220,255,.45)}
 .ot-sub{min-height:44px;padding:0 16px;border:0;background:none;color:${CY};font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
+/* 低い画面(X の中のブラウザなど、高さ 600px より下)では 板を上まで伸ばす。% の上限のままだと「次へ」や選択肢が 板の下に隠れて、送らないと押せない */
+@media (max-height:600px){[data-oto-panel]{max-height:97%!important}}
 `;
 const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 /** 切り出した声を そのまま鳴らせる形(wav)にする。速さを変えても声の高さは変わらない(audio の preservesPitch) */
@@ -70,10 +73,11 @@ const wav = (b: AudioBuffer, from: number, to: number) => {
     return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
 };
 
-export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet }: {
+export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; skipNight?: boolean;
     /** 文6つ(短い順)と、まぎれこむ語 */ draw: () => Promise<{ list: OtoQ[]; noise: string[] }>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(チクオンジ)へ */ onNext?: () => void; setQuiet: (v: boolean) => void;
+    /** 別の入口(/word-monsters/koe)から開く時だけ渡す。渡さなければ いままでと同じ動き */ solo?: Solo;
 }) {
     const [st, setSt] = useState<'night' | 'title' | 'up' | 'trial' | 'lost' | 'call' | 'name' | 'back' | 'after' | 'end'>(act === 'after' ? 'after' : skipNight ? 'trial' : 'night');
     const [ph, setPh] = useState<'wait' | 'run' | 'got' | 'miss'>('wait');
@@ -82,6 +86,11 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     const tiles = useMemo(() => { if (!q) return []; const has = new Set(q.w.map(x => x.toLowerCase())); return mix([...q.w, ...noise.filter(x => !has.has(x.toLowerCase())).slice(qi, qi + (qi < 2 ? 1 : 2))]); }, [q, noise, qi]);
     const cv = useRef<HTMLCanvasElement | null>(null), ray = useRef<HTMLDivElement | null>(null), au = useRef<HTMLAudioElement | null>(null), ac = useRef<AudioContext | null>(null), an = useRef<AnalyserNode | null>(null), urls = useRef<Record<string, string>>({}), caught = useRef<OtoQ[]>([]), extra = useRef<HTMLAudioElement[]>([]);
     const w = useRef({ st, ok, sp, rush: 0, rings: [] as { t: number; c: string }[] }); w.current.st = st; w.current.ok = ok; w.current.sp = sp;
+    // 別の入口(solo)だけ: 負けが続いた人には、1文で まちがえられる数を1つずつ増やす(3 → 4 → 5)。渡さなければ 3 のまま
+    const miss = MISS + Math.max(0, Math.min(2, Math.floor(solo?.ease || 0)));
+    // 別の入口へ 当たり外れを知らせる。again = その文を つかむ前に聞き直した回数 / told = もう知らせた文(負けたあとに同じ文が出たら first を false にする)
+    const again = useRef(0), told = useRef(new Set<string>());
+    const report = (k: string, hit: boolean) => { const tell = solo?.onAnswer; if (!tell) return; const one = !told.current.has(k); told.current.add(k); tell({ k, ok: hit, first: one, replay: again.current }); };
 
     useEffect(() => {
         let on = true; const im = (x: string) => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = x; });
@@ -111,16 +120,19 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
         }
         void ac.current?.resume(); const a = au.current; a.pause(); a.src = urls.current[x.k]; a.playbackRate = a.defaultPlaybackRate = rate; a.preservesPitch = true; setTalk(true); a.play().catch(() => setTalk(false));
     };
-    const start = () => { if (!q) return; setGot([]); setNg(0); setBad(null); setPh('run'); w.current.rush = 1; snd('whoosh', 0, { vol: .5 }); say(q, sp); };
+    /** つかむ前の聞き直し(もう一度・ゆっくり・スペース)。鳴らし方は say のまま。回数は solo へ知らせる時にだけ使う */
+    const hear = (rate: number) => { if (!q) return; again.current++; say(q, rate); };
+    const start = () => { if (!q) return; again.current = 0; setGot([]); setNg(0); setBad(null); setPh('run'); w.current.rush = 1; snd('whoosh', 0, { vol: .5 }); say(q, sp); };
     const end = (hit: boolean) => {
         setPh(hit ? 'got' : 'miss'); if (!q) return;
+        report(q.k, hit);   // 1文が決まった時に1回(つかんだ = 当たり / 雲に消えた = 外れ)。物語だけ見る時の pass は ここを通らない
         if (hit) { caught.current.push(q); setOk(v => v + 1); w.current.rush = 1.6; snd('sky-hit', 0, { vol: .8 }); snd('chime', .12, { vol: .7 }); for (let i = 0; i < 3; i++) w.current.rings.push({ t: performance.now() + i * 130, c: '#CFF8FF' }); } else snd('vanish', 0, { vol: .7 });
         window.setTimeout(() => { if (w.current.st === 'trial') say(q, 1); }, hit ? 750 : 500);
     };
     const grab = (i: number) => {
         if (ph !== 'run' || !q || got.includes(i)) return;
         if (tiles[i] === q.w[got.length]) { const n = [...got, i]; setGot(n); setBad(null); snd('tick', 0, { vol: .7, rate: 1 + n.length * .05 }); if (n.length === q.w.length) end(true); return; }
-        setBad(i); window.setTimeout(() => setBad(v => v === i ? null : v), 420); snd('weak', 0, { vol: .45 }); if (ng + 1 >= MISS) end(false); setNg(ng + 1);
+        setBad(i); window.setTimeout(() => setBad(v => v === i ? null : v), 420); snd('weak', 0, { vol: .45 }); if (ng + 1 >= miss) end(false); setNg(ng + 1);
     };
     const next = () => {
         au.current?.pause(); setTalk(false); const done = ok >= NEED, dead = lost > SPEED.length - NEED;
@@ -136,7 +148,7 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
         if (e.repeat || e.target instanceof HTMLButtonElement && e.key === 'Enter') return;
         if (st === 'call' && step === 3 && e.key === 'Enter') { call(); return; }
         if (st !== 'trial' || !q) return; const i = +e.key - 1;
-        if (e.key === 'Enter') { if (ph === 'wait') start(); else if (ph !== 'run') next(); } else if (e.key === ' ' && ph === 'run') { e.preventDefault(); say(q, sp); } else if (i >= 0 && i < tiles.length) grab(i);
+        if (e.key === 'Enter') { if (ph === 'wait') start(); else if (ph !== 'run') next(); } else if (e.key === ' ' && ph === 'run') { e.preventDefault(); hear(sp); } else if (i >= 0 && i < tiles.length) grab(i);
     };
     useEffect(() => { const f = (e: KeyboardEvent) => key.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
@@ -198,7 +210,7 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             {st === 'night' && lit && <Lines list={NIGHT} onLine={line} onEnd={() => setSt('title')} />}
             {st === 'up' && <Lines list={UP} onLine={line} onEnd={() => setSt('trial')} />}
             {st === 'back' && <Lines list={BACK} onLine={line} onEnd={() => onWin(ok)} />}
-            {!auto && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
+            {!auto && !solo?.noSkip && (st === 'trial' || st === 'lost') && <Skip on={pass} />}
             {st === 'after' && <Lines list={AFTER} onLine={line} onEnd={() => { snd('stomp', 0, { vol: .8 }); setSt('end'); }} />}
 
             {(st === 'trial' || st === 'lost' || st === 'call' || st === 'name') && (
@@ -217,14 +229,14 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             {st === 'title' && (
                 <button data-oto-title onClick={toUp} style={{ ...box, border: 0, background: 'linear-gradient(180deg, rgba(14,20,64,.15), rgba(14,20,64,.5))', color: PALE, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, overflow: 'hidden' }}>
                     <img src={RAY} alt="" aria-hidden style={{ position: 'absolute', width: 'min(80vw, 60vh)', animation: 'ot-pass .7s linear both', filter: 'blur(3px) brightness(1.4)' }} />
-                    <span style={{ fontSize: 13, letterSpacing: 8, animation: 'ko-in 1.2s 1.2s both', textShadow: '0 1px 8px #1A2466' }}>声の国</span>
+                    <span style={{ fontSize: 13, letterSpacing: 8, animation: 'ko-in 1.2s 1.2s both', textShadow: '0 1px 8px #1A2466' }}>{solo?.part ?? '声の国'}</span>
                     <span style={{ fontFamily: serif, fontWeight: 900, fontSize: 'clamp(40px, 11.4vw, 92px)', lineHeight: 1.1, letterSpacing: '.08em', paddingLeft: '.08em', whiteSpace: 'nowrap', textShadow: '0 0 34px #2C4BC0, 0 2px 14px rgba(16,26,90,.9)', animation: 'ko-name .5s .55s both' }}>音より速い子</span>
                     <span style={{ marginTop: 30, fontSize: 11, animation: 'ko-in 1s 1.9s both' }}>▼</span>
                 </button>
             )}
 
             {st === 'trial' && (
-                <div data-oto-panel style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '72%', overflowY: 'auto', padding: '46px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(13,18,56,0), rgba(13,18,56,.86) 18%, #0D1238 60%)' }}>
+                <div data-oto-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '72%', overflowY: 'auto', padding: '46px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(13,18,56,0), rgba(13,18,56,.86) 18%, #0D1238 60%)' }}>
                     <div style={{ maxWidth: 500, margin: '0 auto', textAlign: 'center' }}>
                         {!q && !err && <p style={{ fontSize: 14, color: DIM, margin: '40px 0' }}>風を読んでいる</p>}
                         {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>声が、うまく届かなかった。</p><button className="ot-go" onClick={() => void load()}>もう一度</button></div>}
@@ -244,9 +256,9 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                             {ph === 'run' ? (<>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>{tiles.map((x, i) => <button key={i} data-oto-w={x} data-used={got.includes(i) ? 1 : 0} data-no={bad === i ? 1 : 0} className="ot-w" onClick={() => grab(i)}>{x}</button>)}</div>
                                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 8 }}>
-                                    <button data-oto-again className="ot-sub" onClick={() => say(q, sp)}>もう一度 {sp.toFixed(sp * 10 % 1 ? 2 : 1)}倍</button>
-                                    {(ng > 0) && <button data-oto-slow className="ot-sub" onClick={() => say(q, .8)}>ゆっくり</button>}
-                                    <span aria-label={`あと${MISS - ng}回まちがえられる`} style={{ display: 'flex', gap: 5, marginLeft: 8 }}>{Array.from({ length: MISS }, (_, i) => <i key={i} style={{ width: 8, height: 8, borderRadius: 9, background: i < MISS - ng ? CY : 'rgba(169,240,255,.2)' }} />)}</span>
+                                    <button data-oto-again className="ot-sub" onClick={() => hear(sp)}>もう一度 {sp.toFixed(sp * 10 % 1 ? 2 : 1)}倍</button>
+                                    {(ng > 0) && <button data-oto-slow className="ot-sub" onClick={() => hear(.8)}>ゆっくり</button>}
+                                    <span aria-label={`あと${miss - ng}回まちがえられる`} style={{ display: 'flex', gap: 5, marginLeft: 8 }}>{Array.from({ length: miss }, (_, i) => <i key={i} style={{ width: 8, height: 8, borderRadius: 9, background: i < miss - ng ? CY : 'rgba(169,240,255,.2)' }} />)}</span>
                                 </div>
                             </>) : (
                                 <div style={{ animation: 'ko-up .4s .1s both' }}>
@@ -259,14 +271,14 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                     </div>
                 </div>
             )}
-            {!auto && st === 'trial' && ph === 'wait' && <button data-oto-leave className="ot-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', color: PALE, textShadow: '0 1px 6px #111C52' }}>← いったん離れる</button>}
+            {!auto && !solo?.noLeave && st === 'trial' && ph === 'wait' && <button data-oto-leave className="ot-sub" onClick={onLeave} style={{ position: 'absolute', left: 4, top: 'max(4px, env(safe-area-inset-top))', color: PALE, textShadow: '0 1px 6px #111C52' }}>← いったん離れる</button>}
 
             {st === 'lost' && (
                 <div style={{ position: 'absolute', left: 24, right: 24, bottom: '14%', textAlign: 'center', textShadow: '0 1px 10px #1A2466, 0 0 3px #1A2466', animation: 'ko-up .8s .5s both' }}>
                     <p style={{ fontFamily: serif, fontSize: 22, fontWeight: 900, lineHeight: 1.8, margin: '0 0 8px' }}>白い線だけが、残った。</p>
                     <p style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.8, margin: '0 0 22px' }}>「だいじょうぶ。空は つながってる。また来るよ」</p>
-                    <button data-oto-retry className="ot-go" onClick={() => { setSt('trial'); setQs([]); void load(); }}>もう一度、追いかける</button><br />
-                    <button className="ot-sub" onClick={onLeave} style={{ marginTop: 8, color: PALE }}>いったん離れる</button>
+                    <button data-oto-retry className="ot-go" onClick={() => { setSt('trial'); setQs([]); void load(); }}>もう一度、追いかける</button>
+                    {!solo?.noLeave && <><br /><button className="ot-sub" onClick={onLeave} style={{ marginTop: 8, color: PALE }}>いったん離れる</button></>}
                 </div>
             )}
             {st === 'call' && said && <p key={step} data-oto-said={step} style={{ position: 'absolute', left: 20, right: 20, bottom: '17%', margin: 0, textAlign: 'center', fontFamily: serif, fontSize: 'clamp(20px, 5.5vw, 34px)', lineHeight: 1.6, textWrap: 'balance', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], fontWeight: 900, textShadow: '0 0 16px #1A2466, 0 2px 8px #1A2466', animation: 'ko-up .7s both' }}>{said}</p>}
@@ -287,7 +299,8 @@ export default function Oto({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                     <p style={{ position: 'relative', fontFamily: serif, fontSize: 'clamp(20px, 5.4vw, 30px)', fontWeight: 900, lineHeight: 1.8, margin: '0 0 6px', textShadow: '0 2px 12px #000', animation: 'ko-up 1s 1s both' }}><span style={{ display: 'inline-block' }}>女王の声が、</span><span style={{ display: 'inline-block' }}>回りはじめた。</span></p>
                     <p style={{ position: 'relative', fontSize: 14, letterSpacing: 6, color: '#FFC98A', margin: '0 0 24px', animation: 'ko-in 1s 2s both' }}>つづく</p>
                     {onNext && <button data-oto-seek className="ot-go" onClick={onNext} style={{ position: 'relative', marginBottom: 8, animation: 'ko-in 1s 2.6s both' }}>あの音屋を、さがす</button>}
-                    <button data-oto-close className={onNext ? 'ot-sub' : 'ot-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>オトヌキと、旅を続ける</button>
+                    {/* solo.noStay = 先へ進むボタン1つだけにする。onNext が無い時は 押す所が無くなるので、このボタンを残す */}
+                    {!(solo?.noStay && onNext) && <button data-oto-close className={onNext ? 'ot-sub' : 'ot-go'} onClick={onAfter} style={{ position: 'relative', animation: 'ko-in 1s 2.6s both' }}>オトヌキと、旅を続ける</button>}
                 </div>
             )}
         </div>
