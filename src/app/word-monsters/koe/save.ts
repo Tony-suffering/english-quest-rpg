@@ -7,13 +7,15 @@ export const SOLO_KEY = 'duel:koe:solo:v1';
 export const SOLO_TALE_KEY = 'duel:koe:solo:tale:v1';
 /** 夜の数。at がこれを越えたら 終章(8)、読み終えた(9) */
 export const NIGHTS = 7;
+/** 第一夜で 遠吠えに入る瓶の数(日誌の「届いた声」の表も この数) */
+export const CAUGHT_MAX = 3;
 const USED_MAX = 300, FIRST_MAX = 400, HEARD_MAX = 400;
 
 /** 問いの鍵 → 本番の Part(1〜4)。本番の形式でない問い(oto-… / disc-…)は 0 */
 export const partOf = (k: string): number => { const m = /^t10-p([1-4])-/.exec(k); return m ? Number(m[1]) : 0; };
 
 export type Step = 'open' | 'log' | 'after';
-/** その夜の数。どれも「その問いへの最初の答え」だけ。ok = 一度で聞き取れた / again = 聞き直して当てた / ng = 外した */
+/** その夜の数。どれも「その問いへの最初の答え」だけ。ok = 一度で聞き取れた / again = 聞き直して当てた / ng = 外した。第一夜だけ、一度めに外した瓶が あとで届いたら ng から again へ 1つ移す */
 export type Tally = { ok: number; again: number; ng: number };
 export type Save = {
     v: 1;
@@ -32,15 +34,17 @@ export type Save = {
     /** 最初の答えを数えた問い。「夜の番号/問いの鍵」(同じ問いが 別の夜に出ても、夜ごとの数が合うように 夜を頭に付ける) */
     first: string[];
     nights: Tally[];
-    /** 最初の瓶。0 = まだ / 1 = 音を鳴らせずに通った / 2 = 聞いて選んだ */
+    /** 最初の瓶。0 = まだ / 1 = 音を鳴らせずに通った / 2 = 聞いて選んだ(script.ts の ZERO_ON が false の間は 使わない) */
     zero: 0 | 1 | 2;
     /** リスニングの見積もり(band.ts)に数える問い。鍵 = 問いの鍵 / 値 1 = 一度で聞き取れた・0 = 聞き直した か 届かなかった。鍵ごとに 最初の1回だけ入れる */
     heard: Record<string, 0 | 1>;
+    /** 第一夜で 狼に届いた瓶の鍵(届いた順。CAUGHT_MAX 本まで)。日誌 第一夜の「届いた声」の表に出す。第一夜を 0 から読み直す時に 空に戻す */
+    caught: string[];
     /** 七夜の覚え書きを見たか(第七夜の日誌のあとに 1回 出す。見たら 第七夜の引きへ) */
     sum: boolean;
 };
 
-export const fresh = (): Save => ({ v: 1, at: 1, step: 'open', seen: false, loss: 0, maybe: false, used: [], first: [], nights: Array.from({ length: NIGHTS }, () => ({ ok: 0, again: 0, ng: 0 })), zero: 0, heard: {}, sum: false });
+export const fresh = (): Save => ({ v: 1, at: 1, step: 'open', seen: false, loss: 0, maybe: false, used: [], first: [], nights: Array.from({ length: NIGHTS }, () => ({ ok: 0, again: 0, ng: 0 })), zero: 0, heard: {}, caught: [], sum: false });
 
 const int = (x: unknown, lo: number, hi: number, d: number) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const strs = (x: unknown, max: number) => { const a: unknown[] = Array.isArray(x) ? x : []; return a.filter((s): s is string => typeof s === 'string').slice(-max); };
@@ -56,6 +60,7 @@ export function tidy(x: unknown): Save {
         nights: Array.from({ length: NIGHTS }, (_, i) => { const r = obj(rows[i]); return { ok: int(r.ok, 0, 999, 0), again: int(r.again, 0, 999, 0), ng: int(r.ng, 0, 999, 0) }; }),
         zero: int(o.zero, 0, 2, 0) as 0 | 1 | 2,
         heard: Object.fromEntries(Object.entries(obj(o.heard)).filter((e): e is [string, 0 | 1] => e[1] === 0 || e[1] === 1).slice(-HEARD_MAX)),
+        caught: [...new Set(strs(o.caught, 99))].slice(0, CAUGHT_MAX),
         sum: o.sum === true,
     };
 }

@@ -157,7 +157,7 @@ type Ring = { t: number; c: string; w: number; v: number };
 
 export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin, onLeave, onAfter, onNext, setQuiet, solo }: {
     auto?: boolean; act: 'open' | 'after'; /** 夜の話を もう見た人は、狼の前から */ skipNight?: boolean;
-    /** 新しい瓶の中身を5本 */ draw: () => Promise<KoeQ[]>;
+    /** 新しい瓶の中身を5本。have = いま手に持っている瓶の鍵(別の入口が 瓶を足す時だけ渡す。旅は 引数なしで呼ばれる) */ draw: (have?: string[]) => Promise<KoeQ[]>;
     onSeen: () => void; onUsed: (ks: string[]) => void; onWin: (ok: number) => void; onLeave: () => void; onAfter: () => void; /** このまま次の話(ライゴク)へ */ onNext?: () => void;
     /** true のあいだ、旅の曲を止める */ setQuiet: (v: boolean) => void;
     /** 別の入口(/word-monsters/koe)から 1本道で遊ぶ時だけ渡す。省くと いままでと同じ動き */ solo?: Solo<L>;
@@ -171,8 +171,12 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     const playing = useRef<{ src: AudioBufferSourceNode; k: string; t0: number } | null>(null), rings = useRef<Ring[]>([]), pow = useRef({ st, ok: 0, howl: 0 }), good = useRef<KoeQ[]>([]);
     pow.current = { st, ok, howl: howlAt };
     // ── 別の入口(solo)から来た時だけ 効く物。solo が無ければ、数も 語りも いままでのまま ──
-    /** 遠吠えに要る本数。負けが続いた人には 1本ずつ下げる(1本まで) */
-    const need = solo ? Math.max(1, NEED - Math.max(0, Math.floor(solo.ease || 0))) : NEED;
+    /** 負けの画面を出さずに、3本届くまで 瓶を足していく(別の入口の第一夜だけ) */
+    const carry = !!solo?.carry;
+    /** 遠吠えに要る本数。負けが続いた人には 1本ずつ下げる(1本まで)。carry の時は 下げない(負けが無い) */
+    const need = solo && !carry ? Math.max(1, NEED - Math.max(0, Math.floor(solo.ease || 0))) : NEED;
+    /** いま手に持っている瓶(足す時に その鍵を draw へ渡す) */
+    const held = useRef<KoeQ[]>([]); held.current = qs;
     /** 夜の語り。開いた時に渡された物を 最後まで使う(途中で並びが変わると、途切れる行が もう一度 鳴る) */
     const [night] = useState<L[]>(() => { const n = solo?.night; return n && n.length ? n : NIGHT; });
     /** その瓶で「もう一度 聞く」を押した回数 / もう答えた問いの鍵 */
@@ -194,6 +198,15 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             cuts.current = cut; raw.current = {}; bufs.current = {}; good.current = [];
             await Promise.all(list.map(async x => { const r = await fetch(x.au); if (!r.ok) throw new Error(x.au); raw.current[x.k] = await r.arrayBuffer(); }));
             setQs(list); setQi(0); setRes([]); setPick(null); setOpen(false);
+        } catch { setErr(true); }
+    }, [draw]);
+    /** carry: 手持ちの瓶を使い切った時に、つぎの瓶を 後ろに足す(next が qi を 1つ進めてから呼ぶ)。届いた瓶・答えの並び・読んだ音は 消さない */
+    const more = useCallback(async () => {
+        setErr(false);
+        try {
+            const list = await draw(held.current.map(x => x.k)); if (!list.length) throw new Error('no bottle');
+            await Promise.all(list.map(async x => { if (raw.current[x.k]) return; const r = await fetch(x.au); if (!r.ok) throw new Error(x.au); raw.current[x.k] = await r.arrayBuffer(); }));
+            setQs(q => [...q, ...list]);
         } catch { setErr(true); }
     }, [draw]);
     const first = useRef(false);
@@ -219,8 +232,9 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
     const next = () => {
         if (pick === null) return;
         if (ok >= need) { onUsed(qs.slice(0, qi + 1).map(x => x.k)); setHowlAt(performance.now()); setSt('howl'); return; }
-        if (ng > BOTTLES - need) { onUsed(qs.slice(0, qi + 1).map(x => x.k)); snd('vanish'); setSt('lost'); return; }
+        if (!carry && ng > BOTTLES - need) { onUsed(qs.slice(0, qi + 1).map(x => x.k)); snd('vanish'); setSt('lost'); return; }
         setPick(null); setOpen(false); setQi(qi + 1);
+        if (carry && qi + 1 >= qs.length) void more();   // 手持ちが尽きた。負けにせず、瓶を足す
     };
     const pass = () => { stop(); setHowlAt(performance.now()); setSt('howl'); };
     // 物語だけ見る時(/word-duel/story)は、英語の場面に入ったら すぐ続きへ
@@ -331,8 +345,8 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
             {st === 'trial' && (
                 <div data-koe-panel data-fit-grow style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: pick === null ? '58%' : '78%', overflowY: 'auto', padding: '18px 18px calc(env(safe-area-inset-bottom) + 18px)', background: 'linear-gradient(180deg, rgba(5,5,14,0), rgba(5,5,14,.86) 12%, #05050E 48%)' }}>
                     <div style={{ maxWidth: 460, margin: '0 auto', textAlign: 'center' }}>
-                        {!q && !err && <p style={{ fontSize: 14, color: ICE, margin: '40px 0' }}>瓶を取り出している</p>}
-                        {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>瓶の声が、うまく届かなかった。</p><button className="ko-go" onClick={() => void load()}>もう一度 取り出す</button></div>}
+                        {!q && !err && <p data-koe-wait={carry && qs.length ? 'more' : 'first'} style={{ fontSize: 14, color: ICE, margin: '40px 0' }}>{carry && qs.length ? '待って。瓶なら、まだ集められる' : '瓶を取り出している'}</p>}
+                        {err && <div style={{ margin: '24px 0' }}><p style={{ fontSize: 15, margin: '0 0 14px' }}>瓶の声が、うまく届かなかった。</p><button className="ko-go" onClick={() => void (carry && !q && qs.length ? more() : load())}>もう一度 取り出す</button></div>}
                         {q && !err && pick === null && (<>
                             <p data-koe-tell style={{ fontFamily: serif, fontSize: 16, fontWeight: 700, lineHeight: 1.7, minHeight: 27, margin: '0 0 8px', color: ICE, textWrap: 'balance', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'] }}>{open ? (seg === 0 ? '問いかけている' : seg > 0 ? 'どの返事が、つながる？' : 'つながる返事を選ぶ') : res.length === 0 ? '闇の中に、目がある。' : res[res.length - 1] ? TELL[ok - 1] : '声は、闇に溶けた。'}</p>
                             {!open ? (
@@ -352,10 +366,10 @@ export default function Koe({ auto, act, skipNight, draw, onSeen, onUsed, onWin,
                                 <p style={{ margin: '0 0 6px', fontSize: 15.5, lineHeight: 1.5, fontWeight: 700 }}>{q.p}</p>
                                 {q.c.map((c, i) => <div key={i} style={{ display: 'flex', gap: 10, padding: '5px 0', fontSize: 14.5, lineHeight: 1.45, color: i === q.a ? '#FFE2A0' : i === pick ? '#FF9CA8' : 'rgba(210,216,245,.62)', fontWeight: i === q.a ? 800 : 500 }}><b style={{ fontFamily: num, width: 16, flex: 'none' }}>{'ABC'[i]}</b><span style={{ textDecoration: i === pick && i !== q.a ? 'line-through' : undefined }}>{c}</span></div>)}
                                 <p style={{ margin: '8px 0 14px', fontSize: 12.5, lineHeight: 1.7, color: '#C3C9EA' }}>{q.n}</p>
-                                <div style={{ textAlign: 'center' }}><button data-koe-next className="ko-go" onClick={next}>{ok >= need ? '……狼が、息を吸った' : ng > BOTTLES - need ? 'つづける' : 'つぎの瓶へ'}</button></div>
+                                <div style={{ textAlign: 'center' }}><button data-koe-next className="ko-go" onClick={next}>{ok >= need ? '……狼が、息を吸った' : !carry && ng > BOTTLES - need ? 'つづける' : 'つぎの瓶へ'}</button></div>
                             </div>
                         )}
-                        {q && !err && <div data-koe-jars style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 14 }}>{qs.map((x, i) => <Bottle key={x.k} s={15} st={i < res.length ? (res[i] ? 'ok' : 'ng') : 'full'} />)}</div>}
+                        {q && !err && <div data-koe-jars style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 14, flexWrap: carry ? 'wrap' : undefined }}>{qs.map((x, i) => <Bottle key={carry ? `${i}-${x.k}` : x.k} s={15} st={i < res.length ? (res[i] ? 'ok' : 'ng') : 'full'} />)}</div>}
                     </div>
                 </div>
             )}
