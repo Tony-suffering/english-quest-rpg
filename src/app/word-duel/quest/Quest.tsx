@@ -51,6 +51,7 @@ import DEX from '@/data/monster-dex-lite.json';
 import CHARM_JSON from '@/data/monster-charm.json';
 import { CHIKUONJI, GARANDON, HINOKAGE, KOE_CHARM, KOE_DEX, KOE_LAND, koeNext, KOE_STORY, KOORINOSUKE, NAKANUGA, OTONUKI, RAIGOKU, type KoeAct } from './koeDex';
 import STORY from '@/data/quest-story.json';
+import STORY_EN from '@/data/quest-story-en.json';
 import { strike, burst, confetti, fxEl, evolveFx, sealFx, levelFx } from './Fx';
 import { snd } from './FxSound';
 import { filmSe, filmAir, MOVIE } from '../first/Film';
@@ -439,14 +440,20 @@ const PAN: Record<string, [number, number]> = { m1: [46, 84], m2: [60, 70], m3: 
 const isFilm = (id: string, art: string) => !!art && (/^(maku_|first_|kai_|rail_|depart_)/.test(id) || /\/duel\/story\//.test(art));
 /** 絵の無い場面は、その土地の絵をいっぱいに敷いて 話す人を立たせる(2026-12-23 本人「すごくいい　こういうのが人を引き付ける」: 絵いっぱいで話が進む形に、旅の会話ぜんぶをそろえた) */
 const landArt = (id: string) => { if (id.startsWith('rail_')) return id.includes('kai') ? '/duel/arena/502.webp' : id.includes('gym') ? '/duel/arena/504.webp' : id.includes('steal') ? '/duel/arena/506.webp' : '/duel/arena/505.webp'; const m = /_([5-9])00/.exec(id) || /^v([5-9])00$/.exec(id), b = m ? +m[1] * 100 : (() => { try { return Number(JSON.parse(localStorage.getItem(KEY) || '{}').land) || 0; } catch { return 0; } })(); return b === 500 ? '/duel/arena/502.webp' : b > 500 ? `/quest/bg${b}.webp` : ''; };
+const EN_STORY = STORY_EN as unknown as { cast: Record<string, string>; scenes: Record<string, string[]> };
 export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
     const lines = ST.scenes[id] || [];
     const [i, setI] = useState(0);
     const [shown, setShown] = useState(0);
     const line = lines[i];
+    // 英語版(src/data/quest-story-en.json)。右上の English で切りかえ。選んだ言葉は first/Film.tsx と同じ鍵に残す
+    const [en, setEn] = useState(false), [peek, setPeek] = useState(false);
+    useEffect(() => { try { setEn(localStorage.getItem('duel:lang') === 'en'); } catch { /* 読めなければ日本語 */ } }, []);
+    useEffect(() => { setPeek(false); }, [i]);
+    const enT = en ? EN_STORY.scenes[id]?.[i] : undefined, tlen = line ? (enT || line[1]).length : 0;
     // 押さなくても進む。間は字の数で決める(first/Film.tsx と同じ)
-    const go = useRef<() => void>(() => { /* 下で入れる */ }), full = !!line && shown >= line[1].length;
-    useEffect(() => { if (!full) return; const t = window.setTimeout(() => go.current(), 1000 + line[1].length * 60); return () => window.clearTimeout(t); }, [full, line]);
+    const go = useRef<() => void>(() => { /* 下で入れる */ }), full = !!line && shown >= tlen;
+    useEffect(() => { if (!full) return; const t = window.setTimeout(() => go.current(), 1000 + tlen * (enT ? 38 : 60)); return () => window.clearTimeout(t); }, [full, line, tlen, enT]);
     // 消えた言葉を 自分で選んで取り戻す行(ST.say)。選ぶまで 文は出さない
     const sayAt = ST.say?.[id]?.find(s => s[0] === i);
     const [said, setSaid] = useState<number[]>([]), [ng, setNg] = useState<string[]>([]), [flash, setFlash] = useState(false);
@@ -462,13 +469,13 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
         if (!line) return;
         setShown(0);
         if (asking) return;
-        const t = window.setInterval(() => setShown(s => { if (s >= line[1].length) { window.clearInterval(t); return s; } return s + 1; }), 28);
+        const t = window.setInterval(() => setShown(s => { if (s >= tlen) { window.clearInterval(t); return s; } return Math.min(tlen, s + (enT ? 2 : 1)); }), 28);
         return () => window.clearInterval(t);
-    }, [i, line, asking]);
+    }, [i, line, asking, tlen, enT]);
     useEffect(() => { if (!lines.length) onEnd(); /* 場面が無ければ素通り */ }, [lines.length, onEnd]);
     useEffect(() => { filmSe(id, i); }, [id, i]);
     if (!line) return null;
-    const [k, text] = line;
+    const [k, ja] = line, text = enT || ja, name = (enT && EN_STORY.cast[k]) || who(k);
     const own = artAt(id, i), [art0, tone] = (own || landArt(id)).split('#'), [art, at] = art0.split('@');
     const port = minatoAt(id, i);   // 港町の場面は 描きおろしの絵が動く(MinatoScene.tsx)
     const film = !!port || (!!art && (!own || isFilm(id, art))), stand = film && !own && !port;
@@ -497,19 +504,24 @@ export function Talk({ id, onEnd }: { id: string; onEnd: () => void }) {
             {stand && faceOf(k, id) && <img key={k} data-talk-stand={k} src={faceOf(k, id)} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: '20%', height: '66%', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 14px 26px rgba(0,0,0,.7))', animation: 'q-in .35s cubic-bezier(.2,1.2,.4,1) both' }} />}
             {film && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '70px 24px calc(env(safe-area-inset-bottom) + 34px)', background: 'linear-gradient(180deg, rgba(11,9,7,0), rgba(11,9,7,.86) 46%, #0B0907)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 118 }}>
-                    <div style={{ height: 22, fontSize: 12.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{k !== 'narr' ? who(k) : ''}</div>
+                    <div style={{ height: 22, fontSize: 12.5, fontWeight: 900, letterSpacing: 3, color: GOLD }}>{k !== 'narr' ? name : ''}</div>
                     <div data-film-line style={{ fontSize: 'clamp(17px, 1.6vw + 8px, 23px)', lineHeight: 1.8, fontWeight: 700, color: '#FFF8E2', textShadow: '0 2px 10px #000, 0 0 3px #000', wordBreak: 'auto-phrase' as React.CSSProperties['wordBreak'], textWrap: 'balance' }}>{text.slice(0, shown)}<span style={{ opacity: 0 }}>{text.slice(shown)}</span></div>
+                    {enT && peek && <div data-talk-ja style={{ marginTop: 8, fontSize: 13, lineHeight: 1.7, color: '#C9BB94' }}>{ja}</div>}
                 </div>
                 <div style={{ fontSize: 11, color: GOLD, opacity: shown >= text.length ? 1 : 0, animation: 'q-hint 1.2s ease-in-out infinite' }}>▼</div>
             </div>}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxWidth: 460, margin: '0 auto', height: '100%', display: film ? 'none' : undefined }}>
                 {faceOf(k, id) && <img key={k} src={faceOf(k, id)} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 150, height: 'min(58%, calc(100% - 190px))', maxWidth: '90%', objectFit: 'contain', filter: 'drop-shadow(0 10px 24px rgba(0,0,0,.7))', animation: 'q-in .35s both' }} />}
                 <div style={{ position: 'absolute', left: 12, right: 12, bottom: 18, minHeight: 112, padding: '18px 18px 16px', borderRadius: 16, background: 'rgba(14,11,7,.94)', border: `2px solid ${GOLD}`, boxShadow: '0 10px 30px rgba(0,0,0,.6)' }}>
-                    {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{who(k)}</div>}
-                    <div style={{ fontSize: 16, lineHeight: 1.75, color: k === 'narr' ? '#E8D9A8' : '#FFF8E2', fontStyle: k === 'narr' ? 'italic' : undefined, minHeight: 56 }}>{text.slice(0, shown)}</div>
+                    {k !== 'narr' && <div style={{ position: 'absolute', top: -15, left: 16, padding: '3px 14px', borderRadius: 99, background: 'linear-gradient(180deg, #F6C85F, #B8941E)', color: '#2A1F08', fontWeight: 900, fontSize: 13, letterSpacing: 1 }}>{name}</div>}
+                    <div style={{ fontSize: 16, lineHeight: 1.75, color: k === 'narr' ? '#E8D9A8' : '#FFF8E2', fontStyle: k === 'narr' ? 'italic' : undefined, minHeight: 56 }}>{text.slice(0, shown)}{enT && peek && <span data-talk-ja style={{ display: 'block', marginTop: 6, fontSize: 12.5, fontStyle: 'normal', color: '#C9BB94' }}>{ja}</span>}</div>
                     <div style={{ position: 'absolute', right: 14, bottom: 8, fontSize: 11, color: GOLD, opacity: shown >= text.length ? 1 : 0, animation: 'q-hint 1.2s ease-in-out infinite' }}>{i + 1} / {lines.length} ▼</div>
                 </div>
             </div>
+            {!ask && <span onClick={e => e.stopPropagation()} style={{ position: 'absolute', zIndex: 4, right: 12, top: 'calc(env(safe-area-inset-top) + 52px)', display: 'flex', gap: 6 }}>
+                {enT && <span role="button" tabIndex={0} data-talk-peek onClick={() => setPeek(v => !v)} style={{ padding: '6px 10px', border: '1px solid rgba(255,248,226,.5)', background: 'rgba(7,5,12,.55)', color: '#FFF8E2', fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: 'pointer' }}>{peek ? '訳を消す' : '訳'}</span>}
+                <span role="button" tabIndex={0} data-talk-lang onClick={() => { const v = !en; setEn(v); setShown(0); try { localStorage.setItem('duel:lang', v ? 'en' : 'ja'); } catch { /* 残せなくても切りかわる */ } }} style={{ padding: '6px 10px', border: '1px solid rgba(255,248,226,.5)', background: 'rgba(7,5,12,.55)', color: '#FFF8E2', fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: 'pointer' }}>{en ? '日本語' : 'English'}</span>
+            </span>}
         </div>
     );
 }
