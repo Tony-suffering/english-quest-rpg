@@ -148,14 +148,14 @@ const TALK2: Record<string, B[]> = {
     ],
 };
 /** 1話ぶんの材料。読み方(言葉・絵・札・ゲームの絵・勝負)は 全部の話で同じ物を使う(PREF)。どこまで読んだかは 話ごと */
-type EpData = { no: number; title: string; key: string; dir: string; cover: string; coverPos: string; panels: P[]; talk: Record<string, B[]>; color: string[]; /** 薄い・濃い の絵がある話か */ inks: boolean; nod: string; endArt: string; endPos: string; next: { title: string; href?: string } };
+type EpData = { no: number; title: string; key: string; dir: string; cover: string; coverPos: string; panels: P[]; talk: Record<string, B[]>; color: string[]; /** 薄い・濃い の絵がある話か */ inks: boolean; /** 全ページの色の絵がある話か。無い話は 必要な所だけ色(2026-12-24 本人「必要なところだけカラーでいい」) */ full: boolean; nod: string; endArt: string; endPos: string; next: { title: string; href?: string } };
 const EPS: Record<number, EpData> = {
-    1: { no: 1, title: '990番の紙', key: 'duel:ep1:v1', dir: '/duel/ep/1/', cover: '/duel/first/key/kv1.webp', coverPos: '50% 30%', panels: PANELS1, talk: TALK1, color: ['m1'], inks: true, nod: 'うなずく', endArt: '/duel/story/o3.webp', endPos: '50% 20%', next: { title: '第2話　百回呼んだ名前', href: '/word-duel/ep/2' } },
-    2: { no: 2, title: '百回呼んだ名前', key: 'duel:ep2:v1', dir: '/duel/ep/2/', cover: '/duel/rail/vs.webp', coverPos: '50% 22%', panels: PANELS2, talk: TALK2, color: ['m1', 'm8'], inks: false, nod: '腕をつかむ', endArt: '/duel/story/o4.webp', endPos: '50% 40%', next: { title: '第3話　連れてけ' } },
+    1: { no: 1, title: '990番の紙', key: 'duel:ep1:v1', dir: '/duel/ep/1/', cover: '/duel/first/key/kv1.webp', coverPos: '50% 30%', panels: PANELS1, talk: TALK1, color: ['m1'], inks: true, full: true, nod: 'うなずく', endArt: '/duel/story/o3.webp', endPos: '50% 20%', next: { title: '第2話　百回呼んだ名前', href: '/word-duel/ep/2' } },
+    2: { no: 2, title: '百回呼んだ名前', key: 'duel:ep2:v1', dir: '/duel/ep/2/', cover: '/duel/rail/vs.webp', coverPos: '50% 22%', panels: PANELS2, talk: TALK2, color: ['m1', 'm8'], inks: false, full: true, nod: '腕をつかむ', endArt: '/duel/story/o4.webp', endPos: '50% 40%', next: { title: '第3話　連れてけ' } },
 };
 const PREF = 'duel:ep:pref';
 type Lang = 'ja' | 'en';
-type Save = { w: string[]; nod?: boolean; done?: string; exam?: string; lang?: Lang; koi?: boolean; /** 絵柄。無し=中間(表・2026-12-24 本人「中間のがいいに決まってて、時々カラーをはさむ」)、u=薄い、k=濃い。前の koi は k と同じ */ ink?: 'u' | 'k' | 'c'; /** 英語の札を当てずに 読むだけ */ read?: boolean; /** ゲームの色の絵を 途中にはさむ */ art?: boolean; /** 途中に 短い勝負をはさむ */ game?: boolean; pk?: string[]; en?: boolean };
+type Save = { w: string[]; nod?: boolean; done?: string; exam?: string; lang?: Lang; koi?: boolean; /** 絵柄。無し=中間(表・2026-12-24 本人「中間のがいいに決まってて、時々カラーをはさむ」)、u=薄い、k=濃い。前の koi は k と同じ */ ink?: 'u' | 'k' | 'c' | 'w'; /** 英語の札を当てずに 読むだけ */ read?: boolean; /** ゲームの色の絵を 途中にはさむ */ art?: boolean; /** 途中に 短い勝負をはさむ */ game?: boolean; pk?: string[]; en?: boolean };
 const load = (key: string): Save => { let s: Save = { w: [] }; try { const j = JSON.parse(localStorage.getItem(key) || 'null'); if (j && Array.isArray(j.w)) s = j; const pf = JSON.parse(localStorage.getItem(PREF) || 'null'); if (pf && typeof pf === 'object') s = { ...s, ...pf }; } catch { /* 読めなければ最初から */ } return s; };
 
 function Word({ p, got, onGot }: { p: Extract<P, { k: 'word' }>; got: boolean; onGot: (miss: number) => void }) {
@@ -207,10 +207,10 @@ function Fight({ qs, onWin }: { qs: Extract<P, { k: 'word' }>[]; onWin: (miss: n
 
 /** 漫画の1ページ。吹き出しを押すと、その下に もう片方の言葉が出る(もう1度押すか 絵を押すと消える) */
 /** 色で見せるページ(巻頭カラー)。ほかは白黒 */
-function Page({ d, src, lang, ink, mark, onPeek, dbg }: { d: EpData; src: string; lang: Lang; ink: '' | 'u' | 'k' | 'c'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
+function Page({ d, src, lang, ink, mark, onPeek, dbg }: { d: EpData; src: string; lang: Lang; ink: '' | 'u' | 'k' | 'c' | 'w'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
     const [at, setAt] = useState(-1), bs = d.talk[src] || [], b = bs[at];
     // 表は中間の白黒。色は巻頭の1ページ(COLOR)だけ。英語版は 表の絵柄だけ
-    const col = ink === 'c' || d.color.includes(src), file = lang === 'en' ? `${src}${col ? '-ce' : '-ne'}` : ink === 'u' ? `${src}-u` : ink === 'k' ? src : `${src}${col ? '-c' : '-n'}`, low = b ? b.r[3] > 1150 : false;
+    const col = ink === 'c' || (ink !== 'w' && d.color.includes(src)), file = lang === 'en' ? `${src}${col ? '-ce' : '-ne'}` : ink === 'u' ? `${src}-u` : ink === 'k' ? src : `${src}${col ? '-c' : '-n'}`, low = b ? b.r[3] > 1150 : false;
     return (
         <div {...mark} data-ep-page={file} onClick={() => setAt(-1)} style={{ position: 'relative', margin: '10px 0 0', animation: 'ep-in .7s both' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -230,7 +230,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
     useEffect(() => { if (!fresh.current) return; const el = document.querySelector(`[data-ep-after="${fresh.current}"]`); fresh.current = ''; el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [sv]);
     if (!sv) return <div style={{ minHeight: '100dvh', background: PAPER }} />;
     const lang: Lang = sv.lang || 'ja';
-    const raw = sv.ink || (sv.koi ? 'k' : ''), INKV: '' | 'u' | 'k' | 'c' = !D.inks && (raw === 'u' || raw === 'k') ? '' : raw, hasFight = WORDS.some(w => w.fight);
+    const raw = sv.ink || (sv.koi ? 'k' : ''), INKV: '' | 'u' | 'k' | 'c' | 'w' = (!D.inks && (raw === 'u' || raw === 'k')) || (!D.full && raw === 'c') ? '' : raw, hasFight = WORDS.some(w => w.fight);
     const out: React.ReactNode[] = []; let open = true, after = '';
     for (const [n, p] of PANELS.entries()) {
         if (!open) break;
@@ -260,7 +260,7 @@ export default function Ep({ ep = 1 }: { ep?: number }) {
                     <summary style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontFamily: serif, fontSize: 12, letterSpacing: 4, fontWeight: 900, cursor: 'pointer', listStyle: 'none' }}><span>読み方を変える</span><span style={{ fontFamily: 'inherit', fontSize: 10.5, letterSpacing: 1, fontWeight: 500, color: '#6B6355' }}>カラー・読むだけ・ゲームの絵・勝負</span></summary>
                     {([
                         ['言葉', 'lang', [['ja', '日本語'], ['en', 'English']], lang],
-                        ['絵', 'ink', [['', '白黒と 巻頭カラー'], ['c', '全部カラー'], ...(lang === 'ja' && D.inks ? [['u', '薄い'], ['k', '濃い']] : [])], INKV],
+                        ['絵', 'ink', [['', 'ミックス'], ['w', '白黒'], ...(D.full ? [['c', 'カラー']] : []), ...(lang === 'ja' && D.inks ? [['u', '薄い'], ['k', '濃い']] : [])], INKV],
                         ['英語の札', 'read', [['', '当てて進む'], ['1', '読むだけ']], sv.read ? '1' : ''],
                         ['ゲームの絵', 'art', [['', 'はさまない'], ['1', 'はさむ']], sv.art ? '1' : ''],
                         ...(hasFight ? [['勝負', 'game', [['', 'はさまない'], ['1', 'はさむ']], sv.game ? '1' : '']] : []),

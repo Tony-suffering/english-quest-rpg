@@ -38,6 +38,7 @@ const M = {
 };
 const COL = {
     m1: 'Colour the WHOLE page.',
+    m7: 'Colour the WHOLE page. Every panel on this page is at NIGHT in a dark forest by a small campfire: deep blue-black night sky and dark trees in ALL three panels, including the middle close-up of the boy (NO daytime blue sky anywhere); the only warm light is the orange firelight on faces and clothes. The last panel stays almost black with one tiny ember glow.',
     m8: 'Colour ONLY the two upper panels (the woman under the moon, and the hands closing the sheet): a cold moonlit night palette, deep blue-black sky, pale moon, her white coat, and warm amber-gold streams of light flowing into the paper. The LAST panel at the bottom (the boy holding the pale cub) must stay strictly black, white and grey with NO colour at all: the colour has been taken. The contrast between the coloured upper panels and the colourless last panel is the point of the page.',
 };
 const KEEP = 'Reference picture 1 is a finished, lettered Japanese manga page. Redraw it keeping EXACTLY the same panel layout, camera angles, characters, poses and compositions, and every speech balloon and caption box in the same place with exactly the same Japanese text, character by character, vertical, bold manga typeface, pure black on a pure white balloon. Do not add, drop or change any text. Change only the finish of the drawing, as described next.';
