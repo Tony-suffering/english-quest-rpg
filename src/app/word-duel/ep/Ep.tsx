@@ -7,6 +7,8 @@
  * 言葉を当てるまで 続きのコマは出ない。音は鳴らさない(電車で読む)。言葉の声は、終わりの札で 押した時だけ。
  */
 import { useMemo, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { KAI } from './kaisetsu';
 import { track } from '@/lib/duel-track';
 import { logItem } from '@/components/toeic/scoreMeter';
 import { wordItem } from '@/components/toeic/toeicIrt';
@@ -208,15 +210,40 @@ function Fight({ qs, onWin }: { qs: Extract<P, { k: 'word' }>[]; onWin: (miss: n
 /** 漫画の1ページ。吹き出しを押すと、その下に もう片方の言葉が出る(もう1度押すか 絵を押すと消える) */
 /** 色で見せるページ(巻頭カラー)。ほかは白黒 */
 function Page({ d, src, lang, ink, mark, onPeek, dbg }: { d: EpData; src: string; lang: Lang; ink: '' | 'u' | 'k' | 'c' | 'w'; mark: { 'data-ep-after'?: string }; onPeek: (id: string) => void; dbg: boolean }) {
-    const [at, setAt] = useState(-1), bs = d.talk[src] || [], b = bs[at];
+    const [at, setAt] = useState(-1), bs = d.talk[src] || [], b = bs[at], kai = b ? KAI[d.no]?.[`${src}-${at}`] : undefined;
+    // 解説は 画面の下に1つだけ。ほかのページの吹き出しを押したら こちらは閉じる
+    useEffect(() => { const f = (e: Event) => { if ((e as CustomEvent).detail !== src) setAt(-1); }; window.addEventListener('ep-peek', f); return () => window.removeEventListener('ep-peek', f); }, [src]);
     // 表は中間の白黒。色は巻頭の1ページ(COLOR)だけ。英語版は 表の絵柄だけ
     const col = ink === 'c' || (ink !== 'w' && d.color.includes(src)), file = lang === 'en' ? `${src}${col ? '-ce' : '-ne'}` : ink === 'u' ? `${src}-u` : ink === 'k' ? src : `${src}${col ? '-c' : '-n'}`, low = b ? b.r[3] > 1150 : false;
     return (
         <div {...mark} data-ep-page={file} onClick={() => setAt(-1)} style={{ position: 'relative', margin: '10px 0 0', animation: 'ep-in .7s both' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`${d.dir}${file}.webp`} alt="" width={1024} height={1536} style={{ display: 'block', width: '100%', height: 'auto' }} />
-            {bs.map((s, i) => <button key={i} data-ep-spot aria-label={lang === 'en' ? '日本語を見る' : '英語を見る'} onClick={e => { e.stopPropagation(); if (at === i) setAt(-1); else { setAt(i); onPeek(`${src}-${i}`); } }} style={{ position: 'absolute', left: `${s.r[0] / 10.24}%`, top: `${s.r[1] / 15.36}%`, width: `${(s.r[2] - s.r[0]) / 10.24}%`, height: `${(s.r[3] - s.r[1]) / 15.36}%`, padding: 0, border: dbg ? '2px solid red' : 0, background: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />)}
-            {b && <div data-ep-yaku lang={lang === 'en' ? 'ja' : 'en'} style={{ position: 'absolute', zIndex: 3, left: '5%', right: '5%', ...(low ? { bottom: `${100 - b.r[1] / 15.36 + 1}%` } : { top: `${b.r[3] / 15.36 + 1}%` }), padding: '12px 15px', background: INK, color: '#fff', fontSize: lang === 'en' ? 15 : 16, fontWeight: 700, lineHeight: 1.75, whiteSpace: 'pre-line', boxShadow: '0 8px 26px rgba(0,0,0,.35)', animation: 'ep-in .25s both' }}>{lang === 'en' ? b.ja : b.en}</div>}
+            {bs.map((s, i) => <button key={i} data-ep-spot aria-label={lang === 'en' ? '日本語を見る' : '英語を見る'} onClick={e => { e.stopPropagation(); if (at === i) setAt(-1); else { setAt(i); onPeek(`${src}-${i}`); window.dispatchEvent(new CustomEvent('ep-peek', { detail: src })); } }} style={{ position: 'absolute', left: `${s.r[0] / 10.24}%`, top: `${s.r[1] / 15.36}%`, width: `${(s.r[2] - s.r[0]) / 10.24}%`, height: `${(s.r[3] - s.r[1]) / 15.36}%`, padding: 0, border: dbg ? '2px solid red' : 0, background: 'transparent', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }} />)}
+            {b && !kai && <div data-ep-yaku lang={lang === 'en' ? 'ja' : 'en'} style={{ position: 'absolute', zIndex: 3, left: '5%', right: '5%', ...(low ? { bottom: `${100 - b.r[1] / 15.36 + 1}%` } : { top: `${b.r[3] / 15.36 + 1}%` }), padding: '12px 15px', background: INK, color: '#fff', fontSize: lang === 'en' ? 15 : 16, fontWeight: 700, lineHeight: 1.75, whiteSpace: 'pre-line', boxShadow: '0 8px 26px rgba(0,0,0,.35)', animation: 'ep-in .25s both' }}>{lang === 'en' ? b.ja : b.en}</div>}
+            {b && kai && createPortal(<div data-ep-kai onClick={e => e.stopPropagation()} style={{ position: 'fixed', zIndex: 200, fontFamily: 'inherit', left: 0, right: 0, bottom: 0, margin: '0 auto', maxWidth: 560, maxHeight: '64dvh', overflowY: 'auto', background: '#fbf8f1', color: INK, borderTop: `3px solid ${INK}`, padding: '12px 16px calc(20px + env(safe-area-inset-bottom))', boxShadow: '0 -12px 34px rgba(0,0,0,.32)', animation: 'ep-in .25s both', textAlign: 'left' }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <div data-ep-yaku lang={lang === 'en' ? 'ja' : 'en'} style={{ flex: 1, fontSize: 14, fontWeight: 800, lineHeight: 1.7, whiteSpace: 'pre-line' }}>{lang === 'en' ? b.ja : b.en}</div>
+                    <button data-ep-kai-close onClick={() => setAt(-1)} style={{ flex: 'none', padding: '4px 10px', border: `1px solid ${INK}`, background: 'transparent', color: INK, fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>閉じる</button>
+                </div>
+                <div style={{ margin: '10px 0 0', fontSize: 10, letterSpacing: '.16em', fontWeight: 800, opacity: .55 }}>前から順に読む</div>
+                <div style={{ margin: '4px 0 0', borderTop: '1px solid rgba(0,0,0,.14)' }}>
+                    {kai.c.map(([en, ja], i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: '46% 1fr', gap: 10, padding: '6px 0', borderBottom: '1px solid rgba(0,0,0,.14)', alignItems: 'baseline' }}>
+                        <span lang="en" style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.45 }}>{en}</span>
+                        <span style={{ fontSize: 12.5, lineHeight: 1.55, opacity: .82 }}>{ja}</span>
+                    </div>)}
+                </div>
+                <div style={{ margin: '12px 0 0', padding: '10px 12px', background: '#fff', border: '1px solid rgba(0,0,0,.16)' }}>
+                    {kai.h && <div style={{ fontSize: 13.5, fontWeight: 900, lineHeight: 1.5 }}>{kai.h}</div>}
+                    <div style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.8 }}>{kai.p}</div>
+                    {kai.k && <div style={{ margin: '8px 0 0', fontSize: 12.5, lineHeight: 1.8 }}><b style={{ fontSize: 10, letterSpacing: '.16em', marginRight: 8, opacity: .55 }}>コツ</b>{kai.k}</div>}
+                    {kai.e && <div style={{ margin: '8px 0 0', paddingTop: 8, borderTop: '1px dashed rgba(0,0,0,.22)' }}>
+                        <div style={{ fontSize: 10, letterSpacing: '.16em', fontWeight: 800, opacity: .55 }}>同じ形で もう1つ</div>
+                        <div lang="en" style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.6 }}>{kai.e[0]}</div>
+                        <div style={{ fontSize: 12.5, lineHeight: 1.6, opacity: .82 }}>{kai.e[1]}</div>
+                    </div>}
+                </div>
+            </div>, document.body)}
         </div>
     );
 }
