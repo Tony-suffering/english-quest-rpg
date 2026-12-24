@@ -9,7 +9,8 @@
  *
  * act 'open' = 夜 → 5枚 → 最後の問い → 扉が開く → 名前。終わったら onWin / act 'after' = ヒタキの兄の話(ゴウオンの引き)
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { enLines, enName, LangChip, useKoeEn } from './koeEn';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { snd, sndWarm } from './FxSound';
 import { CSS as KOE_CSS, Skip } from './Koe';
 import GaranScene, { ARMOR, FIRST, ISARI, warmScene, type Scene } from './GaranScene';
@@ -160,7 +161,8 @@ const CSS = `
 `;
 
 /** 会話の1行。Koe の Lines と同じ出かた・同じ送りかた。景色は後ろの GaranScene が描く */
-function Talk({ list, onLine, onTalk, onEnd }: { list: L[]; onLine: (l: L, i: number) => void; onTalk: (v: boolean) => void; onEnd: () => void }) {
+function Talk({ list: raw, onLine, onTalk, onEnd }: { list: L[]; onLine: (l: L, i: number) => void; onTalk: (v: boolean) => void; onEnd: () => void }) {
+    const en = useKoeEn(), list = useMemo(() => enLines(raw, en), [raw, en]);
     const [i, setI] = useState(0), [n, setN] = useState(0), l = list[i], art = l.art === false ? undefined : l.art || ART[l.k];
     useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => { if (v >= l.t.length) { window.clearInterval(t); return v; } return v + 1; }), l.k === 'ko' || l.k === 'hit' ? 58 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
     const run = n < l.t.length, child = l.k === 'ko' || l.k === 'hit';
@@ -169,10 +171,11 @@ function Talk({ list, onLine, onTalk, onEnd }: { list: L[]; onLine: (l: L, i: nu
     useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tap(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [tap]);
     return (
         <div data-koe-line={i} data-koe-who={l.k} onClick={tap} style={{ position: 'absolute', inset: 0, cursor: 'pointer', overflow: 'hidden' }}>
+            <LangChip ja={(l as { ja?: string }).ja} />
             {art && <img key={art + l.sc} data-koe-art src={art} alt="" style={{ position: 'absolute', left: 0, right: 0, margin: '0 auto', bottom: 'max(150px, 19vh)', height: 'min(66vh, 640px)', maxWidth: '96%', objectFit: 'contain', objectPosition: '50% 100%', filter: `${l.sc === 'alley' ? 'brightness(.66) contrast(1.1) ' : ''}drop-shadow(0 0 22px ${art.includes('c04') ? 'rgba(220,38,60,.5)' : 'rgba(255,217,160,.35)'})`, animation: 'ko-side .7s cubic-bezier(.2,.8,.3,1) both' }} />}
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '96px 24px calc(env(safe-area-inset-bottom) + 30px)', background: 'linear-gradient(180deg, rgba(10,7,22,0), rgba(10,7,22,.86) 44%, #0A0716)', textAlign: 'center' }}>
                 <div style={{ maxWidth: 640, margin: '0 auto', minHeight: 122 }}>
-                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: COL[l.k] || WARM }}>{NAME[l.k]}</div>
+                    <div style={{ height: 24, fontSize: 12.5, fontWeight: 900, letterSpacing: 2, color: COL[l.k] || WARM }}>{enName(NAME[l.k], en)}</div>
                     <div data-koe-text style={{ fontFamily: child ? serif : undefined, fontSize: `clamp(${child ? 19 : 17}px, 1.6vw + ${child ? 10 : 8}px, ${child ? 27 : 23}px)`, lineHeight: 1.8, fontWeight: child ? 900 : 700, color: child ? '#FFE9DD' : PALE, textShadow: child ? '0 0 18px rgba(255,170,130,.8), 0 2px 8px #000' : '0 2px 10px #000, 0 0 3px #000', wordBreak: 'keep-all', overflowWrap: 'anywhere', textWrap: 'balance' }}>
                         {l.t.slice(0, n)}<span style={{ opacity: 0 }}>{l.t.slice(n)}</span>
                     </div>
