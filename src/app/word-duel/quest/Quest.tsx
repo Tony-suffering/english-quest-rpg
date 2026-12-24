@@ -706,7 +706,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [papers, setPapers] = useState<{ words: PaperWord[]; land: number; then?: string } | null>(null);
     // 毎日の最初に野原へ出た時: おかえりの画面(つづけて来た日数のごほうび・3つの目標の のび)。本人「毎日確実に開かせる」「目標と成長が分からないとやらない」(2026-12-23)
     const [okaeri, setOkaeri] = useState(false);
-    useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (document.querySelector('[data-talk], [data-paper], [data-film-id], [data-badge-get], [data-trial], [data-fog], [data-hunt-seat], [data-tale], [data-tale-name]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
+    useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (huntPlays() < 1) return; /* 物語の入口を抜けた直後に 数字の画面をはさまない。野原で1度 戦ったあとに出す(2026-12-25) */ if (document.querySelector('[data-talk], [data-paper], [data-film-id], [data-badge-get], [data-trial], [data-fog], [data-hunt-seat], [data-tale], [data-tale-name], [data-sk-word], [data-sk-flee], [data-bt-msg]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
     // 練習の1段め: 自分で1体つかまえたら 2段めへ
     useEffect(() => { if (save && save.tut === 1 && (save.party || []).length > (save.tutN ?? 99)) { qc('q_tut_catch'); persist({ ...save, tut: 2 }); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [save?.party?.length, save?.tut]);
     const givePaper = (n: number, why: string) => { earnStones(n * 10); qc('q_paper'); setPaper({ n, why, k: Date.now() }); };
@@ -720,10 +720,10 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { setNorm(loadNorm()); }, []);
     // ノルマを越えた日は 1回だけ 石 +20(野原に戻った時に知らせる)
     useEffect(() => {
-        if (view !== 'field') return;
-        try { const K = 'duel:quest:normdone:v1', d = String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); if (newToday() >= norm && localStorage.getItem(K) !== d) { localStorage.setItem(K, d); qc('q_norm_done'); window.setTimeout(() => { sx('win'); confetti('light', 70); givePaper(2, 'きょうの目標 達成！'); }, 900); } } catch { /* 数えられなくても続く */ }
+        if (view !== 'field' || sk || bt || enc) return;
+        try { const K = 'duel:quest:normdone:v1', d = String(Math.floor((Date.now() + 9 * 3600e3) / 864e5)); if (newToday() >= norm && localStorage.getItem(K) !== d && huntPlays() >= 1) {   /* 最初の入口を抜けて 野原に出た直後は出さない(紙の祠へ寄り道して そのまま閉じる人が多かった 2026-12-25)。野原で1度 戦ったあとに出る */ localStorage.setItem(K, d); qc('q_norm_done'); window.setTimeout(() => { sx('win'); confetti('light', 70); givePaper(2, 'きょうの目標 達成！'); }, 900); } } catch { /* 数えられなくても続く */ }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [view, norm]);
+    }, [view, norm, !sk && !bt && !enc]);
     // 判定の1戦
     const [bi, setBi] = useState(0);             // いまの点数帯(0〜4)
     const [ci, setCi] = useState(0);             // その帯の何枚目(0,1)
@@ -1676,7 +1676,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                     </span>
                 </button>
             )}
-            {okaeri && view === 'field' && !talk && !paper && save && <Okaeri lead={(() => { const k = (save.party || [])[0]; return k && MON[mid(k)] ? { name: MON[mid(k)].n, img: monImg(k) } : undefined; })()} review={(() => { const ids = save.ok || [], d = Math.floor((Date.now() + 9 * 3600e3) / 864e5); if (!wl || !ids.length) return undefined; const x = wl.find(y => y.i === ids[d % ids.length]); if (!x) return undefined; const pool = wl.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j); return pool.length < 2 ? undefined : { en: x.w, ja: x.j, wrong: [pool[(d * 7) % pool.length].j, pool[(d * 13 + 5) % pool.length].j] }; })()} toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
+            {okaeri && view === 'field' && !talk && !paper && !sk && !bt && !enc && save && <Okaeri lead={(() => { const k = (save.party || [])[0]; return k && MON[mid(k)] ? { name: MON[mid(k)].n, img: monImg(k) } : undefined; })()} review={(() => { const ids = save.ok || [], d = Math.floor((Date.now() + 9 * 3600e3) / 864e5); if (!wl || !ids.length) return undefined; const x = wl.find(y => y.i === ids[d % ids.length]); if (!x) return undefined; const pool = wl.filter(y => y.b === x.b && y.i !== x.i && y.j !== x.j); return pool.length < 2 ? undefined : { en: x.w, ja: x.j, wrong: [pool[(d * 7) % pool.length].j, pool[(d * 13 + 5) % pool.length].j] }; })()} toeic={live && !live.m.thin ? live.m.total : null} words={live ? live.m.known.size : (save.ok || []).length} dex={(save.party || []).length} dexTotal={151} stones={readGacha().stones} onClaim={(st, pp) => { earnStones(st + pp * 10); qc('q_okaeri'); }} onClose={() => setOkaeri(false)} sfx={sx} />}
             {save?.tut && view === 'field' && !talk && <button data-tut-skip onClick={() => { qc('q_tut_skip'); persist({ ...save, tut: 3 }); }} style={{ position: 'fixed', right: 10, top: 'calc(env(safe-area-inset-top) + 132px)', zIndex: 60, minHeight: 36, padding: '0 12px', borderRadius: 99, border: '1px solid rgba(255,246,200,.35)', background: 'rgba(11,9,7,.72)', color: '#E8D9A8', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: save.tut >= 3 ? 'none' : undefined }}>練習をとばす</button>}
             {paper && view === 'field' && !talk && (
                 <div data-paper key={paper.k} style={{ position: 'fixed', inset: 0, zIndex: 95, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(8,6,2,.84)', animation: 'q-fade .25s both', overflow: 'hidden' }}>

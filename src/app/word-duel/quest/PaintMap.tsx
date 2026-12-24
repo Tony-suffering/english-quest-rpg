@@ -2,6 +2,7 @@
 
 import { loaded } from './warp';
 import Coin from './Coin';
+import Atmos from './Atmos';
 import MinatoMap from './MinatoMap';
 import { TUFT } from './Encounter';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1235,6 +1236,8 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     {[0, 1].map(i => <div key={i} style={{ position: 'absolute', left: '-70%', top: `${6 + i * 44}%`, width: '80%', height: '40%', borderRadius: '50%', background: 'radial-gradient(rgba(10,30,20,.22), transparent 68%)', filter: 'blur(12px)', animation: `pm-cloud ${52 + i * 19}s linear ${-i * 23}s infinite` }} />)}
                     <div style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 54px rgba(0,0,0,.45), inset 0 -34px 44px -20px rgba(0,0,0,.3)', borderRadius: 16 }} />
                 </div>
+                {/* 野原の空気: 時刻の色・木もれ日・雲の影・粒・手前の枝葉(絵の上、札の下) */}
+                {ready && <Atmos vw={vw} vh={VH} camX={camX} camY={camY} top={pt} bottom={pb} inside={/50[34]\.webp/.test(ART)} />}
                 {/* 土地の名前 */}
                 {title && <div data-area style={{ position: 'absolute', left: 10, top: 10, zIndex: 520, pointerEvents: 'none', padding: '5px 14px 5px 12px', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.94), rgba(11,9,7,.9))', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.5)', color: '#FFF8E2', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 14, letterSpacing: 2 }}>{title}</div>}
                 {/* 小さな地図(同じ絵を縮めて出す) */}
@@ -1260,7 +1263,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                 {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('目的地へ行く', 'Go to destination')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
                 {/* 草むらに入ったあと 何をすればいいか分からず 立ちつくす(2026-12-23 通し検査)。いちばん近い影へ 歩いて勝負 */}
                 {target === 'grass' && onGrass && roam.length > 0 && <button data-goto data-goto-wild onClick={() => { const w = [...roam].sort((a, z) => Math.abs(a.x - pos.x) + Math.abs(a.y - pos.y) - Math.abs(z.x - pos.x) - Math.abs(z.y - pos.y))[0]; go({ x: w.x, y: w.y }); window.setTimeout(() => { if (roamRef.current.some(r => r.id === w.id)) hit(w); }, 1100); }} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('野生と勝負', 'Battle a wild one')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx('「?」の影へ歩く', 'Walk to the "?" shadow')}</span></button>}
-                {hintNow && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + (tp && !(target === 'grass' && onGrass) ? 68 : 10), padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
+                {hintNow && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + ((tp && !(target === 'grass' && onGrass)) || (target === 'grass' && onGrass && roam.length > 0) ? 68 : 10) /* 草むらの中でも「野生と勝負」のボタンが出る。字を その上に重ねない(2026-12-25) */, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
             </div>
         </div>
     );

@@ -20,8 +20,16 @@ fs.mkdirSync(OUT, { recursive: true });
 const SEED = { el: 'fire', start: 600, ok: [], miss: [], at: Date.now(), party: ['m003', 'm010', 'm063'], land: 600, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'depart_500', 'arrive_600'], mxp: { m003: 1200, m010: 120, m063: 80 }, day: 0, full: true };
 /** 場面。open はページの中で走る(window.__w = 待つ / window.__u = 条件を待つ)。root = いちばん手前の層。scroll = 中をスクロールして読む作りの場面。hold = 時間切れを止める */
 const Q = '/word-duel/quest';
-/** 声の国の別の入口(/word-monsters/koe)と、その保存(duel:koe:solo:v1)。at = 1〜7 夜 / 8 終章 / 9 読み終えた。step = その夜の段。heard = 見積もりに数えた問いの数(8 から 幅が出る) */
-const KOE = '/word-monsters/koe', koeSave = (at, step, heard) => ({ 'duel:koe:solo:v1': JSON.stringify({ v: 1, at, step, seen: step !== 'open', loss: 0, used: ['t10-p2-7'], first: [], nights: [[2, 0, 1], [5, 0, 1], [3, 1, 1], [4, 0, 1], [5, 0, 0], [4, 1, 0], [5, 0, 1]].map(([ok, again, ng]) => ({ ok, again, ng })), zero: 2, heard: Object.fromEntries(Array.from({ length: heard }, (_, i) => [`t10-p${1 + i % 4}-${i}`, i % 4 ? 1 : 0])), sum: false }) });
+/**
+ * 声の国の別の入口(/word-monsters/koe)と、その保存(duel:koe:solo:v1)。at = 1〜7 夜 / 8 終章 / 9 読み終えた。step = その夜の段。
+ * heard = 見積もりに数えた問いの数(8 から 幅が出る)/ only2 = その問いが Part 2 形式だけ(第一夜で 瓶を多く使った人。幅のかわりに 断りの行が出る)/
+ * all = どの問いも 一度で聞き取れた(「◯ 以上」と 断りが もう1行。日誌が いちばん長くなる出し方)。
+ * 第一夜で届いた瓶(caught)は、日誌の「届いた声」の表が いちばん幅を取る3本(問いの頭が いちばん長い Why don't we と、返事が長い2本)
+ */
+const KOE = '/word-monsters/koe', KOE_GOT = [7, 10, 24].map(n => `t10-p2-${n}`);
+const koeSave = (at, step, heard, { only2 = false, all = false } = {}) => ({ 'duel:koe:solo:v1': JSON.stringify({ v: 1, at, step, seen: step !== 'open', loss: 0, maybe: false, used: KOE_GOT, first: [], nights: [[3, 0, 6], [5, 0, 1], [3, 1, 1], [4, 0, 1], [5, 0, 0], [4, 1, 0], [5, 0, 1]].map(([ok, again, ng]) => ({ ok, again, ng })), zero: 0, heard: Object.fromEntries(Array.from({ length: heard }, (_, i) => [`t10-p${only2 ? 2 : 1 + i % 4}-${i}`, all || i % 4 ? 1 : 0])), caught: KOE_GOT, sum: false }) });
+/** 日誌を開く(ページの中で走る)。入口のボタンは 部品がつながる前に押すと 効かないので、入口が消えるまで 押し直す。第一夜の「届いた声」の返事は 問題の束を読んでから入るので、入るまで待つ */
+const koeLogOpen = async () => { for (let i = 0; i < 4 && document.querySelector('[data-koe-door]'); i++) { document.querySelector('[data-koe-start]')?.click(); await __u(() => !document.querySelector('[data-koe-door]'), 2500); } await __u(() => document.querySelector('[data-koe-log-next]'), 15000); await __u(() => [...document.querySelectorAll('[data-koe-caught-row] dd')].every(e => e.textContent), 5000); await __w(2400); };
 const SCENES = [
     { name: 'title', path: Q, raw: true, scroll: true },
     { name: 'okaeri', path: Q, root: '[data-okaeri]', scroll: true, keepOkaeri: true, open: async () => { await __u(() => document.querySelector('[data-okaeri]'), 5000); } },
@@ -74,11 +82,13 @@ const SCENES = [
     { name: 'first-tale', path: '/word-duel/first', raw: true, noSave: true },
     { name: 'first-who', path: '/word-duel/first', raw: true, noSave: true, open: async () => { document.querySelector('[data-rush-tale]')?.click(); await __u(() => document.querySelector('[data-rush-who]')); await __w(900); } },
     { name: 'first-pick', path: '/word-duel/first', raw: true, noSave: true, open: async () => { document.querySelector('[data-rush-tale]')?.click(); await __u(() => document.querySelector('[data-rush-who]')); await __w(700); document.querySelector('[data-rush-who-pick=f]')?.click(); await __w(1500); } },
-    // 声の国の別の入口(第1部を遊んでいない人が ここから聞く)。旅の記録は入れない(noSave)。入口・最初の瓶・無線日誌・最後の頁は 幅360 × 高さ495 で 1画面に入る作り。
-    // 七夜の覚え書きだけ 中を送る作り(7行が 低い画面に入りきらないので、ボタンを下に貼りつけてある)。入口のボタンは 部品がつながる前に押すと 効かないので、入口が消えるまで 押し直す
+    // 声の国の別の入口(第1部を遊んでいない人が ここから聞く)。旅の記録は入れない(noSave)。入口・灯台の日誌・最後の頁は 幅360 × 高さ495 で 1画面に入る作り。
+    // 七夜の覚え書きだけ 中を送る作り(7行が 低い画面に入りきらないので、ボタンを下に貼りつけてある)。入口のボタンは 部品がつながる前に押すと 効かないので、入口が消えるまで 押し直す。
+    // 日誌は 箱の形が2つ: 第一夜 = 届いた声の表(koe-log。届いた瓶3本 + Part 2 形式だけの断り)/ 第二〜七夜 = その夜の決まりの台詞(koe-log2。薄い字の行が3つ在る 第二夜に、いちばん長い出し方「◯ 以上」)。
+    // 入口のすぐあとに在った「最初の瓶」は、いまは出さない(script.ts の ZERO_ON)ので、場面から外した
     { name: 'koe-door', path: KOE, raw: true, noSave: true, root: '[data-koe-door]', mark: '[data-koe-start]' },
-    { name: 'koe-zero', path: KOE, raw: true, noSave: true, root: '[data-koe-zero]', mark: '[data-koe-zero-pick]', open: async () => { for (let i = 0; i < 4 && document.querySelector('[data-koe-door]'); i++) { document.querySelector('[data-koe-start]')?.click(); await __u(() => !document.querySelector('[data-koe-door]'), 2500); } await __u(() => document.querySelector('[data-koe-zero-pick]'), 25000); await __w(700); } },
-    { name: 'koe-log', path: KOE, raw: true, noSave: true, root: '[data-koe-log]', mark: '[data-koe-log-next]', ls: koeSave(1, 'log', 2), open: async () => { for (let i = 0; i < 4 && document.querySelector('[data-koe-door]'); i++) { document.querySelector('[data-koe-start]')?.click(); await __u(() => !document.querySelector('[data-koe-door]'), 2500); } await __u(() => document.querySelector('[data-koe-log-next]'), 15000); await __w(2400); } },
+    { name: 'koe-log', path: KOE, raw: true, noSave: true, root: '[data-koe-log]', mark: '[data-koe-log-next]', ls: koeSave(1, 'log', 9, { only2: true }), open: koeLogOpen },
+    { name: 'koe-log2', path: KOE, raw: true, noSave: true, root: '[data-koe-log]', mark: '[data-koe-rule]', ls: koeSave(2, 'log', 12, { all: true }), open: koeLogOpen },
     { name: 'koe-sum', path: KOE, raw: true, noSave: true, scroll: true, root: '[data-koe-sum]', mark: '[data-koe-sum-next]', ls: koeSave(7, 'after', 27), open: async () => { for (let i = 0; i < 4 && document.querySelector('[data-koe-door]'); i++) { document.querySelector('[data-koe-start]')?.click(); await __u(() => !document.querySelector('[data-koe-door]'), 2500); } await __u(() => document.querySelector('[data-koe-sum-next]'), 15000); await __w(900); } },
     { name: 'koe-last', path: KOE, raw: true, noSave: true, root: '[data-koe-last]', mark: '[data-koe-first]', ls: koeSave(9, 'open', 27), open: async () => { for (let i = 0; i < 4 && document.querySelector('[data-koe-door]'); i++) { document.querySelector('[data-koe-start]')?.click(); await __u(() => !document.querySelector('[data-koe-door]'), 2500); } await __u(() => document.querySelector('[data-koe-sum-next]'), 15000); await __w(300); document.querySelector('[data-koe-sum-next]')?.click(); await __u(() => document.querySelector('[data-koe-first]'), 15000); await __w(2600); } },
 ].filter(s => !ONLY || ONLY.split(',').some(o => s.name === o || (o.endsWith('*') && s.name.startsWith(o.slice(0, -1)))));
