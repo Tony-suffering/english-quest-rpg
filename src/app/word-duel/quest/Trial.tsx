@@ -13,6 +13,7 @@ import { snd, sndWarm } from './FxSound';
 import { sigName } from './MonKit';
 import { lineOf } from './voice';
 import { AWAKE_CSS } from './Awake';
+import Fit from '../Fit';
 
 export type TrialMon = { id: string; name: string; img: string; el: FxEl; color: string };
 export type TrialQ = { k: string; s?: string; q?: string; c: string[]; a: number; n: string; au?: string; ph?: string; hide?: boolean; p?: string; jp?: string; cj?: string[] };
@@ -67,6 +68,7 @@ export default function Trial({ mode, bg, foe, team, who, face, place, qs, docs,
     const holeS = (q.s || '').split(/-{3,}|_{3,}/), chosen = pick === null ? null : q.c[q.a];
     const letter = docs && <>{kind && <small>{kind}</small>}{docs.map((d, j) => <div key={j}>{d.h && <b>{d.h}</b>}{d.b}</div>)}</>;
     return (
+        <Fit h={560} z={70} max={700}>
         <div ref={root} data-trial={ph} data-trial-mode={mode} data-trial-i={i} data-trial-ok={ok} data-trial-a={process.env.NODE_ENV !== 'production' ? q.a : undefined} data-fx-root className={`aw tl ${mode}`} style={{ ['--c' as string]: team[0]?.color || '#F6C85F' }}>
             <style>{AWAKE_CSS + CSS}</style>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -86,7 +88,7 @@ export default function Trial({ mode, bg, foe, team, who, face, place, qs, docs,
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {ph === 'in' && <div className="tl-cut">{face && <img src={face} alt={who} />}<div><small>{badge ? `${place}のバッジ試験` : mode === 'cry' ? '草むらの鳴き声' : `${who}からの手紙`}</small><h2>{badge ? <><span>{who}の</span><span>最後の1体</span></> : mode === 'cry' ? 'なにか、いる。' : '読んで、答えて。'}</h2></div></div>}
                 </div>
-                {asking && <div className="aw-side" ref={side}>
+                {asking && <div className="aw-side" ref={side} data-fit-grow={pick === null ? '' : undefined}>
                     {docs && pick === null && <div className="tl-letter"><div data-doc className="aw-paper tl-doc">{letter}</div><button data-doc-open onClick={() => setOpen(true)}>大きく読む</button></div>}
                     <div className="aw-paper" key={i} data-trial-q>
                         <div className="aw-ask"><b>{q.ph ? '写真に合う文は？' : q.hide ? '合う返事は？' : q.au ? '声を聞いて答える' : docs ? `${i + 1} つめの質問` : '空所に入るのは？'}</b>{badge && ok < need && <span>あと {need - ok}発で たおせる</span>}</div>
@@ -112,6 +114,7 @@ export default function Trial({ mode, bg, foe, team, who, face, place, qs, docs,
             {open && <div className="aw-over" onClick={() => setOpen(false)}><div onClick={e => e.stopPropagation()}><div className="tl-doc big">{letter}</div><button className="aw-go" style={{ marginTop: 14 }} data-doc-close onClick={() => setOpen(false)}>答えにもどる</button></div></div>}
             {(ph === 'ask' || ph === 'why') && !win && <button className="aw-quit" data-trial-quit onClick={onQuit}>やめる</button>}
         </div>
+        </Fit>
     );
 }
 

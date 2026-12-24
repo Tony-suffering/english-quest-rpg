@@ -16,6 +16,8 @@ export type Ctx = {
     a: Box; b: Box; from: HTMLElement; to: HTMLElement;
     c: [RGB, RGB, RGB]; s: number; tier: number; t0: number;
     dx: number; dy: number; len: number; ux: number; uy: number; ang: number; side: number;
+    /** 場面を縮めている時(Fit)の 1 / 縮み。a・b・dx・dy は 画面の px。場面の中の絵そのものを その距離だけ動かす時に掛ける(層に出す光や残像には掛けない) */
+    k: number;
     foot: number; afoot: number; W: number; H: number; shape: Shape;
     dim: (color: string, ms: number, peak?: number) => void; flash: (color?: string, ms?: number) => void; ghosts: (dx: number, dy: number) => void;
 };
@@ -46,11 +48,11 @@ const A = {
     rise: (c: Ctx, at = 0, ms = 760) => an(c, [{ translate: '0 0', filter: 'brightness(1)' }, { translate: '0 -24px', filter: 'brightness(1.8)', offset: .5 }, { translate: '0 -20px', filter: 'brightness(1.4)', offset: .8 }, { translate: '0 0', filter: 'brightness(1)' }], ms, at, 'ease-in-out'),
     shiver: (c: Ctx, at = 0, ms = 380) => an(c, [0, 5, -5, 4, -4, 3, -2, 0].map(x => ({ translate: `${x}px 0` })), ms, at, 'linear'),
     /** 相手まで突っこんで戻る。当たるのは at + 330 ごろ */
-    dash: (c: Ctx, at = 0, spin = 0) => { an(c, [{ translate: '0 0', scale: '1', rotate: '0deg' }, { translate: `${-c.ux * 18}px ${-c.uy * 18}px`, scale: '.9', rotate: '0deg', offset: .3 }, { translate: `${c.dx * .78}px ${c.dy * .78}px`, scale: '1.12', rotate: '0deg', offset: .55 }, { translate: `${c.dx * .7}px ${c.dy * .7}px`, scale: '1', rotate: '0deg', offset: .65 }, { translate: '0 0', scale: '1', rotate: '0deg' }], 620, at, 'cubic-bezier(.4,0,.3,1)'); T(c, at, () => c.ghosts(c.dx * .78, c.dy * .78)); },
+    dash: (c: Ctx, at = 0, spin = 0) => { an(c, [{ translate: '0 0', scale: '1', rotate: '0deg' }, { translate: `${-c.ux * 18}px ${-c.uy * 18}px`, scale: '.9', rotate: '0deg', offset: .3 }, { translate: `${c.dx * .78 * c.k}px ${c.dy * .78 * c.k}px`, scale: '1.12', rotate: '0deg', offset: .55 }, { translate: `${c.dx * .7 * c.k}px ${c.dy * .7 * c.k}px`, scale: '1', rotate: '0deg', offset: .65 }, { translate: '0 0', scale: '1', rotate: '0deg' }], 620, at, 'cubic-bezier(.4,0,.3,1)'); T(c, at, () => c.ghosts(c.dx * .78, c.dy * .78)); },
     /** 空へ消えて、相手の真上から落ちてくる。当たるのは at + 500 */
-    dive: (c: Ctx, at = 0) => { const up = -(c.a.y + c.a.h); an(c, [{ translate: '0 0', scale: '1' }, { translate: '0 8px', scale: '1.1 .86', offset: .1 }, { translate: `0 ${up}px`, scale: '.9 1.15', offset: .28 }, { translate: `${c.dx}px ${c.dy - c.b.y - c.b.h}px`, scale: '.9 1.2', offset: .3 }, { translate: `${c.dx * .94}px ${c.dy * .94}px`, scale: '1.15 .85', offset: .5 }, { translate: `${c.dx * .8}px ${c.dy * .8 - 26}px`, scale: '1', offset: .62 }, { translate: '0 0', scale: '1' }], 1000, at, 'linear'); },
+    dive: (c: Ctx, at = 0) => { const up = -(c.a.y + c.a.h) * c.k; an(c, [{ translate: '0 0', scale: '1' }, { translate: '0 8px', scale: '1.1 .86', offset: .1 }, { translate: `0 ${up}px`, scale: '.9 1.15', offset: .28 }, { translate: `${c.dx * c.k}px ${(c.dy - c.b.y - c.b.h) * c.k}px`, scale: '.9 1.2', offset: .3 }, { translate: `${c.dx * .94 * c.k}px ${c.dy * .94 * c.k}px`, scale: '1.15 .85', offset: .5 }, { translate: `${c.dx * .8 * c.k}px ${c.dy * .8 * c.k - 26}px`, scale: '1', offset: .62 }, { translate: '0 0', scale: '1' }], 1000, at, 'linear'); },
     /** 消えて、相手のすぐ横に現れる。斬るのは at + 380 ごろ */
-    blink: (c: Ctx, at = 0) => { const x = c.dx - c.side * c.b.w * .5; an(c, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 0', offset: .14 }, { opacity: 0, translate: `${x}px ${c.dy}px`, offset: .3 }, { opacity: 1, translate: `${x + c.side * 10}px ${c.dy}px`, offset: .36 }, { opacity: 1, translate: `${x + c.side * 30}px ${c.dy}px`, offset: .6 }, { opacity: 0, translate: `${x + c.side * 30}px ${c.dy}px`, offset: .7 }, { opacity: 0, translate: '0 0', offset: .8 }, { opacity: 1, translate: '0 0' }], 900, at, 'linear'); },
+    blink: (c: Ctx, at = 0) => { const x = (c.dx - c.side * c.b.w * .5) * c.k, y = c.dy * c.k; an(c, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 0', offset: .14 }, { opacity: 0, translate: `${x}px ${y}px`, offset: .3 }, { opacity: 1, translate: `${x + c.side * 10}px ${y}px`, offset: .36 }, { opacity: 1, translate: `${x + c.side * 30}px ${y}px`, offset: .6 }, { opacity: 0, translate: `${x + c.side * 30}px ${y}px`, offset: .7 }, { opacity: 0, translate: '0 0', offset: .8 }, { opacity: 1, translate: '0 0' }], 900, at, 'linear'); },
 };
 
 /* ───────── 絵の部品 ───────── */

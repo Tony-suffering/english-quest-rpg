@@ -257,10 +257,12 @@ function hitStop(els: (Element | null)[], ms: number) {
     if (still()) return;
     for (const e of els) if (e) for (const an of (e as HTMLElement).getAnimations()) if (an.playState === 'running') { an.pause(); later(ms, () => { try { an.play(); } catch { /* 消えていたら何もしない */ } }); }
 }
+/** 場面を縮めている箱(Fit)の中なら その縮み、無ければ 1。画面の px を 場面の中の px に直す時に割る */
+const fitOf = (el: Element | null) => Number((el?.closest('[data-fit]') as HTMLElement | null)?.dataset.fit) || 1;
 /** 画面が当たった所へ寄る */
 function punch(root: Element | null, b: { x: number; y: number }, power: number) {
-    if (!root || still()) return; const r = root.getBoundingClientRect(), h = root as HTMLElement;
-    h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`;
+    if (!root || still()) return; const r = root.getBoundingClientRect(), h = root as HTMLElement, fit = fitOf(root);
+    h.style.transformOrigin = `${(b.x - r.left) / fit}px ${(b.y - r.top) / fit}px`;
     h.animate([{ scale: '1' }, { scale: String(1 + .03 * power), offset: .2 }, { scale: '1' }], { duration: 240 + 70 * power, easing: 'ease-out' });
 }
 /** 当たった1コマだけ 画面の色が濃く締まる(大技と会心)。前は白黒を裏返していたが、暗い場面が裏返ると 画面ぜんぶが白く光る */
@@ -306,7 +308,7 @@ function killBlow(el: FxEl, to: Element, from: Element | null, root: Element | n
     sndKill(0);
     if (!still()) {
         (to as HTMLElement).animate([{ filter: 'brightness(1.9) saturate(.6)' }, { filter: 'brightness(1.9) saturate(.6)', offset: .72 }, { filter: 'brightness(1.3) saturate(1)' }], { duration: 430, easing: 'linear' });
-        if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement; h.style.transformOrigin = `${b.x - r.left}px ${b.y - r.top}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
+        if (root) { const r = root.getBoundingClientRect(), h = root as HTMLElement, fit = fitOf(root); h.style.transformOrigin = `${(b.x - r.left) / fit}px ${(b.y - r.top) / fit}px`; h.animate([{ scale: '1' }, { scale: '1.16', offset: .12 }, { scale: '1.13', offset: .7 }, { scale: '1' }], { duration: 620, easing: 'linear' }); }
     }
     dim('rgba(0,0,0,1)', 620, .62); invert(90); focusLines(b, PALETTE[el][0], 560);
     sh('rays', { x: b.x, y: b.y, w: 520 * k, h: 520 * k, ms: 700, c1: c0, c2: c1, p: [70, -1, 3, .08] }); later(300, () => { sh('flare', { x: b.x, y: b.y, w: 380 * k, h: 380 * k, ms: 520, c1: c0, c2: c1, p: [.8, 1, 0, 0] }); for (let i = 0; i < 3; i++) sh('shock', { x: b.x, y: b.y, w: (260 + i * 150) * k, h: (260 + i * 150) * k, ms: 700, delay: i * 100, c1: i ? c1 : c0, c2, p: [1.2 - i * .3, 3, 0, 0] }); });
@@ -362,7 +364,7 @@ export function cast(kind: 'tackle' | 'rush' | 'type' | 'big', from: Element | n
     const mk = (tier: number, t0: number, big = 1): Ctx => ({
         a, b, from: from as HTMLElement, to: to as HTMLElement, c: C3(el), tier, t0,
         s: Math.max(.8, Math.min(1.9, b.w / 115)) * [.9, .9, 1.05, 1.25][Math.max(1, Math.min(3, tier))] * big,
-        dx, dy, len, ux: dx / len, uy: dy / len, ang: Math.atan2(dy, dx) * 57.2958, side: dx >= 0 ? 1 : -1,
+        dx, dy, len, ux: dx / len, uy: dy / len, ang: Math.atan2(dy, dx) * 57.2958, side: dx >= 0 ? 1 : -1, k: 1 / fitOf(from),
         foot: b.y + b.h * .4, afoot: a.y + a.h * .4, W: window.innerWidth, H: window.innerHeight,
         shape: kit?.shape || SHAPE_OF[el], dim, flash, ghosts: (gx, gy) => ghosts(from, gx, gy, c1),
     });

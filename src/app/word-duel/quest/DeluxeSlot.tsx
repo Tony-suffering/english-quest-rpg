@@ -113,7 +113,8 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
         setCi(i => i + 1); setShow(false);
         void ref.current?.spin({ correct: known }).then(g => { window.setTimeout(() => setShow(true), g?.hit ? 3200 : g && g.mode !== 'NORMAL' ? 750 : g && g.payout > 0 ? 1400 : 500); });
     };
-    const subs = { l: [{ label: 'まだ', sub: '知らなかった', onPress: () => spin(false) }], r: [] };
+    // big: 低い画面(X の中 375x495)では ふつうの大きさだと 32x22 になって 指で押せなかった。1つだけなので 大きい形で出す
+    const subs = { l: [{ label: 'まだ', sub: '知らなかった', big: true, onPress: () => spin(false) }], r: [] };
     const rushy = gm === 'RUSH' || gm === 'FEVER' || gm === 'BONUS';
 
     return (

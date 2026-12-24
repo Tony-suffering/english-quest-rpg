@@ -82,11 +82,11 @@ export function HoldLamp({ heat, size = 22, label = true }: { heat: number; size
     return (
         <span data-hold={heat} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span key={heat} style={{ width: size, height: size, borderRadius: '50%', flex: 'none', background: rain ? h.c : `radial-gradient(circle at 35% 30%, #fff, ${h.c} 55%, rgba(0,0,0,.35))`, boxShadow: `0 0 ${heat >= 3 ? 16 : 8}px ${h.glow}`, border: '2px solid rgba(255,255,255,.75)', animation: `ph-pop .35s cubic-bezier(.2,1.7,.4,1) both${heat >= 3 ? ', ph-beat .5s .35s ease-in-out infinite' : ''}${rain ? ', ph-spin 1.2s linear infinite' : ''}` }} />
-            {label && <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: rain ? '#fff' : h.c, textShadow: heat >= 3 ? `0 0 8px ${h.glow}` : undefined, whiteSpace: 'nowrap' }}>
+            {label && <span data-hold-t style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1, color: rain ? '#fff' : h.c, textShadow: heat >= 3 ? `0 0 8px ${h.glow}` : undefined, whiteSpace: 'nowrap' }}>
                 {tx(`${h.ja}保留`, `${HEAT_EN[heat]} hold`)}{heat === 5 ? tx(' 確定', ' LOCKED') : heat === 4 ? tx(' 激アツ', ' RED HOT') : heat === 3 ? tx(' アツい', ' HOT') : ''}
             </span>}
-            {label && (p.fever > 0 ? <span style={{ fontSize: 10.5, fontWeight: 900, color: '#FFD76A', whiteSpace: 'nowrap' }}>{tx(`確変 あと${p.fever}`, `Fever ${p.fever} left`)}</span>
-                : <span style={{ fontSize: 10, color: '#9C9072', whiteSpace: 'nowrap' }}>{tx(`天井まで ${Math.max(0, CEIL - p.pity)}`, `Sure win in ${Math.max(0, CEIL - p.pity)}`)}</span>)}
+            {label && (p.fever > 0 ? <span data-hold-t style={{ fontSize: 10.5, fontWeight: 900, color: '#FFD76A', whiteSpace: 'nowrap' }}>{tx(`確変 あと${p.fever}`, `Fever ${p.fever} left`)}</span>
+                : <span data-hold-t style={{ fontSize: 10, color: '#9C9072', whiteSpace: 'nowrap' }}>{tx(`天井まで ${Math.max(0, CEIL - p.pity)}`, `Sure win in ${Math.max(0, CEIL - p.pity)}`)}</span>)}
             <style>{`
 @keyframes ph-pop { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
 @keyframes ph-beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
