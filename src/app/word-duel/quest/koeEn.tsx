@@ -25,6 +25,8 @@ export function enLines<X extends { t: string; cut?: number }>(list: X[], en: bo
     return list.map(x => { const e = T.lines[x.t.replace(/[\u200B\u2060]/g, '')]; return e && e !== x.t ? { ...x, t: e, ja: x.t, cut: x.cut === undefined ? undefined : Math.max(1, Math.round(e.length * x.cut / Math.max(1, x.t.length))) } : x; });
 }
 export const enName = (n: string, en: boolean) => (en && T.names[n]) || n;
+/** ほかの入口が足した行の英語を 表に足す(声の国の別の入口の 前口上と橋。字は word-monsters/koe/script-en.ts) */
+export const addEn = (more: Record<string, string>) => { Object.assign(T.lines, more); };
 
 const chip = { padding: '6px 10px', border: '1px solid rgba(255,248,226,.5)', background: 'rgba(7,5,12,.55)', color: '#FFF8E2', fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: 'pointer' } as const;
 /** 右上の切りかえ。ja = その行の日本語(英語のときだけ「訳」が出る) */

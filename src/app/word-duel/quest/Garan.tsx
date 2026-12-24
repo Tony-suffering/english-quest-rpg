@@ -167,7 +167,8 @@ const CSS = `
 function Talk({ list: raw, onLine, onTalk, onEnd }: { list: L[]; onLine: (l: L, i: number) => void; onTalk: (v: boolean) => void; onEnd: () => void }) {
     const en = useKoeEn(), list = useMemo(() => enLines(raw, en), [raw, en]);
     const [i, setI] = useState(0), [n, setN] = useState(0), l = list[i], art = l.art === false ? undefined : l.art || ART[l.k];
-    useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => { if (v >= l.t.length) { window.clearInterval(t); return v; } return v + 1; }), l.k === 'ko' || l.k === 'hit' ? 58 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const full = useRef(l.t.length); useEffect(() => { full.current = l.t.length; });   // 字送りは いまの文の長さまで(英語に切りかわった時、最初に描いた日本語の字数で 止まらないように)
+    useEffect(() => { setN(0); onLine(l, i); const t = window.setInterval(() => setN(v => (v >= full.current ? v : v + 1)), l.k === 'ko' || l.k === 'hit' ? 58 : 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
     const run = n < l.t.length, child = l.k === 'ko' || l.k === 'hit';
     useEffect(() => { onTalk(run && child); return () => onTalk(false); }, [run, child, onTalk]);
     const tap = useCallback(() => { if (n < l.t.length) setN(l.t.length); else if (i + 1 < list.length) { setN(0); setI(i + 1); } else onEnd(); }, [i, l, n, list.length, onEnd]);
@@ -327,7 +328,7 @@ export default function Garan({ auto, act, skipNight, draw, onSeen, onUsed, onWi
                         </>)}
                         {q && !err && ph === 'done' && (
                             <div data-garan-res={out.length} style={{ animation: 'ko-up .4s both' }}>
-                                <p style={{ fontFamily: serif, fontSize: 18, fontWeight: 900, lineHeight: 1.6, margin: '0 0 9px', color: '#FFE9DD', textShadow: '0 0 18px rgba(255,170,130,.8), 0 1px 5px #000', ...small }}>{`「${SAY[q.k] || '……ほんとだ。'}」`.split(/(?<=[。？])(?=　?……)/).map((s, i) => <span key={i} style={{ display: 'inline-block' }}>{s}</span>)}</p>
+                                <p style={{ fontFamily: serif, fontSize: 18, fontWeight: 900, lineHeight: 1.6, margin: '0 0 9px', color: '#FFE9DD', textShadow: '0 0 18px rgba(255,170,130,.8), 0 1px 5px #000', ...small }}>{`「${SAY[q.k] || '……ほんとだ。'}」`.replace(/([。？])(?=　?……)/g, '$1\u0001').split('\u0001').map((s, i) => <span key={i} style={{ display: 'inline-block' }}>{s}</span>)}</p>
                                 <img className="ga-p" src={q.ph} alt="窓の向こうのようす" style={{ ['--ph' as string]: 'clamp(84px, 16.5vh, 190px)' }} />
                                 <div style={{ textAlign: 'left', margin: '9px 0 5px' }}>{q.c.map((c, i) => <div key={i} style={{ display: 'flex', gap: 9, padding: '2.5px 0', fontSize: 14.5, lineHeight: 1.4, color: i === q.a ? '#FFE2A0' : out.includes(i) ? '#FF9CA8' : 'rgba(226,214,232,.68)', fontWeight: i === q.a ? 800 : 500 }}><b style={{ fontFamily: num, width: 15, flex: 'none' }}>{'ABCD'[i]}</b><span style={{ textDecoration: out.includes(i) ? 'line-through' : undefined }}>{c}</span></div>)}</div>
                                 <p style={{ margin: '0 0 8px', fontSize: 12.5, lineHeight: 1.6, color: '#CFC3D2', textAlign: 'left' }}>{q.n}</p>

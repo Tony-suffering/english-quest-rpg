@@ -6,7 +6,8 @@
  *
  * 第1部を遊んでいない人が、この頁を開いて ボタン1つで 第2部・第3部(7つの夜と終章)を 最後まで聞ける。
  * 物語の部品(quest/Koe.tsx ほか)は そのまま使い、solo の引数を渡すだけ。旅の記録は 読まないし書かない(進みは save.ts の鍵)。
- * 流れ: 入口 → 最初の瓶 → 前口上 → 夜ごとに[語り → 遊び → 日誌 → 引き] → (第六夜の前に橋) → 七夜の覚え書き → 終章 → 最後の頁。押す所は いつも1か所で、戻る道も 地図も無い。
+ * 流れ: 入口 → 最初の瓶 → 前口上 → 夜ごとに[語り → 遊び → 日誌 → 引き](第六夜の前に 橋。第七夜は 日誌のあとに 七夜の覚え書き)→ 終章 → 最後の頁。進む所は いつも1か所で、戻る道も 地図も無い。
+ * 語りの右上の English / 日本語 は 物語の部品の物(quest/koeEn.tsx。鍵は 第1部・旅と同じ duel:lang)。この入口が足した行の英語は script-en.ts。
  * 点の見積もりは この入口だけの数で出す(band.ts)。旅と共用の予想(toeic:items:v1)には 書かない。
  * 入口の画面だけ 先に出し、物語の部品は 押したあとで読む(見えている間に 先読みしておく)。
  */
@@ -18,7 +19,7 @@ import { sndForce, sndWarm } from '../../word-duel/quest/FxSound';
 import type { Solo, SoloAnswer, SoloTale } from '../../word-duel/quest/solo';
 import { loadListen, makeDraws } from './draw';
 import { SOLO_CSS } from './look';
-import { NIGHTS, SOLO_TALE_KEY, addFirst, addUsed, bump, clearSolo, fresh, partOf, readSolo, writeSolo, type Save } from './save';
+import { NIGHTS, SOLO_TALE_KEY, addFirst, addUsed, bump, clearSolo, fresh, partOf, readSolo, taleRead, writeSolo, type Save } from './save';
 import { DOOR, LAST, NIGHT_NAME, RECAP, TALE_END, TALE_NAME, TALE_NOS, doorGo } from './script';
 import { ZERO_K, zeroFetch, zeroUnlock } from './zero-audio';
 
@@ -86,18 +87,30 @@ export default function KoeSolo() {
     const [save, setSave] = useState<Save>(fresh), cur = useRef<Save>(save);
     const [view, setView] = useState<'door' | 'run'>('door'), [began, setBegan] = useState(false), [bridged, setBridged] = useState(false);
     const [on, setOn] = useState(false), [quiet, setQuiet] = useState(false), [lastOpen, setLastOpen] = useState(false);
-    const want = useRef<string | null>(null), lostMaybe = useRef(false);
+    const want = useRef<string | null>(null), box = useRef<HTMLDivElement>(null);
 
     /** 進みを書きかえて、この端末に残す。続けて呼ばれても 前の書きかえを落とさないように、いちばん新しい形を cur に持つ(Rai は 3問ぶんの答えを 続けて返す) */
-    const put = useCallback((f: (s: Save) => Save) => { const n = f(cur.current); if (n === cur.current) return; cur.current = n; writeSolo(n); setSave(n); }, []);
+    const put = useCallback((f: (s: Save) => Save) => {
+        const n = f(cur.current); if (n === cur.current) return;
+        // この頁を もう1つ開いて 先の夜まで進めていた時は、古い方の中身で 上書きしない(進んでいる方を採って、そこから続ける)
+        const disk = readSolo();
+        if (disk && disk.at > cur.current.at) { cur.current = disk; setSave(disk); return; }
+        cur.current = n; writeSolo(n); setSave(n);
+    }, []);
 
     useEffect(() => {
         if (/[?&]new\b/.test(window.location.search)) clearSolo();   // 作者とテスター用: 最初から
-        const s = readSolo(), at = s ? s.at : 1;
+        let s = readSolo();
+        // 終章を読み終えて「おわり」の札の所で閉じた人(最後のボタンを押していない)は、読み終えた事にする。
+        // そうしないと、開き直すたびに 終章を 一話めから 読み直す事になり、最後の頁(第1部への道)に着かない
+        if (s && s.at === NIGHTS + 1 && taleRead(TALE_NOS.length)) { s = { ...s, at: NIGHTS + 2 }; writeSolo(s); track('quest', 'k_fin'); }
+        const at = s ? s.at : 1;
         if (s) { cur.current = s; setSave(s); setBegan(s.at > 1 || s.step !== 'open' || s.seen || s.zero > 0); }
         track('quest', 'k_door');
-        // 始めるボタンが見えている間に、つぎに出す部品と 第一夜の最初の絵を読んでおく(はじめての人は 最初の瓶と その声も)
+        // 始めるボタンが見えている間に、つぎに出す部品と 第一夜の最初の絵を読んでおく(はじめての人は 最初の瓶と その声も。日誌や覚え書きから始まる人は その頁も)
         warm(at);
+        if (s && s.step === 'log') warm(9);
+        if (at > NIGHTS + 1 || (s && at === NIGHTS && s.step === 'after' && !s.sum)) warm(10);
         if (needZero(cur.current)) { warm(0); void zeroFetch(); }
         if (at <= NIGHTS) void loadListen().catch(() => 0);
         if (at === 1) see(['/quest/bg900.webp', '/quest/kai.webp', '/quest/haru.webp', '/monster/m152.webp']);
@@ -110,9 +123,27 @@ export default function KoeSolo() {
         if (!on) return;
         const again = () => { if (want.current && !document.hidden) setTune(want.current); };
         const hide = () => { if (document.hidden) setTune(null); else again(); };
-        window.addEventListener('pointerdown', again); window.addEventListener('keydown', again); document.addEventListener('visibilitychange', hide);
-        return () => { window.removeEventListener('pointerdown', again); window.removeEventListener('keydown', again); document.removeEventListener('visibilitychange', hide); };
+        // iPhone は 指を離した時(pointerup / touchend)でないと「人が押した」と見なさない。押した時だけ聞いていると、別のアプリから戻ったあと 曲が戻らない
+        const evs = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
+        evs.forEach(e => window.addEventListener(e, again, { passive: true })); document.addEventListener('visibilitychange', hide);
+        return () => { evs.forEach(e => window.removeEventListener(e, again)); document.removeEventListener('visibilitychange', hide); };
     }, [on]);
+    // まだ見えていないボタンは 押せないようにする。各夜の終わりのボタンは 2.6秒かけて出る(その前に 最後の一行と「つづく」が出る)。
+    // 透明の間も 押せてしまうと、台詞を送っていた指が そのまま当たって、最後の一行を読む前に 次の夜へ飛ぶ。部品の側は変えず、この入口の箱で止める。
+    // 止めるのは「出るのを待っている(animation の delay の間)」かつ「まだ透明」のボタンだけ。見えている物・わざと透明にしてある物には さわらない
+    useEffect(() => {
+        const el = box.current; if (!el) return;
+        const stop = (e: Event) => {
+            for (let x = (e.target as Element | null)?.closest?.('button,a,[role="button"]') ?? null; x && x !== el; x = x.parentElement) {
+                if (typeof x.getAnimations !== 'function') return;
+                if (Number(getComputedStyle(x).opacity) > .05) continue;
+                const waiting = x.getAnimations().some(a => { const t = a.effect?.getComputedTiming(); return !!t && typeof t.localTime === 'number' && t.localTime < (t.delay || 0); });
+                if (waiting) { e.stopPropagation(); e.preventDefault(); return; }
+            }
+        };
+        el.addEventListener('click', stop, true);
+        return () => el.removeEventListener('click', stop, true);
+    }, []);
 
     /** 始めるボタン。音は 押した その手の中で 鳴らせるようにする(AudioContext の resume は 部品が 自分の操作でやる) */
     const start = useCallback(() => {
@@ -129,16 +160,16 @@ export default function KoeSolo() {
 
     // ── 部品へ渡す物。どれも 作り直さない(setQuiet と draw が変わると、部品が 鳴っている音を止めてしまう) ──
     const onSeen = useCallback(() => put(s => (s.seen ? s : { ...s, seen: true })), [put]);
-    /** 出した問題を覚える。勝っても負けても呼ばれるので、ここでは「負けたかもしれない」の印だけ付ける */
-    const onUsed = useCallback((ks: string[]) => { lostMaybe.current = true; put(s => ({ ...s, used: addUsed(s.used, ks) })); }, [put]);
+    /** 出した問題を覚える。勝っても負けても呼ばれるので、ここでは「負けたかもしれない」の印だけ付ける(印は 保存に置く。負けの画面で閉じて 開き直した人も 数えられるように) */
+    const onUsed = useCallback((ks: string[]) => put(s => ({ ...s, used: addUsed(s.used, ks), maybe: true })), [put]);
     /** 引くたびに呼ばれる。印が付いたまま もう一度 引いたなら、負けて やり直した(読みこみの失敗のやり直しは 印が無いので 数えない) */
-    const onDraw = useCallback(() => { if (!lostMaybe.current) return; lostMaybe.current = false; put(s => ({ ...s, loss: s.loss + 1 })); }, [put]);
+    const onDraw = useCallback(() => { if (!cur.current.maybe) return; put(s => ({ ...s, maybe: false, loss: s.loss + 1 })); }, [put]);
     const draws = useMemo(() => makeDraws(() => cur.current.used, onDraw), [onDraw]);
     /** 勝った → 日誌へ */
     const onWin = useCallback(() => {
         const s = cur.current; if (s.at > NIGHTS || s.step !== 'open') return;
-        lostMaybe.current = false; track('quest', `k_n${s.at}_win`);
-        put(x => ({ ...x, step: 'log' }));
+        track('quest', `k_n${s.at}_win`);
+        put(x => ({ ...x, step: 'log', maybe: false }));
     }, [put]);
     const logNext = useCallback(() => {
         const s = cur.current; if (s.at > NIGHTS || s.step !== 'log') return;
@@ -149,10 +180,10 @@ export default function KoeSolo() {
     const onward = useCallback(() => {
         const s = cur.current; if (s.at > NIGHTS || s.step !== 'after') return;
         if (s.at === NIGHTS) track('quest', 'k_tale');
-        put(x => ({ ...x, at: s.at + 1, step: 'open', seen: false, loss: 0 }));
+        put(x => ({ ...x, at: s.at + 1, step: 'open', seen: false, loss: 0, maybe: false }));
     }, [put]);
     const taleEnd = useCallback(() => { if (cur.current.at !== NIGHTS + 1) return; track('quest', 'k_fin'); setLastOpen(true); put(x => ({ ...x, at: NIGHTS + 2 })); }, [put]);
-    /** 七夜の覚え書きのボタン。第七夜のあとなら 終章へ。読み終えた人が 入口から開いた時は 最後の頁へ */
+    /** 七夜の覚え書きのボタン。第七夜の日誌のあとなら 第七夜の引きへ。読み終えた人が 入口から開いた時は 最後の頁へ */
     const sumNext = useCallback(() => {
         if (cur.current.at > NIGHTS + 1) { setLastOpen(true); return; }
         track('quest', 'k_sum'); put(x => (x.sum ? x : { ...x, sum: true }));
@@ -178,8 +209,9 @@ export default function KoeSolo() {
     }, [put]);
 
     const n = save.at, act: Act = save.step === 'after' ? 'after' : 'open';
-    const screen = view === 'door' ? 'door' : n > NIGHTS + 1 ? (lastOpen ? 'last' : 'sum') : n > NIGHTS ? (save.sum ? 'tale' : 'sum') : save.step === 'log' ? 'log' : needZero(save) ? 'zero'
-        : n === BRIDGE_AT && save.step === 'open' && !save.seen && !bridged ? 'bridge' : 'night';
+    // 七夜の覚え書きは 第七夜の日誌のすぐあと(七つの夜を聞き終えた所)。そのあとに 第七夜の引きが来て、終わりのボタン「このまま、狐のもとへ」が そのまま 終章へ つながる
+    const screen = view === 'door' ? 'door' : n > NIGHTS + 1 ? (lastOpen ? 'last' : 'sum') : n > NIGHTS ? 'tale' : save.step === 'log' ? 'log' : n === NIGHTS && save.step === 'after' && !save.sum ? 'sum'
+        : needZero(save) ? 'zero' : n === BRIDGE_AT && save.step === 'open' && !save.seen && !bridged ? 'bridge' : 'night';
     /** 検査が見る段の名前(door / zero / pre / n1〜n7 / log / bridge / sum / tale / last)。前口上は 第一夜の題の札を送るまで */
     const step = screen !== 'night' ? screen : n === 1 && save.step === 'open' && !save.seen ? 'pre' : `n${n}`;
     const solo = useMemo<Solo>(() => ({ part: NIGHT_NAME[n - 1], noSkip: true, noLeave: true, noStay: true, ease: Math.min(2, save.loss), onAnswer }), [n, save.loss, onAnswer]);
@@ -201,7 +233,7 @@ export default function KoeSolo() {
     const night = { act, skipNight: save.seen, onSeen, onUsed, onWin, onLeave, onAfter: onward, onNext: onward, setQuiet, solo };
     const heard = save.nights.reduce((sum, t) => sum + t.ok + t.again, 0), clean = save.nights.reduce((sum, t) => sum + t.ok, 0);
     return (
-        <div className="ks-root" data-koe-solo data-step={step}>
+        <div ref={box} className="ks-root" data-koe-solo data-step={step}>
             <style>{SOLO_CSS}</style>
             {screen === 'door' && <Door label={doorGo(n, began)} recap={began ? RECAP[n] || '' : ''} under={began ? DOOR.underBack : DOOR.under} onStart={start} />}
             {screen === 'zero' && <KoeZero onEnd={endZero} />}

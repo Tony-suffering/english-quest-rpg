@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import Fit from '../../word-duel/Fit';
 import { BAND_FROM, SCORED, bandOf, type Band } from './band';
+import { tr, useEn } from './lang';
 import type { Tally } from './save';
 import { ABOUT, LAST, LOG, LOG_TEXT, NIGHT_NAME } from './script';
 
@@ -39,7 +40,7 @@ export function Estimate({ band, onAbout }: { band: Band; onAbout: () => void })
     if (band.wait > 0) return <div className="ks-est" data-koe-est="wait"><p className="ks-est-wait">{LOG_TEXT.wait(BAND_FROM, band.n)}</p></div>;
     return (
         <div className="ks-est" data-koe-est="on" data-koe-band={`${band.low},${band.high},${band.k},${band.n}`}>
-            <p className="ks-est-row"><span>{LOG_TEXT.est}</span> <b>{band.low}〜{band.high}</b> <span>{LOG_TEXT.from(band.k, band.n)}</span></p>
+            <p className="ks-est-row"><span>{LOG_TEXT.est}</span> <b>{band.low}〜{band.high}</b><span>{LOG_TEXT.from(band.k, band.n)}</span></p>
             <p className="ks-est-note">{LOG_TEXT.note}<button data-koe-about className="ks-est-about" onClick={onAbout}>{LOG_TEXT.about}</button></p>
         </div>
     );
@@ -51,7 +52,7 @@ export default function KoeLog({ night, tally, heard, bottle, onNext }: {
     /** 最初の瓶を聞いた人か(第一夜の日誌に 1行足す) */ bottle: boolean;
     onNext: () => void;
 }) {
-    const i = Math.min(LOG.length, Math.max(1, night)) - 1, page = LOG[i], late = useLate(900);
+    const i = Math.min(LOG.length, Math.max(1, night)) - 1, page = LOG[i], late = useLate(900), en = useEn();
     // 第三夜と第四夜は 本番に無い形なので、その夜の数だけ(見積もりは出さない)。開いた時の数で止める(出ている間に 動かさない)
     const [band] = useState<Band | null>(() => (SCORED.includes(night) ? bandOf(heard) : null));
     const [about, setAbout] = useState(false);
@@ -61,9 +62,9 @@ export default function KoeLog({ night, tally, heard, bottle, onNext }: {
                 <div data-fit-grow className="ks-page-scroll">
                     <div className="ks-sheet">
                         <h2 className="ks-head">{`${LOG_TEXT.head}　${NIGHT_NAME[i]}`}</h2>
-                        <p className="ks-story" style={{ animationDelay: '.2s' }}>{page.a}</p>
-                        <p className="ks-story" style={{ animationDelay: '.5s' }}>{page.b}</p>
-                        {night === 1 && bottle && <p className="ks-story" data-koe-log-bottle style={{ animationDelay: '.8s' }}>{LOG_TEXT.zero}</p>}
+                        <p className="ks-story" style={{ animationDelay: '.2s' }}>{tr(page.a, en)}</p>
+                        <p className="ks-story" style={{ animationDelay: '.5s' }}>{tr(page.b, en)}</p>
+                        {night === 1 && bottle && <p className="ks-story" data-koe-log-bottle style={{ animationDelay: '.8s' }}>{tr(LOG_TEXT.zero, en)}</p>}
                         <div className="ks-memo"><b>{LOG_TEXT.memo}</b><span>{page.memo}</span><small data-koe-real>{page.real}</small></div>
                         <p className="ks-count" data-koe-count={`${tally.ok},${tally.again},${tally.ng}`}>
                             <span>{LOG_TEXT.ok} <b>{tally.ok}</b></span> ・ <span>{LOG_TEXT.again} <b>{tally.again}</b></span> ・ <span>{LOG_TEXT.ng} <b>{tally.ng}</b></span>
@@ -83,7 +84,7 @@ export function KoeLast({ heard, clean, bottle, onFirst }: {
     /** 聞き取れた声(全部の夜の合計) */ heard: number; /** そのうち 一度で聞き取れた声 */ clean: number;
     /** 最初の瓶を拾った人か(3行めを出す) */ bottle: boolean; onFirst: () => void;
 }) {
-    const late = useLate(1100);
+    const late = useLate(1100), en = useEn();
     return (
         <Fit h={495} w={360} z={92}>
             <div data-koe-last className="ks-page">
@@ -92,9 +93,9 @@ export function KoeLast({ heard, clean, bottle, onFirst }: {
                 <div data-fit-grow className="ks-page-scroll">
                     <div className="ks-last">
                         <h2 className="ks-head">{LAST.head}</h2>
-                        <p className="ks-last-line" style={{ animationDelay: '.4s' }}>{LAST.a}</p>
-                        <p className="ks-last-line" style={{ animationDelay: '1s' }}>{LAST.b}</p>
-                        {bottle && <p className="ks-last-line" data-koe-last-bottle style={{ animationDelay: '1.8s' }}>{LAST.c}</p>}
+                        <p className="ks-last-line" style={{ animationDelay: '.4s' }}>{tr(LAST.a, en)}</p>
+                        <p className="ks-last-line" style={{ animationDelay: '1s' }}>{tr(LAST.b, en)}</p>
+                        {bottle && <p className="ks-last-line" data-koe-last-bottle style={{ animationDelay: '1.8s' }}>{tr(LAST.c, en)}</p>}
                         <p className="ks-count" data-koe-count={`${heard},${clean}`}>
                             <span>{LAST.heard} <b>{heard}</b></span> ・ <span>{LAST.clean} <b>{clean}</b></span>
                         </p>

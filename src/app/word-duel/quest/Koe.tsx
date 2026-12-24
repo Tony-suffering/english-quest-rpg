@@ -101,8 +101,9 @@ export const Skip = ({ on }: { on: () => void }) => <button data-koe-skip onClic
 export function Lines({ list: raw, onEnd, onLine }: { list: L[]; onEnd: () => void; onLine?: (l: L, i: number) => void }) {
     const en = useKoeEn(), list = useMemo(() => enLines(raw, en), [raw, en]);
     const [i, setI] = useState(0), [n, setN] = useState(0), [lost, setLost] = useState(false), born = useRef(0);
-    const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length;
-    useEffect(() => { setN(0); setLost(false); born.current = performance.now(); onLine?.(l, i); if (l.gone) return; const t = window.setInterval(() => setN(v => { if (v >= len) { window.clearInterval(t); return v; } return v + 1; }), 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const l = list[i], len = l.gone ? 0 : l.cut ?? l.t.length, full = useRef(len);
+    useEffect(() => { full.current = len; });   // 字送りは いまの文の長さまで(英語に切りかわった時、最初に描いた日本語の字数で 止まらないように)
+    useEffect(() => { setN(0); setLost(false); born.current = performance.now(); onLine?.(l, i); if (l.gone) return; const t = window.setInterval(() => setN(v => (v >= full.current ? v : v + 1)), 34); return () => window.clearInterval(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
     // 途切れる行: 最後の字が出た瞬間に音が消え、字が飛び散って 次へ
     useEffect(() => { if (l.cut === undefined || n < l.cut) return; setLost(true); snd('vanish', 0, { vol: .8 }); const t = window.setTimeout(() => setI(v => Math.min(v + 1, list.length - 1)), 1500); return () => window.clearTimeout(t); }, [n, l, list.length]);
     const ready = l.gone ? true : n >= len;

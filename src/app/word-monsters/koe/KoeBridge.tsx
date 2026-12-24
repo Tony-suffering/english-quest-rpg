@@ -5,7 +5,12 @@
  */
 import { CSS, Lines } from '../../word-duel/quest/Koe';
 import { INK, PALE } from './look';
+import { addEn } from '../../word-duel/quest/koeEn';
 import { BRIDGE } from './script';
+import { EN } from './script-en';
+
+/** 橋の行の英語を、語りの部品が引く表に足す(第六夜から開き直した人は KoeFirst を読んでいない) */
+addEn(EN);
 
 export default function KoeBridge({ onEnd }: { onEnd: () => void }) {
     return (

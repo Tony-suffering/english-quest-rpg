@@ -26,7 +26,7 @@ const ABBR = /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|St|Ave|No|Inc|Co|Ltd|Corp|Jr|Sr|vs|etc|
 /** 英文を文ごとに。1文まるごとの空所(§138§ の後ろに大文字)は それだけで1つ */
 const cutEn = (p: string) => p.split(/\n+/).flatMap(par => {
     const out: string[] = []; let cur = '';
-    for (const w of par.trim().split(/(?<=\s)/)) {
+    for (const w of par.trim().match(/[^\s]*\s|[^\s]+$/g) || []) {   // 空白のすぐ後ろで切る(後ろ読みの正規表現は 古い iPhone が読めず、頁ごと開けなくなるので使わない)
         cur += w; const t = cur.trim();
         if (/[.!?]["”')]*$/.test(t) && !ABBR.test(t) || /^§\d+§$/.test(t)) { out.push(t); cur = ''; }
     }
