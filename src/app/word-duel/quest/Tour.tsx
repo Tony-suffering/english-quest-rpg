@@ -70,7 +70,7 @@ function StepGuide({ g, onGo, onSkip }: { g: Guide; onGo: () => void; onSkip: ()
                 {row('旅で効く', g.why, '#86EFAC')}
                 {row('いまやる', g.todo, GOLD)}
             </div>
-            <button data-tour-go onClick={onGo} style={{ marginTop: 18, width: '100%', maxWidth: 340, minHeight: 58, flex: 'none', borderRadius: 16, border: '2px solid #FFF6C8', background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, color: '#2A1A02', fontWeight: 900, fontSize: 20, letterSpacing: 4, cursor: 'pointer', boxShadow: '0 0 30px rgba(246,200,95,.6)' }}>{g.go}</button>
+            <button data-tour-go onClick={onGo} style={{ position: 'sticky', bottom: 0, zIndex: 2, marginTop: 18, width: '100%', maxWidth: 340, minHeight: 58, flex: 'none', borderRadius: 16, border: '2px solid #FFF6C8', background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, color: '#2A1A02', fontWeight: 900, fontSize: 20, letterSpacing: 4, cursor: 'pointer', boxShadow: '0 0 30px rgba(246,200,95,.6)' }}>{g.go}</button>
             <button data-tour-skip onClick={onSkip} style={{ marginTop: 10, minHeight: 40, flex: 'none', padding: '0 18px', borderRadius: 12, border: '1px solid rgba(255,246,200,.3)', background: 'transparent', color: '#A8A29E', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>ぜんぶとばして相棒えらびへ</button>
             <style>{'@keyframes tg-in { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } } @keyframes tg-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }'}</style>
         </div>
@@ -142,8 +142,8 @@ export default function Tour({ mute, track, onDone, onStep }: { mute: boolean; t
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
                         <Bar flow title={ten ? `${met.length || 10}体が 図鑑にのった` : '1 / 3 紙の祠'} sub={ten ? '図鑑にのった子には 旅で会える' : 'ことだま 100こで「10枚」を押そう'}
                             next={ten ? '次: スロット' : undefined} onNext={() => go('slot')} onSkip={skip} />
-                        <div data-own-sfx style={{ flex: 1, minHeight: 0 }}>
-                            <Altar mons={GMONS} save={g} onSave={s => { writeGacha(s); setG(s); }} height="100%" glowTen={!ten} story={journey(null)}
+                        <div data-own-sfx style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                            <Altar mons={GMONS} save={g} onSave={s => { writeGacha(s); setG(s); }} height="max(100%, clamp(490px, calc(490px + (360px - 100vw) * 1.25), 540px))" /* 低い画面では 祠を 490px ぶん組んで 中を送る。幅 360 未満は 字が1行多く折れるので その分 高くする */ glowTen={!ten} story={journey(null)}
                                 note={() => 'この子には 旅で会える'}
                                 onPull={k => track(`q_tour_${k}`)} onClosed={k => { if (k === 'ten') setTen(true); }} />
                         </div>

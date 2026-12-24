@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { strike, burst, confetti, fxEl } from './Fx';
 import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } from './Pachi';
+import Fit from '../Fit';
 
 /**
  * 一騎: 野生との短い勝負。本人(2026-12-07)「いちいち野生のモンスターとデュエルする必要はないよね？」「ラディカルに早く、スピーディに終わる仕組み」。
@@ -107,6 +108,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
     const chars = Array.from(mon.name), got = end === 'win' ? chars.length : Math.floor(chars.length * Math.min(right.length, need) / need);
     const shown = nameless ? chars.map((c, k) => k < got ? c : '■').join('') : mon.name, frac = nameless ? got / chars.length : 1;
     return (
+        <Fit h={560} z={115}>
         <div data-skirmish style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'sk-in .25s ease-out both' }}>
             <style>{SK_CSS}</style>
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.94) saturate(1.08)' }} />
@@ -115,7 +117,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
             {answered && ok && <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,246,200,.5)', animation: 'sk-flash .4s ease-out both', pointerEvents: 'none' }} />}
 
             <JackFlash n={jackN} sub="会心 ・ 確変 3回" /><FeverFrame />
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
+            <div ref={rootRef} data-fit-grow style={{ position: 'relative', maxWidth: 460, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '10px 16px 14px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
                 {/* 上: 逃げる・星(あと何問) */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <button data-sk-flee data-own-sfx disabled={pick !== undefined || !!end} onClick={() => { if (pick !== undefined || end) return; finish('flee', right, wrong); }} style={{ border: '1px solid rgba(255,246,200,.4)', background: 'rgba(11,9,7,.6)', color: '#E8D9A8', borderRadius: 99, minHeight: 40, opacity: pick !== undefined ? .45 : 1, padding: '5px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>逃げる</button>
@@ -129,7 +131,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 {/* 台: 当てるたびに1回まわる */}
                 {strip && strip.length >= 2 && !nameless && <div data-sk-slot style={{ marginTop: 'min(14px, 1.5vh)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Reels ref={reels} strip={strip} size={46} compact cutin={lead.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold && !end ? <span data-sk-hold style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '4px 8px 4px 5px', borderRadius: 12, background: 'rgba(11,9,7,.82)' }}><HoldLamp heat={hold.shown} size={22} /></span> : null}</div>}
                 {/* 野生 */}
-                <div style={{ flex: '1 1 0', minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ flex: '1 1 auto', minHeight: 'min-content', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ position: 'relative', animation: end === 'win' ? 'sk-down .8s .5s ease-in both' : end ? 'sk-away .9s ease-in both' : 'sk-float 3s ease-in-out infinite' }}>
                         <div style={{ position: 'absolute', left: '12%', right: '12%', bottom: -4, height: 18, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.6), transparent 70%)' }} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -139,7 +141,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                         {nameless ? <span style={{ color: '#C9BB94' }}>名前を抜かれた </span> : mon.shiny ? <span style={{ color: GOLD }}>色違いの</span> : mon.had ? '' : '野生の'}{shown} <span style={{ color: mon.color }}>{mon.el}</span><span style={{ marginLeft: 6, fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
                     </div>
                     {/* その子の性格とクセ(2026-12-09 本人「1体ずつに魅力がないと集める気にならない」) */}
-                    {!nameless && mon.quirk && <div data-sk-quirk style={{ marginTop: 6, maxWidth: 320, fontSize: 12.5, lineHeight: 1.55, color: '#E8D9A8', textAlign: 'center', textShadow: '0 1px 3px #000' }}>{mon.trait && <b style={{ color: mon.color, marginRight: 6 }}>{mon.trait}</b>}{mon.quirk}</div>}
+                    {/* 外して例文が出ている間は クセの文を引っこめる(例文の分だけ 中身が伸びて、勝負が終わるまで 画面ぜんぶが縮んだままになっていた) */}
+                    {!nameless && mon.quirk && !(answered && !ok && q?.line) && <div data-sk-quirk style={{ marginTop: 6, maxWidth: 320, fontSize: 12.5, lineHeight: 1.55, color: '#E8D9A8', textAlign: 'center', textShadow: '0 1px 3px #000' }}>{mon.trait && <b style={{ color: mon.color, marginRight: 6 }}>{mon.trait}</b>}{mon.quirk}</div>}
                 </div>
 
                 {/* 言葉 */}
@@ -158,6 +161,8 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
                             {q.choices.map(c => {
                                 const isRight = c === q.ja, mine = pick === c;
+                                // 外して例文が出る時は、正解と 選んだ物だけ残して 例文に場所をゆずる(全部残すと ふつうのスマホでも あふれて、勝負が終わるまで 画面が縮んだままになる)
+                                if (answered && !ok && q.line && !isRight && !mine) return null;
                                 const st: React.CSSProperties = !answered ? { borderColor: 'rgba(246,200,95,.75)', background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))' }
                                     : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' }
                                         : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
@@ -192,6 +197,7 @@ export default function Skirmish({ mon, lead, qs, need, bg, strip, onDone, say, 
                 </div>
             </div>
         </div>
+        </Fit>
     );
 }
 

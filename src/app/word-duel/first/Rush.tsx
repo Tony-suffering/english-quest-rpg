@@ -642,5 +642,5 @@ const CSS = `
 .r-cta:active { transform: translateY(3px); }
 @media (max-height: 700px) { .r-choice { min-height: 74px; } }
 /* X やインスタの中で開くと 縦の画面でも高さが 500 前後。吹き出しが相棒をかくし、相手と相棒が重なっていた(2026-12-24)。相手を上げ、吹き出しは いちばん上の空いた所へ */
-@media (orientation: portrait) and (max-height: 620px) { .r-foes { top: 8% !important; height: 32% !important; } .r-line[data-with-q] { bottom: auto !important; top: calc(env(safe-area-inset-top) + 6px) !important; left: 76px !important; right: 76px !important; transform: none !important; text-align: center; width: auto !important; max-width: none !important; margin: 0 auto !important; padding: 4px 8px 5px; font-size: 13.5px; line-height: 1.35; border-radius: 12px; } .r-line[data-with-q] b { font-size: 10px; line-height: 1.3; } }
+@media (orientation: portrait) and (max-height: 660px) { .r-foes { top: 8% !important; height: 32% !important; } .r-line[data-with-q] { bottom: auto !important; top: calc(env(safe-area-inset-top) + 6px) !important; left: 76px !important; right: 76px !important; transform: none !important; text-align: center; width: auto !important; max-width: none !important; margin: 0 auto !important; padding: 4px 8px 5px; font-size: 13.5px; line-height: 1.35; border-radius: 12px; } .r-line[data-with-q] b { font-size: 10px; line-height: 1.3; } }
 `;

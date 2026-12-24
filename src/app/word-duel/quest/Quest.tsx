@@ -68,6 +68,7 @@ const Tour = dynamic(loadTour, { ssr: false });
 const DeluxeSlot = dynamic(loadSlot, { ssr: false });
 import { earnStones, gachaGot, readGacha } from '@/lib/gacha/store';
 import Okaeri, { okaeriDue } from './Okaeri';
+import Fit from '../Fit';
 import { starsOf } from '@/lib/gacha/engine';
 
 /**
@@ -376,10 +377,10 @@ body > .particles-container, .particles-container { display: none !important; }
 @media (min-width: 900px) { .q-examwrap { max-width: 1120px !important; } .q-exam-body.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; } .q-exam-body.two .q-doc { max-height: calc(100vh - 170px); } .q-exam-side { position: sticky; top: 12px; } .q-exam-side [data-rows] { max-width: none !important; } .q-keys { display: block; } }
 @keyframes q-halo { 0%,100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
 @keyframes q-cword { 0%,100% { transform: translateY(0); opacity: .85; } 50% { transform: translateY(-6px); opacity: 1; } }
-@keyframes q-cword-in { 0% { transform: none; opacity: 1; } 100% { transform: translateY(46vh) scale(.4); opacity: 0; } }
+@keyframes q-cword-in { 0% { transform: none; opacity: 1; } 100% { transform: translateY(calc(46 * var(--fit-vh, 1vh))) scale(.4); opacity: 0; } }
 @keyframes q-engrave { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes q-flipin { 0% { transform: perspective(700px) rotateY(90deg) scale(.7); filter: brightness(3); } 60% { transform: perspective(700px) rotateY(-12deg) scale(1.05); filter: brightness(1.3); } 100% { transform: none; filter: none; } }
-@keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(40vh); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(60vh); opacity: 0; } }
+@keyframes q-sealin { 0% { transform: scale(1); filter: brightness(1); } 60% { transform: scale(.4) translateY(calc(40 * var(--fit-vh, 1vh))); filter: brightness(3); opacity: 1; } 100% { transform: scale(.1) translateY(calc(60 * var(--fit-vh, 1vh))); opacity: 0; } }
 @keyframes q-emerge { 0% { opacity: 0; transform: translateY(26px) scale(.35, .08); filter: brightness(3); } 45% { opacity: 1; transform: translateY(-22px) scale(1.12, .9); filter: brightness(1.6); } 70% { transform: translateY(0) scale(.94, 1.06); filter: none; } 85% { transform: translateY(-4px) scale(1.02, .98); } 100% { opacity: 1; transform: none; filter: none; } }
 @keyframes q-ring { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes q-burst { 0% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--bx)), var(--by)) scale(.3); } }
@@ -388,8 +389,8 @@ body > .particles-container, .particles-container { display: none !important; }
 @keyframes q-wander { from { transform: translateX(-11px); } to { transform: translateX(11px); } }
 @keyframes q-bang { 0% { opacity: 0; transform: scale(.2) translateY(10px); } 15% { opacity: 1; transform: scale(1.25); } 25% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 @keyframes q-kb { from { transform: scale(1.04); } to { transform: scale(1.13) translate(-1.5%, -1%); } }
-@keyframes q-snow { from { transform: translate(0, -12vh); } to { transform: translate(var(--dx), 112vh); } }
-@keyframes q-leaf { from { transform: translate(0, -12vh) rotate(0deg); } to { transform: translate(var(--dx), 112vh) rotate(var(--rot)); } }
+@keyframes q-snow { from { transform: translate(0, calc(-12 * var(--fit-vh, 1vh))); } to { transform: translate(var(--dx), calc(112 * var(--fit-vh, 1vh))); } }
+@keyframes q-leaf { from { transform: translate(0, calc(-12 * var(--fit-vh, 1vh))) rotate(0deg); } to { transform: translate(var(--dx), calc(112 * var(--fit-vh, 1vh))) rotate(var(--rot)); } }
 @keyframes q-mist { from { transform: translateX(-25vw); } to { transform: translateX(25vw); } }
 @keyframes q-rise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: var(--op); } 85% { opacity: var(--op); } 100% { transform: translate(var(--dx), -45vh); opacity: 0; } }
 @keyframes q-twinkle { 0%,100% { opacity: .25; transform: scale(.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
@@ -1841,7 +1842,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                     </div>
                                 ))}
                             </div>
-                            <button className="q-cta" data-partner={look} onClick={() => begin(look)} style={{ marginTop: 14, minHeight: 60, fontSize: 19, letterSpacing: 2, background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, animation: 'q-glow 1.6s ease-in-out infinite' }}>{p.name}と旅に出る</button>
+                            <button className="q-cta" data-partner={look} onClick={() => begin(look)} style={{ position: 'sticky', bottom: 'calc(env(safe-area-inset-bottom) + 10px)', zIndex: 3, marginTop: 14, minHeight: 60, fontSize: 19, letterSpacing: 2, background: `linear-gradient(180deg, #FFE9A8, ${GOLD})`, animation: 'q-glow 1.6s ease-in-out infinite' }}>{p.name}と旅に出る</button>
                             <div style={{ fontSize: 11.5, color: '#A8A29E', marginTop: 8 }}>決めたら、すぐに力だめしの1戦。どの子でも最後まで行ける</div>
                         </div>
                     </div>
@@ -2700,7 +2701,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 // 超デラックスの台(2026-12-10 本人「スロットは新しいのにすべき」)。当たるたびに、この土地の子が1体仲間になる(まだの子から)
                 const lp = poolOf(land);
                 return (
-                    <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
+                    <div data-slot-view style={{ position: 'fixed', inset: 0, zIndex: 40, background: '#000', display: 'flex', justifyContent: 'center' }}>
                         <div style={{ width: '100%', maxWidth: 460, height: '100%', position: 'relative', overflow: 'hidden' }}>
                             {/* 台は 出す言葉の順が決まってから1回だけ組み立てる(2026-12-18 本人の画面: 台の画面とリールが真っ黒。順が届いた時に 組み立て中の台を作り直していた) */}
                             {!slotIds && <div data-slot-wait style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#E8D9A8', fontSize: 13, fontWeight: 800 }}><div style={{ textAlign: 'center' }}><div style={{ width: 34, height: 34, margin: '0 auto 12px', borderRadius: '50%', border: `3px solid ${GOLD}`, borderTopColor: 'transparent', animation: 'q-spin .8s linear infinite' }} />台を組み立て中<button onClick={() => leaveSlot()} style={{ display: 'block', margin: '18px auto 0', minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1px solid rgba(255,246,200,.35)', background: 'none', color: '#FFF6C8', fontFamily: 'inherit', fontWeight: 800, cursor: 'pointer' }}>← 野原へ</button></div></div>}
@@ -2882,7 +2883,10 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 // 白紙団は言葉を抜く。主人公は白い札にその子の言葉を刻んで、名前を呼び戻す。刻まれた言葉は自分の札になる
                 const M = MON[caught.key], cw = cWord.current, col2 = M.c || GOLD;
                 return (
-                <div data-catch style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', textAlign: 'center', overflow: 'hidden' }}>
+                /* 低い画面(X の中など)では 「仲間になった」の下の 進むボタンが 画面の外に出ていた。全部が1画面に入るように縮める */
+                <Fit h={620}>
+                <div data-fit-grow style={{ position: 'absolute', inset: 0, overflowY: 'auto', overflowX: 'hidden' }}>
+                <div data-catch style={{ ...col, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100%', textAlign: 'center', overflow: 'hidden' }}>
                     {/* 戦った場所のまま 灯りだけが落ちる(前は 地図の絵へ飛んで 場面が切れていた) */}
                     <div style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', backgroundImage: `url(${arenaBg(fieldCur)})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: caught.key === NAKANUGA || caught.key === RAIGOKU ? 'brightness(.42) saturate(.7) hue-rotate(18deg)' : undefined }} />
                     <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', background: `radial-gradient(ellipse at 50% 32%, ${col2}2E, rgba(8,7,4,.5) 40%, rgba(5,4,2,.93) 84%)`, animation: 'q-fade 1s ease-out both' }} />
@@ -2931,6 +2935,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                         </div>
                     )}
                 </div>
+                </div>
+                </Fit>
                 );
             })()}
 

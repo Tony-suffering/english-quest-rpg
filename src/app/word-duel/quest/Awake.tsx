@@ -13,6 +13,7 @@ import { burst, confetti, shake, victory, type FxEl } from './Fx';
 import { snd, sndWarm } from './FxSound';
 import { lineOf } from './voice';
 import Smash from './Smash';
+import Fit from '../Fit';
 
 export type AwakeQ = { no: number; c: string[]; a: number; n: string; t?: string };
 export type AwakeRes = { ok: number; torn: number; xp: number };
@@ -95,6 +96,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
     const wordOf = qs.filter((_, k) => torn.includes(k)).map(v => v.c[v.a]).filter(w => w.length <= 14).sort((a, b) => b.length - a.length)[0] || 'awake';
 
     return (
+        <Fit h={560} z={70} max={700}>
         <div ref={root} data-awake={ph} data-awake-i={i} data-awake-end={end || undefined} data-awake-torn={torn.length} data-awake-a={process.env.NODE_ENV !== 'production' ? q.a : undefined} data-fx-root className="aw" style={{ ['--c' as string]: color }}>
             <style>{AWAKE_CSS}</style>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -112,7 +114,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
                     {ph === 'ask' && <div className="aw-left" data-awake-left={left}>{left ? <>封じの札 あと <b>{left}</b> 枚</> : '札は ぜんぶ破れた'}</div>}
                 </div>
                 {ph === 'in' && <div className="aw-title"><h2><span>{name}が、</span><span>封じられた。</span></h2><p>英語を {qs.length}つ 入れて、札を破れ。</p></div>}
-                {ph === 'ask' && <div className="aw-side" ref={side}>
+                {ph === 'ask' && <div className="aw-side" ref={side} data-fit-grow={!end ? '' : undefined}>
                     <div className="aw-paper" key={i}>
                         <div className="aw-ask"><b>{ask[0]}</b><span>{ask[1]}</span></div>
                         {ctx(en, at, -1) && <p className="aw-dim">{fill(ctx(en, at, -1))}</p>}
@@ -145,6 +147,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
                 <button className="aw-go" data-awake-close onClick={() => setAll(false)}>とじる</button>
             </div></div>}
         </div>
+        </Fit>
     );
 }
 

@@ -78,6 +78,8 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
     }, [openKey]);
 
     const wide = box.w >= 820;
+    /** 低い画面(X の中のブラウザなど): 札の間とボタンを詰めて、押す所を画面に入れる */
+    const low = !wide && box.h > 0 && box.h < 600;
     // 細い画面: 上の見出しと下の操作のあいだ(free)に札と台を収める
     const gap = useRef<HTMLDivElement>(null);
     const [free, setFree] = useState({ top: 0, h: 0 });
@@ -146,15 +148,15 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
 
     const buttons = (
         <div style={{ display: 'flex', gap: 10 }}>
-            <button data-one className="g2-btn" onClick={() => go(1)} disabled={save.stones < COST.one} style={pull(false)}>
+            <button data-one className="g2-btn" onClick={() => go(1)} disabled={save.stones < COST.one} style={{ ...pull(false), ...(low ? LOW : {}) }}>
                 <span style={{ fontSize: 10.5, letterSpacing: '.4em', color: 'rgba(255,246,200,.7)' }}>{W2.call}</span>
-                <span style={{ fontSize: 22, letterSpacing: '.2em' }}>{W2.one}</span>
+                <span style={{ fontSize: low ? 19 : 22, letterSpacing: '.2em' }}>{W2.one}</span>
                 <span style={cost}><Stone s={12} /> {COST.one}</span>
             </button>
-            <button data-ten-btn className="g2-btn" onClick={() => go(10)} disabled={save.stones < COST.ten} style={{ ...pull(true), ...(glowTen ? { animation: 'g2-blink 1.1s ease-in-out infinite' } : {}) }}>
+            <button data-ten-btn className="g2-btn" onClick={() => go(10)} disabled={save.stones < COST.ten} style={{ ...pull(true), ...(low ? LOW : {}), ...(glowTen ? { animation: 'g2-blink 1.1s ease-in-out infinite' } : {}) }}>
                 <span style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '30%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)', animation: 'g2-sheen 2.8s ease-in-out infinite', pointerEvents: 'none' }} />
                 <span style={{ fontSize: 10.5, letterSpacing: '.3em', color: '#6B4A06' }}>{W2.tenNote}</span>
-                <span style={{ fontSize: 22, letterSpacing: '.2em' }}>{W2.ten}</span>
+                <span style={{ fontSize: low ? 19 : 22, letterSpacing: '.2em' }}>{W2.ten}</span>
                 <span style={{ ...cost, color: '#5A3A02' }}><Stone s={12} /> {COST.ten}</span>
             </button>
         </div>
@@ -248,7 +250,7 @@ export default function Altar({ mons, save, onSave, force, onForceUsed, height =
                     </div>
                 </div>
 
-                <div ref={gap} style={{ flex: 1, position: 'relative', minHeight: 120 }}>
+                <div ref={gap} style={{ flex: 1, position: 'relative', minHeight: low ? 64 : 120 }}>
                     {guide && <div data-guide style={{ position: 'absolute', left: 0, right: 0, top: 6, zIndex: 2, display: 'flex', justifyContent: 'center' }}>{guide}</div>}
                     {msg && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 10, textAlign: 'center', fontWeight: 900, color: '#FCA5A5', textShadow: '0 1px 6px #000', animation: 'g2-rise .3s ease-out both' }}>{msg}</div>}
                 </div>
@@ -341,6 +343,7 @@ function Grid({ mons, save, pick, onPick, reveal, also = [] }: { mons: Mon[]; sa
 
 const chip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '6px 11px', borderRadius: 99, fontSize: 12, fontWeight: 800, color: GOLD, background: 'rgba(14,10,24,.72)', border: '1px solid rgba(246,200,95,.35)', whiteSpace: 'nowrap', backdropFilter: 'blur(4px)' };
 const cost: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 900, color: 'rgba(255,246,200,.8)', fontFamily: 'inherit' };
+const LOW: React.CSSProperties = { minHeight: 64, padding: '4px 8px' };
 const pull = (main: boolean): React.CSSProperties => ({
     position: 'relative', overflow: 'hidden', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: '9px 8px', minHeight: 82, borderRadius: 18, fontWeight: 900,
     color: main ? '#2A1A02' : CREAM, fontFamily: serif,

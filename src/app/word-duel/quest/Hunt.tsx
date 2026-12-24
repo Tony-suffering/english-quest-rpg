@@ -13,6 +13,7 @@ import { strike, burst, confetti, fxEl, rim, shake, levelFx } from './Fx';
 import type { SkQ } from './Skirmish';
 import { loadStars, markStar, starsIn, starCount, STAR_MAX } from './wordStars';
 import { BETS, PLAYS_KEY, TURNS, huntPlays, damage, firstTiers, nextTier, type Tier } from './huntRules';
+import Fit from '../Fit';
 
 /**
  * 駆け引き: 野生との勝負(2026-12-12 本人「なんかつまんないんだよなあ まだまだ」)。
@@ -221,6 +222,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
     const q = ask?.q, me = team[ask?.seat ?? Math.max(0, seats.findIndex(s => !s.down))], isBet = !!ask && ask.seat === null;
     const monF = `${shiny ? SHINY + ' ' : ''}drop-shadow(0 10px 18px rgba(0,0,0,.7))`;
     return (
+        <Fit h={560} z={115}>
         <div data-skirmish data-hunt={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'hu-in .25s ease-out both' }}>
             <style>{CSS}</style>
             {fin && <Smash word={fin.word} color={fin.color} foe={mon.img} gems={2} sfx={n => sfx(n === 'win' ? 'ward' : n) /* 勝ちの音は 結びの1回だけ */} onDone={fin.go} />}
@@ -351,6 +353,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 </div>
             </div>
         </div>
+        </Fit>
     );
 }
 
@@ -375,6 +378,8 @@ const CSS = `
 .hu-bet:hover { border-color: #FCA5A5 }
 .hu-take { width: 100%; min-height: 54px; margin-top: 10px; border-radius: 16px; border: 2px solid #FFF6C8; background: linear-gradient(180deg, #FFE9A8, ${GOLD}); color: #2A1A02; font-weight: 900; font-size: 18px; letter-spacing: 3px; cursor: pointer; font-family: inherit }
 @media (max-height: 640px) { .hu-low { height: 250px } .hu-card { height: 208px } }
+/* 相手を上に寄せる。真ん中だと 体力の札に 相棒の一言が重なった(スマホの縦並びだけ。PC の2列では 一言は左の列にある) */
+@media (max-height: 640px) and (max-width: 899px) { .hu-foe { justify-content: flex-start; padding-top: 2px } }
 /* PC: 左に自分の札と問題、右に相手を大きく。スマホの縦並びを真ん中に置いただけで、相手と問題が離れ、問題は下に張りついていた(2026-12-22 本人「レイアウト」) */
 @media (min-width: 900px) {
   .hu-root { max-width: min(1180px, 92vw); padding: 22px 0 26px; display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 40px }

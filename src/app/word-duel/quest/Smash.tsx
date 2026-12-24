@@ -126,7 +126,7 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
     useEffect(() => {
         const holder = host.current!, box = root.current!.getBoundingClientRect(), W = Math.max(1, root.current!.clientWidth || box.width), H = Math.max(1, root.current!.clientHeight || box.height), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; holder.appendChild(c);
-        const st = makeStage(c, { kind, W, H, color, tone, gems, word, foe, foeSize: Math.min(300, H * .4), foeY: .42, still, onWave: () => K.wave(), onGem: () => snd('chime', 0, { vol: .7, rate: 1.25 }) });
+        const st = makeStage(c, { kind, W, H, color, tone, gems, word, foe, foeSize: foeEl.current?.offsetWidth || Math.min(300, H * .4) /* 後ろの絵と同じ大きさ(場面を縮めている時も、vh と見える高さが違う端末でも合う) */, foeY: .42, still, onWave: () => K.wave(), onGem: () => snd('chime', 0, { vol: .7, rate: 1.25 }) });
         stage.current = st;
         const t0 = performance.now();
         let raf = 0, last = t0, boom = false, crack = 0, ended = false, dug = 0, full0 = false, late = 0;
@@ -167,7 +167,7 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
     }, []);
 
     const n = Math.max(6, word.length), long = word.length > 16;
-    const at = (e: React.PointerEvent) => { const b = root.current!.getBoundingClientRect(); stage.current?.point(e.clientX - b.left, e.clientY - b.top); };
+    const at = (e: React.PointerEvent) => { const el = root.current!, b = el.getBoundingClientRect(), kx = b.width ? (el.clientWidth || b.width) / b.width : 1, ky = b.height ? (el.clientHeight || b.height) / b.height : 1; stage.current?.point((e.clientX - b.left) * kx, (e.clientY - b.top) * ky); };   // 場面が縮めてあっても(Fit) 指の位置がずれない
     const down = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('[data-smash-skip]') || finger.current !== null || e.button > 0) return; e.preventDefault(); at(e); finger.current = e.pointerId; try { root.current!.setPointerCapture(e.pointerId); } catch { /* つかめなくても 離せば終わる */ } press(); };
     const up = (e: React.PointerEvent) => { if (finger.current === e.pointerId) release(); };
     return (

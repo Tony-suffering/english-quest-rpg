@@ -190,7 +190,7 @@ export default function Eater() {
 
                 {view === 'title' && (
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 14, paddingBottom: 6 }}>
-                        <div style={{ borderRadius: 18, overflow: 'hidden', border: `2px solid ${GOLD}`, aspectRatio: '3 / 2', background: 'url(/duel/eater/wide.webp) 50% 50% / cover', boxShadow: '0 18px 40px rgba(0,0,0,.5)' }} />
+                        <div style={{ borderRadius: 18, overflow: 'hidden', border: `2px solid ${GOLD}`, aspectRatio: '3 / 2', maxHeight: 'max(88px, calc(100dvh - 410px))', background: 'url(/duel/eater/wide.webp) 50% 50% / cover', boxShadow: '0 18px 40px rgba(0,0,0,.5)' }} />
                         <div>
                             <div style={{ fontFamily: serif, fontSize: 10.5, letterSpacing: 4, color: SUB }}>WORD MONSTERS</div>
                             <h1 style={{ fontSize: 34, fontWeight: 900, fontStyle: 'italic', letterSpacing: -1, margin: '2px 0 4px' }}>言葉<span style={{ color: VIOLET }}>喰い</span></h1>

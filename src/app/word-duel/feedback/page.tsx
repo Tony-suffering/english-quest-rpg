@@ -14,7 +14,7 @@ export default function FeedbackPage() {
     return (
         <main style={{ minHeight: '100dvh', background: 'linear-gradient(180deg, #FBF7EC, #F5F0E1)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 16, gap: 14 }}>
             <FeedbackPanel area={area} />
-            <button onClick={() => history.length > 1 ? history.back() : (window.location.href = '/english/duel')} style={{ background: 'none', border: 'none', color: '#78716c', fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>もどる</button>
+            <button onClick={() => history.length > 1 ? history.back() : (window.location.href = '/english/duel')} style={{ minHeight: 44, padding: '0 22px', background: 'none', border: 'none', color: '#78716c', fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>もどる</button>
         </main>
     );
 }

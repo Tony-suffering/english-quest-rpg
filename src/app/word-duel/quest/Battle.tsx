@@ -7,6 +7,7 @@ import Reels, { rollSlot, type ReelsHandle, type Sym } from '../spin/Reels';
 import { HEAT, useHold, afterSpin, afterMiss, HoldLamp, JackFlash, FeverFrame } from './Pachi';
 import { sigName, mvName, monName, tx, en } from './MonKit';
 import { sndWarm } from './FxSound';
+import Fit from '../Fit';
 
 /**
  * 旅の戦い(2026-12-08 本人「とにかくポケモンバトルに近づけてみて」)。
@@ -495,7 +496,8 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
     const btn: React.CSSProperties = { border: '2px solid rgba(246,200,95,.75)', borderRadius: 14, background: 'linear-gradient(180deg, rgba(42,31,8,.96), rgba(20,14,4,.98))', color: '#fff', fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left', padding: '10px 12px' };
 
     return (
-        <div data-battle data-phase={phase} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'bt-in .25s ease-out both' }}>
+        <Fit h={560} z={115}>
+        <div data-battle data-phase={phase} data-miss={answered && !ok && q?.line && !rushN ? '' : undefined} data-many={m.mv.length >= 5 ? '' : undefined} style={{ position: 'fixed', inset: 0, zIndex: 115, overflow: 'hidden', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif', animation: 'bt-in .25s ease-out both' }}>
             <style>{CSS}</style>
             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: '50% 38%', filter: 'brightness(.96) saturate(1.08)' }} />
             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(8,6,2,.42), rgba(8,6,2,0) 9%, rgba(8,6,2,0) 50%, rgba(8,6,2,.72) 64%, rgba(8,6,2,.95) 76%)' }} />
@@ -524,7 +526,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                     <div style={{ position: 'absolute', top: '62%', left: 0, right: 0, textAlign: 'center', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 18, letterSpacing: 6, color: cut.foe ? '#FCA5A5' : '#FDE68A', textShadow: '0 2px 0 #000', animation: 'bt-cutname 1.15s .1s both' }}>{cut.foe ? 'ENEMY FINISHER' : 'FINISHER'}</div>
                 </div>
             )}
-            <div ref={rootRef} style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
+            <div ref={rootRef} data-fit-grow style={{ position: 'relative', maxWidth: 560, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', padding: '8px 12px 10px', boxSizing: 'border-box', overflowY: 'auto', overflowX: 'hidden' }}>
                 {comboNow >= 2 && <div data-bt-combo-chip key={comboNow} style={{ position: 'absolute', left: '50%', top: 52, transform: 'translateX(-50%)', zIndex: 5, padding: '2px 12px', borderRadius: 99, background: 'rgba(8,6,2,.8)', border: `1px solid ${comboNow >= 5 ? '#FDE68A' : '#86EFAC'}`, color: comboNow >= 5 ? '#FDE68A' : '#86EFAC', fontFamily: 'Arial Black, Arial, sans-serif', fontStyle: 'italic', fontSize: 12, letterSpacing: 1, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'bt-new .3s both' }}>{comboNow} COMBO ・ x{comboM(comboNow).toFixed(2).replace(/0$/, '')}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <button data-bt-flee onClick={() => { if (kind !== 'wild' && !quitArm) { setQuitArm(true); return; } finish('flee'); }} style={{ border: `1px solid ${quitArm ? '#F87171' : 'rgba(255,246,200,.4)'}`, background: 'rgba(11,9,7,.6)', color: quitArm ? '#FCA5A5' : '#E8D9A8', borderRadius: 99, padding: '10px 16px', minHeight: 44, fontSize: 12.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>{kind === 'wild' ? en('逃げる') : quitArm ? en('負けになる。やめるなら、もう一度') : en('やめる')}</button>
@@ -574,7 +576,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 <div className="bt-slotmsg">
                 {strip && strip.length >= 2 && <div data-bt-slot style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '4px 0 6px' }}><Reels ref={reels} strip={strip} size={36} compact cutin={m.u.img} sfx={sfx} idle={[strip[1], strip[0], strip[2 % strip.length]]} />{hold ? <HoldLamp heat={hold.shown} size={20} /> : null}</div>}
                 {/* 言葉の帯 */}
-                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? en('勝った ・ 白い札で、言葉を刻む') : en(`${owner || en('相手')}に 勝った`)) : end === 'flee' ? en('その場を はなれた') : en('隊が 全員たおれた')) : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? en('本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5') : en(`${M().u.name}は どうする？`)); }} style={{ marginLeft: 'auto', flex: 'none', padding: '4px 10px', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? en('本気 ON x1.5') : en('本気 x1.5')}</button>}</div>
+                <div data-bt-msg style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, padding: '7px 12px', minHeight: 20, flex: 'none', borderRadius: 12, background: 'rgba(11,9,7,.9)', border: `1px solid ${GOLD}`, fontSize: 14.5, fontWeight: 800, lineHeight: 1.45 }}>{end ? (end === 'win' ? (kind === 'wild' ? en('勝った ・ 白い札で、言葉を刻む') : en(`${owner || en('相手')}に 勝った`)) : end === 'flee' ? en('その場を はなれた') : en('隊が 全員たおれた')) : msg}{phase === 'menu' && !end && <button data-bt-bold aria-pressed={bold} onClick={() => { const v = !bold; setBold(v); setMsg(v ? en('本気: 日本語を見て英語を選ぶ。当てれば威力 x1.5') : en(`${M().u.name}は どうする？`)); }} style={{ flex: 'none', padding: '9px 12px', margin: '-6px 0 -6px auto', borderRadius: 99, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 900, letterSpacing: 1, whiteSpace: 'nowrap', color: bold ? '#1A0B02' : '#FDE68A', background: bold ? 'linear-gradient(180deg, #FDBA74, #EA580C)' : 'rgba(255,255,255,.06)', border: bold ? '1.5px solid #FDE68A' : '1px dashed rgba(253,230,138,.6)', boxShadow: bold ? '0 0 12px #F97316' : 'none' }}>{bold ? en('本気 ON x1.5') : en('本気 x1.5')}</button>}</div>
                 </div>
 
                 <div style={{ flex: 'none', marginTop: 6, minHeight: 'min(150px, 24vh)' }}>
@@ -642,7 +644,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                     {!answered && <div style={{ height: '100%', background: m.st.para ? '#EF4444' : GOLD, transformOrigin: '0 50%', animation: `bt-time ${limit}ms linear .25s both` }} />}
                                 </div>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                            <div className="bt-choices" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
                                 {q.choices.map((c, ci) => {
                                     const isRight = c === q.answer, mine = pick === c;
                                     const st: React.CSSProperties = !answered ? {} : isRight ? { borderColor: '#22C55E', background: 'linear-gradient(180deg, rgba(21,128,61,.95), rgba(6,60,26,.98))' } : mine ? { borderColor: '#EF4444', background: 'linear-gradient(180deg, rgba(153,27,27,.95), rgba(69,10,10,.98))' } : { borderColor: 'rgba(255,246,200,.2)', background: 'rgba(20,14,4,.7)', opacity: .5 };
@@ -655,12 +657,20 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                 </div>
             </div>
         </div>
+        </Fit>
     );
 }
 
 const CSS = `
 /* 背の低い画面(横長のノートPCなど)では、台を言葉の帯の左に並べて1段に収める */
-@media (max-height: 620px) { .bt-slotmsg { display: flex; align-items: center; gap: 8px; margin-top: 4px } .bt-slotmsg > [data-bt-slot] { margin: 0 !important; flex: none } .bt-slotmsg > [data-bt-msg] { flex: 1 !important; margin-top: 0 !important; min-width: 0 } }
+@media (max-height: 620px) { .bt-slotmsg { display: flex; align-items: center; gap: 8px; margin-top: 4px } .bt-slotmsg > [data-bt-slot] { margin: 0 !important; flex: none } .bt-slotmsg > [data-bt-msg] { flex: 1 !important; margin-top: 0 !important; min-width: 0 }
+  /* 保留の字(赤保留 激アツ ・ 天井まで 24)が 言葉の帯を押しつぶし、帯が1文字ずつの縦の柱になって 問題と選択肢を画面の下へ押し出していた(2026-12-24 テスターの画面)。1段に並べる時は 玉だけにする */
+  .bt-slotmsg [data-hold-t] { display: none } }
+/* 外して例文が出る時は、選択肢の場所を 例文にゆずる(答えは 上の札に出ている)。例文と選択肢を両方出すと ふつうのスマホ(高さ 620〜860)でも あふれ、戦いが終わるまで 画面ぜんぶが 1割 縮んだままになる。
+   技が5つ以上ある相棒は 技を選ぶ画面が長い。相手と相棒の絵を 問題の時と同じ大きさにして、技が全部見えるようにする */
+@media (max-height: 860px) { [data-battle][data-miss] .bt-choices { display: none !important }
+  [data-battle][data-many] [data-bt-foe] { width: min(200px, 17vh, 40vw) !important; height: min(200px, 17vh, 40vw) !important }
+  [data-battle][data-many] [data-bt-me] { width: min(170px, 14vh, 36vw) !important; height: min(170px, 14vh, 36vw) !important } }
 @keyframes bt-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bt-wordglow { 0%,100% { box-shadow: 0 0 10px rgba(246,200,95,.35); } 50% { box-shadow: 0 0 24px rgba(246,200,95,.8); } }
 @keyframes bt-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
