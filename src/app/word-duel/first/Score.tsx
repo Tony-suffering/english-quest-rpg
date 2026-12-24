@@ -36,6 +36,8 @@ export default function Score({ before, after, reading, heard, words, ch, onNext
                 <div className="sc-next">{next ? <>つぎの目印 <b>{next}</b> まで あと <b>{next - after}</b></> : <>860 を こえた。あとは 満点まで</>}</div>
                 <button data-score-next data-own-sfx className="sc-go" onClick={() => { snd('ok'); onNext(); }}>つぎへ</button>
                 <div className="sc-note" data-score-range>答え {asked} 問からの見積もり。いまの幅は {low}〜{high}。答えるほど 狭くなる</div>
+                {/* 遊びはじめた人が、あとから くわしく読める入口(2026-12-24 本人「はじめたあとに 詳しくみるボタンで LP の方が親切」) */}
+                <a data-score-about className="sc-note" href="/english/home?from=game" target="_blank" rel="noopener" style={{ display: 'block', color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>このゲームについて 詳しく見る</a>
             </div>
         </div>
     );
