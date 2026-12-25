@@ -19,7 +19,7 @@ import { SPELLS, spellImg, spellOf } from './forest';
  */
 type P = { x: number; y: number };
 type Gem = { id: number; x: number; y: number; gold: boolean };
-type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number };
+type Roam = { id: number; k: string; img: string; dark: boolean; x: number; y: number; face: number; /** 気性: 臆病な子は近づくと逃げる、好奇心の強い子は寄ってくる */ mood?: 'shy' | 'bold'; /** いま こっちに気づいている */ see?: boolean; /** 逃げた回数(3回で 息が切れて止まる) */ fled?: number };
 
 const W = 24, H = 36;
 const ROWS_500 = [
@@ -808,6 +808,22 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     // 最初に選んだ姿(first/Rush の「旅をする姿を えらぶ」)。選んでいない人は 前の姿のまま
     const [heroSrc, setHeroSrc] = useState(HERO);
     useEffect(() => { try { if (localStorage.getItem('duel:quest:hero:v1') === 'f') setHeroSrc('/study-monster/hero-f2.webp'); } catch { /* 読めなくても続く */ } }, []);
+    // 魚の影が泳ぐ列(水のマスが横に3つ以上つづく所。多くて5本)
+    const fish = useMemo(() => {
+        const runs: { x: number; y: number; n: number }[] = [];
+        G.forEach((row, y) => { let x = 0; while (x < row.length) { if (row[x] !== 'w') { x++; continue; } let e = x; while (row[e] === 'w') e++; if (e - x >= 3) runs.push({ x, y, n: e - x }); x = e; } });
+        const step = Math.max(1, Math.ceil(runs.length / 5));
+        return runs.filter((_, i) => i % step === 0).slice(0, 5).map((r, i) => ({ ...r, rev: i % 2 === 1, dur: 5 + r.n * .9 + (i % 3), delay: -(i * 2.3) }));
+    }, [G]);
+    // 草むらを踏んだ跡(葉が散る)
+    const [steps, setSteps] = useState<{ k: number; x: number; y: number }[]>([]);
+    const stepId = useRef(1);
+    useEffect(() => {
+        if (G[pos.y]?.[pos.x] !== 'g') return;
+        const k = stepId.current++; setSteps(a => [...a.slice(-3), { k, x: pos.x, y: pos.y }]);
+        const t = window.setTimeout(() => setSteps(a => a.filter(s => s.k !== k)), 600);
+        return () => window.clearTimeout(t);
+    }, [pos.x, pos.y, G]);
     const [roam, setRoam] = useState<Roam[]>([]);
     const roamRef = useRef<Roam[]>([]); roamRef.current = roam;
     const wildsRef = useRef(wilds); wildsRef.current = wilds;
@@ -838,25 +854,44 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = Z[y][x]; if (z && hs.includes(z) && Math.abs(x - c.x) + Math.abs(y - c.y) >= 4 && !taken.has(`${x},${y}`) && !rs.some(r => r.x === x && r.y === y)) cand.push({ x, y }); }
             if (!cand.length) return null;
             const p = cand[Math.floor(Math.random() * cand.length)];
-            return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1 };
+            return { id: rid.current++, ...w, ...p, face: Math.random() < .5 ? 1 : -1, mood: Math.random() < .5 ? 'shy' : 'bold', fled: 0 };
         };
         const t = window.setInterval(() => {
             if (document.hidden || pausedRef.current || frozen.current) return;
             let rs = roamRef.current.slice();
             if (rs.length < 3) { const n = spawn(rs); if (n) rs.push(n); }
-            rs = rs.map(r => {
-                if (Math.random() < .45) return r;
-                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => { const z = Z[p.y]?.[p.x]; return !!z && homes(r.k).includes(z) && !taken.has(`${p.x},${p.y}`); }).filter(p => !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
-                if (!opts.length) return r;
-                const p = opts[Math.floor(Math.random() * opts.length)];
-                return { ...r, ...p, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
-            });
+            // 2026-12-25 野原の子が こっちに気づく: 4マス以内に入ると、臆病な子は離れ(3回まで。そのあとは 息が切れて止まる)、好奇心の強い子は寄ってくる
+            rs = moveAll(rs, false);
             roamRef.current = rs; setRoam(rs);
             const c = posRef.current, on = rs.find(r => r.x === c.x && r.y === c.y);
             if (on) hitRef.current(on);
         }, 1300);
+        // 歩いた1歩ごとに、近くの子だけ その場で反応する(待たせると、気づく前に ぶつかってしまう)
+        const moveAll = (rs0: Roam[], onlyNear: boolean): Roam[] => {
+            let rs = rs0;
+            const me = posRef.current, far = (p: P) => Math.abs(p.x - me.x) + Math.abs(p.y - me.y);
+            rs = rs.map(r => {
+                const near = far(r) <= 4, tired = r.mood === 'shy' && (r.fled || 0) >= 3;
+                if (onlyNear && (!near || far(r) === 0)) return r;
+                if (!near && Math.random() < .45) return r.see ? { ...r, see: false } : r;
+                if (near && tired) return { ...r, see: true, face: me.x >= r.x ? 1 : -1 };
+                const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: r.x + dx, y: r.y + dy })).filter(p => { const z = Z[p.y]?.[p.x]; return !!z && homes(r.k).includes(z) && !taken.has(`${p.x},${p.y}`); }).filter(p => !rs.some(o => o !== r && o.x === p.x && o.y === p.y));
+                if (!opts.length) return near ? { ...r, see: true } : r;
+                if (near) {
+                    const here = far(r), best = opts.slice().sort((a, b) => (r.mood === 'shy' ? far(b) - far(a) : far(a) - far(b)))[0];
+                    if (r.mood === 'shy' ? far(best) <= here : far(best) >= here) return { ...r, see: true, face: me.x >= r.x ? 1 : -1 };
+                    return { ...r, ...best, see: true, fled: (r.fled || 0) + (r.mood === 'shy' ? 1 : 0), face: best.x !== r.x ? (best.x > r.x ? 1 : -1) : r.face };
+                }
+                const p = opts[Math.floor(Math.random() * opts.length)];
+                return { ...r, ...p, see: false, face: p.x !== r.x ? (p.x > r.x ? 1 : -1) : r.face };
+            });
+            return rs;
+        };
+        wildNudge.current = () => { if (pausedRef.current || frozen.current || !roamRef.current.length) return; const rs = moveAll(roamRef.current.slice(), true); roamRef.current = rs; setRoam(rs); };
         return () => window.clearInterval(t);
     }, []);
+    const wildNudge = useRef<() => void>(() => { });
+    useEffect(() => { wildNudge.current(); }, [pos.x, pos.y]);
 
     // ことばの粒(2026-12-09 本人「歩いてるときも、プレーしているあいだずっと隙を与えない」): 道の上にいつも6つ。2〜4歩先に次の粒が見えている
     // 拾うと経験 +1(金は +5)。10歩以内に続けて拾うと連、5連ごとに +5。草むらなどの野生の場所には置かない(野生との出会いと混ぜない)
@@ -1104,9 +1139,15 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             <div style={{ position: 'absolute', left: -TS * .5, top: -TS * .18, width: TS, height: TS * .36, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,246,200,.75), transparent 70%)' }} />
                         </div>
                     )}
+                    {/* 水の中を 魚の影が よぎる(2026-12-25)。水のマスが 横に3つ以上つづく所だけ */}
+                    {fish.map((f, i) => <span key={`fi${i}`} data-fish aria-hidden style={{ position: 'absolute', left: f.x * TS, top: f.y * TS + TS * (.25 + (i % 3) * .18), width: TS * .62, height: TS * .2, zIndex: 1, pointerEvents: 'none', ['--d' as string]: `${(f.n - .62) * TS}px`, animation: `${f.rev ? 'pm-fishR' : 'pm-fish'} ${f.dur}s linear ${f.delay}s infinite`, opacity: 0 }}><i style={{ position: 'absolute', inset: 0, borderRadius: '60% 40% 40% 60% / 50%', background: 'rgba(6,30,44,.5)', filter: 'blur(1px)', animation: 'pm-fin .5s ease-in-out infinite' }} /><i style={{ position: 'absolute', left: '-22%', top: '10%', width: '30%', height: '80%', clipPath: 'polygon(0 0, 100% 50%, 0 100%)', background: 'rgba(6,30,44,.45)', filter: 'blur(1px)' }} /></span>)}
+                    {/* 草むらを踏むと 足もとで葉が散る */}
+                    {steps.map(st => <div key={st.k} aria-hidden style={{ position: 'absolute', left: st.x * TS + TS / 2, top: st.y * TS + TS * .8, width: 0, height: 0, zIndex: z(st.y) + 1, pointerEvents: 'none' }}>{[0, 1, 2, 3].map(i => <span key={i} style={{ position: 'absolute', width: 6, height: 3, borderRadius: '60% 40%', background: i % 2 ? '#8FD06B' : '#4E9A3D', ['--dx' as string]: `${(i - 1.5) * 9}px`, ['--dy' as string]: `${-8 - (i % 2) * 7}px`, animation: 'pm-leaf .55s ease-out forwards' }} />)}</div>)}
                     {/* 草むらの野生(足は草に隠れる。まだ封じていない子は影) */}
                     {roam.map(r => { const zr: Zone = Z[r.y]?.[r.x] || 'g', glow = ZONE_GLOW[zr]; return (
-                        <div key={r.id} data-wild={r.k} data-dark={r.dark ? 1 : 0} data-zone={zr} style={{ ...stand(r, TS * 1.7, TS * 1.7), transition: 'left .5s ease-in-out, top .5s ease-in-out', animation: 'pm-pop .35s ease-out' }}>
+                        <div key={r.id} data-wild={r.k} data-dark={r.dark ? 1 : 0} data-zone={zr} data-mood={r.mood} data-see={r.see ? 1 : 0} style={{ ...stand(r, TS * 1.7, TS * 1.7), transition: r.see && r.mood === 'shy' ? 'left .32s ease-out, top .32s ease-out' : 'left .5s ease-in-out, top .5s ease-in-out', animation: 'pm-pop .35s ease-out' }}>
+                            {/* こっちに気づいた印: 臆病な子は「!」で身を引き、息が切れたら「…」。好奇心の強い子は 音符の代わりに 小さな輪が はねる */}
+                            {r.see && <div key={`see${r.mood}${(r.fled || 0) >= 3 ? 't' : ''}`} style={{ position: 'absolute', left: r.dark ? '68%' : '50%', top: -8, marginLeft: r.dark ? 0 : -8, minWidth: 16, height: 18, padding: '0 3px', zIndex: 4, borderRadius: 9, background: 'rgba(255,253,245,.95)', border: `1.5px solid ${r.mood === 'shy' ? '#BE123C' : '#047857'}`, color: r.mood === 'shy' ? '#BE123C' : '#047857', fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 12, lineHeight: '15px', textAlign: 'center', animation: 'pm-notice .4s cubic-bezier(.2,1.6,.4,1)' }}>{r.mood === 'shy' ? ((r.fled || 0) >= 3 ? '…' : '!') : '\u266A'}</div>}
                             {/* 水辺: 足もとに広がる波紋 */}
                             {zr === 's' && [0, 1].map(i => <span key={`rp${i}`} style={{ position: 'absolute', left: '10%', right: '10%', bottom: '10%', height: '22%', zIndex: 2, borderRadius: '50%', border: '2px solid rgba(224,242,254,.85)', animation: `pm-ripple 1.6s ease-out ${i * .8}s infinite` }} />)}
                             {/* 岩場: 足もとの土ぼこり */}
@@ -1116,7 +1157,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                             {r.dark && <div style={{ position: 'absolute', left: '50%', top: -6, marginLeft: -9, width: 18, height: 20, zIndex: 3, borderRadius: '50% 50% 50% 3px', background: 'rgba(11,9,7,.85)', border: `1.5px solid ${glow}`, color: glow, fontFamily: 'Georgia, serif', fontWeight: 900, fontSize: 13, lineHeight: '18px', textAlign: 'center', animation: 'pm-bob 1.4s ease-in-out infinite' }}>?</div>}
                             <div style={{ position: 'absolute', inset: 0, clipPath: zr === 'r' ? undefined : zr === 's' ? 'inset(0 0 30% 0)' : 'inset(0 0 22% 0)' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) drop-shadow(0 0 1.5px rgba(255,246,200,.9)) drop-shadow(0 0 5px rgba(255,246,200,.45))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: 'pm-hop 1.3s ease-in-out infinite' }} />
+                            <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scaleX(${-r.face})`, filter: r.dark ? 'brightness(0) drop-shadow(0 0 1.5px rgba(255,246,200,.9)) drop-shadow(0 0 5px rgba(255,246,200,.45))' : 'drop-shadow(0 2px 2px rgba(0,0,0,.5))', animation: `pm-hop ${r.see ? (r.mood === 'bold' ? .55 : (r.fled || 0) >= 3 ? 2.2 : .8) : 1.3}s ease-in-out infinite` }} />
                             </div>
                         </div>
                     ); })}
@@ -1303,6 +1344,10 @@ const CSS = `
 @keyframes pm-flash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes pm-ripple { from { opacity: .95; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
 @keyframes pm-dust { 0% { opacity: 0; transform: translateY(0) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px) scale(1.4); } }
+@keyframes pm-notice { from { opacity: 0; transform: translateY(6px) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes pm-fish { 0% { transform: translateX(0); opacity: 0; } 12%, 86% { opacity: 1; } 100% { transform: translateX(var(--d)); opacity: 0; } }
+@keyframes pm-fishR { 0% { transform: translateX(var(--d)) scaleX(-1); opacity: 0; } 12%, 86% { opacity: 1; } 100% { transform: translateX(0) scaleX(-1); opacity: 0; } }
+@keyframes pm-fin { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.72); } }
 @keyframes pm-peek { 0%,60%,100% { transform: translateY(10px); opacity: 0; } 70%,90% { transform: translateY(0); opacity: 1; } }
 `;
 
