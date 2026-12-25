@@ -97,6 +97,9 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     const [line, setLine] = useState<{ who: string; t: string } | null>(null);
     const [card, setCard] = useState<string | null>(null), [up, setUp] = useState(0), [storm, setStorm] = useState(false), [down, setDown] = useState(false), [call, setCall] = useState(false);
     const router = useRouter(), [sm, setSm] = useState<{ w: string; id: string; kind: 'paper' | 'rock' | 'glass' | 'ice'; ok: () => void } | null>(null), [cut, setCut] = useState<{ src: string; name: string; sub: string; low?: boolean } | null>(null);
+    /** 2026-12-25 本人「これをプレーして TOEIC の点数があがると確信をもたせないと なんでやってんだっけ？ってなる」: 答えるたびに、予想と幅が その場で動く。前は ライバルのあとに1回出るだけだった */
+    const [est, setEst] = useState<{ t: number; lo: number; hi: number; need: number; d: number; k: number } | null>(null);
+    const tick = () => { const m = measure(), need = m.thin ? Math.max(1, 15 - (m.words + m.exam)) : 0; setEst(p => ({ t: m.total, lo: m.totalLow, hi: m.totalHigh, need, d: p && !p.need && !need ? m.total - p.t : 0, k: Date.now() })); };
     const [film, setFilm] = useState<string | null>(null), [btn, setBtn] = useState<{ t: string; k: number } | null>(null), [grass, setGrass] = useState(false), [race, setRace] = useState<{ me: number; him: number; ms: number; k: number; why?: boolean } | null>(null);
     const [[bgi, bgo], setBg] = useState<[string, string]>(['', '']), [cart] = useState<'' | 'a' | 'b'>(''), [badge, setBadge] = useState(false), [tease, setTease] = useState(false), [land, setLand] = useState(false), [walk, setWalk] = useState(false), [head, setHead] = useState<[string, string, string] | null>(null), [wup, setWup] = useState(0);
     const [evo, setEvo] = useState<0 | 1 | 2>(0), [blank, setBlank] = useState(false), [fly, setFly] = useState<{ w: Word; k: number } | null>(null), [skip, setSkip] = useState(false);
@@ -138,19 +141,19 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
         const x = mix(all.filter(y => y.b === bnd && ok(y)))[0] || mix(all.filter(ok))[0] || mix(all)[0]; used.current.add(x.i); return x;
     };
     /** 1問。当てるまで 次の言葉を出しつづけ、当てた言葉を返す。ms = この時間を過ぎると 相手に取られる(早押し) */
-    const ask = async (n: number, o: { ms?: number; late?: () => void } = {}): Promise<Word> => {
+    const ask = async (n: number, o: { ms?: number; late?: () => void; /** 時間切れのあと、ここで問いを打ち切るか(早押しで 相手が先に取り切った時) */ stop?: () => boolean } = {}): Promise<Word> => {
         for (let t = 0; ; t++) {
             const x = draw(n >= 3 || t > 0), same = words.current.filter(y => y.b === x.b && (!x.p || y.p === x.p)), w = farFrom(x, mix(same), 1)[0] as Word, a = short(x.j);
             setPick(null); setQ({ x, c: mix([a, short(w.j)]), n: n * 10 + t, a }); say(x.i); const at = performance.now();
             if (o.ms) setRace(r => r && { ...r, ms: o.ms!, k: r.k + 1, why: false });
             const c = auto.current ? a : await new Promise<string>(r => { answer.current = r; if (o.ms) window.setTimeout(() => { if (answer.current === r) { answer.current = null; r(''); } }, o.ms); }); answer.current = null; if (!alive.current) throw new Error('left');
-            setPick(c || a); const sec = (performance.now() - at) / 1000; const re = redo.current.has(x.i); if (c && !auto.current && !re) note(`q2-${x.i}`, x.b, c === a);
+            setPick(c || a); const sec = (performance.now() - at) / 1000; const re = redo.current.has(x.i); if (c && !auto.current && !re) { note(`q2-${x.i}`, x.b, c === a); tick(); }
             if (c === a) {
                 if (!auto.current) { markStar(x.i, true, false); gotRef.current = [...gotRef.current, x]; setGot(gotRef.current); /* 2択は まぐれが半分ある。同じ帯で 2つ続けて当てて 1段上がる。戻ってきた言葉では上げない(前は 速く当てると1問で1段上がり、だれでも 900 に着いていた) */ if (!re) skill.current = Math.min(4, skill.current + (sec < 5 ? .5 : .25)); if (gotRef.current.length % 10 === 0) { setWup(1 + gotRef.current.length / 10); snd('level', 200, { vol: .5 }); window.setTimeout(() => setWup(0), 1500); } }
                 setFly({ w: x, k: Date.now() }); snd('chime', 0, { vol: .55, rate: [1, 1.125, 1.25, 1.5, 1.667][n % 5] }); return x;
             }
             again.current.push(x); missAt.current[x.i] = asked.current;
-            if (!c) { o.late?.(); await wait(900); continue; }
+            if (!c) { o.late?.(); await wait(900); if (o.stop?.()) return x; continue; }
             skill.current = Math.max(0, Math.floor(skill.current) - 1); fc('f_miss'); missed.current.push(x.i); setCombo(0); await wrong();
         }
     };
@@ -215,10 +218,12 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
     };
     /** 早押し: トワキより先に4つ取る。追いつかれても 3つまで。最後は かならず こっちが取れる */
     const kai = async (team: string[], o = { bg: '/duel/arena/502.webp', pre: 'rail_kai', post: 'rail_kai_win', lv: 7, grey: false }) => {
-        setBgi(o.bg); warm('/duel/rail/vs.webp'); await show(o.pre); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 320, { vol: .7 }); snd('stomp', 1080); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 1080); await wait(1900); await fade('cut', () => setCut(null)); setFoes([{ id: 'k001', key: 'kohaku', hp: 4, max: 4, grey: o.grey }]); snd('stomp', 130); await wait(300); let me = 0, him = 0; setRace({ me, him, ms: 0, k: 0 });
+        setBgi(o.bg); warm('/duel/rail/vs.webp'); await show(o.pre); music('battle-6'); setCut({ src: '/duel/rail/vs.webp', name: 'トワキ', sub: '先に4つ 取ったほうが勝ち', low: true }); snd('cutin'); snd('fire-cast', 320, { vol: .7 }); snd('stomp', 1080); window.setTimeout(() => { if (alive.current) shake(root.current, 2); }, 1080); await wait(1900); await fade('cut', () => setCut(null)); setFoes([{ id: 'k001', key: 'kohaku', hp: 4, max: 4, grey: o.grey }]); snd('stomp', 130); await wait(300); let me = 0, him = 0, re = false; setRace({ me, him, ms: 0, k: 0 });
         while (me < 4) {
-            const x = await ask(20 + me, { ms: him >= 3 ? undefined : 5200 + (skill.current < 2 ? 2600 : skill.current < 3 ? 1300 : 0) + him * 1500, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0, why: true }); setLine({ who: 'kai', t: him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="k001"]'), $('[data-ally="0"]'), 'fire', { mon: 'k001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
-            me++; setRace(r => r && { ...r, me, ms: 0, why: false }); const t = volley('m001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
+            const x = await ask(20 + me, { stop: () => him >= 4, ms: him >= 3 && re ? undefined : (re ? 2000 : 0) + (me + him === 0 ? 2500 : 0) + 5200 + (skill.current < 2 ? 2600 : skill.current < 3 ? 1300 : 0) + him * 1500, late: () => { him++; snd('slash'); setRace(r => r && { ...r, him, ms: 0, why: true }); setLine({ who: 'kai', t: him >= 4 ? '4つ。おれの勝ちだ。' : him === 3 ? 'あと1つで おれの勝ちだ！' : 'もらい！' }); cast('rush', $('[data-foe="k001"]'), $('[data-ally="0"]'), 'fire', { mon: 'k001', hurt: true, root: root.current }); window.setTimeout(() => setLine(null), 900); } });
+            // 2026-12-25 本人「絶対負けないの？(笑)」: 1回めは 本当に負ける。負けたら その場で もう1回(2回めは 前と同じで、相手は3つで止まる)
+            if (him >= 4) { fc('f_kai_lose'); setQ(null); setDown(true); snd('shatter', 0, { vol: .5 }); await wait(900); setLine({ who: 'kai', t: '……もう1回 やるか。' }); await press('もう1回'); setDown(false); setLine(null); me = 0; him = 0; re = true; setRace({ me, him, ms: 0, k: 0 }); snd('ok'); await wait(300); continue; }
+            me++; setRace(r => r && { ...r, me, ms: 0, why: false }); const t = volley('k001', x, team, me === 4); if (me < 4) { await wait(620); } else { setQ(null); await wait(t); }
         }
         setFoes(a => a.map(f => ({ ...f, hp: 0 }))); vanish($('[data-foe="k001"]'), 'fire'); await wait(350); setFoes([]); setRace(null); music('victory'); await level(o.lv); await show(o.post);
     };
@@ -420,6 +425,10 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     <div key={`l${lv}`} data-rush-lv={lv} className="r-num"><small>Lv</small>{lv}</div>
                     <div key={`w${got.length}`} data-rush-words={got.length} className="r-num" style={{ textAlign: 'right' }}><small>言葉</small>{got.length}<i>/ 990</i></div>
                 </div>}
+                {ph === 'play' && !film && !score && est && <div data-rush-est={est.need ? '' : est.t} className="r-est">
+                    <small>TOEIC 予想</small>
+                    {est.need ? <span>判定まで あと <b>{est.need}</b> 問</span> : <><b key={est.k} className="r-est-n">{est.t}</b>{est.d > 0 && <i key={`d${est.k}`}>+{est.d}</i>}<span>幅 {est.lo}〜{est.hi}</span></>}
+                </div>}
                 {/* 相手 */}
                 <div className="r-foes" style={{ position: 'absolute', left: 0, right: 0, top: '9%', height: '39%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4vw', transform: race ? 'translateX(min(20vw, 170px))' : undefined }}>
                     {foes.map(f => <div key={f.key} style={{ position: 'relative', height: f.id === BOSS ? '110%' : '62%', maxWidth: foes.length > 1 ? '42vw' : '88vw', animation: 'r-drop .42s cubic-bezier(.2,1.4,.4,1) both' }}>
@@ -435,7 +444,7 @@ export default function Rush({ yoko }: { /** スマホを横に持つ版(/word-d
                     <div>{[['きみ', race.me, GOLD], ['トワキ', race.him, '#60A5FA']].map(([t, v, c]) => <span key={t}><em>{t}</em>{[0, 1, 2, 3].map(i => <i key={i} style={i < +v ? { background: c as string, boxShadow: `0 0 12px ${c}` } : undefined} />)}</span>)}</div>
                     {race.ms > 0 && pick === null && <b key={race.k} style={{ animationDuration: `${race.ms}ms` }} />}
                     {race.ms > 0 && pick === null && <small data-rush-race-tip>この線が消える前に答える</small>}
-                    {race.why && <small data-rush-race-why key={`w${race.him}`}>時間切れ。トワキが 先に取った</small>}
+                    {race.why && <small data-rush-race-why key={`w${race.him}`}><b>時間切れ。トワキが 先に取った</b></small>}
                 </div>}
                 {/* 荷車 */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -562,7 +571,8 @@ const CSS = `
 .r-race img { position: absolute; z-index: 2; left: 50%; top: 13%; height: 37%; transform: translateX(calc(-50% - min(24vw, 190px))); filter: drop-shadow(0 0 14px rgba(147,197,253,.75)) brightness(1.2); pointer-events: none; animation: r-fade .3s both; }
 .r-race > div { position: absolute; z-index: 5; left: 0; right: 0; margin: 0 auto; width: 150px; top: calc(env(safe-area-inset-top) + 12px); pointer-events: none; } .r-race span { display: flex; align-items: center; gap: 7px; height: 24px; } .r-race em { width: 52px; font-style: normal; font-size: 12.5px; font-weight: 900; text-align: right; text-shadow: 0 2px 4px #000; }
 .r-race span i { width: 15px; height: 15px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1.5px solid rgba(255,255,255,.55); box-sizing: border-box; transition: background .2s; }
-.r-race > small { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 225px); font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #DCE9FF; text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; animation: r-fade .3s both; } .r-race > small[data-rush-race-why] { color: #FECACA; }
+.r-est { position: absolute; z-index: 5; left: 14px; top: calc(env(safe-area-inset-top) + 66px); display: grid; justify-items: start; gap: 1px; padding: 5px 10px 6px; border-radius: 10px; background: rgba(7,5,12,.62); border: 1px solid rgba(246,200,95,.4); color: #FFF8E2; pointer-events: none; animation: r-fade .3s both; } .r-est small { font-size: 9.5px; font-weight: 900; letter-spacing: 2px; color: #F6C85F; } .r-est span { font-size: 10px; font-weight: 800; opacity: .85; } .r-est span b { font-size: 13px; color: #FFE9A0; } .r-est-n { display: inline-block; font-family: "Arial Black", Impact, Arial, sans-serif; font-size: 24px; line-height: 1; color: #FFF6C8; text-shadow: 0 2px 0 #5A3F08, 0 0 14px rgba(246,200,95,.6); animation: r-estp .4s cubic-bezier(.2,1.6,.4,1) both; } .r-est i { position: absolute; left: calc(100% - 8px); top: -8px; padding: 2px 7px; border-radius: 99px; background: #22C55E; color: #052E16; font-style: normal; font-size: 11px; font-weight: 900; white-space: nowrap; animation: r-estd 1.6s both; } @keyframes r-estp { from { transform: scale(1.35); } to { transform: none; } } @keyframes r-estd { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+.r-race > small { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 225px); font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #DCE9FF; text-shadow: 0 1px 4px #000, 0 0 8px #000; pointer-events: none; animation: r-fade .3s both; } .r-race > small[data-rush-race-why] { color: #fff; font-size: 15px; text-align: center; bottom: calc(env(safe-area-inset-bottom) + 262px); } .r-race > small[data-rush-race-why] b { display: inline-block; padding: 7px 14px; border-radius: 99px; background: rgba(153,27,27,.92); border: 1px solid rgba(254,202,202,.6); box-shadow: 0 4px 14px rgba(0,0,0,.5); animation: r-why .9s both; } @keyframes r-why { 0% { transform: scale(1.5); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 .r-race > b { position: absolute; z-index: 9; left: 16px; right: 16px; max-width: 660px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom) + 214px); height: 7px; border-radius: 9px; background: linear-gradient(90deg, #F43F5E, #60A5FA); box-shadow: 0 0 12px #60A5FA; transform-origin: 0 50%; animation: r-bar linear reverse both; }
 @keyframes r-rustle { 0%, 100% { transform: rotate(-3deg) scaleY(1); } 50% { transform: rotate(4deg) scaleY(1.07); } }
 .r-bush { padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%; animation: r-rustle .38s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(0,0,0,.5)); }
