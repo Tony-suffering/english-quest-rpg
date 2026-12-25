@@ -58,12 +58,25 @@ export default function Gacha() {
         return `旅の「${LAND[m.land]}」で会えるようになった。つかまえると仲間になる(Lv +${st})`;
     }, [party, save?.got]);
     const onSave = useCallback((s: Save) => { setSave(s); writeGacha(s); }, []);
+    // 2026-12-25 本人「ちゃんとガチャの説明も」: はじめて来た時に 1回だけ、ここが何の場所かを 3行で言う
+    const [intro, setIntro] = useState(false);
+    useEffect(() => { try { setIntro(!localStorage.getItem('duel:gacha:intro:v1')); } catch { /* 読めなければ出さない */ } }, []);
+    const introOk = () => { setIntro(false); try { localStorage.setItem('duel:gacha:intro:v1', '1'); } catch { /* 残せなくても閉じる */ } };
 
     return (
         <main style={{ minHeight: '100dvh', background: NIGHT, display: 'flex', justifyContent: 'center' }}>
             <div style={{ width: '100%' }}>
                 {save && <Altar mons={MONS} save={save} onSave={onSave} height="max(100dvh, min(548px, 65vw))" back={{ label: WORDS.back, href: '/word-duel/quest?back=1' }} onPull={k => track('quest', `gacha_${k}`)} also={party} note={note} sound={{ on: !!on, toggle }} story={story} />}
             </div>
+            {intro && save && <div data-gacha-intro onClick={introOk} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'grid', placeItems: 'center', padding: 16, background: 'rgba(7,5,12,.78)', cursor: 'pointer' }}>
+                <div style={{ width: 'min(100%, 440px)', padding: '20px 18px 16px', borderRadius: 18, background: 'linear-gradient(180deg, #2A1F0A, #0B0907)', border: '1.5px solid #F6C85F', boxShadow: '0 14px 40px rgba(0,0,0,.7), 0 0 40px rgba(246,200,95,.25)', color: '#FFF8E2' }}>
+                    <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 3, color: '#F6C85F', textAlign: 'center' }}>はじめての 紙の祠</div>
+                    <div style={{ marginTop: 4, fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontSize: 21, fontWeight: 900, textAlign: 'center' }}>白い紙から、新しい子が出る</div>
+                    {[['1', '旅で 英語を当てると、ことだまが たまる'], ['2', 'ことだま 10こで、白い紙を 1枚 開ける'], ['3', '出た子は 図鑑にのり、旅で 会えるようになる。会って つかまえると 仲間になる']].map(([n, t]) => <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,.06)', border: '1px solid rgba(246,200,95,.25)' }}><b style={{ flex: 'none', display: 'grid', placeItems: 'center', width: 30, height: 30, borderRadius: '50%', background: 'linear-gradient(180deg, #FFE9A0, #C8962E)', color: '#2A1F08', fontFamily: '"Arial Black", Arial, sans-serif', fontSize: 15 }}>{n}</b><span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.6 }}>{t}</span></div>)}
+                    <div style={{ marginTop: 8, fontSize: 11.5, opacity: .75, textAlign: 'center' }}>お金では 買えない。ことだまは 英語を当てた分だけ たまる</div>
+                    <div style={{ marginTop: 12, minHeight: 50, display: 'grid', placeItems: 'center', borderRadius: 14, background: 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: '#2A1F08', fontSize: 17, fontWeight: 900, letterSpacing: 3, boxShadow: '0 4px 0 #7A5A14' }}>わかった</div>
+                </div>
+            </div>}
         </main>
     );
 }

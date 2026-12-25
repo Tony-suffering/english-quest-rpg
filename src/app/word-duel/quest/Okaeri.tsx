@@ -87,6 +87,8 @@ const milestone = (toeic: number | null, words: number, dex: number, dexTotal: n
 };
 
 type Props = {
+    /** いまいる土地(500〜900)。旅が どこまで進んだかを 5つの土地で見せる(2026-12-25 本人「なにをすればいいか明確に」「いまどれくらい進んでいるのか」) */
+    land?: number;
     /** TOEIC 予想。まだ測っていなければ null */
     toeic: number | null;
     /** 取り戻した言葉の数(990まで) */
@@ -105,7 +107,7 @@ type Props = {
     review?: { en: string; ja: string; wrong: string[] };
 };
 
-export default function Okaeri({ toeic, words, dex, dexTotal, stones, onClaim, onClose, sfx, lead, review }: Props) {
+export default function Okaeri({ toeic, words, dex, dexTotal, stones, onClaim, onClose, sfx, lead, review, land }: Props) {
     const [view, setView] = useState<View | null>(null), [stamped, setStamped] = useState(false), [k, setK] = useState(0);
     /** 前の言葉で 押した答え(1回だけ)。まだなら null */
     const [picked, setPicked] = useState<string | null>(null), [noPic, setNoPic] = useState(false);
@@ -225,6 +227,14 @@ export default function Okaeri({ toeic, words, dex, dexTotal, stones, onClaim, o
                     </div>
                 </div>}
 
+                {land && <div className="ok-road" data-okaeri-road={land}>
+                    <div className="ok-title"><span>旅の行き先</span></div>
+                    <div className="ok-card">
+                        <div className="ok-road-row">{([[500, '森'], [600, '港町'], [700, '時計塔'], [800, '雪の峠'], [900, '王城']] as const).map(([b, n]) => <div key={b} data-at={b === land ? 1 : b < land ? 2 : 0}><i>{b < land ? '済' : b === land ? 'いま' : ''}</i><span>{n}</span></div>)}</div>
+                        <p>5つの土地で ジムに勝ち、王城へ。仲間を集めて、990の言葉を ぜんぶ 取り戻す。</p>
+                    </div>
+                </div>}
+
                 {/* c. 3つの目標と のび */}
                 <div className="ok-goals">
                     <div className="ok-title"><span>{first ? 'この旅の 3つの目標' : broken || rescued ? '前に来た時からの のび' : 'きのうからの のび'}</span></div>
@@ -332,6 +342,7 @@ const CSS = `
 .ok-title { display: flex; align-items: center; gap: 10px; margin-bottom: clamp(5px, 1vh, 8px); font-size: 11.5px; font-weight: 900; letter-spacing: 3px; color: #F6C85F; animation: ok-up .45s .6s both; }
 .ok-title::before, .ok-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(246,200,95,.5)); }
 .ok-title::after { transform: scaleX(-1); }
+.ok-road { margin-bottom: clamp(8px, 1.6vh, 14px); } .ok-road .ok-card { padding: 10px 10px 9px; animation: ok-up .45s .55s both; } .ok-road-row { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); } .ok-road-row::before { content: ''; position: absolute; left: 10%; right: 10%; top: 13px; height: 2px; background: rgba(246,200,95,.3); } .ok-road-row > div { position: relative; display: grid; justify-items: center; gap: 4px; } .ok-road-row i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #1A1408; border: 1.5px solid rgba(246,200,95,.4); font-style: normal; font-size: 9px; font-weight: 900; color: #F6C85F; } .ok-road-row span { font-size: 11px; font-weight: 800; opacity: .6; white-space: nowrap; } .ok-road-row > div[data-at="2"] i { background: #6B5210; color: #FFE9A0; } .ok-road-row > div[data-at="2"] span { opacity: .85; } .ok-road-row > div[data-at="1"] i { width: 34px; height: 34px; margin-top: -3px; background: linear-gradient(180deg, #FFE9A0, #C8962E); border-color: #FFF6C8; color: #2A1F08; box-shadow: 0 0 14px rgba(246,200,95,.8); } .ok-road-row > div[data-at="1"] span { opacity: 1; color: #FFE9A0; } .ok-road p { margin: 8px 2px 0; font-size: 12px; font-weight: 700; line-height: 1.6; text-align: center; opacity: .9; }
 .ok-goals .ok-card { padding: 0 12px; animation: ok-up .45s .65s both; }
 .ok-g { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; padding: clamp(6px, 1.25vh, 10px) 0 clamp(7px, 1.35vh, 11px); text-align: left; animation: ok-up .45s both; }
 .ok-g + .ok-g { border-top: 1px solid rgba(246,200,95,.16); }

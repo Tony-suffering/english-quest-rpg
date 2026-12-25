@@ -36,10 +36,12 @@ const cutEn = (p: string) => p.split(/\n+/).flatMap(par => {
 }).filter(Boolean);
 const cutJa = (p: string) => p.split(/\n+/).flatMap(par => par.trim().replace(/([。！？」])(?=[^」）)。])/g, '$1\n').replace(/^(§\d+§)\s+/gm, '$1\n').split('\n')).map(s => s.trim()).filter(Boolean);
 
-export default function Awake({ img, id, name, el, color, passage, jp, kind, qs, onPick, onDone, onQuit }: {
+export default function Awake({ img, id, name, el, color, passage, jp, kind, qs: qs0, onPick, onDone, onQuit }: {
     img: string; id: string; name: string; el: FxEl; color: string; passage: string; jp?: string; kind?: string; qs: AwakeQ[];
     /** 1回めの答えだけ知らせる */ onPick?: (i: number, right: boolean) => void; onDone: (r: AwakeRes) => void; onQuit: () => void;
 }) {
+    // 2026-12-25 本人「1問でいい」: 空所は 最初の1つだけ聞く。当てたら 4枚の札が いっぺんに破れる。ほかの空所は 答えを入れた形で読ませる
+    const qs = useMemo(() => qs0.slice(0, 1), [qs0]);
     const [i, setI] = useState(0), [bad, setBad] = useState<number | null>(null), [end, setEnd] = useState<'' | 'ok' | 'ng'>(''), [torn, setTorn] = useState<number[]>([]), [ph, setPh] = useState<'in' | 'ask' | 'smash' | 'done'>('in');
     const [peek, setPeek] = useState<number | null>(null), [all, setAll] = useState(false), [say, setSay] = useState(''), [xp, setXp] = useState(0);
     const ok = useRef(0), mon = useRef<HTMLImageElement>(null), root = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null), timers = useRef<number[]>([]), out = useRef(false);
@@ -69,7 +71,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
     const next = () => {
         if (!end) return; snd('click', 0, { vol: .5 });
         if (!last) { setI(i + 1); setBad(null); setEnd(''); setSay(''); side.current?.scrollTo({ top: 0 }); return; }
-        if (torn.length >= 2) { setPh('smash'); return; }
+        if (torn.length >= 1) { broke(); return; }   // 2026-12-25 本人「正直この封筒みたいのもつまらない」: 長押しの場面は はさまず、そのまま 目覚める
         setPh('done');
     };
     const broke = () => { setPh('done'); snd('evolve'); after(60, () => { victory(mon.current, el, true); confetti(el, 70); }); };
@@ -86,13 +88,13 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
     /** 空所。埋めた所は語、いまの所は光る穴、先の所は小さい穴 */
     const fill = (s: string, jpn = false) => s.split(/(§\d+§)/).map((p, k) => {
         const m = p.match(HOLE); if (!m) return <span key={k}>{p}</span>;
-        const x = qs.findIndex(v => v.no === Number(m[1])), v = qs[x]; if (!v) return null;
+        const x = qs.findIndex(v => v.no === Number(m[1])), v = qs[x]; if (!v) { const o = qs0.find(z => z.no === Number(m[1])); return o && !jpn ? <span key={k}>{o.c[o.a]}</span> : null; }
         if (x === i && !end) return <b key={k} data-hole className={`aw-hole${jpn ? ' ja' : ''}${full ? ' full' : ''}`}>{!jpn && peek !== null ? v.c[peek] : jpn ? '　？　' : full ? 'ここに 1文' : '　　　'}</b>;
         if (x <= i) return <b key={k} className={`aw-word${x === i ? ' now' : ''}`} data-ng={x === i && end === 'ng' ? '' : undefined}>{v.c[v.a]}</b>;
         return <b key={k} className="aw-later">＿＿</b>;
     });
     const ctx = (a: string[], k: number, d: number) => (k + d >= 0 && k + d < a.length ? a[k + d] : '');
-    const ask = ASK[q.t || 'vocab'] || ASK.vocab, left = qs.length - torn.length, done = ph === 'done', won = torn.length >= 2, lit = done && won ? 4 : torn.length;
+    const ask = ASK[q.t || 'vocab'] || ASK.vocab, left = qs.length - torn.length, done = ph === 'done', won = torn.length >= 1, lit = torn.length ? 4 : 0;
     const wordOf = qs.filter((_, k) => torn.includes(k)).map(v => v.c[v.a]).filter(w => w.length <= 14).sort((a, b) => b.length - a.length)[0] || 'awake';
 
     return (
@@ -111,7 +113,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
                         {!(done && won) && [0, 1, 2, 3].slice(0, qs.length).map(k => <div key={k} className={`aw-seal s${k}${torn.includes(k) ? ' cut' : ''}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/duel/awake/seal-${k}.webp`} alt="" /><img src={`/duel/awake/seal-${k}.webp`} alt="" />{/* 左右の半分。破れると 別々に飛ぶ */}</div>)}
                     </div>
                     {ph === 'ask' && say && <div className="aw-say" key={`${i}${say}`}>{say}</div>}
-                    {ph === 'ask' && <div className="aw-left" data-awake-left={left}>{left ? <>封じの札 あと <b>{left}</b> 枚</> : '札は ぜんぶ破れた'}</div>}
+                    {ph === 'ask' && <div className="aw-left" data-awake-left={left}>{left ? <>この <b>1</b> 問で、封が解ける</> : '札は ぜんぶ破れた'}</div>}
                 </div>
                 {ph === 'in' && <div className="aw-title"><h2><span>{name}が、</span><span>封じられた。</span></h2><p>英語を {qs.length}つ 入れて、札を破れ。</p></div>}
                 {ph === 'ask' && <div className="aw-side" ref={side} data-fit-grow={!end ? '' : undefined}>
@@ -143,7 +145,7 @@ export default function Awake({ img, id, name, el, color, passage, jp, kind, qs,
             {ph === 'smash' && <Smash word={wordOf} color={color} foe={img} kind="paper" gems={0} sfx={n => snd(({ strike: 'crit', win: 'kill', hit: 'hit-2' } as Record<string, string>)[n] || n)} onDone={broke} />}
             {all && <div className="aw-over" data-awake-all onClick={() => setAll(false)}><div onClick={e => e.stopPropagation()}>
                 {kind && <small>{kind}</small>}
-                {passage.split(/\n+/).map((p, k) => <div key={k}><p className="aw-en2">{done ? p.split(/(§\d+§)/).map((s, m) => { const h = s.match(HOLE), v = h && qs.find(x => x.no === Number(h[1])); return v ? <b key={m} className="aw-word">{v.c[v.a]}</b> : s; }) : fill(p)}</p><p className="aw-ja2">{(jp || '').split(/\n+/)[k]?.replace(/§\d+§/g, '( ... )')}</p></div>)}
+                {passage.split(/\n+/).map((p, k) => <div key={k}><p className="aw-en2">{done ? p.split(/(§\d+§)/).map((s, m) => { const h = s.match(HOLE), v = h && qs0.find(x => x.no === Number(h[1])); return v ? <b key={m} className="aw-word">{v.c[v.a]}</b> : s; }) : fill(p)}</p><p className="aw-ja2">{(jp || '').split(/\n+/)[k]?.replace(/§\d+§/g, '( ... )')}</p></div>)}
                 <button className="aw-go" data-awake-close onClick={() => setAll(false)}>とじる</button>
             </div></div>}
         </div>
