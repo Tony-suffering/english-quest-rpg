@@ -93,7 +93,9 @@ const SECS = .85;
  * auto を渡すと、溜めは見せるだけで その強さで勝手に壊れる(先生との対戦で、相手の画面にも同じ破壊を出す)。
  * gems = 埋まっている石の数。kind = 壁の種類(渡さなければ 前と違う物)。tone は岩の色
  */
-export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, tone = 'default', kind: want, onDone, sfx }: {
+export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, tone = 'default', kind: want, onDone, sfx, tap }: {
+    /** 2026-12-25 本人「正直この封筒みたいのもつまらない」: 入口の1本道では 長押しをやめる。1回 叩くと 半秒で満ちて、いちばん強い割れ方で決まる */
+    tap?: boolean;
     word: string; color: string; foe: string; lang?: 'ja' | 'en'; gems?: number; auto?: number; tone?: string; kind?: SmashKind;
     onDone: (r: SmashResult) => void; sfx: (n: string) => void;
 }) {
@@ -107,8 +109,9 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
     const ch = useRef({ on: false, k: 0, over: 0 });
     doneRef.current = onDone; sfxRef.current = sfx;
     const go = (k: number, just: boolean) => { if (!fire.current) { fire.current = { k: Math.max(.22, k), just }; ch.current.on = false; setPh('boom'); } };
+    const tapRef = useRef(tap); tapRef.current = tap;
     const press = () => { if (autoRef.current !== undefined || fire.current || ch.current.on) return; ch.current.on = true; snd('charge', 0, { vol: .6 }); };
-    const release = () => { const c = ch.current; finger.current = null; if (!c.on) return; c.on = false; go(c.k, c.k >= 1 && c.over <= .45); };
+    const release = () => { const c = ch.current; finger.current = null; if (!c.on || tapRef.current) return; c.on = false; go(c.k, c.k >= 1 && c.over <= .45); };
     const act = useRef({ go, press, release }); act.current = { go, press, release };
 
     useEffect(() => { rememberKind(kind); sndWarm(LOOK[kind].warm); }, [kind]);
@@ -116,7 +119,7 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
     // 手が止まっている人を待たせない。押している途中なら 離すのを待つ(長くても8秒)
     useEffect(() => {
         if (auto !== undefined) return;
-        const a = window.setTimeout(() => { if (!ch.current.on) act.current.go(.22, false); }, 5000), b = window.setTimeout(() => act.current.go(Math.max(.22, ch.current.k), false), 8000);
+        const a = window.setTimeout(() => { if (!ch.current.on) { if (tapRef.current) act.current.press(); else act.current.go(.22, false); } }, tapRef.current ? 3500 : 5000), b = window.setTimeout(() => act.current.go(Math.max(.22, ch.current.k), false), 8000);
         const dn = (e: KeyboardEvent) => { if (e.key !== ' ' && e.key !== 'Enter') return; if ((e.target as HTMLElement | null)?.closest?.('[data-smash-skip]')) return; e.preventDefault(); if (!e.repeat) act.current.press(); };
         const up = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') act.current.release(); }, off = () => act.current.release();
         window.addEventListener('keydown', dn); window.addEventListener('keyup', up); window.addEventListener('blur', off);
@@ -137,7 +140,8 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
             let k = h.k;
             if (a !== undefined) { if (!fire.current) { k = Math.min(a, Math.max(0, now - t0) / 700); if (now - t0 > 850) act.current.go(a, a >= 1); } }
             else if (h.on) {
-                if (h.k < 1) h.k = Math.min(1, h.k + Math.min(.12, real) / SECS);
+                if (h.k < 1) h.k = Math.min(1, h.k + Math.min(.12, real) / (tapRef.current ? .5 : SECS));
+                else if (tapRef.current) act.current.go(1, true);
                 else { h.over += Math.min(.12, real); if (h.over > .45) h.k = Math.max(.999 - (h.over - .45) * .8, .45); if (h.over > 1.4) act.current.go(h.k, false); }
                 k = h.k;
             }
@@ -181,14 +185,14 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
             <div ref={host} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
             {ph === 'charge' && <>
                 <div style={{ position: 'absolute', left: 10, right: 10, top: '29%', textAlign: 'center', pointerEvents: 'none' }}>
-                    <div data-smash-say style={{ display: 'inline-block', padding: '5px 16px 6px', borderRadius: 99, background: 'rgba(8,6,10,.62)', fontSize: 15, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', marginBottom: 6 }}>{K[lang][0]}</div>
+                    <div data-smash-say style={{ display: 'inline-block', padding: '5px 16px 6px', borderRadius: 99, background: 'rgba(8,6,10,.62)', fontSize: 15, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', marginBottom: 6 }}>{tap && lang === 'ja' ? K.ja[0].replace('長押しで', 'この言葉で') : K[lang][0]}</div>
                     <div ref={wordEl} className="sm-word" style={{ fontSize: long ? 'min(7vw, 34px)' : `min(${Math.min(17, 96 / n)}vw, ${Math.min(92, 560 / n)}px)`, whiteSpace: long ? 'normal' : 'nowrap', color: full ? '#FFF6C8' : '#fff', WebkitTextStroke: `5px ${K.ink}`, textShadow: `0 4px 0 ${K.ink}, 0 0 ${full ? 46 : 22}px ${color}` }}>{word}</div>
                 </div>
                 {auto === undefined && (
                     <div style={{ position: 'absolute', left: 16, right: 16, bottom: 'calc(env(safe-area-inset-bottom) + 16px)', maxWidth: 420, margin: '0 auto', display: 'grid', gap: 4, justifyItems: 'center' }}>
                         <button data-smash-hold type="button" style={{ position: 'relative', overflow: 'hidden', width: '100%', minHeight: 74, borderRadius: 20, border: `3px solid ${full ? '#FFF6C8' : color}`, background: K.btn, color: '#fff', fontFamily: 'inherit', fontWeight: 900, fontSize: full ? 27 : 19, letterSpacing: 3, cursor: 'pointer', touchAction: 'none', boxShadow: full ? `0 0 44px ${color}, inset 0 2px 0 rgba(255,255,255,.3)` : '0 6px 0 rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.18)' }}>
                             <div ref={bar} style={{ position: 'absolute', inset: 0, transformOrigin: '0 50%', transform: 'scaleX(0)', background: `linear-gradient(90deg, ${color}, #FFE9A0)`, opacity: .85 }} />
-                            <span style={{ position: 'relative', textShadow: '0 2px 4px #000' }}>{full ? T.letgo : T.hold}</span>
+                            <span style={{ position: 'relative', textShadow: '0 2px 4px #000' }}>{tap ? (lang === 'ja' ? '叩きこむ' : 'STRIKE') : full ? T.letgo : T.hold}</span>
                         </button>
                         <button data-smash-skip type="button" onClick={() => go(.22, false)} style={{ minHeight: 40, padding: '0 20px', border: 0, background: 'none', color: '#FFF8E2', textShadow: '0 1px 4px #000, 0 0 8px #000', fontFamily: 'inherit', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>{T.skip}</button>
                     </div>
