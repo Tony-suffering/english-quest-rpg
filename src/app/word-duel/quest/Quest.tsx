@@ -648,6 +648,16 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     const [box, setBox] = useState<{ w?: string; j?: string; l?: string; lj?: string; xp: number; n: number; evo: boolean } | null>(null);
     const [how, setHow] = useState(false);
     const [landsOpen, setLandsOpen] = useState(false);
+    // 2026-12-25 本人「セーブするボタンみたいのないとね」: 勝負のたびに勝手に残してはいるが、見えないと不安。自分で押せて、押した時刻が見える
+    const [savedAt, setSavedAt] = useState(0), [savedNow, setSavedNow] = useState(false);
+    useEffect(() => { try { setSavedAt(Number(localStorage.getItem('duel:quest:savedAt:v1')) || 0); } catch { /* 読めなければ 出さない */ } }, []);
+    const saveNow = () => {
+        if (!save) return;
+        const at = Date.now();
+        try { localStorage.setItem(KEY, JSON.stringify(save)); localStorage.setItem('duel:quest:savedAt:v1', String(at)); } catch { return; }
+        setSavedAt(at); setSavedNow(true); try { navigator.vibrate?.(20); } catch { /* 震えない端末 */ }
+        window.setTimeout(() => setSavedNow(false), 1800);
+    };
     /** 野原の引き出し(2026-12-09 本人「画面ごちゃごちゃしすぎ」): 地図を主役にして、ほかはボタンの奥へ */
     const [sheet, setSheet] = useState<null | 'team' | 'dex' | 'menu' | 'checker'>(null);
     const [todayOpen, setTodayOpen] = useState(false);   // 上の帯から移した「きょう」の引き出し
@@ -2607,6 +2617,11 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                                         <b style={{ fontFamily: serif, fontSize: 19, letterSpacing: 3 }}>{land.name}</b>
                                         <button data-sheet-close onClick={() => setSheet(null)} style={BACK}>とじる</button>
                                     </div>
+                                    <button data-save-btn={savedNow ? 1 : 0} onClick={saveNow} style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', minHeight: 62, marginBottom: 12, padding: '8px 16px', borderRadius: 16, border: `2px solid ${savedNow ? '#8FE3A8' : GOLD}`, background: savedNow ? 'linear-gradient(180deg, #1E4A2E, #0E2416)' : 'linear-gradient(180deg, #FFE9A0, #F6C85F 55%, #C8962E)', color: savedNow ? '#EFFFF2' : '#2A1F08', fontFamily: 'inherit', cursor: 'pointer', boxShadow: savedNow ? '0 0 26px rgba(143,227,168,.45)' : '0 4px 0 #7A5A14', transition: 'background .2s, box-shadow .2s' }}>
+                                        <span style={{ fontFamily: serif, fontSize: 20, fontWeight: 900, letterSpacing: 4 }}>{savedNow ? 'セーブした' : 'セーブする'}</span>
+                                        <span style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.5, textAlign: 'right', opacity: .85 }}>{savedAt ? <>前回 {new Date(savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}<br /></> : null}次に開くと 続きから</span>
+                                    </button>
+                                    <div style={{ margin: '-6px 2px 12px', fontSize: 11, lineHeight: 1.6, color: 'rgba(255,248,226,.7)' }}>勝負のたびに 自動でも残している。記録は この端末の このブラウザの中。</div>
                         {(() => {
                             // この土地でやること 3行。いまの行だけ金色(2026-12-11 本人「最初から最後までUIUXしっかりわかりやすく」)
                             const ci = BANDS.indexOf(cur);
