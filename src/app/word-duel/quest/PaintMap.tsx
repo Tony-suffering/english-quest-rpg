@@ -663,7 +663,10 @@ const NONE_L: Link[] = [], NONE_F: Find[] = [];
 const STEP = 150;
 const KEYS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
 
-export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel, minato }: {
+export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit, marks, fixed, words, bugs, onBug, land, walker, dests, npcs, wilds, boxes, onBox, onStep, onPick, onEncounter, sfx, hint, paused, target, targetLabel, title, fill, onBuddy, buddyLabel, minato, calm, guide }: {
+    /** 2026-12-25 本人「いっきに情報量をふやしてはいけない」「迷わせてはいけない」: 港のジムに勝つまでは、拾い物・箱・ほかの場所への出入口・小さい地図を出さない。やることは guide の1枚だけ */
+    calm?: boolean;
+    guide?: { n?: string; t: string; b?: string };
     /** 港町の進み。0 =「届ける」が消えたまま / 1 = 戻った / 2 = ジムに勝った(MinatoMap.tsx) */
     minato?: 0 | 1 | 2;
     /** 画面いっぱいに敷く(2026-12-11 本人「マップが一番大きくないとだめ」)。top / bottom は上と下に重なる札の高さ。主人公はその間に見せる */
@@ -708,7 +711,10 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     hint?: string;
     title?: string;                                   // 土地の名前(左上の札)
 }) {
-    const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes, links: links0 = NONE_L, finds = NONE_F, lord: lord0 } = MAPS[land] || MAPS[500];
+    // 寄り道の物(住人の家・人・拾い物・箱)は 港のジムに勝つまで出さない。歩く所と 野生・伝説との出会いは そのまま(本人「マップは歩かせないと」「住人の家とかいらないかなあ まずは一本道で」)
+    if (calm) { onPick = undefined; boxes = undefined; marks = undefined; onBuddy = undefined; npcs = (npcs || []).filter(n => n.at === target); dests = Object.fromEntries(Object.entries(dests).filter(([k]) => k !== 'house' || k === target)) as typeof dests; }
+    const { art: ART, G, PTS, SPOTS, BOXES, glints, mist, motes, links: links1 = NONE_L, finds: finds1 = NONE_F, lord: lord0 } = MAPS[land] || MAPS[500];
+    const links0 = calm ? NONE_L : links1, finds = calm ? NONE_F : finds1;
     const lordAtX = lord?.at?.x, lordAtY = lord?.at?.y;
     const lordAt = useMemo(() => !lord ? null : lordAtX != null && lordAtY != null ? { x: lordAtX, y: lordAtY, k: lord.k } : lord0 || null, [lord?.k, lordAtX, lordAtY, lord0]);   // eslint-disable-line react-hooks/exhaustive-deps
     const lordRef = useRef(lordAt); lordRef.current = lordAt; const onLordRef = useRef(onLord); onLordRef.current = onLord; const lordK = useRef(''); lordK.current = lord?.k || '';
@@ -1034,6 +1040,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
     const inGrass = (p: P): React.CSSProperties => (G[p.y]?.[p.x] === 'g' ? { clipPath: 'inset(0 0 24% 0)' } : {});
     const shadow = <div style={{ position: 'absolute', left: '14%', right: '14%', bottom: -3, height: TS * .34, borderRadius: '50%', background: 'radial-gradient(rgba(0,0,0,.5), transparent 70%)' }} />;
     const mm = 3;   // 小さな地図の1マス
+    const mmW = calm ? -10 : W * mm;
     /** 札の横位置。見えている範囲に収め、右下の小さな地図の上には出さない(12/9 家の札が左で切れ、名札が小さな地図に隠れていた) */
     const fitX = (x: number, y: number, text: string, fs: number) => {
         const hw = (Array.from(text).reduce((a, c) => a + (c.charCodeAt(0) > 255 ? fs : fs * .6), 0) + 22) / 2;
@@ -1282,7 +1289,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                 {/* 土地の名前 */}
                 {title && <div data-area style={{ position: 'absolute', left: 10, top: 10, zIndex: 520, pointerEvents: 'none', padding: '5px 14px 5px 12px', borderRadius: 10, background: 'linear-gradient(180deg, rgba(40,28,10,.94), rgba(11,9,7,.9))', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.5)', color: '#FFF8E2', fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif', fontWeight: 900, fontSize: 14, letterSpacing: 2 }}>{title}</div>}
                 {/* 小さな地図(同じ絵を縮めて出す) */}
-                <div aria-hidden style={{ position: 'absolute', right: fill && vw >= 900 ? 16 : 8, bottom: fill && vw >= 900 ? 16 : pb + 8, width: W * mm, height: H * mm, borderRadius: 7, overflow: 'hidden', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.55)', zIndex: 520, pointerEvents: 'none', backgroundImage: `url(${ART})`, backgroundSize: '100% 100%' }}>
+                <div aria-hidden style={{ display: calm ? 'none' : undefined, position: 'absolute', right: fill && vw >= 900 ? 16 : 8, bottom: fill && vw >= 900 ? 16 : pb + 8, width: W * mm, height: H * mm, borderRadius: 7, overflow: 'hidden', border: '1.5px solid #F6C85F', boxShadow: '0 4px 12px rgba(0,0,0,.55)', zIndex: 520, pointerEvents: 'none', backgroundImage: `url(${ART})`, backgroundSize: '100% 100%' }}>
                     {tp && <span style={{ position: 'absolute', left: tp.x * mm - 3, top: tp.y * mm - 3, width: 9, height: 9, borderRadius: '50%', border: '2px solid #FFF6C8', boxShadow: '0 0 6px #F6C85F', animation: 'pm-pulse 1.2s ease-in-out infinite' }} />}
                     {roam.map(r => <span key={r.id} style={{ position: 'absolute', left: r.x * mm, top: r.y * mm, width: 3, height: 3, borderRadius: '50%', background: '#FDE68A' }} />)}
                     {(npcs || []).map(n => <span key={n.id} style={{ position: 'absolute', left: SPOTS[n.at].x * mm - 1, top: SPOTS[n.at].y * mm - 1, width: 5, height: 5, background: n.red ? '#F87171' : '#93C5FD', border: '1px solid #0B0907' }} />)}
@@ -1301,10 +1308,15 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
                     );
                 })()}
                 {/* 目的地へ歩く: 地図の下端に重ねる(2026-12-09 地図の下に積むと地図が画面の4割しかなかった) */}
-                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('目的地へ行く', 'Go to destination')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
+                {tp && !(target === 'grass' && onGrass) && <button data-goto onClick={() => go(tp)} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: mmW + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('目的地へ行く', 'Go to destination')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{targetLabel}</span></button>}
                 {/* 草むらに入ったあと 何をすればいいか分からず 立ちつくす(2026-12-23 通し検査)。いちばん近い影へ 歩いて勝負 */}
-                {target === 'grass' && onGrass && roam.length > 0 && <button data-goto data-goto-wild onClick={() => { const w = [...roam].sort((a, z) => Math.abs(a.x - pos.x) + Math.abs(a.y - pos.y) - Math.abs(z.x - pos.x) - Math.abs(z.y - pos.y))[0]; go({ x: w.x, y: w.y }); window.setTimeout(() => { if (roamRef.current.some(r => r.id === w.id)) hit(w); }, 1100); }} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('野生と勝負', 'Battle a wild one')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx('「?」の影へ歩く', 'Walk to the "?" shadow')}</span></button>}
-                {hintNow && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: W * mm + 20 }), bottom: pb + ((tp && !(target === 'grass' && onGrass)) || (target === 'grass' && onGrass && roam.length > 0) ? 68 : 10) /* 草むらの中でも「野生と勝負」のボタンが出る。字を その上に重ねない(2026-12-25) */, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
+                {target === 'grass' && onGrass && roam.length > 0 && <button data-goto data-goto-wild onClick={() => { const w = [...roam].sort((a, z) => Math.abs(a.x - pos.x) + Math.abs(a.y - pos.y) - Math.abs(z.x - pos.x) - Math.abs(z.y - pos.y))[0]; go({ x: w.x, y: w.y }); window.setTimeout(() => { if (roamRef.current.some(r => r.id === w.id)) hit(w); }, 1100); }} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: mmW + 20 }), bottom: pb + 10, zIndex: 420, minWidth: 0, minHeight: 50, border: '2px solid #F6C85F', borderRadius: 14, background: 'linear-gradient(180deg, rgba(120,90,20,.92), rgba(20,14,4,.95))', color: '#FFF8E2', fontFamily: 'inherit', cursor: 'pointer', padding: '6px 8px', lineHeight: 1.35, boxShadow: '0 6px 14px rgba(0,0,0,.45)' }}><span style={{ display: 'block', fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{tx('野生と勝負', 'Battle a wild one')}</span><span style={{ display: 'block', fontSize: 13.5, fontWeight: 900, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx('「?」の影へ歩く', 'Walk to the "?" shadow')}</span></button>}
+                {guide && <div data-guide key={guide.t} style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: 10 }), bottom: pb + ((tp && !(target === 'grass' && onGrass)) || (target === 'grass' && onGrass && roam.length > 0) ? 74 : 12), padding: '10px 14px 11px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(28,20,8,.95), rgba(9,7,5,.95))', border: '1.5px solid rgba(246,200,95,.75)', boxShadow: '0 8px 20px rgba(0,0,0,.5)', color: '#FFF8E2', pointerEvents: 'none', zIndex: 520, animation: 'pm-guide .45s cubic-bezier(.2,1.3,.4,1) both' }}>
+                    {guide.n && <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 2, color: '#F6C85F' }}>{guide.n}</div>}
+                    <div style={{ marginTop: 2, fontSize: 17, fontWeight: 900, lineHeight: 1.4, fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif' }}>{zoneHere && target === 'grass' && roam.some(r => r.dark) ? '「?」の影に 近づこう' : guide.t}</div>
+                    {guide.b && <div style={{ marginTop: 3, fontSize: 12.5, fontWeight: 700, lineHeight: 1.6, opacity: .9 }}>{zoneHere && target === 'grass' && roam.some(r => r.dark) ? '影に触れると勝負。英語を当てると、名前が戻って仲間になる。' : guide.b}</div>}
+                </div>}
+                {hintNow && !guide && <div data-hint style={{ position: 'absolute', ...(fill && vw >= 760 ? { left: '50%', width: 480, marginLeft: -240 } : { left: 10, right: mmW + 20 }), bottom: pb + ((tp && !(target === 'grass' && onGrass)) || (target === 'grass' && onGrass && roam.length > 0) ? 68 : 10) /* 草むらの中でも「野生と勝負」のボタンが出る。字を その上に重ねない(2026-12-25) */, padding: '6px 10px', borderRadius: 10, background: 'rgba(11,9,7,.8)', border: '1px solid rgba(246,200,95,.4)', color: '#FFF8E2', fontSize: 12, fontWeight: 700, lineHeight: 1.5, pointerEvents: 'none', zIndex: 520 }}>{hintNow}</div>}
             </div>
         </div>
     );
@@ -1345,6 +1357,7 @@ const CSS = `
 @keyframes pm-ripple { from { opacity: .95; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
 @keyframes pm-dust { 0% { opacity: 0; transform: translateY(0) scale(.5); } 30% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px) scale(1.4); } }
 @keyframes pm-notice { from { opacity: 0; transform: translateY(6px) scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes pm-guide { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes pm-fish { 0% { transform: translateX(0); opacity: 0; } 12%, 86% { opacity: 1; } 100% { transform: translateX(var(--d)); opacity: 0; } }
 @keyframes pm-fishR { 0% { transform: translateX(var(--d)) scaleX(-1); opacity: 0; } 12%, 86% { opacity: 1; } 100% { transform: translateX(0) scaleX(-1); opacity: 0; } }
 @keyframes pm-fin { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.72); } }

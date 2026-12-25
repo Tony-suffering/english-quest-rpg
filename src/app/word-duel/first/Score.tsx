@@ -27,7 +27,9 @@ export default function Score({ before, after, reading, heard, words, ch, onNext
             <div className="sc-in">
                 <div className="sc-top">{before === null ? 'はじめての判定' : `第${['一', '二', '三', '四', '五'][ch - 1]}章の判定`}</div>
                 <div className="sc-lab">TOEIC 予想</div>
-                <div className="sc-num" data-done={done ? 1 : 0}>{n}{done && up && <b>+{after - before!}</b>}</div>
+                <div className="sc-num" data-done={done ? 1 : 0}>{done && <><i className="sc-ring" /><i className="sc-ring" style={{ animationDelay: '.18s' }} />{Array.from({ length: 14 }, (_, k) => <i key={k} className="sc-spark" style={{ ['--a' as string]: `${k * 25.7}deg`, ['--r' as string]: `${90 + (k * 37) % 70}px`, animationDelay: `${(k % 4) * .04}s` }} />)}</>}{n}</div>
+                {/* 2026-12-25 本人「字がみきれてるし演出もしょぼすぎ」: 上がった分は 数字の横(画面の外に出ていた)でなく、下に大きく出す */}
+                <div className="sc-up" data-on={done && up ? 1 : 0}>{up ? <>前の判定から <b>+{after - before!}</b></> : '\u00A0'}</div>
                 <div className="sc-bar"><i style={{ width: `${x(n)}%` }} />{MARKS.map(m => <span key={m} data-hit={n >= m ? 1 : 0} style={{ left: `${x(m)}%` }}><em>{m}</em></span>)}</div>
                 <div className="sc-two">
                     <div><small>読む</small><b>{reading}</b><span>取り戻した言葉 {words}</span></div>
@@ -50,11 +52,15 @@ const CSS = `
 .sc-lab { margin-top: 1.2vh; font-size: 12px; font-weight: 900; letter-spacing: 5px; opacity: .8; animation: sc-up .5s .3s both; }
 .sc-num { position: relative; display: inline-block; font-family: ${impact}; font-size: clamp(64px, 19vh, 150px); line-height: 1; color: #FFF6C8; text-shadow: 0 5px 0 #5A3F08, 0 0 46px rgba(246,200,95,.75); animation: sc-slam .5s .45s cubic-bezier(.2,1.3,.4,1) both; }
 .sc-num[data-done="1"] { animation: sc-pop .45s cubic-bezier(.2,1.6,.4,1) both; }
-.sc-num b { position: absolute; left: 100%; top: 4%; margin-left: 6px; padding: 3px 9px; border-radius: 99px; background: #22C55E; color: #052E16; font-size: clamp(15px, 4vh, 24px); text-shadow: none; white-space: nowrap; animation: sc-slam .4s cubic-bezier(.2,1.5,.4,1) both; }
-.sc-bar { position: relative; height: 10px; margin: 2.2vh 6px 4.4vh; border-radius: 99px; background: rgba(255,255,255,.14); }
+.sc-up { height: 34px; margin-top: 4px; font-size: 13px; font-weight: 900; letter-spacing: 1px; color: #BBF7D0; opacity: 0; } .sc-up[data-on="1"] { opacity: 1; animation: sc-slam .45s cubic-bezier(.2,1.5,.4,1) both; } .sc-up b { display: inline-block; margin-left: 6px; padding: 2px 14px; border-radius: 99px; background: linear-gradient(180deg, #4ADE80, #16A34A); color: #052E16; font-family: ${impact}; font-size: 24px; line-height: 1.25; box-shadow: 0 0 22px rgba(74,222,128,.7), 0 3px 0 #14532D; vertical-align: middle; }
+.sc-ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 3px solid #FFE9A0; box-shadow: 0 0 24px #F6C85F; pointer-events: none; animation: sc-ring .9s cubic-bezier(.1,.7,.3,1) both; }
+.sc-spark { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #FFF6C8; box-shadow: 0 0 10px #F6C85F; pointer-events: none; animation: sc-spark .8s cubic-bezier(.1,.7,.3,1) both; }
+@keyframes sc-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(11); opacity: 0; } }
+@keyframes sc-spark { from { transform: rotate(var(--a)) translateY(0) scale(1.4); opacity: 1; } to { transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scale(.2); opacity: 0; } }
+.sc-bar { position: relative; height: 10px; margin: 1vh 6px 4.4vh; border-radius: 99px; background: rgba(255,255,255,.14); }
 .sc-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #C8962E, #FFE9A0); box-shadow: 0 0 14px #F6C85F; }
 .sc-bar span { position: absolute; top: -4px; width: 2px; height: 18px; background: rgba(255,255,255,.45); }
-.sc-bar span[data-hit="1"] { background: #FFE9A0; box-shadow: 0 0 8px #F6C85F; }
+.sc-bar span[data-hit="1"] { background: #FFE9A0; box-shadow: 0 0 8px #F6C85F; animation: sc-mark .5s cubic-bezier(.2,1.6,.4,1) both; } .sc-bar span[data-hit="1"] em { opacity: 1; color: #FFE9A0; } @keyframes sc-mark { 0% { transform: scaleY(1); } 40% { transform: scaleY(2.2); box-shadow: 0 0 22px #fff; } 100% { transform: scaleY(1); } }
 .sc-bar em { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); font-style: normal; font-size: 11px; font-weight: 900; opacity: .75; }
 .sc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; animation: sc-up .5s 1.2s both; }
 .sc-two > div { padding: 1.4vh 6px; border-radius: 14px; background: rgba(11,9,7,.7); border: 1px solid rgba(246,200,95,.35); }

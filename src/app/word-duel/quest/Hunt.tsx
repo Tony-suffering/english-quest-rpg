@@ -164,7 +164,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     setPhase('ask');
                     setFin({ word, color: unit.color, go: r => {
                         setFin(null); setHp(0); dug.current += r.dug; locked.current = false;
-                        if (left > 0) { setAsk(null); setPhase('bet'); return; }
+                        if (left > 0 && plays >= 5) { setAsk(null); setPhase('bet'); return; }   // 2026-12-25 本人「これが いみふ」: 賭けは 5戦めから。それまでは そのまま仲間になる
                         finish(true, '勝利', mon.had ? '隊のみんなに経験' : '白い札を かざす', { stones: 0, shiny }, 900);
                     } });
                 };
