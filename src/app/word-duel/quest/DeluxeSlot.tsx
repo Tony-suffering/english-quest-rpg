@@ -37,6 +37,9 @@ const screen = (w: number): CSSProperties => {
     };
 };
 
+/** 大きい札の高さのうち、上の画面(液晶)が占める割合。css.ts の sx-lcdw(232)と、sx-reelw の下まで(498) */
+const LCD = 232 / 498;
+
 export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, hidden, ids, onCard, onPay }: { app: string; band: number; pool?: string[]; mute: boolean; bar: React.ReactNode; onHit?: (g: Game) => void; onLoud?: (loud: boolean) => void; hidden?: boolean; /** めくる順(単語帳の復習から)。無ければ章からまぜて出す */ ids?: string[]; /** 1枚答えるたび(知ってた=true) */ onCard?: (id: string, known: boolean) => void; /** 払い出しがあったゲームごと(枚数) */ onPay?: (n: number) => void }) {
     const [slot, setSlot] = useState<Slot | null>(null);
     useEffect(() => { setSlot(createSlot({ app })); }, [app]);
@@ -133,6 +136,13 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
                             <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: out.fs, fontWeight: 800, color: '#fff' }}>{out.en}</div>
                         </div>
                     ))}
+                    {/* RUSH・BONUS の間: 台の演出は見せたまま、画面の下のふちに 細い帯で(上のふちは 残りゲーム数と CHAIN) 言葉を出す。前は何も出ず、見ていない言葉に「知ってた」が付いていた */}
+                    {cur && box && rushy && (
+                        <div data-dx-band key={cur.id} style={{ position: 'absolute', left: box.x + 8, top: box.y + box.h * LCD - 8, translate: '0 -100%', width: box.w - 16, zIndex: 6, display: 'flex', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', gap: '0 12px', boxSizing: 'border-box', padding: '5px 10px 6px', borderRadius: 10, border: `1.5px solid ${GOLD}`, background: 'rgba(10,6,20,.88)', pointerEvents: 'none', animation: 'dx-band .18s ease-out both' }}>
+                            <b data-dx-en style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: cur.word.length > 14 ? 20 : 26, lineHeight: 1.15, color: '#fff' }}>{cur.word}</b>
+                            <span data-dx-ja style={{ fontSize: 15, fontWeight: 800, color: '#FFF6C8' }}>{cur.ja}</span>
+                        </div>
+                    )}
                     {/* 大きい札: 英単語と意味。押すのは下の大きいボタン(知ってた)か、左の「まだ」 */}
                     {cur && show && box && !rushy && (
                         <div data-dx-big style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, zIndex: 6, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', padding: '10px 12px', overflow: 'hidden', ...screen(box.w), animation: 'dx-card .42s cubic-bezier(.2,1.15,.35,1) both', transformOrigin: '50% 0%', fontFamily: '"Hiragino Sans", "Noto Sans JP", sans-serif' }}>
@@ -155,6 +165,7 @@ export default function DeluxeSlot({ app, band, pool, mute, bar, onHit, onLoud, 
                 @keyframes dx-spin { to { transform: rotate(360deg) } }
                 [data-dx-cover] .sx-lcdw, [data-dx-cover] .sx-info, [data-dx-cover] .sx-reelw { visibility: hidden; }
                 @keyframes dx-card { 0% { opacity: 0; transform: perspective(600px) translateY(-28%) rotateX(-70deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: perspective(600px) translateY(0) rotateX(0); } }
+                @keyframes dx-band { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
                 @keyframes dx-sheen { from { transform: translateX(-120%); } to { transform: translateX(340%); } }
                 @keyframes dx-up { 0% { transform: none; filter: brightness(1); } 25% { transform: none; filter: brightness(1.8); } 100% { transform: translateY(-52%); opacity: 0; filter: brightness(1.4); } }
                 @keyframes dx-down { 0% { transform: none; filter: brightness(1); } 25% { transform: none; filter: brightness(1.8); } 100% { transform: translateY(52%); opacity: 0; filter: brightness(1.4); } }

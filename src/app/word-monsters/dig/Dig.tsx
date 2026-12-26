@@ -82,7 +82,7 @@ export default function Dig() {
         if (!a.src.endsWith(src)) { a.src = src; a.loop = true; }
         a.volume = vol; a.playbackRate = 1; a.muted = muteRef.current; void a.play().catch(() => { /* 鳴らなくても遊べる */ });
     };
-    const say = (id: string) => { const a = voice.current; if (!a) return; a.src = `/duel/voice/w-${id}.mp3`; a.muted = muteRef.current; void a.play().catch(() => { /* 文字はある */ }); };
+    const say = (id: string) => { const a = voice.current; if (!a) return; a.src = `/duel/voice/w-${id}.mp3?v=2`; a.muted = muteRef.current; void a.play().catch(() => { /* 文字はある */ }); };
     const turnMic = async () => {
         if (mic === 'on') { setWanted(false); micClose(); setMic('off'); return; }
         setMic('ask'); const ok = await micOpen(); setWanted(ok); setMic(ok ? 'on' : 'ng');
@@ -129,7 +129,7 @@ export default function Dig() {
         const r = loadRec(), known = new Set([...r.got, ...Object.keys(loadStars())]);
         const crowd = D.mons.filter(m => m.stage === 1 && m.id !== me.id && m.rarity !== 'legend' && m.rarity !== 'myth').map(pal);
         // はじめの「target」は作っている最中に来る。画面の用意を先にすませておく
-        setEnd(null); setCharge(null); setBad(null); setBoom(null); setAwake(false); setPause(false); setCopied(false); setCoach(r.runs < 2 ? 1 : 9); setView('play');
+        setEnd(null); setCharge(null); setBad(null); setBoom(null); setAwake(false); setPause(false); setCopied(false); setCoach(r.runs < 5 ? 1 : 9); setView('play');
         keys.current.clear(); stick.current = null; track('quest', 'dig_start');
         const e = new Engine(cv.current, pal(me), words, crowd, { best: r.best, miss: r.miss, known }, ev => onRef.current(ev)); eng.current = e;
         if (process.env.NODE_ENV !== 'production') (window as unknown as { __dig: Engine }).__dig = e;
@@ -239,6 +239,7 @@ export default function Dig() {
                         </div>
                     )}
                     {fail ? <button className="dg-go" onClick={loadWords}>読みこみ直す</button> : <button className="dg-go" data-dig-start disabled={words.length < 100 || !me} onClick={start}>{words.length < 100 ? '準備中' : '飛びこむ'}</button>}
+                    <ol className="dg-rule" data-dig-rule><li>指を置いて 動かした方へ掘る</li><li>日本語に合う 英語の結晶を砕く</li><li>押してため、輪が重なったら 離す</li></ol>
                     <button className={`dg-mic ${mic}`} data-dig-mic={mic} onClick={() => void turnMic()}><b>{mic === 'on' ? 'マイク ON。自分の声で壊せる' : mic === 'ng' ? 'マイクが使えない。長押しで遊べる' : 'マイクを入れて 声で壊す'}</b><span>声は録らない・送らない</span></button>
                     <div className="dg-rec">{rec.best > 0 ? <>自己最高 <b>{rec.best}m</b> ・ 取り戻した言葉 <b>{rec.got.length}</b>/990</> : '地の底に 990の言葉が沈んでいる'}</div>
                     <a href="/word-duel/quest" style={{ ...BACK, margin: '10px auto 0' }}>← 旅へ</a>
@@ -250,7 +251,7 @@ export default function Dig() {
                     <div className="dg-big">{end.m}<i>m</i></div>
                     {end.best && <div className="dg-new">自己最高</div>}
                     <div className="dg-rec">砕いた封印 <b>{end.seals}</b> ・ PERFECT <b>{end.perfects}</b> ・ 石 <b>+{end.stones}</b></div>
-                    <button className="dg-go" data-dig-again onClick={start}>もう一度 潜る</button>
+                    <button className="dg-go" data-dig-again onClick={start}>もっと掘る</button>
                     {end.miss.length > 0 && <div className="dg-list"><h3>次に潜ると また出る言葉</h3>{end.miss.map(w => <button key={w.i} onClick={() => say(w.i)}><b>{w.w}</b><span>{w.j}</span></button>)}</div>}
                     {end.got.length > 0 && <div className="dg-list ok"><h3>取り戻した言葉(押すと声)</h3>{end.got.map(w => <button key={w.i} onClick={() => say(w.i)}><b>{w.w}</b><span>{w.j}</span></button>)}</div>}
                     <div style={{ display: 'flex', gap: 8 }}><button className="dg-sub" onClick={() => void share()}>{copied ? 'コピーした' : '友だちに送る'}</button><button className="dg-sub" onClick={() => setView('title')}>相棒をかえる</button></div>

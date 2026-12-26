@@ -201,7 +201,7 @@ export default function Catch({ pack, words, solo }: { pack: string; words: Catc
     const live = spawns.filter(s => !doneNow.includes(s.w.id) && !has(s.w.id) && meet?.w.id !== s.w.id);
 
     const sfx = (name: string, vol = 0.5) => { if (!sound) return; try { const a = new Audio(`/duel/sfx/${name}.mp3`); a.volume = vol; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
-    const say = (id: string) => { if (!sound) return; try { voice.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); voice.current = a; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
+    const say = (id: string) => { if (!sound) return; try { voice.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3?v=2`); voice.current = a; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
     const saveSide = (fn: (s: Side) => Side) => setSide(s => { const base: Side = { ...s, day, more: s.day === day ? s.more : 0, slot, done: s.slot === slot ? s.done : [] }; const n = fn(base); writeJson(sk, n); return n; });
 

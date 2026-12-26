@@ -181,7 +181,7 @@ export default function Forest() {
     useEffect(() => { if (scr.s === 'map') window.setTimeout(() => mapRef.current?.querySelector('[data-fr-open="1"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }, [scr.s]);
 
     const sfx = (n: string) => { if (!mute) playSfx(n); };
-    const say = (id: string) => { if (mute) return; try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ } };
+    const say = (id: string) => { if (mute) return; try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3?v=2`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ } };
     const ask = useMemo(() => (words && words.length > 20 && scr.s === 'battle' ? mkAsk(words) : null), [words, scr]);
     const edit = (f: (s: Save) => void) => setSave(s => { if (!s) return s; const n = structuredClone(s); f(n); return n; });
 

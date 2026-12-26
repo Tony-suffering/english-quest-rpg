@@ -13,7 +13,7 @@ import { preload, warp } from './warp';
 import PaintMap, { artOf, nextArts, entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import { farFrom } from './wordNear';
-import Hunt, { type HuntExtra, type HuntUnit } from './Hunt';
+import Hunt, { lossXp, type HuntExtra, type HuntUnit } from './Hunt';
 import { createPortal } from 'react-dom';
 import { LvMeter, LvPop } from './LvMeter';
 import { TopBar } from './TopBar';
@@ -482,7 +482,7 @@ export function Talk({ id, onEnd, manual }: { id: string; onEnd: () => void; /**
         if (!ask || flash) return;
         if (w !== ask[1]) { snd('tick', 0, { vol: .5 }); setNg(n => [...n, w]); return; }
         snd('level', 0, { vol: .7 }); snd('chime', 220, { vol: .45 });
-        try { if (ask[4] && localStorage.getItem('duel:quest:mute:v1') !== '1') { const a = new Audio(`/duel/voice/w-${ask[4]}.mp3`); a.volume = .9; window.setTimeout(() => { a.play().catch(() => { /* 鳴らなくても進む */ }); }, 380); } } catch { /* 同上 */ }
+        try { if (ask[4] && localStorage.getItem('duel:quest:mute:v1') !== '1') { const a = new Audio(`/duel/voice/w-${ask[4]}.mp3?v=2`); a.volume = .9; window.setTimeout(() => { a.play().catch(() => { /* 鳴らなくても進む */ }); }, 380); } } catch { /* 同上 */ }
         setFlash(true); window.setTimeout(() => { setFlash(false); setNg([]); setSaid(s => [...s, i]); }, 1900);
     };
     useEffect(() => {
@@ -569,7 +569,7 @@ const HOW: { t: string; d: string }[] = [
     { t: '手紙を読む', d: '戦うたびに住人から手紙が1通届く。読んで問いに答える(Part 7 の形)。全部当てるとお礼に1体。' },
     { t: '相棒を育てる', d: '勝つと戦いに出た子みんなに経験が入る(控えは半分)。道に落ちている ことばの粒 を拾っても少し入る。Lv 5 と Lv 9 で進化。Lv が上がると体力と技の威力も増える。' },
     { t: '隊と控え', d: '戦うのは隊の3体。隊の子を押すと先頭になる。控えの子を押してから隊の子を押すと入れ替わる。' },
-    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「よく効く」「効きにくい」が出る。不利なら入れ替えよう。' },
+    { t: '属性の相性', d: '強い属性の技は 1.6倍、弱い属性の技は 0.65倍。技の札に「効果抜群」「いまひとつ」が出る。不利なら入れ替えよう。' },
     { t: 'ジムとバッジ', d: 'この土地で3種仲間にするとジムに挑める。勝つとバッジ試験(本番と同じ形の問題)。6割当てればバッジ、次の土地が開く。' },
     { t: 'ことば帳', d: '野原の「ことば帳」に、いま覚える語(デッキ)と、990語の 覚えた・練習中・まだ が土地ごとに並ぶ。押すと例文と声。' },
     { t: '王城の大試験', d: '5つの土地を回り、白紙団の団長を倒すと、本番と同じ200問の大試験。ここで出た点が、いまの実力。' },
@@ -880,7 +880,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
 
     const say = (id: string) => {
         if (mute) return;
-        try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ }
+        try { audio.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3?v=2`); a.volume = .9; audio.current = a; a.play().catch(() => { /* 鳴らなくても進む */ }); } catch { /* 同上 */ }
     };
     // 知らせの帯は1枚ずつ。出会い・仲間になる儀式・進化の間は ためておき、終わってから出す(儀式に3枚かぶっていた 2026-12-22)
 const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = useRef(hush); hushNow.current = hush;
@@ -1251,7 +1251,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         const out = new Set<string>();
         return t => {
             const x = pools[t].find(y => !out.has(y.i)) || all.find(y => !out.has(y.i)) || all[0]; out.add(x.i);
-            return { id: x.i, word: x.w, ja: x.j, choices: mix([x.j, ...wrongJa(words, x)]), line: x.l, lineJa: x.lj, fresh: !known(x.i) };
+            return { id: x.i, word: x.w, ja: x.j, choices: mix([x.j, ...wrongJa(words, x)]), line: x.l, lineJa: x.lj, fresh: !known(x.i), band: x.b };
         };
     };
     /** 草むらで飛び出した → 出会いの場面(1.3秒) → 地図の上でそのまま一騎。問題が作れないときだけ、前のとおり本編の対戦へ */
@@ -1327,10 +1327,10 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (cur.nl && win) { try { localStorage.setItem(NL_KEY, JSON.stringify({ done: 1 })); } catch { /* 同上 */ } qc('q_nameless_win'); }
         setSk(null); setEnc(null);
         dailyNote([...dailyAdd('right', new Set(right).size), ...dailyAdd('fresh', cur.qs.filter(q => q.fresh && right.includes(q.id)).length)], 3200);
-        const add = win ? (save.day !== today() ? 90 : 30) : 10;   // settle と同じ量
+        const add = win ? (save.day !== today() ? 90 : 30) : lossXp(new Set(right).size);   // 勝ちは settle と同じ量。負けは 当てた言葉の分だけ増える
         // 隊にいる子と同じ種に勝って、その子がこの勝負で進化したとき: 進化前の名前のままだと「まだ持っていない子」と数えられ、もう1体増えていた
         const team2 = shareTeam(save, add), at = (save.party || []).indexOf(cur.k), key = at >= 0 && !(team2.party || []).includes(cur.k) ? (team2.party || [])[at] || cur.k : cur.k;
-        settle(team2, { key, win, at: Date.now() }, { kind: 'wild', land: cur.land, key, shiny: cur.shy });
+        settle(team2, { key, win, at: Date.now() }, { kind: 'wild', land: cur.land, key, shiny: cur.shy, ...(win ? {} : { amt: add }) });
     };
     /** 会話のあとの行き先。'view:field' / 'fight:gym:600' / 'exam:600' / 'talk:finale>view:end' */
     /** 旅立ちの祝福(Tour.tsx)へ。終わったら物語 */

@@ -124,7 +124,7 @@ export default function Stuck() {
         const s = load(), q = dueList(s, all); if (!q.length) return;
         const t = makeTurn(q[0], s); if (!t) return;
         again.current = new Set(); setQueue(q.slice(1)); setTurn(t); setRes({ ok: 0, miss: 0 }); setView('drill');
-        say(`/duel/voice/w-${t.row[0]}.mp3`);
+        say(`/duel/voice/w-${t.row[0]}.mp3?v=2`);
         track('quest', 'stuck_drill');
     };
     const answerMean = (i: number) => {
@@ -153,7 +153,7 @@ export default function Stuck() {
         const q = [...queue, ...missed];
         while (q.length) {
             const k = q.shift()!, t = makeTurn(k, s);
-            if (t) { setQueue(q); setTurn(t); say(`/duel/voice/w-${t.row[0]}.mp3`); return; }
+            if (t) { setQueue(q); setTurn(t); say(`/duel/voice/w-${t.row[0]}.mp3?v=2`); return; }
         }
         setTurn(null); setView('end');
     };
@@ -212,7 +212,7 @@ export default function Stuck() {
                                         const r = byId.get(e.id!), left = e.due - today();
                                         return (
                                             <li key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderTop: '1px solid rgba(255,246,200,.08)', fontSize: 12.5 }}>
-                                                <button onClick={() => say(`/duel/voice/w-${e.id}.mp3`)} aria-label="声" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: INK, fontFamily: '"Georgia", serif', fontSize: 15, textAlign: 'left' }}>{r?.[1] || k}</button>
+                                                <button onClick={() => say(`/duel/voice/w-${e.id}.mp3?v=2`)} aria-label="声" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: INK, fontFamily: '"Georgia", serif', fontSize: 15, textAlign: 'left' }}>{r?.[1] || k}</button>
                                                 <span style={{ color: SUB, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r?.[2]}</span>
                                                 <span style={{ display: 'flex', gap: 2 }}>{Array.from({ length: DONE_BOX }, (_, i) => <i key={i} style={{ width: 6, height: 6, borderRadius: 3, background: i < e.box ? GREEN : 'rgba(255,246,200,.18)' }} />)}</span>
                                                 <span style={{ width: 44, textAlign: 'right', fontSize: 10.5, color: e.box >= DONE_BOX ? GREEN : left <= 0 ? GOLD : DIM }}>{e.box >= DONE_BOX ? '取り戻した' : left <= 0 ? '今日' : `${left}日後`}</span>
@@ -241,7 +241,7 @@ export default function Stuck() {
                         <div style={{ fontSize: 11, color: SUB, textAlign: 'center' }}>のこり {queue.length + 1} ・ 当てた {res.ok} ・ 外した {res.miss}</div>
                         {turn.stage === 'mean' ? (
                             <>
-                                <button onClick={() => say(`/duel/voice/w-${turn.row[0]}.mp3`)} data-word style={{ display: 'block', margin: '22px auto 0', background: 'none', border: 'none', color: INK, fontFamily: '"Georgia", serif', fontSize: 40, cursor: 'pointer' }}>{turn.row[1]}</button>
+                                <button onClick={() => say(`/duel/voice/w-${turn.row[0]}.mp3?v=2`)} data-word style={{ display: 'block', margin: '22px auto 0', background: 'none', border: 'none', color: INK, fontFamily: '"Georgia", serif', fontSize: 40, cursor: 'pointer' }}>{turn.row[1]}</button>
                                 <div style={{ textAlign: 'center', fontSize: 11, color: DIM }}>押すと、もう一度聞ける</div>
                                 <div style={{ display: 'grid', gap: 8, marginTop: 22 }}>
                                     {turn.opts.map((o, i) => {

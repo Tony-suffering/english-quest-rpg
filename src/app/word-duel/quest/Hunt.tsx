@@ -41,6 +41,11 @@ const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';
 const num = '"Arial Black", Arial, sans-serif';
 const SHINY = 'hue-rotate(150deg) saturate(1.5) brightness(1.08)';
 
+/** はじめの5回は、選ぶ画面の1行で 決まりを1つずつ教える(2026-12 の通し見で「数字の意味」「星3つの意味」が伝わっていなかった) */
+const HOWTO = [`数字は威力。${TURNS}手で 相手の体力を 0にしろ`, '意味が分かる言葉を選べ。当てると 威力の分だけ削れる', '外すと その子は倒れる。迷ったら 分かる言葉', '当てた言葉に 星がつく。別の日に当てると 星が増える', '星が増えるほど 威力が上がる。星3つで いちばん強い'];
+/** 負けた時の経験。当てた言葉の分だけ増える(勝ちの30は こえない) */
+export const lossXp = (right: number) => 10 + 5 * Math.min(3, right);
+
 export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus = 0, seek, hot, skip }: {
     /** 英語をとばす */ skip?: boolean;
     /** 連の熱で 言葉が上がっている帯(600〜900)。この土地の帯のままなら 無し */
@@ -258,7 +263,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                     <div className="hu-hp" style={{ marginTop: 6, padding: '6px 12px 8px', borderRadius: 14, background: 'rgba(11,9,7,.82)', border: `1px solid ${mon.color}` }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, fontSize: 13, fontWeight: 800 }}>
                             <span>{shiny ? <span style={{ color: GOLD }}>色違いの</span> : null}{mon.name}</span><span style={{ color: mon.color }}>{mon.el}</span><span style={{ fontSize: 11, color: '#C9BB94' }}>Lv {mon.lv}</span>
-                            <span data-hunt-hp={hp} style={{ marginLeft: 'auto', fontFamily: num, fontSize: 17 }}>{hp}</span>
+                            <span style={{ marginLeft: 'auto', fontSize: 11, color: '#C9BB94' }}>体力</span><span data-hunt-hp={hp} style={{ fontFamily: num, fontSize: 17 }}>{hp}</span>
                         </div>
                         <div style={{ height: 9, marginTop: 4, borderRadius: 9, background: 'rgba(255,255,255,.16)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${hp / hp0 * 100}%`, borderRadius: 9, background: hp / hp0 > .5 ? '#4ADE80' : hp / hp0 > .25 ? GOLD : '#EF4444', transition: 'width .45s cubic-bezier(.2,.8,.2,1), background .3s' }} /></div>
                     </div>
@@ -267,7 +272,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                 <div className="hu-low">
                     {/* 選ぶ: 3体が言葉を1枚ずつ持つ */}
                     {phase === 'choose' && <>
-                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{hot ? `連の熱で 言葉が ${hot}点級に上がった。外すと戻る` : plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 3 ? `${TURNS}手で倒せ。強い言葉ほど 難しい` : seats.some(x => !x.down && starsIn(stars, x.q.id) > 0) ? '星のついた言葉は 君の武器。当てるほど強くなる' : 'どの言葉で攻める？'}</div>
+                        <div style={{ textAlign: 'center', fontSize: 14, fontWeight: 900, marginBottom: 10, textShadow: '0 1px 4px #000' }}>{hot ? `連の熱で 言葉が ${hot}点級に上がった。外すと戻る` : plus ? '追い風の笛が鳴った。手が1つ多い' : plays < 5 ? HOWTO[plays] : seats.some(x => !x.down && starsIn(stars, x.q.id) > 0) ? '星のついた言葉は 君の武器。当てるほど強くなる' : 'どの言葉で攻める？'}</div>
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
                             {team.map((u, k) => {
                                 const s = seats[k], sn = starsIn(stars, s.q.id), pw = damage(s.tier, u.edge, u.lv, mon.lv, sn), kill = !s.down && pw >= hp;
@@ -277,8 +282,9 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img src={u.img} alt={u.name} style={{ width: '100%', height: 'min(88px, 11vh)', objectFit: 'contain', transform: 'scaleX(-1)', filter: u.shiny ? SHINY : undefined }} className="hu-my" />
                                         <span key={s.q.id} className="hu-word" style={{ fontSize: `min(${s.q.word.length > 12 ? 13 : s.q.word.length > 9 ? 15 : 18}px, ${(40 / Math.max(...s.q.word.split(' ').map(x => x.length))).toFixed(2)}vw)`, color: sn >= STAR_MAX ? '#FFF6C8' : undefined, textShadow: sn >= STAR_MAX ? `0 0 10px ${GOLD}` : undefined }}>{s.q.word}</span>
+                                        {!!s.q.band && <span data-word-band={s.q.band} style={{ fontSize: 10.5, fontWeight: 800, color: s.q.band >= 800 ? '#FCA5A5' : '#C9BB94' }}>{s.q.band}点の語</span>}
                                         <span aria-label={`星 ${sn}`} style={{ display: 'flex', justifyContent: 'center', gap: 3, height: 9 }}>{sn > 0 && Array.from({ length: STAR_MAX }, (_, i) => <i key={i} style={{ width: 8, height: 8, transform: 'rotate(45deg)', borderRadius: 1.5, background: i < sn ? GOLD : 'rgba(255,255,255,.18)', boxShadow: i < sn ? `0 0 6px ${GOLD}` : 'none' }} />)}</span>
-                                        <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><b style={{ fontFamily: num, fontSize: 25, lineHeight: 1, color: s.tier === 2 ? '#FCA5A5' : s.tier === 1 ? GOLD : '#FFF8E2' }}>{pw}</b></span>
+                                        <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}><i style={{ fontStyle: 'normal', fontSize: 11, fontWeight: 800, color: '#C9BB94' }}>威力</i><b style={{ fontFamily: num, fontSize: 25, lineHeight: 1, color: s.tier === 2 ? '#FCA5A5' : s.tier === 1 ? GOLD : '#FFF8E2' }}>{pw}</b></span>
                                         <span style={{ fontSize: 11, fontWeight: 800, minHeight: 16, color: s.down ? '#FCA5A5' : u.edge > 0 ? '#86EFAC' : u.edge < 0 ? '#FCA5A5' : '#C9BB94' }}>{s.down ? '倒れた' : kill ? <span style={{ color: '#FFF6C8' }}>とどめ</span> : u.edge > 0 ? '有利' : u.edge < 0 ? '不利' : u.name}</span>
                                     </button>);
                             })}
@@ -335,6 +341,7 @@ export default function Hunt({ mon, team, hp0, draw, bg, onDone, say, sfx, plus 
                         <div style={{ textAlign: 'center', paddingTop: 26, animation: 'hu-word .35s cubic-bezier(.2,1.4,.4,1) both' }}>
                             <div data-hunt-end={end.win ? 'win' : 'lose'} style={{ fontFamily: serif, fontWeight: 900, fontSize: 34, letterSpacing: 5, color: end.win ? '#FFF6C8' : '#E8D9A8', textShadow: end.win ? `0 0 24px ${GOLD}, 0 2px 0 #000` : '0 2px 0 #000' }}>{end.t}</div>
                             <div style={{ marginTop: 6, fontSize: 14, fontWeight: 800, color: '#E8D9A8' }}>{end.s}</div>
+                            {!end.win && right.current.length > 0 && <div data-hunt-kept style={{ marginTop: 8, fontSize: 13.5, fontWeight: 900, color: GOLD }}>当てた言葉は残る ・ 経験 +{lossXp(new Set(right.current).size)}</div>}
                             {score1 !== null && <div style={{ marginTop: 12 }}><ScoreMove from={score0.total} to={score1} /></div>}
                             {grew.length > 0 && (
                                 <div data-hunt-stars style={{ display: 'inline-grid', gap: 4, marginTop: 12, padding: '8px 14px', borderRadius: 14, background: 'rgba(11,9,7,.78)', border: '1px solid rgba(246,200,95,.5)', textAlign: 'left' }}>

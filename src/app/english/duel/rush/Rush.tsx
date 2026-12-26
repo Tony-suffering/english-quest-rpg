@@ -62,7 +62,7 @@ export default function Rush({ day, qs }: { day: string; qs: RushQ[] }) {
     useEffect(() => () => { timers.current.forEach(t => window.clearTimeout(t)); cancelAnimationFrame(raf.current); voice.current?.pause(); }, []);
 
     const sfx = (name: string, vol = 0.5) => { if (!soundRef.current) return; try { const a = new Audio(`/duel/sfx/${name}.mp3`); a.volume = vol; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
-    const say = (id: string) => { if (!soundRef.current) return; try { voice.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3`); voice.current = a; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
+    const say = (id: string) => { if (!soundRef.current) return; try { voice.current?.pause(); const a = new Audio(`/duel/voice/w-${id}.mp3?v=2`); voice.current = a; void a.play().catch(() => { /* 鳴らせない端末 */ }); } catch { /* 同上 */ } };
     const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
 
     const finish = useCallback(() => {

@@ -595,7 +595,7 @@ export default function Battle({ me, foe, kind, owner, bg, air, grand, types, as
                                             <span style={{ fontSize: 11, fontWeight: 900, color: ty?.color || '#E8D9A8' }}>{en(ty?.ja || '無')}</span>
                                             <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 800, color: GOLD, whiteSpace: 'nowrap' }}>{mv.cost ? en(`気 ${m.g}/${mv.cost}`) : mv.id === 'rush' ? `${mv.pow}x3` : mv.pow > 0 ? mv.pow : en('変化')}</span>
                                         </div>
-                                        <div style={{ fontSize: 10.5, color: gr && gr.lv > 0 ? '#FDE68A' : '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.pow > 0 && mlt !== 1 && <b style={{ color: mlt > 1 ? '#86EFAC' : '#FCA5A5' }}>{mlt > 1 ? en('よく効く') : en('効きにくい')} ・ </b>}{gr ? (gr.lv === 2 ? en('覚醒 ・ 5連続正解') : gr.lv === 1 ? en(`育った ・ あと${5 - comboNow}連続で覚醒`) : en(`あと${3 - comboNow}連続で 上の技に育つ`)) : en(mv.note)}</div>
+                                        <div style={{ fontSize: 10.5, color: gr && gr.lv > 0 ? '#FDE68A' : '#C9BB94', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mv.pow > 0 && mlt !== 1 && <b style={{ color: mlt > 1 ? '#86EFAC' : '#FCA5A5' }}>{mlt > 1 ? en('効果抜群') : en('いまひとつ')} ・ </b>}{gr ? (gr.lv === 2 ? en('覚醒 ・ 5連続正解') : gr.lv === 1 ? en(`育った ・ あと${5 - comboNow}連続で覚醒`) : en(`あと${3 - comboNow}連続で 上の技に育つ`)) : en(mv.note)}</div>
                                     </button>
                                 );
                             })}

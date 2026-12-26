@@ -355,7 +355,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
         setAns(null); setLast(null);
         setQuiz({ uid: u.uid, order: mix(u.c.choices) });
         sfx('select', 0.4);
-        window.setTimeout(() => play(`/duel/voice/w-${u.c.id}.mp3`, 0.9), 200);
+        window.setTimeout(() => play(`/duel/voice/w-${u.c.id}.mp3?v=2`, 0.9), 200);
         note(`b${G.n} ask ${u.c.word}`);
     };
     const answer = async (x: string) => {
@@ -396,7 +396,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
         }
         preload([c.id]);
         setSort({ c, order: mix(c.choices), shown: shown + 1, streak, band });
-        window.setTimeout(() => play(`/duel/voice/w-${c.id}.mp3`, 0.9), 250);
+        window.setTimeout(() => play(`/duel/voice/w-${c.id}.mp3?v=2`, 0.9), 250);
     };
     const beginSort = () => {
         const sv = save.current;
@@ -436,7 +436,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
         if (k.i + 1 >= k.list.length) { setCheck(null); setView('done'); return; }
         const c = k.list[k.i + 1];
         setCheck({ ...k, i: k.i + 1, order: mix(c.choices), pick: undefined });
-        window.setTimeout(() => play(`/duel/voice/w-${c.id}.mp3`, 0.9), 250);
+        window.setTimeout(() => play(`/duel/voice/w-${c.id}.mp3?v=2`, 0.9), 250);
     };
 
     /** 続きを別のブラウザへ持っていくリンク。X などのアプリの中で遊んだ記録は、ふだんのブラウザからは見えないので */
@@ -490,7 +490,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
     const askBox = (c: C, order: string[], pick: string | undefined, on: (x: string) => void, dk: boolean) => (<>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 10 }}>
             <div data-qword style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 30, fontWeight: 700, color: '#fff', lineHeight: 1.15 }}>{c.word}</div>
-            <button className="mvp-mini" data-act="hear" onClick={() => play(`/duel/voice/w-${c.id}.mp3`, 0.9)}>聞く</button>
+            <button className="mvp-mini" data-act="hear" onClick={() => play(`/duel/voice/w-${c.id}.mp3?v=2`, 0.9)}>聞く</button>
         </div>
         <div style={{ display: 'grid', gap: 7 }}>
             {order.map(x => {
@@ -570,7 +570,7 @@ export default function Play({ fixed: F, pool }: { fixed: Fixed; pool: C[] }) {
                                 <div style={{ fontSize: 11, color: '#E8D9A8', fontWeight: 700 }}>{ans ? (ans.ok ? '当たり。攻撃' : 'はずれ。攻撃は空振り') : qu.helper ? '当てれば、全部たおせる' : '意味を当てると攻撃'}</div>
                                 <div data-qword style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 30, fontWeight: 700, color: '#fff', lineHeight: 1.15 }}>{qu.c.word}</div>
                             </div>
-                            <button className="mvp-mini" data-act="hear" onClick={() => play(`/duel/voice/w-${qu.c.id}.mp3`, 0.9)}>聞く</button>
+                            <button className="mvp-mini" data-act="hear" onClick={() => play(`/duel/voice/w-${qu.c.id}.mp3?v=2`, 0.9)}>聞く</button>
                         </div>
                         <div style={{ display: 'grid', gap: 8 }}>
                             {quiz.order.map(x => {

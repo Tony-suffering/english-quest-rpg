@@ -15,7 +15,7 @@ import Fit from '../Fit';
  * 当てるたびに名前が1文字ずつ戻り、色も戻る。3問当てて名前を呼べた瞬間だけ、暗転と間を置いて大きく見せる。ふだんの勝ちは紙ふぶきを出さない(節目と区別するため)。
  * カードのデュエルは、ジム・ライバル・白紙団・団長・伝説だけに残す。設計は iwasaki の claudedocs/word-duel-rpg-plan.md「続き12」。
  */
-export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string; fresh?: boolean };   // fresh: まだ当てたことのない語
+export type SkQ = { id: string; word: string; ja: string; choices: string[]; line?: string; lineJa?: string; fresh?: boolean; band?: number };   // fresh: まだ当てたことのない語
 
 const GOLD = '#F6C85F';
 const serif = '"Yu Mincho", "Hiragino Mincho ProN", Georgia, serif';

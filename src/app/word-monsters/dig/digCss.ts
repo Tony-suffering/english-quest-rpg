@@ -51,6 +51,9 @@ export const CSS = `
 .dg-mic b { display: block; font-size: 14.5px; }
 .dg-mic span { font-size: 11px; color: #C9BB94; }
 .dg-mic.on { background: #14632F; border-color: #86EFAC; }
+.dg-rule { margin: 14px auto 4px; padding: 0; list-style: none; counter-reset: r; display: grid; gap: 5px; width: fit-content; text-align: left; font-size: 13.5px; font-weight: 800; color: #FFF8E2; text-shadow: 0 1px 4px #000; }
+.dg-rule li { counter-increment: r; }
+.dg-rule li::before { content: counter(r); display: inline-block; width: 19px; margin-right: 8px; border-radius: 99px; text-align: center; font-size: 12px; line-height: 19px; color: #1A1206; background: ${GOLD}; text-shadow: none; }
 .dg-rec { margin: 13px 0; font-size: 13px; color: #E8D9A8; }
 .dg-rec b { color: #FFF6C8; font-size: 16px; }
 .dg-over { position: absolute; inset: 0; z-index: 60; overflow-y: auto; display: flex; background: rgba(6,3,10,.62); padding: 16px; }

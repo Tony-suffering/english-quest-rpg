@@ -54,8 +54,8 @@ export function useVoice(on: boolean, secs: number, onEnd: (k: number, just: boo
 }
 
 const TXT = {
-    ja: { letgo: '離せ！', hold: '押しつづける', skip: 'とばす', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: 'ことだま' },
-    en: { letgo: 'LET GO!', hold: 'HOLD', skip: 'Skip', mid: 'SMASH', low: 'CRACKED', just: 'PERFECT!', dug: 'GEMS' },
+    ja: { letgo: '離せ！', hold: '押しつづけろ', skip: 'とばす', how: '押しつづけて 満ちたら 指を離せ', mid: '破壊', low: 'ひび', just: 'ジャスト！', dug: 'ことだま' },
+    en: { letgo: 'LET GO!', hold: 'HOLD', skip: 'Skip', how: 'Hold until full, then let go', mid: 'SMASH', low: 'CRACKED', just: 'PERFECT!', dug: 'GEMS' },
 };
 type Look = { ja: [string, string]; en: [string, string]; bg: string; btn: string; ink: string; steps: (n: number) => void; warm: string[]; boom: (k: number) => void; wave: () => void };
 /** 壁ごとの 言葉・地の色・音。音は同じ瞬間に2本まで */
@@ -186,6 +186,7 @@ export default function Smash({ word, color, foe, lang = 'ja', gems = 2, auto, t
             {ph === 'charge' && <>
                 <div style={{ position: 'absolute', left: 10, right: 10, top: '29%', textAlign: 'center', pointerEvents: 'none' }}>
                     <div data-smash-say style={{ display: 'inline-block', padding: '5px 16px 6px', borderRadius: 99, background: 'rgba(8,6,10,.62)', fontSize: 15, fontWeight: 900, letterSpacing: 3, color: '#FFF6C8', marginBottom: 6 }}>{tap && lang === 'ja' ? K.ja[0].replace('長押しで', 'この言葉で') : K[lang][0]}</div>
+                    {!tap && auto === undefined && <div data-smash-how style={{ fontSize: 13.5, fontWeight: 900, color: '#FFF6C8', textShadow: '0 1px 4px #000, 0 0 8px #000', marginBottom: 4 }}>{T.how}</div>}
                     <div ref={wordEl} className="sm-word" style={{ fontSize: long ? 'min(7vw, 34px)' : `min(${Math.min(17, 96 / n)}vw, ${Math.min(92, 560 / n)}px)`, whiteSpace: long ? 'normal' : 'nowrap', color: full ? '#FFF6C8' : '#fff', WebkitTextStroke: `5px ${K.ink}`, textShadow: `0 4px 0 ${K.ink}, 0 0 ${full ? 46 : 22}px ${color}` }}>{word}</div>
                 </div>
                 {auto === undefined && (

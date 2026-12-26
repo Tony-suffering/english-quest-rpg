@@ -939,7 +939,7 @@ export default function PaintMap({ onLink, onFind, seen, lord, onLord, gone, lit
         const c = chain.current; c.n = c.step - c.at <= 10 ? c.n + 1 : 1; c.at = c.step;
         const five = c.n % 5 === 0, xp = (g.gold ? 5 : 1) + (five ? 5 : 0);
         setGems(gs => gs.filter(x => x.id !== g.id));
-        setPicked({ k: Date.now(), t: `+${xp}`, chain: c.n, gold: g.gold || five, w: g.w });
+        setPicked({ k: Date.now(), t: `経験 +${xp}`, chain: c.n, gold: g.gold || five, w: g.w });
         setBursts(b => [...b.slice(-5), { k: gid.current++, x: g.x, y: g.y, gold: g.gold, id: g.id }]);
         sfxRef.current?.(g.gold || five ? 'heal' : 'click'); try { navigator.vibrate?.(g.gold || five ? [10, 20, 30] : 8); } catch { /* 震えない端末 */ }
         onPickRef.current?.(xp);

@@ -233,7 +233,7 @@ const UI: Record<string, string> = {
     逃げる: 'Run', '負けになる。やめるなら、もう一度': 'This counts as a loss. Tap again to quit', やめる: 'Quit', 野生: 'Wild', 相手: 'the rival',
     必殺が来る: 'ULTIMATE INCOMING', 次の手: 'NEXT MOVE', こちらに効く: 'Strong against you', こちらは平気: 'Weak against you',
     '勝った ・ 白い札で、言葉を刻む': 'You won · carve a word on a blank card', 'その場を はなれた': 'Got away safely', '隊が 全員たおれた': 'Your whole team fainted',
-    '本気 ON x1.5': 'ALL-OUT ON x1.5', '本気 x1.5': 'All-Out x1.5', 無: 'None', 変化: 'Status', よく効く: 'Super effective', 効きにくい: 'Not very effective',
+    '本気 ON x1.5': 'ALL-OUT ON x1.5', '本気 x1.5': 'All-Out x1.5', 無: 'None', 変化: 'Status', 効果抜群: 'Super effective', いまひとつ: 'Not very effective',
     '覚醒 ・ 5連続正解': 'Awakened · 5 in a row', 交代する: 'Switch', 攻: 'ATK ', 防: ' DEF ', 速: ' SPD ', ' ・ 先手': ' · moves first', たおれた: 'Fainted', 出ている: 'In battle', もどる: 'Back',
     '3秒': '3 sec', 正解: 'Correct', 時間切れ: 'Time up', ちがう: 'Wrong', わかった: 'Got it', 勝利: 'VICTORY', 撤退: 'RETREAT', 惜しい: 'SO CLOSE', 敗北: 'DEFEAT',
     'あと一撃だった ・ 相手の体力 残り': 'One hit away · foe HP left ', '威力 x': 'Power x', 'ことば +1': 'word +1', '会心 ・ 確変 3回': 'Critical · fever x3', 気: 'Ki', '気: 当てるたびに1つ。3つで必殺技': 'Ki: +1 per correct answer. 3 for the ultimate', とどめ: 'FINISH',

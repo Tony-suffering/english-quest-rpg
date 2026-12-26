@@ -88,10 +88,10 @@ export default function Listen({ cards, packId }: { cards: LCard[]; packId: stri
             if (idx >= L.length) { L = shuffle(L); setList(L); live.current.list = L; idx = 0; }   // ひと回りしたら、並びを変えてもう一度
             const c = L[idx];
             setI(idx); media(c);
-            setStep('word'); await playSrc(`/duel/voice/w-${c.id}.mp3`, my);
+            setStep('word'); await playSrc(`/duel/voice/w-${c.id}.mp3?v=2`, my);
             setStep('think'); await wait(900, my);
             setStep('mean'); await wait(1300, my);
-            setStep('again'); await playSrc(`/duel/voice/w-${c.id}.mp3`, my);
+            setStep('again'); await playSrc(`/duel/voice/w-${c.id}.mp3?v=2`, my);
             setStep('say'); await wait(GAPS[live.current.gap], my);
             if (live.current.withLine) { setStep('line'); await playSrc(`/duel/voice/${c.id}.mp3`, my); }
             setStep('rest'); await wait(1100, my);
