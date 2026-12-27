@@ -17,7 +17,7 @@ const mob = (w, h) => w < 700 || h < 500;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 
-const SEED = { el: 'fire', start: 600, ok: [], miss: [], at: Date.now(), party: ['m003', 'm010', 'm063'], land: 600, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'depart_500', 'arrive_600'], mxp: { m003: 1200, m010: 120, m063: 80 }, day: 0, full: true };
+const SEED = { el: 'fire', start: 600, ok: [], miss: [], at: Date.now(), party: ['m003', 'm010', 'm063'], land: 600, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'depart_500', 'arrive_600'], mxp: { m003: 1200, m010: 120, m063: 80 }, day: 0, full: true, lvl: 500 };
 /** 場面。open はページの中で走る(window.__w = 待つ / window.__u = 条件を待つ)。root = いちばん手前の層。scroll = 中をスクロールして読む作りの場面。hold = 時間切れを止める */
 const Q = '/word-duel/quest';
 /**

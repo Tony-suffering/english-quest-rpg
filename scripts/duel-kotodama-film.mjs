@@ -9,7 +9,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const SPOTS = JSON.parse(execSync('npx tsx scripts/duel-kotodama-spots.mts', { encoding: 'utf8' }).trim().split('\n').pop());
 const WORDS = {}; (function f(o) { if (o && typeof o === 'object') { if (typeof o.id === 'string' && typeof o.word === 'string') WORDS[o.id] = o.word; Object.values(o).forEach(f); } })(JSON.parse(readFileSync('src/data/english/duel-words-toeic.json', 'utf8')));
 const day = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
-const SEED = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m001: 100, m010: 60, m063: 40 }, day: 0, full: true };
+const SEED = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010', 'm063'], land: 500, badges: [], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m001: 100, m010: 60, m063: 40 }, day: 0, full: true, lvl: 500 };
 const BAG = { day, bait: 5, rod: 1, pick: 1, items: { rope: 1 }, fish: {}, q: {}, nodes: [], door: 0, doors: 0, got: [] };
 const b = await puppeteer.launch({ headless: 'shell', args: ['--mute-audio', '--force-device-scale-factor=2.77'] });
 let bad = 0;

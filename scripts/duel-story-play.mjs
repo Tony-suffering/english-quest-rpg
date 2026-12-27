@@ -13,7 +13,7 @@ const page = async (save, path) => {
     await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); localStorage.setItem('duel:quest:skip:v1', '1'); if (d && !localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); }, save);
     await p.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 120000 }); return p;
 };
-const SAVE = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m003', 'm012', 'm149'], land: 900, badges: [500, 600, 700, 800, 900], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500', 'v900', 'first_500', 'kai_500', 'gate_500', 'arrive_900', 'legend_caught'], beat: ['gym900', 'boss900'], mxp: { m003: 3000, m012: 1500, m149: 1500 }, day: 0, full: true, caughtAt: Date.now(), qdone: [] };
+const SAVE = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m003', 'm012', 'm149'], land: 900, badges: [500, 600, 700, 800, 900], seen: ['intro', 'pick', 'first_field', 'field_intro', 'v500', 'v900', 'first_500', 'kai_500', 'gate_500', 'arrive_900', 'legend_caught'], beat: ['gym900', 'boss900'], mxp: { m003: 3000, m012: 1500, m149: 1500 }, day: 0, full: true, lvl: 500, caughtAt: Date.now(), qdone: [] };
 /** 画面を押して進める。止まったら だめ */
 const walk = async (p, from, to, tag) => {
     const seen = []; let still = 0, last = ''; const t0 = Date.now();

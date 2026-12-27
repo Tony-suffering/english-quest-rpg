@@ -11,7 +11,7 @@ const run = async (name, patch, f) => {
     const c = await b.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: W, height: H, isMobile: W < 700, hasTouch: W < 700 });
     const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
     await p.evaluateOnNewDocument(d => { localStorage.setItem('duel:quest:mute:v1', '1'); localStorage.setItem('duel:okaeri:v1', JSON.stringify({ day: Math.floor((Date.now() + 9 * 3600e3) / 864e5), streak: 1, best: 1, snap: {}, total: 1 })); if (!localStorage.getItem('duel:quest:v1')) localStorage.setItem('duel:quest:v1', JSON.stringify(d)); },
-        { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010'], land: 500, badges: [], seen: S, mxp: { m001: 30, m010: 0 }, day: 0, full: true, ...patch });
+        { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m001', 'm010'], land: 500, badges: [], seen: S, mxp: { m001: 30, m010: 0 }, day: 0, full: true, lvl: 500, ...patch });
     await p.goto(`${base}/word-duel/quest?back`, { waitUntil: 'networkidle2', timeout: 120000 }); await p.waitForFunction(() => window.__talk && window.__badge, { timeout: 45000 });
     const talk = () => p.$eval('[data-talk]', x => x.dataset.talk).catch(() => '');
     /** いまの場面を最後まで送る。1行ごとに文が画面の中に収まっているかも見る */

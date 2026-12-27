@@ -12,7 +12,7 @@ await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
 const errs = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
 await p.evaluateOnNewDocument((d) => {
     if (!localStorage.getItem('duel:quest:v1')) {
-        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true }));
+        localStorage.setItem('duel:quest:v1', JSON.stringify({ el: 'water', start: 500, ok: [], miss: [], at: Date.now(), party: ['m004', 'm010', 'm001'], land: 500, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'v500'], mxp: { m004: 900, m010: 900, m001: 900 }, day: 0, full: true, lvl: 500 }));
         localStorage.setItem('duel:quest:area:v1', '507'); localStorage.setItem('duel:quest:areas:v1', '[507]'); localStorage.setItem('duel:quest:ppos:v1', JSON.stringify({ 507: { x: 4, y: 5 }, 500: { x: 11, y: 30 } }));
         localStorage.setItem('duel:quest:hunt:v1', '5');
         localStorage.setItem('duel:quest:nameless:v1', '{"done":1}'); localStorage.setItem('duel:quest:bountysaid:v1', String(d)); localStorage.setItem('duel:quest:stargreet:v1', String(d));

@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import puppeteer from 'puppeteer';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; }, out = arg('--out', ''), W = +arg('--w', 390), H = +arg('--h', 844), only = arg('--only', 'badge500,badge600,badge700,lose600,cry,letter,awake,awakeng').split(','), base = arg('--base', 'http://localhost:3061'); if (out) fs.mkdirSync(out, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms)); let bad = 0; const ok = (c, t) => { console.log(c ? 'ok ' : 'だめ', t); if (!c) bad++; };
-const SAVE = { el: 'water', start: 600, ok: [], miss: [], at: Date.now(), party: ['m006', 'm010', 'm063'], land: 600, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'first_600', 'arrive_600'], mxp: { m006: 900, m010: 120, m063: 80 }, day: 0, full: true };
+const SAVE = { el: 'water', start: 600, ok: [], miss: [], at: Date.now(), party: ['m006', 'm010', 'm063'], land: 600, badges: [500], seen: ['first_500', 'kai_500', 'gate_500', 'intro', 'pick', 'first_field', 'field_intro', 'first_600', 'arrive_600'], mxp: { m006: 900, m010: 120, m063: 80 }, day: 0, full: true, lvl: 500 };
 const b = await puppeteer.launch({ headless: true, args: ['--mute-audio'] });
 const run = async name => {
     const p = await (await b.createBrowserContext()).newPage(), err = []; p.on('pageerror', e => err.push(String(e.stack || e).slice(0, 420))); p.on('console', m => { if (/試練を始められない/.test(m.text())) err.push(m.text().slice(0, 200)); });

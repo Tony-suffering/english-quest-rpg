@@ -8,7 +8,7 @@ if (out) fs.mkdirSync(out, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms)); let bad = 0; const ok = (c, t) => { console.log(`${c ? 'ok ' : 'だめ'} ${t}`); if (!c) bad++; };
 const ST = JSON.parse(fs.readFileSync('src/data/quest-story.json', 'utf8')).scenes, IDS = ['arrive_600', 'v600', 'rival_600', 'rival_600_win', 'rival_600_lose', 'dan_600', 'dan_600_win', 'legend_600', 'gym_600_pre', 'gym_600_win', 'depart_600'];
 const seen = ['intro', 'pick', 'first_field', 'field_intro', 'v500', 'first_500', 'kai_500', 'gate_500', 'legend_caught', 'slot_intro', 'depart_500'];
-const SAVE = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m003', 'm012', 'm149'], land: 600, badges: [500], seen: [...seen, 'arrive_600'], beat: ['gym500', 'rival500', 'dan500'], mxp: { m003: 3000, m012: 1500, m149: 1500 }, day: 0, full: true, caughtAt: Date.now(), qdone: [] };
+const SAVE = { el: 'fire', start: 500, ok: [], miss: [], at: Date.now(), party: ['m003', 'm012', 'm149'], land: 600, badges: [500], seen: [...seen, 'arrive_600'], beat: ['gym500', 'rival500', 'dan500'], mxp: { m003: 3000, m012: 1500, m149: 1500 }, day: 0, full: true, lvl: 500, caughtAt: Date.now(), qdone: [] };
 const b = await puppeteer.launch({ headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const open = async ([w, h], save) => {
     const c = await b.createBrowserContext(), p = await c.newPage(); await p.setViewport({ width: w, height: h, isMobile: w < 700, hasTouch: w < 700 }); p.errs = [];

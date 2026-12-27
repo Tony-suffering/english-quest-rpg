@@ -13,7 +13,9 @@ import { preload, warp } from './warp';
 import PaintMap, { artOf, nextArts, entryOf, PAINTED, areaName, areasOf, bountySpot, lordOf, MAP_FINDS, type Link, type Find } from './PaintMap';
 import Skirmish, { type SkQ } from './Skirmish';
 import { farFrom } from './wordNear';
+import { planBand } from './checkRules';
 import Hunt, { lossXp, type HuntExtra, type HuntUnit } from './Hunt';
+import Check from './Check';
 import { createPortal } from 'react-dom';
 import { LvMeter, LvPop } from './LvMeter';
 import { TopBar } from './TopBar';
@@ -84,7 +86,7 @@ export type QC = { id: string; word: string; ja: string; line: string; lineJa: s
 type El = 'fire' | 'water' | 'grass';
 type P5 = { k: string; s: string; c: string[]; a: number; tag?: string; n: string };
 /** party = 封じた子ぜんぶ(先頭が相棒)。xp = 相棒の経験。land = いまいる土地 */
-type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; /** 森を自分で歩く練習の段(first/Rush の終わりで 1): 1 = 草むらで1体つかまえる / 2 = 手持ちで先頭を入れかえる / 3 = 道しるべから港へ。tutN = 練習を始めた時の手持ちの数 */ tut?: number; tutN?: number; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; /** 最初に測った単語の帯(500〜900)。やさしい言葉ばかり出さない */ wb?: number; carve?: Record<string, { id: string; w: string; j: string }> }
+type Save = { el: El; start: number; ok: string[]; miss: string[]; at: number; spell?: boolean; /** 森を自分で歩く練習の段(first/Rush の終わりで 1): 1 = 草むらで1体つかまえる / 2 = 手持ちで先頭を入れかえる / 3 = 道しるべから港へ。tutN = 練習を始めた時の手持ちの数 */ tut?: number; tutN?: number; party?: string[]; caughtAt?: number; xp?: number; land?: number; badges?: number[]; seen?: string[]; beat?: string[]; qdone?: string[]; mailAt?: number; mxp?: Record<string, number>; wlv?: number; shiny?: string[]; day?: number; box?: string[]; full?: boolean; /** 最初の90秒(first/Rush)でもらった森の子のうち、ジムの3種に数えない数 */ gift?: number; /** 最初に測った単語の帯(500〜900)。やさしい言葉ばかり出さない */ wb?: number; /** 力だめし(Check.tsx)で決めた帯。王城までの言葉の難しさは ここから決まる(checkRules.ts) */ lvl?: number; carve?: Record<string, { id: string; w: string; j: string }> }
 /** どこまで進んだ人が何人いるか: 段の名前だけを /duel-count へ。1つの端末から1段1回。手元と ?me は数えない。見るのは /word-duel/admin */
 function qc(step: string) {
     try {
@@ -187,6 +189,8 @@ const TUT: Record<number, { t: string; h: string }> = {
     3: { t: '道しるべから 港町へ', h: 'じゅんびは できた。「目的地へ行く」で 森の出口へ' },
 };
 /** 2026-12-25 本人「ここで絶対離脱される」「いっきに情報量をふやしてはいけない 徐々にジムごとに」「迷わせてはいけない」: 港のジムに勝つまでは、野原に出す物を「やること1つ」に絞る。森の練習中は 下のボタンも その段で使う物だけ */
+/** その土地で出す言葉の帯。力だめしが済んだ人は その結果から、まだの人は 前のとおり 土地の点数が下限 */
+const bandFor = (s: Save | null | undefined, land: number) => s?.lvl ? planBand(s.lvl, land) : Math.max(land, s?.wb || 0, s?.full ? s.start : 0);
 const calmNow = (s: Save | null | undefined) => !!s && (s.badges || []).length < 2 && (s.land || 500) <= 600;
 const dockShow = (s: Save | null | undefined, k: string) => !calmNow(s) || (s!.tut ? s!.tut === 2 && k === 'team' : k === 'team' || k === 'dex' || k === 'menu');
 const GUIDE: Record<number, { n: string; t: string; b: string }> = {
@@ -736,7 +740,7 @@ export default function Quest({ judge, ids }: { judge: QC[][]; ids: Record<numbe
     useEffect(() => { if (view !== 'field' || !save) return; const t = window.setInterval(() => { if (!okaeriDue()) { window.clearInterval(t); return; } if (huntPlays() < 1) return; try { if (JSON.parse(localStorage.getItem(KEY) || '{}').tut) return; } catch { /* 読めなければ 前のとおり */ } /* 森の練習が終わるまで出さない(2026-12-25)。物語の入口を抜けた直後に 数字の画面をはさまない。野原で1度 戦ったあとに出す(2026-12-25) */ if (document.querySelector('[data-talk], [data-paper], [data-film-id], [data-badge-get], [data-trial], [data-fog], [data-hunt-seat], [data-tale], [data-tale-name], [data-sk-word], [data-sk-flee], [data-bt-msg]')) return; window.clearInterval(t); setOkaeri(true); }, 2500); return () => window.clearInterval(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [view, !!save]);
     // 練習の1段め: 自分で1体つかまえたら 2段めへ
     /** 道のコインに書く言葉: いまの土地の帯から。半分は もう取り戻した言葉(歩くだけで 見直しになる) */
-    const coinWords = useMemo(() => { if (!wl || !save) return undefined; const b = save.land || 500, ok = new Set(save.ok || []), band = wl.filter(x => x.b === b && !x.w.includes(' ') && x.w.length <= 11), mine = band.filter(x => ok.has(x.i)), rest = band.filter(x => !ok.has(x.i)).slice(0, 40); return [...mine.slice(-20), ...rest].map(x => ({ w: x.w, j: x.j.split(/[、,]/)[0] })); }, [wl, save?.land, save?.ok?.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+    const coinWords = useMemo(() => { if (!wl || !save) return undefined; const b = bandFor(save, save.land || 500), ok = new Set(save.ok || []), band = wl.filter(x => x.b === b && !x.w.includes(' ') && x.w.length <= 11), mine = band.filter(x => ok.has(x.i)), rest = band.filter(x => !ok.has(x.i)).slice(0, 40); return [...mine.slice(-20), ...rest].map(x => ({ w: x.w, j: x.j.split(/[、,]/)[0] })); }, [wl, save?.land, save?.lvl, save?.ok?.length]);   // eslint-disable-line react-hooks/exhaustive-deps
     const [introSeen, setIntroSeen] = useState<string[] | null>(null);
     useEffect(() => { try { setIntroSeen(JSON.parse(localStorage.getItem(INTRO_KEY) || '[]')); } catch { setIntroSeen([]); } }, []);
     const introOk = (k: string) => { const n = [...new Set([...(introSeen || []), k])]; setIntroSeen(n); try { localStorage.setItem(INTRO_KEY, JSON.stringify(n)); } catch { /* 残せなくても進む */ } };
@@ -1178,7 +1182,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         if (document.documentElement.scrollWidth > vw + 1) out.push(`ページが横に ${document.documentElement.scrollWidth - vw}px はみ出す`);
         return { vw, vh, out };
     }; }, []);
-    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string) => void }).__meet = k => meet(k, false, 500); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeGot({ land: l }); }; (w as unknown as { __awake?: unknown }).__awake = startAwake; (w as unknown as { __cry?: unknown }).__cry = startCry; (w as unknown as { __letter?: unknown }).__letter = startLetter; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
+    useEffect(() => { if (typeof window !== 'undefined' && window.location.hostname === 'localhost') { const w = window as unknown as { __fight?: typeof fight; __evo?: (from: string, to: string) => void; __catch?: (k: string) => void; __exam?: (l: number) => void }; w.__fight = fight; w.__exam = startExam; (w as unknown as { __meet?: (k: string, land?: number) => void }).__meet = (k: string, land = 500) => meet(k, false, land); (w as unknown as { __badge?: (l: number) => void }).__badge = l => { setBadgeGot({ land: l }); }; (w as unknown as { __awake?: unknown }).__awake = startAwake; (w as unknown as { __cry?: unknown }).__cry = startCry; (w as unknown as { __letter?: unknown }).__letter = startLetter; (w as unknown as { __box?: (i: number) => void }).__box = i => openBox(500, i); w.__catch = k => { resetCatch(); setCaught({ key: k, win: true, at: Date.now() }); setView('catch'); }; w.__evo = (from, to) => { setGain({ xp: 0, lv0: 8, lv: 9, evo: { from, to } }); setView('evolve'); }; } });
     const fightOld = (k: string, kind: Pend['kind'] = 'wild', land?: number, shiny = false) => {
         writeProg(); qc(kind === 'wild' ? 'q_fight' : `q_fight_${kind}`);
         // 本編の対戦に、相棒と相手の顔と名前を渡す。ジム・ライバル・団員は「〇〇の〜」
@@ -1359,7 +1363,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     /** 弾く場面に出す言葉の札。間違えた語を3つまで先に、あとはその土地の語。日本語が重ならない10語 */
     const flickWords = (all: NonNullable<typeof wl>, land: number): PaperWord[] => {
         const cut = (j: string) => j.replace(/[（(][^）)]*[）)]/g, '').split(/[、,;；・]/).map(x => x.trim()).filter(Boolean), miss = new Set(save?.miss || []);
-        const pool = all.filter(x => x.b === land && x.w.length <= 13).sort(() => Math.random() - .5).sort((x, y) => Number(miss.has(y.i)) - Number(miss.has(x.i)));
+        const pool = all.filter(x => x.b === wb(land) && x.w.length <= 13).sort(() => Math.random() - .5).sort((x, y) => Number(miss.has(y.i)) - Number(miss.has(x.i)));
         const out: PaperWord[] = [], used = new Set<string>();
         for (const x of pool) { const js = cut(x.j); if (!js.length || js.some(q => used.has(q)) || (miss.has(x.i) && out.length >= 3)) continue; js.forEach(q => used.add(q)); out.push({ id: x.i, en: x.w, ja: js[0] }); if (out.length === 10) break; }
         return out;
@@ -1443,22 +1447,23 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
     // バッジの試験: ジムリーダーの最後の技。500 = Part 5 ×3 / 600 = Part 5 ×2 + 問いかけ(Part 2)×2 / 700〜 = Part 5 ×2 + リーダーの語り(Part 3・4 の1組 = 3問)。6割で合格
     // Part 5 は 模試11〜23 から、いまの実力と弱い型に合わせて選ぶ(2026-12-22 本人「11以降のつかって」)。答えは TOEIC 予想に入る
     const startExam = (land: number) => {
+        const lv = wb(land);   // 形も 言葉の帯に合わせる。長い聞き取り(Part 3・4)は 700の帯から
         Promise.all([loadPacks(), fetchP5()]).then(([{ l }, bank]) => {
             const p5: XQ[] = []; const rest = [...bank];
-            while (p5.length < (land === 500 ? EXAM_N[500] : 2)) { const x = pickP5(rest); if (!x) break; const q = x.q; rest.splice(rest.indexOf(q), 1); p5.push({ k: q.k, s: q.s, c: q.c, a: q.a, n: q.why, jp: q.jp, cj: q.cj, item: q.p }); }
+            while (p5.length < (lv === 500 ? EXAM_N[500] : 2)) { const x = pickP5(rest); if (!x) break; const q = x.q; rest.splice(rest.indexOf(q), 1); p5.push({ k: q.k, s: q.s, c: q.c, a: q.a, n: q.why, jp: q.jp, cj: q.cj, item: q.p }); }
             const qs: XQ[] = [...p5];
             const used: string[] = p5.map(q => q.k);
-            if (land === 600) for (let j = 0; j < 2; j++) { const c = cryQ({ ...l, p1: [] }, 900); if (!used.includes(c.k)) { qs.push(c.q); used.push(c.k); } }
-            if (land >= 700) { const set = freshOf(l.p34); used.push(set.k); set.qs.forEach((q, j) => qs.push({ k: `${set.k}-${j}`, au: set.au, q: q.q, c: q.c, a: q.a, n: q.n })); openTrial({ mode: 'badge', land, qs, tr: set.tr }, used); return; }
+            if (lv === 600) for (let j = 0; j < 2; j++) { const c = cryQ({ ...l, p1: [] }, 900); if (!used.includes(c.k)) { qs.push(c.q); used.push(c.k); } }
+            if (lv >= 700) { const set = freshOf(l.p34); used.push(set.k); set.qs.forEach((q, j) => qs.push({ k: `${set.k}-${j}`, au: set.au, q: q.q, c: q.c, a: q.a, n: q.n })); openTrial({ mode: 'badge', land, qs, tr: set.tr }, used); return; }
             openTrial({ mode: 'badge', land, qs }, used);
         }).catch(fail);
     };
     /** 草むらの鳴き声: 音を聞いて答えを当てると、鳴いていた子がそのまま封じられる */
-    const startCry = (mon: string, land: number) => { loadPacks().then(({ l }) => { const c = cryQ(l, land); openTrial({ mode: 'cry', land, mon, qs: [c.q] }, [c.k]); }).catch(fail); };
+    const startCry = (mon: string, land: number) => { loadPacks().then(({ l }) => { const c = cryQ(l, wb(land)); openTrial({ mode: 'cry', land, mon, qs: [c.q] }, [c.k]); }).catch(fail); };
     /** 住人からの手紙(Part 7)。全問当てると、お礼にその土地の子を1体くれる */
     const startLetter = (land: number, mon?: string) => {
         loadPacks().then(({ r }) => {
-            const list = r.p7.filter(x => land >= 800 ? true : x.kind === 'single');
+            const list = r.p7.filter(x => wb(land) >= 800 ? true : x.kind === 'single');
             const x = freshOf(list);
             openTrial({ mode: 'letter', land, mon, docs: x.docs, kind: x.type, qs: x.q.map((q, j) => ({ k: `${x.k}-${j}`, q: q.q, c: q.c, a: q.a, n: q.n, jp: q.jp })) }, [x.k], { mailAt: Date.now() });
         }).catch(fail);
@@ -1633,10 +1638,10 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [kit, been, save, view]);
     const fieldCur = save ? (save.land && opened(save.land) ? save.land : save.full ? 500 : save.start) : 500;
-    /** 土地 = 物語の章。出てくる単語の帯は、判定で決まった出発点より下には下がらない */
-    const wb = (land: number) => Math.max(land, save?.wb || 0, save?.full ? save.start : 0);
+    /** 土地 = 物語の章。出てくる単語の帯は bandFor */
+    const wb = (land: number) => bandFor(save, land);
     // 単語帳 = 言の葉スロット(2026-12-10 本人「いいよ」: 単語帳をめくると台が回る、を本線に)。1枚めくるたびに1回まわり、知ってた/知らないは単語帳の記録にそのまま書く
-    const bookBand = BANDS.includes(fieldCur) ? fieldCur : 500;
+    const bookBand = BANDS.includes(wb(fieldCur)) ? wb(fieldCur) : 500;
     const [slotIds, setSlotIds] = useState<string[] | undefined>(undefined);
     const [, setSlotTick] = useState(0);
     const slotRun = useRef<{ xp: number; known: Set<string>; unknown: Set<string>; lap: number | null; band: number; stones: number; carry: number }>({ xp: 0, known: new Set(), unknown: new Set(), lap: null, band: 500, stones: 0, carry: 0 });
@@ -1673,9 +1678,13 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         const t = setTimeout(() => { const el = document.querySelector('[data-ops]'); if (el && el.getBoundingClientRect().bottom > window.innerHeight) el.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 350);
         return () => clearTimeout(t);
     }, [phase]);
+    /** 力だめし: 決めていない人に 野原で1回だけ出す。メニューから いつでも やり直せる */
+    const [checkAgain, setCheckAgain] = useState(false);
+    const needCheck = !!save && !!el && !!wl && wl.length > 60 && view === 'field' && !talk && !bt && !sk && !res && !enc && !exam && !badgeGot && !papers && !evoQ && !wlvUp && landIn === null && (checkAgain || !save.lvl);
+    const checkSet = (lvl: number) => { if (save) persist({ ...save, lvl }); setCheckAgain(false); setSeed(x => x + 1); };
     // 新しい土地に着いたら、その土地の空気を2行。ライバルと白紙団と住人は、地図の上に立っている(本人 2026-12-07「どんどんストーリーおもしろく」)
     useEffect(() => {
-        if (view !== 'field' || talk || !save || !el) return;
+        if (view !== 'field' || talk || !save || !el || !save.lvl) return;
         if (ST.scenes[`arrive_${fieldCur}`] && !seenIt(`arrive_${fieldCur}`)) { scene(`arrive_${fieldCur}`); return; }
         // 時計塔: 噴水のふちの固いパン。トワキが川で取られた言葉は まだ だれにも分からない(2026-12-24 足した場面。元の行は変えていない)
         if (fieldCur === 700 && !seenIt('pan_700') && !beaten('rival700')) { scene('pan_700'); return; }
@@ -1686,7 +1695,7 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
         else if (!seenIt('kai_500') && !seenIt('after_judge') && save.caughtAt && got >= 1 && got < UNLOCK) scene('kai_500');
         else if (!seenIt('gate_500') && got >= UNLOCK) scene('gate_500', 'goto');
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [view, fieldCur, talk, bt, sk, enc, badgeGot, wlvUp, save?.caughtAt]);
+    }, [view, fieldCur, talk, bt, sk, enc, badgeGot, wlvUp, save?.caughtAt, save?.lvl]);
 
     const P = el ? PARTNERS[el] : null;
     const shell: React.CSSProperties = { position: 'fixed', inset: 0, overflow: 'auto', background: '#0B0907', color: '#FFF8E2', fontFamily: '"Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif', zIndex: 50 };
@@ -2134,6 +2143,9 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
             )}
             {daily && save && <Daily onClose={() => setDaily(false)} onReward={dailyReward} sfx={sx} />}
             {book !== null && save && wl && <WordBook words={wl} band={book} say={say} sfx={sx} buddy={save.party?.[0] ? { img: monImg(save.party[0]), name: MON[save.party[0]]?.n || '' } : undefined} onDone={bookDone} onClose={() => setBook(null)} />}
+            {needCheck && <Check words={wl!} wrongOf={x => wrongJa(wl!, x)} again={!!save?.lvl} say={say} sfx={sx}
+                onDone={(lvl, right, wrong) => { qc(`q_check_${lvl}`); markWords(right, wrong); checkSet(lvl); }}
+                onSkip={() => { qc('q_check_skip'); checkSet(save?.lvl || (live && !live.m.thin ? Math.min(900, Math.max(500, Math.floor(live.m.total / 100) * 100)) : save?.wb || 500)); }} />}
             {sk?.hunt && save && MON[sk.k] && <Hunt skip={skipNow} mon={{ trait: charmOf(sk.k)?.trait, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} team={sk.hunt.team} plus={sk.hunt.plus} seek={seek || undefined} hot={sk.hunt.hot} hp0={sk.hunt.hp} draw={sk.hunt.draw} bg={arenaBg(sk.land)} onDone={(w, q, r, x, e) => skDone(w, r, x, q, e)} say={say} sfx={sx} />}
             {skipOn && !skipNow && !talk && (bt || sk || (view === 'exam' && exam)) && <button data-skip-en onClick={() => { if (bt || sk) setSkipNow(true); else if (exam?.mode === 'badge') badgeWin(exam.land); else if (exam) finishTrial({ ...exam, ok: exam.qs.length }); }} style={{ position: 'fixed', zIndex: 860, right: 8, top: '43%', minHeight: 44, padding: '0 16px', borderRadius: 99, border: `1.5px solid ${GOLD}`, background: 'rgba(11,9,7,.88)', color: '#FFF8E2', fontSize: 14, fontWeight: 900, fontFamily: 'inherit', cursor: 'pointer' }}>とばす</button>}
             {sk && !sk.hunt && save && MON[sk.k] && <Skirmish skip={skipNow} mon={{ trait: charmOf(sk.k)?.trait, quirk: charmOf(sk.k)?.quirk, name: MON[sk.k].n, img: monImg(sk.k), el: MON[sk.k].el, color: MON[sk.k].c, lv: lvOf(startXp(sk.k)), shiny: sk.shy, had: (save.party || []).includes(sk.k) }} lead={{ name: MON[save.party?.[0] || '']?.n || '相棒', img: monImg(save.party?.[0] || 'm001'), el: MON[save.party?.[0] || '']?.el, color: MON[save.party?.[0] || '']?.c }} qs={sk.qs} need={sk.need} bg={arenaBg(sk.land)} strip={[sk.k, ...poolOf(sk.land).filter(k => k !== sk.k).slice(0, 6)].map(k => ({ id: k, img: monImg(k) }))} onDone={skDone} say={say} sfx={sx} nameless={!!sk.nl} />}
@@ -2194,8 +2206,8 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                 // 寄り道(手紙・鳴き声・白紙団)は地図の上の印で出す。札を目覚めさせるは相棒の頭の印(2026-12-11 下の札の列をやめた)
                 // 集めるのは単語: 当てたことのある語(刻印)の数。全990語・土地ごと198語
                 const wordsGot = (() => {
-                    const o = { all: 0, here: 0, total: wl?.length || 0, hereTotal: wl ? wl.filter(w => w.b === cur).length : 0 };
-                    try { const p = JSON.parse(localStorage.getItem(PROG) || 'null'); const pw = p?.words || {}; const okd = (id: string) => (save.ok || []).includes(id) || (pw[id]?.ok || []).length > 0; if (wl) for (const w of wl) if (okd(w.i)) { o.all++; if (w.b === cur) o.here++; } } catch { /* 読めなければ 0 */ }
+                    const o = { all: 0, here: 0, total: wl?.length || 0, hereTotal: wl ? wl.filter(w => w.b === wb(cur)).length : 0 };
+                    try { const p = JSON.parse(localStorage.getItem(PROG) || 'null'); const pw = p?.words || {}; const okd = (id: string) => (save.ok || []).includes(id) || (pw[id]?.ok || []).length > 0; if (wl) for (const w of wl) if (okd(w.i)) { o.all++; if (w.b === wb(cur)) o.here++; } } catch { /* 読めなければ 0 */ }
                     return o;
                 })();
                 return (
@@ -2657,6 +2669,11 @@ const hush = !!enc || !!koe || view === 'catch' || view === 'evolve', hushNow = 
                             <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg, rgba(11,9,7,.88), transparent 78%)' }} />
                             <span style={{ position: 'absolute', left: 14, bottom: 12 }}><b style={{ display: 'block', fontFamily: serif, fontSize: 25, letterSpacing: 2 }}>物語</b><span style={{ fontSize: 12, fontWeight: 800 }}>どんな話か・出てくる人。話だけを通して見られる <b style={{ color: GOLD }}>見る</b></span></span>
                         </a>
+                        <button data-menu-check onClick={() => { setSheet(null); setCheckAgain(true); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 8, padding: '11px 14px', minHeight: 48, borderRadius: 14, border: '1px solid rgba(246,200,95,.55)', background: 'rgba(20,16,8,.75)', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+                            <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 1 }}>力だめし</b>
+                            <span style={{ fontSize: 11.5, color: '#E8D9A8', flex: 1 }}>王城までの言葉の難しさを 決め直す</span>
+                            <b style={{ fontSize: 13, color: GOLD }}>{save?.lvl || 500}点</b>
+                        </button>
                         <button data-menu-skip={skipOn ? 1 : 0} onClick={() => { const v = !skipOn; setSkipOn(v); try { localStorage.setItem('duel:quest:skip:v1', v ? '1' : '0'); } catch { /* その場だけ */ } }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 8, padding: '11px 14px', minHeight: 48, borderRadius: 14, border: '1px solid rgba(246,200,95,.55)', background: 'rgba(20,16,8,.75)', color: '#FFF8E2', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
                             <b style={{ fontFamily: serif, fontSize: 17, letterSpacing: 1 }}>英語をとばす</b>
                             <span style={{ fontSize: 11.5, color: '#E8D9A8', flex: 1 }}>戦いと試験に「とばす」を出す</span>
