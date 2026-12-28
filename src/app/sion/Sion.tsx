@@ -11,17 +11,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import LEAVES from './leaves.json';
 import LINES from './lines.json';
 import { look, type Know } from './know';
+import { clean, EMPTY, merge, type Aim, type Book, type Note } from './book';
 
 type Leaf = (typeof LEAVES)[number];
 type Line = keyof typeof LINES;
-type Aim = 'talk' | 'listen' | 'word' | 'score';
-type Note = { d: string; you: string; fixed: string; note: string; point: string };
-type Book = { name: string; aim: Aim | ''; days: string[]; read: number; notes: Note[]; next: string; hint: string; point: string };
 type Fix = { ok: boolean; fixed: string; fix: string; point: string; why: string; say: string; note: string; next: string; hint: string; k: string };
 type Scene = 'load' | 'cover' | 'name' | 'aim' | 'task' | 'read' | 'fix' | 'end' | 'book';
 
-const KEY = 'sion:v1', MUTE = 'sion:mute';
-const EMPTY: Book = { name: '', aim: '', days: [], read: -1, notes: [], next: '', hint: '', point: '' };
+const KEY = 'sion:v1', MUTE = 'sion:mute', LOCK = 'sion:k';
 const AIMS: [Aim, string, string][] = [['talk', '話すと、止まる', '話すと止まる'], ['listen', '聞きとれない', '聞きとれない'], ['word', '単語が出てこない', '単語が出てこない'], ['score', '試験の点がいる', '試験の点がいる']];
 const FIRST: Record<Aim, [string, string]> = {
     talk: ['きのうの夜、友だちと電話で話しました。', 'talk with / on the phone'],
@@ -119,6 +116,12 @@ export default function Sion() {
     const [leaf, setLeaf] = useState<{ l: Leaf; fresh: boolean } | null>(null);
     const [shown, setShown] = useState(0);
     const [mic, setMic] = useState<'none' | 'off' | 'on'>('none');
+    /** 手帳をあずけた鍵。空なら、この端末の中だけ */
+    const [lock, setLock] = useState('');
+    const [kept, setKept] = useState('');
+    const [quit, setQuit] = useState(false);
+    const lockRef = useRef('');
+    const saving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const audio = useRef<HTMLAudioElement | null>(null);
     const env = useRef<number[]>([]);
     const turn = useRef(0);
@@ -128,16 +131,57 @@ export default function Sion() {
 
     useEffect(() => {
         let b = EMPTY;
-        try { b = { ...EMPTY, ...(JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<Book>) }; } catch { /* はじめての人として迎える */ }
+        try { b = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* はじめての人として迎える */ }
         try { muteRef.current = localStorage.getItem(MUTE) === '1'; setMute(muteRef.current); } catch { /* 音ありで始める */ }
         const k = look(), f = new URLSearchParams(window.location.search).get('from') || '';
-        setBook(b); setKnow(k); setFrom(f); setScene('cover');
+        setBook(b); setKnow(k); setFrom(f);
+        // 鍵つきのリンクで来た人、あずけてある人、端末の記録が消えた人は、あずけた手帳を先に取りに行く
+        const link = /^#k=([A-Za-z0-9_-]{32})$/.exec(window.location.hash)?.[1] ?? '';
+        let mine = ''; try { mine = localStorage.getItem(LOCK) || ''; } catch { /* 鍵なし */ }
+        if (link) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        const go1 = link || mine;
+        if (!go1 && b.days.length) setScene('cover');
+        else {
+            const late = setTimeout(() => setScene((x) => (x === 'load' ? 'cover' : x)), go1 ? 5000 : 1500);
+            void fetch('/sion/keep', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'load', k: go1 || undefined }) }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+                if (j?.book && j.k) {
+                    lockRef.current = j.k; setLock(j.k);
+                    setBook((now) => { const m = merge(now, clean(j.book)); try { localStorage.setItem(LOCK, j.k); localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* 今日の分はできる */ } return m; });
+                    if (link) step('moved');
+                } else if (j && go1) { try { localStorage.removeItem(LOCK); } catch { /* 同じ */ } if (link) setKept('その鍵の手帳は、見つかりませんでした。'); }
+                else if (!j && mine) { lockRef.current = mine; setLock(mine); }
+            }).catch(() => { if (mine) { lockRef.current = mine; setLock(mine); } }).finally(() => { clearTimeout(late); setScene((x) => (x === 'load' ? 'cover' : x)); });
+        }
         const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
         if (w.SpeechRecognition || w.webkitSpeechRecognition) setMic('off');
         step('open'); if (/^(manga|game|kindle|note|x)$/.test(f)) step(`from_${f}`);
         audio.current = new Audio();
     }, []);
-    const keep = useCallback((n: Book) => { setBook(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 残せなくても、今日の分はできる */ } }, []);
+    /** あずけた手帳を新しくする。よその端末の分と合わせた物が返ってくる */
+    const push = useCallback(async (n: Book, fresh = false) => {
+        const r = await fetch('/sion/keep', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'save', k: fresh ? undefined : lockRef.current, book: n }) });
+        if (r.status === 410) { lockRef.current = ''; setLock(''); try { localStorage.removeItem(LOCK); } catch { /* 同じ */ } return false; }
+        if (!r.ok) return false;
+        const j = await r.json(); lockRef.current = j.k; setLock(j.k);
+        try { localStorage.setItem(LOCK, j.k); } catch { /* cookie にも鍵がある */ }
+        return true;
+    }, []);
+    const keep = useCallback((n: Book) => {
+        setBook(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* 残せなくても、今日の分はできる */ }
+        if (lockRef.current) { clearTimeout(saving.current); saving.current = setTimeout(() => { void push(n).catch(() => { /* 次に書いた時に合う */ }); }, 400); }
+    }, [push]);
+    const leave = async () => { setKept('あずけています。'); const ok = await push(book, true).catch(() => false); setKept(ok ? '' : 'いま、あずけられませんでした。手帳は、この端末に残っています。'); if (ok) step('keep'); };
+    const send1 = async () => {
+        const url = `${window.location.origin}/sion#k=${lockRef.current}`;
+        try { if (navigator.share && /Android|iPhone|iPad/.test(navigator.userAgent)) { await navigator.share({ title: 'シオンの手帳の鍵', url }); return; } } catch (e) { if (e instanceof Error && e.name === 'AbortError') return; }
+        try { await navigator.clipboard.writeText(url); setKept('鍵のリンクをコピーしました。自分あてに送っておいてください。'); } catch { setKept(url); }
+    };
+    const back = async () => {
+        if (!quit) { setQuit(true); return; }
+        const ok = await fetch('/sion/keep', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'drop', k: lockRef.current }) }).then((r) => r.ok).catch(() => false);
+        setQuit(false); if (!ok) return setKept('いま、消せませんでした。もう一度、押してください。');
+        lockRef.current = ''; setLock(''); try { localStorage.removeItem(LOCK); } catch { /* 同じ */ } setKept('あずけた分を消しました。手帳は、この端末に残っています。');
+    };
 
     /** 声を出す。口は、声の大きさに合わせて動かす */
     const play = useCallback(async (src: string | Blob) => {
@@ -285,7 +329,8 @@ export default function Sion() {
                         <p style={{ marginTop: 14, fontSize: 16, lineHeight: 1.95 }}>{first ? <>1日に、英文を1つ。<br />間違えたところを、この人は覚えています。</> : <>{book.name ? `${book.name}さん。` : ''}手帳の線は、{book.days.length}本です。</>}</p>
                         <div style={{ flex: '1 0 20px' }} />
                         <button type="button" className="sh-go" onClick={enter}>{first ? '戸を開ける' : did ? '手帳を開く' : '入る'}</button>
-                        <p style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.8, color: '#6B6460', fontFamily: 'sans-serif' }}>無料、登録なし。声が出ます。手帳はこの端末の中だけに残ります。書いた英文は、直すためにAIへ送ります。</p>
+                        <p style={{ marginTop: 14, fontSize: 12.5, lineHeight: 1.8, color: '#6B6460', fontFamily: 'sans-serif' }}>無料、登録なし。声が出ます。{lock ? '手帳は、書庫にもあずけてあります。' : '手帳はこの端末の中だけに残ります。'}書いた英文は、直すためにAIへ送ります。</p>
+                        {kept && <p role="status" style={{ marginTop: 8, fontSize: 14, color: '#8C2F1E' }}>{kept}</p>}
                     </>
                 ) : scene === 'name' ? (
                     <form onSubmit={(e) => { e.preventDefault(); named(text); }} style={{ display: 'flex', flex: 1, flexDirection: 'column' }}>
@@ -360,6 +405,15 @@ export default function Sion() {
                         <ul style={{ marginTop: 16 }}>{book.notes.slice(0, 30).map((n, i) => (
                             <li key={n.d + i} className="sh-note"><span style={{ marginRight: 12, fontFamily: ROMAN, color: '#8A6200' }}>{md(n.d)}</span>{n.note}<p lang="en" style={{ marginTop: 4, fontFamily: ROMAN, fontSize: 15, color: '#57534E' }}>{n.fixed}</p></li>
                         ))}</ul>
+                        {book.days.length > 0 && <div style={{ marginTop: 18, borderTop: '1px solid #E3D7B5', paddingTop: 16 }}>
+                            <p style={{ fontSize: 15, lineHeight: 1.8 }}>{lock ? '手帳は、書庫にもあずかっています。鍵のリンクがあれば、ほかのスマホでも、続きから開きます。' : 'この手帳は、いま、この端末の中だけにあります。しばらく開かないと、消えてしまうスマホもあります。'}</p>
+                            <p style={{ marginTop: 4, fontFamily: 'sans-serif', fontSize: 12.5, lineHeight: 1.8, color: '#6B6460' }}>{lock ? '鍵のリンクを持つ人は、この手帳を開けます。人には送らないでください。' : 'あずけると、名前と、書いた英文と、来た日が、サーバーに残ります。いつでも消せます。登録はいりません。'}</p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 20px' }}>
+                                {lock ? <><button type="button" className="sh-sub" onClick={() => void send1()}>鍵のリンクを、自分に送る</button><button type="button" className="sh-sub" onClick={() => void back()}>{quit ? '本当に消す' : 'あずけた分を消す'}</button></>
+                                    : <button type="button" className="sh-sub" onClick={() => void leave()}>手帳を、シオンにあずける</button>}
+                            </div>
+                            {kept && <p role="status" style={{ fontSize: 14, lineHeight: 1.7, wordBreak: 'break-all', color: '#8A6200' }}>{kept}</p>}
+                        </div>}
                         <div style={{ marginTop: 18, borderTop: '1px solid #E3D7B5', paddingTop: 16 }}>
                             <p style={{ fontSize: 15, lineHeight: 1.8 }}>{know?.manga ? `漫画は、第${know.manga.ch}章の${know.manga.p}ページまで読んでいます。` : 'もう少しいられるなら、この島の漫画か、旅へ。'}</p>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 20px' }}>

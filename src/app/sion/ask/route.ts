@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { count, foreign, line } from '../d1';
 import { sign } from '../voice/key';
 
 /**
@@ -9,23 +9,6 @@ import { sign } from '../voice/key';
 export const runtime = 'nodejs';
 export const maxDuration = 40;
 const ONE = 15, ALL = 300;
-const DB = 'https://api.cloudflare.com/client/v4/accounts/7efac1047fba804c1b7ea5a10868dbfc/d1/database/f4801cde-0f1d-4bc9-beec-5d8709813798/query';
-const day = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-
-async function d1<T>(sql: string, params: (string | number)[] = []): Promise<T[]> {
-    const r = await fetch(DB, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(8000), headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params }) });
-    const j = await r.json();
-    if (!j.success) throw new Error(j.errors?.[0]?.message || 'D1');
-    return j.result[0].results as T[];
-}
-async function count(who: string): Promise<number> {
-    const up = () => d1<{ n: number }>('INSERT INTO sion_use (day, who, n) VALUES (?, ?, 1) ON CONFLICT(day, who) DO UPDATE SET n = n + 1 RETURNING n', [day(), who]);
-    try { return (await up())[0].n; } catch (e) {
-        if (!/no such table/i.test(String(e))) throw e;
-        await d1('CREATE TABLE IF NOT EXISTS sion_use (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who))');
-        return (await up())[0].n;
-    }
-}
 
 const SYSTEM = `あなたはシオン。言の葉島の書庫の番人で、英語のコーチ。26歳くらいの女性。静かでやさしく、少し照れ屋。日本語はです・ます。
 日本語を母語とする人が、お題を英語で書いた。それを見て、JSON で返す。
@@ -50,16 +33,14 @@ const SCHEMA = { type: 'object', additionalProperties: false, required: ['ok', '
 const str = (v: unknown, n: number) => String(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export async function POST(req: Request) {
-    const origin = req.headers.get('origin');
-    if (origin && new URL(origin).host !== req.headers.get('host')) return Response.json({ error: 'origin' }, { status: 403 });
+    if (foreign(req)) return Response.json({ error: 'origin' }, { status: 403 });
     let b: Record<string, unknown>;
     try { b = await req.json(); } catch { return Response.json({ error: 'json' }, { status: 400 }); }
     const task = str(b.task, 120), text = str(b.text, 240), before = str(b.before, 60), aim = str(b.aim, 20);
     if (!task || !text) return Response.json({ error: 'empty' }, { status: 400 });
     if (!process.env.OPENAI_API_KEY) return Response.json({ error: 'down' }, { status: 503 });
 
-    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'none';
-    const who = createHash('sha256').update(`${day()}:${ip}:${process.env.OPENAI_API_KEY}`).digest('hex').slice(0, 16);
+    const who = line(req);
     try {
         if (await count(who) > ONE) return Response.json({ error: 'closed' }, { status: 429 });
         if (await count('all') > ALL) return Response.json({ error: 'closed' }, { status: 429 });
