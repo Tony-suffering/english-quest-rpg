@@ -381,7 +381,7 @@ export const TOEIC_EXPLAIN_10: ToeicExplain = {
             },
             {
               "label": "B",
-              "jp": "大会議室でです。",
+              "jp": "大会議室です。",
               "why": "場所を答えており、Where への応答になっている。training session から開催場所を連想しないよう注意。"
             },
             {
@@ -591,7 +591,7 @@ export const TOEIC_EXPLAIN_10: ToeicExplain = {
             },
             {
               "label": "C",
-              "jp": "Bayside ホテルでです。",
+              "jp": "Bayside ホテルです。",
               "why": "場所を答えており Where への応答。出来は聞かれていない。"
             }
           ]
@@ -633,7 +633,7 @@ export const TOEIC_EXPLAIN_10: ToeicExplain = {
             },
             {
               "label": "C",
-              "jp": "はい、搬入口でです。",
+              "jp": "はい、搬入口です。",
               "why": "What time の疑問文に Yes で答えていて応答にならない。内容も場所。"
             }
           ]
@@ -770,7 +770,7 @@ export const TOEIC_EXPLAIN_10: ToeicExplain = {
             },
             {
               "label": "B",
-              "jp": "コンベンションセンターでです。",
+              "jp": "コンベンションセンターです。",
               "why": "会場の場所を答えており、Where への応答。"
             },
             {

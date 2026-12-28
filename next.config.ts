@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
       { source: '/', destination: '/english/home', permanent: false },
       // TikTok やインスタは 投稿文の URL を押せない。手で打てる短い入口(2026-12-24 第0話「さめた茶碗」)
       { source: '/chawan', destination: '/word-monsters/chawan?ref=sns', permanent: false },
+      { source: '/english/toeic/manga', destination: '/sanji', permanent: false },   // 漫画「三時の町」(会社サイト側と同じ住所で来た人)
       { source: '/koe', destination: '/word-monsters/koe?ref=sns', permanent: false },   // 声の国の別の入口(同じく 手で打てる短い道)
     ];
   },

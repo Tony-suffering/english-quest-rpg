@@ -17,10 +17,10 @@
  * 大きさはすべて em。呼ぶ側が font-size を決める。
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import { Fragment, useContext, type CSSProperties, type ReactNode } from 'react';
 import './toeic-hand.css';
 import type { Passage } from '@/data/english/toeic-types';
-import { PAPER_FONT, PAPER_INK as INK } from './ToeicPaper';
+import { DocAfter, DocDeco, DocFace, Marked, PAPER_FONT, PAPER_INK as INK } from './ToeicPaper';
 
 /** カードの手書き部分。印刷の言葉 (店・会社) と書いた人の言葉を見分けるのも問題のうちなので、字の形を分ける */
 // とにおラボ版: next/font/google がビルドで落ちるので CSS で読み込む (src/app/mine/fonts.ts と同じ理由)
@@ -136,6 +136,7 @@ function Aligned({ text }: { text: string }) {
  * 全部大文字の行は小見出しとして太字にする。
  */
 function Body({ text, font = SERIF, center }: { text: string; font?: string; center?: boolean }) {
+    const marks = useContext(DocDeco)?.marks;
     const lines = text.split('\n');
     const blocks: ({ t: 'table'; rows: string[][] } | { t: 'text'; text: string })[] = [];
     let i = 0;
@@ -159,19 +160,19 @@ function Body({ text, font = SERIF, center }: { text: string; font?: string; cen
                     const short = b.rows[0].map((_, ci) => b.rows.every(r => (r[ci] ?? '').length <= 14));
                     return (
                         // 列が多くて画面に入らない表だけは、ページごとではなく表の中で横に送る
-                        <div key={bi} style={{ overflowX: 'auto', margin: '0.6em 0' }}>
+                        <Fragment key={bi}><div style={{ overflowX: 'auto', margin: '0.6em 0' }}>
                             <table style={{ borderCollapse: 'collapse', fontSize: '0.95em', width: '100%', overflowWrap: 'normal' }}>
                                 <tbody>
                                     {b.rows.map((r, ri) => (
-                                        <tr key={ri}>
+                                        <tr key={ri} data-evidence={marks?.some(m => m.includes(r.join(' | '))) || undefined}>
                                             {r.map((c, ci) => (
-                                                <td key={ci} style={{ border: `1px solid ${EDGE}`, padding: '0.18em 0.5em', fontWeight: ri === 0 ? 700 : 400, verticalAlign: 'top', textAlign: 'left', whiteSpace: short[ci] ? 'nowrap' : undefined }}>{checks(c)}</td>
+                                                <td key={ci} style={{ border: `1px solid ${EDGE}`, padding: '0.18em 0.5em', fontWeight: ri === 0 ? 700 : 400, verticalAlign: 'top', textAlign: 'left', whiteSpace: short[ci] ? 'nowrap' : undefined }}><Marked text={c} render={checks} /></td>
                                             ))}
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
+                        </div><DocAfter text={`TABLE ${b.rows[0].join(' | ')}`} /></Fragment>
                     );
                 }
                 if (b.text.trim() === '') return null;
@@ -179,9 +180,9 @@ function Body({ text, font = SERIF, center }: { text: string; font?: string; cen
                 return b.text.split(/\n\s*\n/).filter(p => p.trim() !== '').map((p, pi) => {
                     const caps = !p.includes('\n') && p.length < 60 && /[A-Z]{3}/.test(p) && p === p.toUpperCase();
                     return (
-                        <p key={`${bi}-${pi}`} style={{ margin: bi === 0 && pi === 0 ? 0 : '0.75em 0 0', whiteSpace: 'pre-line', fontWeight: caps ? 700 : 400 }}>
-                            {checks(p.replace(/^\n+/, ''))}
-                        </p>
+                        <Fragment key={`${bi}-${pi}`}><p style={{ margin: bi === 0 && pi === 0 ? 0 : '0.75em 0 0', whiteSpace: 'pre-line', fontWeight: caps ? 700 : 400 }}>
+                            <Marked text={p.replace(/^\n+/, '')} render={checks} />
+                        </p><DocAfter text={p} /></Fragment>
                     );
                 });
             })}
@@ -244,7 +245,7 @@ function EmailDoc({ p }: { p: Passage }) {
             {fields.map(([k, v], i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'stretch', gap: '0.5em', marginTop: i === 0 ? 0 : '0.16em' }}>
                     <span style={{ flexShrink: 0, width: '5.6em', fontFamily: PAPER_FONT, fontWeight: 700, fontSize: '0.88em', padding: '0.05em 0.4em', background: '#D6D6D6', border: `1px solid ${EDGE}`, ...EXACT }}>{k}:</span>
-                    <span style={{ flex: 1, minWidth: 0, fontFamily: SERIF, padding: '0.05em 0.5em', background: '#fff', border: `1px solid ${EDGE}`, wordBreak: 'break-word' }}>{v}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontFamily: SERIF, padding: '0.05em 0.5em', background: '#fff', border: `1px solid ${EDGE}`, wordBreak: 'break-word' }}><DocFace name={v} /><Marked text={v} /></span>
                 </div>
             ))}
         </div>
@@ -320,8 +321,8 @@ function TextDoc({ p }: { p: Passage }) {
             </div>
             {turns.map((t, i) => (
                 <div key={i} style={{ background: '#fff', border: `1px solid ${EDGE}`, borderRadius: '0.55em', padding: '0.22em 0.7em 0.3em', marginTop: i === 0 ? 0 : '0.32em', lineHeight: 1.3 }}>
-                    {t.name && <div style={{ fontWeight: 700 }}>{t.name} ({t.time})</div>}
-                    <div style={{ whiteSpace: 'pre-line' }}>{t.text}</div>
+                    {t.name && <div style={{ fontWeight: 700 }}><DocFace name={t.name} />{t.name} ({t.time})</div>}
+                    <div style={{ whiteSpace: 'pre-line' }}><Marked text={t.text} /></div><DocAfter text={t.text} />
                 </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '0.55em' }}>
@@ -346,8 +347,8 @@ function ChatDoc({ p }: { p: Passage }) {
             <div style={{ fontFamily: PAPER_FONT, lineHeight: 1.33 }}>
                 {turns.map((t, i) => (
                     <div key={i} style={{ marginTop: i === 0 ? 0 : '0.7em' }}>
-                        {t.name && <div style={{ fontWeight: 700 }}>{t.name} [{t.time}]</div>}
-                        <div style={{ whiteSpace: 'pre-line' }}>{t.text}</div>
+                        {t.name && <div style={{ fontWeight: 700 }}><DocFace name={t.name} />{t.name} [{t.time}]</div>}
+                        <div style={{ whiteSpace: 'pre-line' }}><Marked text={t.text} /></div><DocAfter text={t.text} />
                     </div>
                 ))}
             </div>
@@ -364,7 +365,7 @@ function ArticleDoc({ p }: { p: Passage }) {
             <Title text={p.heading} />
             <div style={{ columns: '2 15em', columnGap: '1.6em', fontFamily: SERIF, lineHeight: 1.33, textAlign: 'justify', color: INK }}>
                 {paras.map((s, i) => (
-                    <p key={i} style={{ margin: 0, textIndent: i === 0 ? 0 : '1.4em', whiteSpace: 'pre-line' }}>{s}</p>
+                    <Fragment key={i}><p style={{ margin: 0, textIndent: i === 0 ? 0 : '1.4em', whiteSpace: 'pre-line' }}><Marked text={s} /></p><DocAfter text={s} /></Fragment>
                 ))}
             </div>
         </div>
@@ -380,7 +381,7 @@ function MemoDoc({ p }: { p: Passage }) {
             {fields.length > 0 && (
                 <div style={{ fontFamily: SERIF, lineHeight: 1.36, marginBottom: '0.8em' }}>
                     {fields.map(([k, v], i) => (
-                        <div key={i} style={{ display: 'flex', gap: '0.6em' }}><span style={{ flexShrink: 0, minWidth: '3.6em' }}>{k}:</span><span>{v}</span></div>
+                        <div key={i} style={{ display: 'flex', gap: '0.6em' }}><span style={{ flexShrink: 0, minWidth: '3.6em' }}>{k}:</span><span><DocFace name={v} /><Marked text={v} /></span></div>
                     ))}
                 </div>
             )}

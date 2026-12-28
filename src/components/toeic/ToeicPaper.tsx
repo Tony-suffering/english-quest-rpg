@@ -14,11 +14,38 @@
  * こうしておくと、画面と紙で組み方がずれない。
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import { createContext, Fragment, useContext, type CSSProperties, type ReactNode } from 'react';
 
 export const PAPER_FONT = 'Arial, Helvetica, "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif';
 export const PAPER_INK = '#111111';
 export const PAPER_LINE_HEIGHT = 1.36;
+
+/**
+ * 漫画版(manga/MangaMosi)が、文書の中に絵・顔・印を差しこむための口。
+ * 冊子と印刷では包まないので null のまま = 見た目は何も変わらない。
+ */
+export interface DocDecoValue {
+    /** 段落・発言・表のすぐ後ろに入れる物。text はその段落の頭からの文 */
+    after?: (text: string) => ReactNode;
+    /** 名前の横に出す顔 */
+    face?: (name: string) => ReactNode;
+    /** 印を引く文 */
+    marks?: string[];
+    /** Part 6 の空所に入った語と、いま解いている番号 */
+    fill?: Record<number, string>;
+    now?: number;
+}
+export const DocDeco = createContext<DocDecoValue | null>(null);
+/** 印のついた文。render は印の外と中の両方にかける */
+export function Marked({ text, render = t => t }: { text: string; render?: (t: string) => ReactNode }) {
+    const marks = (useContext(DocDeco)?.marks || []).filter(m => m.length > 3 && text.includes(m));
+    if (!marks.length) return <>{render(text)}</>;
+    const esc = marks.sort((a, b) => b.length - a.length).map(m => m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return <>{text.split(new RegExp(`(${esc.join('|')})`)).map((t, i) => i % 2 ? <mark key={i} data-evidence>{render(t)}</mark> : <Fragment key={i}>{render(t)}</Fragment>)}</>;
+}
+export function DocAfter({ text }: { text: string }) { return <>{useContext(DocDeco)?.after?.(text)}</>; }
+export function DocFace({ name }: { name: string }) { return <>{useContext(DocDeco)?.face?.(name)}</>; }
+
 const GREEN = '#10B981';
 const RED = '#DC2626';
 
@@ -166,12 +193,13 @@ export function splitPaperHeader(body: string): { fields: string[]; rest: string
  */
 export function PaperP6Passage({ passage }: { passage: string }) {
     const { fields, rest } = splitPaperHeader(passage);
+    const deco = useContext(DocDeco);
     const paras = rest.split(/\n\s*\n/).filter(p => p.trim() !== '');
     return (
         <div style={{ border: `1px solid ${PAPER_INK}`, padding: '0.9em 1.1em 1.3em', overflowWrap: 'anywhere' }}>
             {fields.length > 0 && (
                 <div style={{ marginBottom: '0.9em' }}>
-                    {fields.map((f, i) => <div key={i}>{f}</div>)}
+                    {fields.map((f, i) => <div key={i}><DocFace name={f} /><Marked text={f} /></div>)}
                 </div>
             )}
             {paras.map((para, pi) => {
@@ -179,14 +207,14 @@ export function PaperP6Passage({ passage }: { passage: string }) {
                 // (空所を inline-block にして下に余白を持たせると、その行の行送りだけが広がる)。
                 // 全行を2.5倍にしていた頃はスマホで縦に間延びした (2026-12-03)
                 return (
-                <p key={pi} style={{ margin: pi === 0 ? 0 : '0.75em 0 0', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
-                    {para.split(/§(\d+)§/).map((s, i) => i % 2 === 1 ? (
-                        <span key={i} style={{ position: 'relative', display: 'inline-block', whiteSpace: 'nowrap', margin: '0 0.15em', lineHeight: 1, paddingBottom: '1.05em' }}>
+                <Fragment key={pi}><p style={{ margin: pi === 0 ? 0 : '0.75em 0 0', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
+                    {para.split(/§(\d+)§/).map((s, i) => i % 2 === 1 ? deco?.fill?.[+s] ? <mark key={i} data-fill>{deco.fill[+s]}</mark> : (
+                        <span key={i} data-blank={deco?.now === +s ? 'now' : undefined} style={{ position: 'relative', display: 'inline-block', whiteSpace: 'nowrap', margin: '0 0.15em', lineHeight: 1, paddingBottom: '1.05em' }}>
                             -------
                             <b style={{ position: 'absolute', left: '50%', top: '1.02em', transform: 'translateX(-50%)', lineHeight: 1, fontSize: '0.92em' }}>{s}.</b>
                         </span>
-                    ) : <span key={i}>{s}</span>)}
-                </p>
+                    ) : <Marked key={i} text={s} />)}
+                </p><DocAfter text={para} /></Fragment>
                 );
             })}
         </div>
