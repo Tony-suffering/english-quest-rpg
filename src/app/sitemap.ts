@@ -15,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         page('/', 1, 'weekly'),
         // 公開版の3画面と案内
         page('/english/home', 0.95, 'daily'),
+        page('/muzai', 0.9),
         page('/english/materials', 0.9),
         page('/english/info', 0.6, 'monthly'),
         page('/english/about', 0.6, 'monthly'),
