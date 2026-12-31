@@ -1,391 +1,1916 @@
 {
-    "slug": "yachiyo",
-    "name": "Yachiyo",
-    "voices": {
-        "guide": "af_heart",
-        "math": "bf_emma",
-        "p1": "am_michael",
-        "p2": "bf_isabella",
-        "p3": "am_fenrir",
-        "p4": "af_bella",
-        "rabbit": "af_sky",
-        "deer": "am_puck",
-        "bear": "bm_lewis",
-        "owl": "af_nicole"
+  "slug": "yachiyo",
+  "name": "Yachiyo",
+  "voices": {
+    "guide": "af_heart",
+    "math": "bf_emma",
+    "p1": "am_michael",
+    "p2": "bf_isabella",
+    "p3": "am_fenrir",
+    "p4": "af_bella",
+    "rabbit": "af_sky",
+    "deer": "am_puck",
+    "bear": "bm_lewis",
+    "owl": "af_nicole"
+  },
+  "made": [
+    {
+      "from": "0.5点、足りませんでした",
+      "to": "数学の文章題は、数字と単位を別々に答えます。1問1点で、数字が0.5点、単位が0.5点です。"
     },
-    "made": [
-        { "from": "0.5点、足りませんでした", "to": "数学の文章題は、数字と単位を別々に答えます。1問1点で、数字が0.5点、単位が0.5点です。" },
-        { "from": "粉が200gで牛乳を130ml使うんよ。", "to": "1問めは、このホットケーキの問題をそのまま英語にしました。" },
-        { "from": "でたーーー！箱ひげ図！", "to": "箱ひげ図の部屋を作りました。第1四分位数、中央値、第3四分位数を英語で聞かれて、図から答えます。" },
-        { "from": "1になるんだあぁぁぁぁぁぁぁぁぁーーーー！", "to": "コラッツの部屋では、偶数か奇数かを英語のボタンで選んで進みます。問題集の決まりと、本物の決まりの両方で遊べます。27も最後まで行けます。" },
-        { "from": "これ、数学なんですか？", "to": "うそつきの部屋は3問だけです。話すのは、うさぎ、しか、くま、ふくろうです。" },
-        { "from": "会話できなかったのが悔しい。", "to": "道案内の最後に、路面電車の中の場面を置きました。話しかけてくるのは、スカウトだった旅の人です。" },
-        { "from": "広島焼きは絶対許せない", "to": "お好み焼きの店まで案内すると、最後に一言だけ言い返せます。" },
-        { "from": "音声を聞きたいな。", "to": "英文には全部、声を付けました。押すと何度でも聞けます。" }
-    ],
-    "math": {
-        "units": {
-            "g": { "en": "grams", "sym": "g" },
-            "ml": { "en": "milliliters", "sym": "mL" },
-            "l": { "en": "liters", "sym": "L" },
-            "cm": { "en": "centimeters", "sym": "cm" },
-            "cm2": { "en": "square centimeters", "sym": "cm²" },
-            "cm3": { "en": "cubic centimeters", "sym": "cm³" },
-            "km": { "en": "kilometers", "sym": "km" },
-            "h": { "en": "hours", "sym": "時間" },
-            "kmh": { "en": "kilometers per hour", "sym": "km/h" },
-            "yen": { "en": "yen", "sym": "円" },
-            "pct": { "en": "percent", "sym": "%" },
-            "people": { "en": "people", "sym": "人" },
-            "cranes": { "en": "cranes", "sym": "つる" },
-            "turtles": { "en": "turtles", "sym": "かめ" },
-            "legs": { "en": "legs", "sym": "足" },
-            "times": { "en": "times", "sym": "回" },
-            "none": { "en": "no unit", "sym": "単位なし" }
-        },
-        "word": [
-            {
-                "id": "w1", "title": "ホットケーキ",
-                "en": "For 200 grams of pancake mix, we use 130 milliliters of milk. If we use 100 grams of mix, how much milk do we need?",
-                "gloss": [["pancake mix", "ホットケーキの粉"], ["milliliters", "ミリリットル"], ["how much", "どれだけ"]],
-                "answer": 65, "units": ["g", "ml", "l"], "unit": "ml",
-                "say": "We need 65 milliliters of milk.",
-                "ja": "粉が半分なので、牛乳も半分です。130 ÷ 2 = 65"
-            },
-            {
-                "id": "w2", "title": "箱の体積",
-                "en": "A box is 8 centimeters long, 5 centimeters wide, and 6 centimeters high. What is its volume?",
-                "gloss": [["long", "たての長さが"], ["wide", "横の長さが"], ["high", "高さが"], ["volume", "体積"]],
-                "answer": 240, "units": ["cm", "cm2", "cm3"], "unit": "cm3",
-                "say": "Its volume is 240 cubic centimeters.",
-                "ja": "8 × 5 × 6 = 240。長さを3回かけたので、単位は cm³(cubic centimeters)です。"
-            },
-            {
-                "id": "w3", "title": "円の面積",
-                "en": "A circle has a radius of 5 centimeters. What is its area? Use 3.14 for pi.",
-                "gloss": [["radius", "半径"], ["area", "面積"], ["pi", "円周率"]],
-                "answer": 78.5, "units": ["cm", "cm2", "cm3"], "unit": "cm2",
-                "say": "Its area is 78.5 square centimeters.",
-                "ja": "5 × 5 × 3.14 = 78.5。長さを2回かけたので、単位は cm²(square centimeters)です。"
-            },
-            {
-                "id": "w4", "title": "夜のハイク",
-                "en": "We walked 27 kilometers in 9 hours. What was our average speed?",
-                "gloss": [["average speed", "平均の速さ"], ["in 9 hours", "9時間で"]],
-                "answer": 3, "units": ["km", "h", "kmh"], "unit": "kmh",
-                "say": "Our average speed was 3 kilometers per hour.",
-                "ja": "27 ÷ 9 = 3。1時間あたりの道のりなので、km/h(kilometers per hour)です。"
-            },
-            {
-                "id": "w5", "title": "問題集の値段",
-                "en": "A workbook costs 1,500 yen. Today it is 20 percent off. How much is it now?",
-                "gloss": [["workbook", "問題集"], ["20 percent off", "2割引き"], ["costs", "値段は"]],
-                "answer": 1200, "units": ["yen", "pct", "none"], "unit": "yen",
-                "say": "It is 1,200 yen now.",
-                "ja": "1500 × 0.8 = 1200。聞かれているのは値段なので、円です。"
-            },
-            {
-                "id": "w6", "title": "つるかめ算",
-                "en": "There are some cranes and turtles. Together they have 10 heads and 28 legs. How many turtles are there?",
-                "gloss": [["cranes", "つる"], ["turtles", "かめ"], ["heads", "頭"], ["legs", "足"]],
-                "answer": 4, "units": ["cranes", "turtles", "legs"], "unit": "turtles",
-                "say": "There are 4 turtles.",
-                "ja": "全部つるなら足は20本。8本足りないので、かめは 8 ÷ 2 = 4。聞かれているのは、かめの数です。"
-            },
-            {
-                "id": "w7", "title": "ある数",
-                "en": "I think of a number. I multiply it by 3 and add 1. The result is 82. What is my number?",
-                "gloss": [["multiply it by 3", "それに3をかける"], ["add 1", "1をたす"], ["result", "結果"]],
-                "answer": 27, "units": ["none", "times", "pct"], "unit": "none",
-                "say": "Your number is 27.",
-                "ja": "82 − 1 = 81、81 ÷ 3 = 27。ただの数なので、単位は付きません。この27は、コラッツの部屋で最後まで追いかけられます。"
-            },
-            {
-                "id": "w8", "title": "江波まで往復",
-                "en": "Three leaders take the streetcar to Eba and back. The fare is 240 yen each way for one person. How much do they pay in total?",
-                "gloss": [["streetcar", "路面電車"], ["and back", "往復する"], ["fare", "運賃"], ["each way", "片道につき"], ["in total", "合わせて"]],
-                "answer": 1440, "units": ["yen", "people", "none"], "unit": "yen",
-                "say": "They pay 1,440 yen in total.",
-                "ja": "240 × 2 × 3 = 1440。each way は片道、and back で往復です。"
-            },
-            {
-                "id": "w9", "title": "続いた3つの数",
-                "en": "The sum of three consecutive whole numbers is 72. What is the largest number?",
-                "gloss": [["sum", "和"], ["consecutive", "連続する"], ["whole numbers", "整数"], ["largest", "いちばん大きい"]],
-                "answer": 25, "units": ["none", "times", "cm"], "unit": "none",
-                "say": "The largest number is 25.",
-                "ja": "まん中の数は 72 ÷ 3 = 24。3つの数は 23、24、25 です。"
-            }
-        ],
-        "box": {
-            "intro": { "v": "b0", "en": "Eleven cubs tied knots for three minutes. This box plot shows how many knots each cub tied.", "ja": "11人のカブスカウトが、3分でロープを結びました。箱ひげ図は、1人が結んだ数を表しています。" },
-            "data": [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14],
-            "terms": [["box plot", "箱ひげ図"], ["median", "中央値(第2四分位数)"], ["first quartile", "第1四分位数"], ["third quartile", "第3四分位数"], ["interquartile range", "四分位範囲"], ["range", "範囲"]],
-            "qs": [
-                { "id": "b1", "en": "What is the median?", "answer": 7, "say": "The median is 7.", "mark": "med", "ja": "小さい順に並べた、まん中(6番め)の数です。" },
-                { "id": "b2", "en": "What is the first quartile?", "answer": 4, "say": "The first quartile is 4.", "mark": "q1", "ja": "中央値より小さい5つの数(2, 3, 4, 5, 6)の、まん中です。箱の左端です。" },
-                { "id": "b3", "en": "What is the third quartile?", "answer": 10, "say": "The third quartile is 10.", "mark": "q3", "ja": "中央値より大きい5つの数(8, 9, 10, 12, 14)の、まん中です。箱の右端です。" },
-                { "id": "b4", "en": "What is the interquartile range?", "answer": 6, "say": "The interquartile range is 6.", "mark": "iqr", "ja": "第3四分位数 − 第1四分位数。10 − 4 = 6。箱の長さです。" },
-                { "id": "b5", "en": "What is the range?", "answer": 12, "say": "The range is 12.", "mark": "range", "ja": "いちばん大きい数 − いちばん小さい数。14 − 2 = 12。ひげの端から端までの長さです。" }
-            ]
-        },
-        "collatz": {
-            "lines": [
-                { "v": "c_even", "en": "It's even. Divide it by 2.", "ja": "偶数です。2で割ります。" },
-                { "v": "c_odd3", "en": "It's odd. Multiply it by 3 and add 1.", "ja": "奇数です。3をかけて1をたします。" },
-                { "v": "c_odd1", "en": "It's odd. Add 1.", "ja": "奇数です。1をたします。" },
-                { "v": "c_done", "en": "You reached 1.", "ja": "1になりました。" },
-                { "v": "c_rule_book", "en": "If the number is even, divide it by 2. If it is odd, add 1. Repeat until you reach 1.", "ja": "偶数なら2で割る。奇数なら1をたす。1になるまで繰り返す。" },
-                { "v": "c_rule_real", "en": "If the number is even, divide it by 2. If it is odd, multiply it by 3 and add 1. Repeat until you reach 1.", "ja": "偶数なら2で割る。奇数なら3をかけて1をたす。1になるまで繰り返す。" }
-            ]
-        },
-        "liar": [
-            {
-                "id": "l1",
-                "intro": { "v": "l1_0", "en": "Three cubs are talking. Exactly one of them is lying. Who is the liar?", "ja": "3人が話しています。うそをついているのは1人だけ。だれでしょう。" },
-                "says": [
-                    { "who": "rabbit", "v": "l1_1", "en": "Deer is lying.", "ja": "しかは、うそをついている。" },
-                    { "who": "deer", "v": "l1_2", "en": "Bear is telling the truth.", "ja": "くまは、本当のことを言っている。" },
-                    { "who": "bear", "v": "l1_3", "en": "Rabbit is lying.", "ja": "うさぎは、うそをついている。" }
-                ],
-                "choices": ["rabbit", "deer", "bear"], "answer": "rabbit",
-                "say": { "v": "l1_a", "en": "Rabbit is the liar." },
-                "why": ["うさぎがうそつきだと仮定します。", "すると、しかは正直。しかの言うとおり、くまも正直。", "くまの「うさぎはうそつき」も合っています。矛盾がありません。", "しか、またはくまをうそつきにすると、うそつきが2人になってしまいます。"]
-            },
-            {
-                "id": "l2",
-                "intro": { "v": "l2_0", "en": "Someone ate the last pancake. Exactly one of the four is lying. Who ate it?", "ja": "最後のホットケーキを、だれかが食べました。うそをついているのは4人のうち1人だけ。食べたのはだれでしょう。" },
-                "says": [
-                    { "who": "rabbit", "v": "l2_1", "en": "I didn't eat it.", "ja": "ぼくは食べていない。" },
-                    { "who": "deer", "v": "l2_2", "en": "Bear ate it.", "ja": "くまが食べた。" },
-                    { "who": "bear", "v": "l2_3", "en": "Deer is lying.", "ja": "しかは、うそをついている。" },
-                    { "who": "owl", "v": "l2_4", "en": "I didn't eat it, and Bear didn't eat it, either.", "ja": "わたしは食べていない。くまも食べていない。" }
-                ],
-                "choices": ["rabbit", "deer", "bear", "owl"], "answer": "deer",
-                "say": { "v": "l2_a", "en": "Deer ate the last pancake." },
-                "why": ["しかとくまは、言っていることが正反対です。うそつきは、このどちらかです。", "だから、うさぎとふくろうは正直。うさぎも、ふくろうも、くまも食べていません。", "くまが食べていないなら、「くまが食べた」と言ったしかが、うそつきです。", "残っているのは、しかだけ。食べたのは、しかです。"]
-            },
-            {
-                "id": "l3",
-                "intro": { "v": "l3_0", "en": "Three of the four are honest. One is a liar. Who is the liar?", "ja": "4人のうち3人は正直者で、1人だけがうそつきです。うそつきはだれでしょう。" },
-                "says": [
-                    { "who": "rabbit", "v": "l3_1", "en": "Bear is honest.", "ja": "くまは正直者です。" },
-                    { "who": "deer", "v": "l3_2", "en": "Rabbit is a liar.", "ja": "うさぎは、うそつきです。" },
-                    { "who": "bear", "v": "l3_3", "en": "Owl is honest.", "ja": "ふくろうは正直者です。" },
-                    { "who": "owl", "v": "l3_4", "en": "Deer is a liar.", "ja": "しかは、うそつきです。" }
-                ],
-                "choices": ["rabbit", "deer", "bear", "owl"], "answer": "deer",
-                "say": { "v": "l3_a", "en": "Deer is the liar." },
-                "why": ["まず、しかがうそつきだと仮定します。すると、うさぎは正直。", "うさぎの言うとおり、くまも正直。くまの言うとおり、ふくろうも正直。", "ふくろうの「しかはうそつき」も合っています。矛盾がありません。", "ほかの人をうそつきにすると、その人が「正直」と言った相手までうそつきになって、うそつきが2人になります。"]
-            }
-        ]
+    {
+      "from": "粉が200gで牛乳を130ml使うんよ。",
+      "to": "1問めは、このホットケーキの問題をそのまま英語にしました。"
     },
-    "guide": {
-        "people": {
-            "p1": { "name": "旅の青年", "pos": 0 },
-            "p2": { "name": "カメラの人", "pos": 1 },
-            "p3": { "name": "赤い帽子の人", "pos": 2 },
-            "p4": { "name": "地図の人", "pos": 3 }
-        },
-        "nodes": {
-            "sta": [350, 62], "sta_e": [372, 76], "sta_w": [326, 76], "stadium": [388, 100],
-            "inari": [350, 180], "hatcho": [262, 180], "hatcho_w": [226, 180], "kamiya": [190, 180],
-            "dome_s": [132, 180], "aioi": [90, 180], "tokaichi": [30, 180], "west": [6, 180],
-            "eba": [30, 446], "port": [190, 446], "hondori_s": [190, 232],
-            "castle_s": [190, 128], "castle": [190, 86], "castle_x": [250, 128],
-            "dome": [132, 206], "mbridge_e": [126, 232], "mbridge_w": [100, 236],
-            "flame": [88, 262], "museum": [86, 306], "pb_e": [128, 330],
-            "hon_mid": [160, 232], "hon_e": [268, 232], "okonomi": [278, 258]
-        },
-        "ranks": [
-            { "id": "usagi", "name": "うさぎ", "note": "歩いてすぐの場所" },
-            { "id": "shika", "name": "しか", "note": "目印を使って、少し遠くまで" },
-            { "id": "kuma", "name": "くま", "note": "路面電車に乗ってもらう" }
-        ],
-        "sorry": { "v": "g_sorry", "en": "Sorry, let me say that again.", "ja": "すみません、言い直します。" },
-        "missions": [
-            {
-                "id": "m1", "rank": "usagi", "who": "p2", "title": "原爆ドームはどこ", "start": "dome_s", "goal": "dome",
-                "ask": { "v": "m1_ask", "en": "Excuse me. Where is the Atomic Bomb Dome?", "ja": "すみません。原爆ドームはどこですか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m1_a1", "en": "It's right over there. You can see it from here.", "ja": "すぐそこです。ここから見えますよ。", "path": ["dome"] },
-                        { "v": "m1_a2", "en": "Take this streetcar to the last stop.", "ja": "この電車に乗って、終点まで行ってください。", "path": ["tokaichi", "eba"], "ride": true, "react": { "v": "m1_r2", "en": "This is the last stop, but I can't see the Dome.", "ja": "終点まで来ましたが、ドームが見えません。" } },
-                        { "v": "m1_a3", "en": "Go straight for five blocks.", "ja": "まっすぐ5ブロック進んでください。", "path": ["kamiya", "hatcho"], "react": { "v": "m1_r3", "en": "I walked five blocks. I think I went too far.", "ja": "5ブロック歩きました。行きすぎた気がします。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m1_th", "en": "Oh, there it is! Thank you so much.", "ja": "ああ、あれですね。ありがとうございます。" }
-            },
-            {
-                "id": "m2", "rank": "usagi", "who": "p4", "title": "平和記念公園へ", "start": "dome", "goal": "flame",
-                "ask": { "v": "m2_ask", "en": "How do I get to the Peace Memorial Park from here?", "ja": "ここから平和記念公園へは、どう行けばいいですか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m2_a1", "en": "Walk along the river, with the river on your right.", "ja": "川を右に見ながら、川沿いを歩いてください。", "path": ["mbridge_e"] },
-                        { "v": "m2_a2", "en": "Walk along the river, with the river on your left.", "ja": "川を左に見ながら、川沿いを歩いてください。", "path": ["dome_s", "aioi"], "react": { "v": "m2_r2", "en": "I'm on a big bridge with streetcars. Is this right?", "ja": "路面電車が通る大きな橋に出ました。合っていますか。" } },
-                        { "v": "m2_a3", "en": "Go back to the streetcar stop and turn right.", "ja": "電停まで戻って、右に曲がってください。", "path": ["dome_s", "kamiya"], "react": { "v": "m2_r3", "en": "Hmm. This looks like a busy shopping area.", "ja": "うーん。にぎやかな買い物の街のようです。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m2_b1", "en": "Cross the bridge on your right. The park is on the other side.", "ja": "右手の橋を渡ってください。向こう側が公園です。", "path": ["mbridge_w", "flame"] },
-                        { "v": "m2_b2", "en": "Turn left and go into the arcade.", "ja": "左に曲がって、アーケードに入ってください。", "path": ["hon_mid"], "react": { "v": "m2_r5", "en": "So many shops! But where is the park?", "ja": "お店がたくさん。でも公園はどこでしょう。" } },
-                        { "v": "m2_b3", "en": "Keep going straight for ten minutes.", "ja": "そのまま10分、まっすぐ進んでください。", "path": ["pb_e"], "react": { "v": "m2_r6", "en": "I'm on a very wide street now.", "ja": "とても広い通りに出ました。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m2_th", "en": "I can see the flame. Thank you for your help.", "ja": "火が見えます。助かりました。" }
-            },
-            {
-                "id": "m3", "rank": "usagi", "who": "p2", "title": "資料館へ", "start": "flame", "goal": "museum",
-                "ask": { "v": "m3_ask", "en": "Could you tell me where the Peace Memorial Museum is?", "ja": "平和記念資料館はどこか、教えていただけますか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m3_a1", "en": "Go straight through the park. It's the long building at the end.", "ja": "公園をまっすぐ抜けてください。突き当たりの長い建物です。", "path": ["museum"] },
-                        { "v": "m3_a2", "en": "Cross the bridge and walk along the river.", "ja": "橋を渡って、川沿いを歩いてください。", "path": ["mbridge_w", "mbridge_e", "dome"], "react": { "v": "m3_r2", "en": "I'm back at the Dome.", "ja": "ドームに戻ってきました。" } },
-                        { "v": "m3_a3", "en": "It's across the river, in the arcade.", "ja": "川の向こうの、アーケードの中です。", "path": ["mbridge_w", "mbridge_e", "hon_mid"], "react": { "v": "m3_r3", "en": "I found a bakery. No museum.", "ja": "パン屋さんはありました。資料館はありません。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m3_th", "en": "The long building. I see it. Thank you.", "ja": "長い建物ですね。見えました。ありがとう。" }
-            },
-            {
-                "id": "m4", "rank": "shika", "who": "p4", "title": "広島城まで", "start": "kamiya", "goal": "castle",
-                "ask": { "v": "m4_ask", "en": "I'd like to see Hiroshima Castle. Is it far from here?", "ja": "広島城を見たいんです。ここから遠いですか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m4_a1", "en": "No, it's about a ten-minute walk. Go north along this street.", "ja": "いいえ、歩いて10分くらいです。この通りを北へ進んでください。", "path": ["castle_s"] },
-                        { "v": "m4_a2", "en": "Go south along this street.", "ja": "この通りを南へ進んでください。", "path": ["hondori_s"], "react": { "v": "m4_r2", "en": "I see a shopping arcade, but no castle.", "ja": "アーケードはありますが、お城はありません。" } },
-                        { "v": "m4_a3", "en": "Yes, it's very far. You should take a taxi.", "ja": "はい、とても遠いです。タクシーに乗ってください。", "path": [], "react": { "v": "m4_r3", "en": "The driver says it's only ten minutes on foot.", "ja": "運転手さんが、歩いて10分だと言っています。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m4_b1", "en": "Keep going until you see the moat. The castle is behind it.", "ja": "お堀が見えるまで進んでください。その奥がお城です。", "path": ["castle"] },
-                        { "v": "m4_b2", "en": "Turn right at the next corner.", "ja": "次の角を右に曲がってください。", "path": ["castle_x"], "react": { "v": "m4_r5", "en": "I can't see any castle from here.", "ja": "ここからは、お城が見えません。" } },
-                        { "v": "m4_b3", "en": "Go back and take the streetcar.", "ja": "戻って、路面電車に乗ってください。", "path": ["kamiya"], "react": { "v": "m4_r6", "en": "I'm back where I started.", "ja": "最初の場所に戻りました。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m4_th", "en": "I see the moat! Thanks a lot.", "ja": "お堀が見えました。どうもありがとう。" }
-            },
-            {
-                "id": "m5", "rank": "shika", "who": "p2", "title": "お好み焼きが食べたい", "start": "mbridge_e", "goal": "okonomi",
-                "ask": { "v": "m5_ask", "en": "I'm so hungry. Where can I eat okonomiyaki?", "ja": "おなかがぺこぺこです。お好み焼きはどこで食べられますか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m5_a1", "en": "Go into this shopping arcade. It's called Hondori.", "ja": "このアーケードに入ってください。本通りといいます。", "path": ["hon_mid"] },
-                        { "v": "m5_a2", "en": "Cross the bridge and go into the park.", "ja": "橋を渡って、公園に入ってください。", "path": ["mbridge_w", "flame"], "react": { "v": "m5_r2", "en": "It's beautiful here, but there's nothing to eat.", "ja": "きれいな所ですが、食べ物がありません。" } },
-                        { "v": "m5_a3", "en": "Walk along the river to the Dome.", "ja": "川沿いを歩いて、ドームまで行ってください。", "path": ["dome"], "react": { "v": "m5_r3", "en": "The Dome again. I'm still hungry.", "ja": "またドームです。まだおなかがすいています。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m5_b1", "en": "Walk all the way to the end of the arcade.", "ja": "アーケードの終わりまで、ずっと歩いてください。", "path": ["hon_e"] },
-                        { "v": "m5_b2", "en": "Turn left at the streetcar street.", "ja": "電車通りに出たら、左に曲がってください。", "path": ["hondori_s", "kamiya"], "react": { "v": "m5_r5", "en": "I see department stores, but I can't smell any sauce.", "ja": "デパートはありますが、ソースのにおいがしません。" } },
-                        { "v": "m5_b3", "en": "Stop here. It's on your left.", "ja": "ここで止まってください。左にあります。", "path": [], "react": { "v": "m5_r6", "en": "This is a shoe store.", "ja": "ここは靴屋さんです。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m5_c1", "en": "Then turn right. You'll find a building full of okonomiyaki shops.", "ja": "そこで右に曲がってください。お好み焼きの店がたくさん入った建物があります。", "path": ["okonomi"] },
-                        { "v": "m5_c2", "en": "Then turn left.", "ja": "そこで左に曲がってください。", "path": ["hatcho"], "react": { "v": "m5_r8", "en": "I'm at a big streetcar stop.", "ja": "大きな電停に出ました。" } },
-                        { "v": "m5_c3", "en": "Then go back the way you came.", "ja": "そこから、来た道を戻ってください。", "path": ["hon_mid"], "react": { "v": "m5_r9", "en": "Back again? Are you sure?", "ja": "また戻るんですか。本当に？" } }
-                    ] },
-                    { "says": { "v": "m5_hy", "en": "Thank you! I can't wait to try Hiroshima-yaki.", "ja": "ありがとう。広島焼き、楽しみです。" },
-                      "options": [
-                        { "ok": true, "v": "m5_d1", "en": "Here, we just call it okonomiyaki.", "ja": "ここでは、ただ「お好み焼き」と呼ぶんですよ。", "path": [] },
-                        { "v": "m5_d2", "en": "Yes. Hiroshima-yaki is the best.", "ja": "はい。広島焼きは最高です。", "path": [], "react": { "v": "m5_r11", "en": "Everyone in the shop is looking at you.", "ja": "店じゅうの人が、こちらを見ています。" } },
-                        { "v": "m5_d3", "en": "You're welcome. See you tomorrow.", "ja": "どういたしまして。また明日。", "path": [], "react": { "v": "m5_r12", "en": "Tomorrow? Are we meeting again?", "ja": "明日？ また会うんですか。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m5_th", "en": "Okonomiyaki. Got it. I'll remember that.", "ja": "お好み焼き、ですね。覚えておきます。" }
-            },
-            {
-                "id": "m6", "rank": "shika", "who": "p3", "title": "球場はどっち", "start": "sta", "goal": "stadium",
-                "ask": { "v": "m6_ask", "en": "Excuse me! Which way is the baseball stadium? The game starts soon!", "ja": "すみません。球場はどっちですか。もうすぐ試合が始まるんです。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m6_a1", "en": "Go out the south exit and turn left.", "ja": "南口を出て、左に曲がってください。", "path": ["sta_e"] },
-                        { "v": "m6_a2", "en": "Go out the south exit and turn right.", "ja": "南口を出て、右に曲がってください。", "path": ["sta_w"], "react": { "v": "m6_r2", "en": "Nobody here is wearing red.", "ja": "赤い服の人が、だれもいません。" } },
-                        { "v": "m6_a3", "en": "Take the streetcar bound for Eba.", "ja": "江波行きの電車に乗ってください。", "path": ["inari", "hatcho"], "ride": true, "react": { "v": "m6_r3", "en": "Wait. The stadium is getting farther away!", "ja": "待って。球場が遠ざかっていきます。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m6_b1", "en": "Walk along the railway tracks for about ten minutes. You can't miss it.", "ja": "線路沿いを10分くらい歩いてください。すぐ分かりますよ。", "path": ["stadium"] },
-                        { "v": "m6_b2", "en": "Cross the big bridge.", "ja": "大きな橋を渡ってください。", "path": ["sta", "inari"], "react": { "v": "m6_r5", "en": "I crossed the bridge. No stadium.", "ja": "橋を渡りました。球場はありません。" } },
-                        { "v": "m6_b3", "en": "Wait here. It will come to you.", "ja": "ここで待っていてください。向こうから来ます。", "path": [], "react": { "v": "m6_r6", "en": "The stadium will come to me?", "ja": "球場が、こっちに来るんですか。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m6_th", "en": "I can hear the crowd! Thanks!", "ja": "歓声が聞こえます。ありがとう。" }
-            },
-            {
-                "id": "m7", "rank": "kuma", "who": "p4", "title": "駅から原爆ドームへ", "start": "sta", "goal": "dome",
-                "ask": { "v": "m7_ask", "en": "Which streetcar goes to the Atomic Bomb Dome?", "ja": "原爆ドームへ行くには、どの電車に乗ればいいですか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m7_a1", "en": "Take number 2 or number 6.", "ja": "2号線か6号線に乗ってください。", "path": ["inari", "hatcho"], "ride": true },
-                        { "v": "m7_a2", "en": "Take number 1, bound for Hiroshima Port.", "ja": "広島港行きの1号線に乗ってください。", "path": ["inari", "hatcho", "kamiya", "hondori_s", "port"], "ride": true, "react": { "v": "m7_r2", "en": "I can see the sea and some ferries. No Dome.", "ja": "海とフェリーが見えます。ドームはありません。" } },
-                        { "v": "m7_a3", "en": "Any streetcar is fine.", "ja": "どの電車でも大丈夫です。", "path": ["inari", "hatcho", "kamiya", "hondori_s"], "ride": true, "react": { "v": "m7_r3", "en": "This one turned left. Now I'm lost.", "ja": "この電車、左に曲がりました。道を間違えたようです。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m7_b1", "en": "Get off at Genbaku Dome-mae. The Dome is right in front of the stop.", "ja": "原爆ドーム前で降りてください。ドームは電停の目の前です。", "path": ["kamiya", "dome_s", "dome"], "ride": true },
-                        { "v": "m7_b2", "en": "Get off at the last stop.", "ja": "終点で降りてください。", "path": ["kamiya", "dome_s", "tokaichi", "west"], "ride": true, "react": { "v": "m7_r5", "en": "I'm at a ferry pier. That was a long ride.", "ja": "フェリー乗り場に着きました。ずいぶん長く乗りました。" } },
-                        { "v": "m7_b3", "en": "Get off at the next stop.", "ja": "次の電停で降りてください。", "path": ["hatcho_w"], "ride": true, "react": { "v": "m7_r6", "en": "I got off, but I can't see it.", "ja": "降りましたが、見えません。" } }
-                    ] }
-                ],
-                "thanks": { "v": "m7_th", "en": "That was easy. Thank you!", "ja": "かんたんに着きました。ありがとう。" }
-            },
-            {
-                "id": "m8", "rank": "kuma", "who": "p2", "title": "宮島へ行きたい", "start": "dome_s", "goal": "west",
-                "ask": { "v": "m8_ask", "en": "I want to go to Miyajima. Can I get there by streetcar?", "ja": "宮島へ行きたいんです。路面電車で行けますか。" },
-                "steps": [
-                    { "options": [
-                        { "ok": true, "v": "m8_a1", "en": "Yes. Take number 2, bound for Miyajima-guchi.", "ja": "はい。宮島口行きの2号線に乗ってください。", "path": ["tokaichi"], "ride": true },
-                        { "v": "m8_a2", "en": "Yes. Take number 6, bound for Eba.", "ja": "はい。江波行きの6号線に乗ってください。", "path": ["tokaichi", "eba"], "ride": true, "react": { "v": "m8_r2", "en": "This is Eba. It's nice, but there are no deer.", "ja": "江波です。いい所ですが、鹿がいません。" } },
-                        { "v": "m8_a3", "en": "No. You have to walk.", "ja": "いいえ。歩くしかありません。", "path": [], "react": { "v": "m8_r3", "en": "Walk? It's about twenty kilometers!", "ja": "歩く？ 20キロくらいありますよ。" } }
-                    ] },
-                    { "options": [
-                        { "ok": true, "v": "m8_b1", "en": "Ride to the last stop. Then take the ferry. It takes about ten minutes.", "ja": "終点まで乗ってください。そこからフェリーです。10分くらいで着きます。", "path": ["west"], "ride": true },
-                        { "v": "m8_b2", "en": "Get off at the next stop and walk.", "ja": "次の電停で降りて、歩いてください。", "path": [], "react": { "v": "m8_r5", "en": "I still can't see the island.", "ja": "まだ島が見えません。" } },
-                        { "v": "m8_b3", "en": "Ride to the last stop. Then swim.", "ja": "終点まで乗ってください。そこからは泳ぎます。", "path": [], "react": { "v": "m8_r6", "en": "Swim? With my camera?", "ja": "泳ぐ？ カメラを持ったまま？" } }
-                    ] }
-                ],
-                "thanks": { "v": "m8_th", "en": "A streetcar and a ferry. How lovely. Thank you, dear.", "ja": "電車とフェリーですね。すてき。ありがとう。" }
-            }
-        ],
-        "tram": {
-            "id": "t1", "title": "路面電車の中で", "who": "p1",
-            "lead": "カブ隊を連れて、路面電車で移動しています。となりに立った旅の青年が、こちらを見て笑いました。",
-            "pardon": { "v": "t_pardon", "en": "Sorry? What was that?", "ja": "え？ いま何て？" },
-            "turns": [
-                { "he": { "v": "t1_h", "en": "Hey! Are you guys Boy Scouts?", "ja": "やあ。きみたち、ボーイスカウト？" },
-                  "options": [
-                    { "ok": true, "v": "t1_a", "en": "Yes, they're Cub Scouts. I'm one of their leaders.", "ja": "はい、カブスカウトです。私は指導者の1人です。" },
-                    { "v": "t1_b", "en": "Yes, I am a boy.", "ja": "はい、私は男の子です。" },
-                    { "v": "t1_c", "en": "No, thank you.", "ja": "いいえ、けっこうです。" }
-                  ] },
-                { "he": { "v": "t2_h", "en": "I was a Scout too! I went to the World Scout Jamboree. Look, here are some photos.", "ja": "ぼくもスカウトだったんだ。世界スカウトジャンボリーに行ったよ。ほら、写真。" },
-                  "options": [
-                    { "ok": true, "v": "t2_a", "en": "Wow, that's great! When and where was it held?", "ja": "わあ、すごい。いつ、どこであったんですか。" },
-                    { "v": "t2_b", "en": "Wow, that's great! When is your birthday?", "ja": "わあ、すごい。お誕生日はいつですか。" },
-                    { "v": "t2_c", "en": "I see. Goodbye.", "ja": "そうですか。さようなら。" }
-                  ] },
-                { "he": { "v": "t3_h", "en": "In Korea, in 2023. There were Scouts from all over the world.", "ja": "2023年、韓国で。世界じゅうのスカウトが来ていたよ。" },
-                  "options": [
-                    { "ok": true, "v": "t3_a", "en": "That must have been an amazing experience.", "ja": "きっと、すばらしい体験だったでしょうね。" },
-                    { "v": "t3_b", "en": "That must be a mistake.", "ja": "それは、きっと何かの間違いです。" },
-                    { "v": "t3_c", "en": "I must go to Korea now.", "ja": "私は今から韓国へ行かなければなりません。" }
-                  ] },
-                { "he": { "v": "t4_h", "en": "It really was. So, where are you all going today?", "ja": "本当にそうだった。それで、今日はみんなでどこへ？" },
-                  "options": [
-                    { "ok": true, "v": "t4_a", "en": "We're going to the science museum. We get off at the next stop.", "ja": "科学館へ行くところです。次の電停で降ります。" },
-                    { "v": "t4_b", "en": "We went to the science museum tomorrow.", "ja": "私たちは明日、科学館へ行きました。" },
-                    { "v": "t4_c", "en": "I'm fine, thank you. And you?", "ja": "元気です、ありがとう。あなたは？" }
-                  ] },
-                { "he": { "v": "t5_h", "en": "Nice. By the way, I'm going to Miyajima. Do I stay on this streetcar?", "ja": "いいね。ところで、ぼくは宮島へ行くんだ。この電車に乗ったままでいい？" },
-                  "options": [
-                    { "ok": true, "v": "t5_a", "en": "Yes. Stay on until the last stop. Then take the ferry.", "ja": "はい。終点まで乗ったままで。そこからフェリーです。" },
-                    { "v": "t5_b", "en": "No. This streetcar goes to the castle.", "ja": "いいえ。この電車はお城へ行きます。" },
-                    { "v": "t5_c", "en": "Yes. Get off here and swim.", "ja": "はい。ここで降りて、泳いでください。" }
-                  ] },
-                { "he": { "v": "t6_h", "en": "Perfect. Thanks! Have a great day, Scouts!", "ja": "ばっちり。ありがとう。いい一日を、スカウトのみんな。" },
-                  "options": [
-                    { "ok": true, "v": "t6_a", "en": "You too! Scouts around the world are friends.", "ja": "あなたも。世界じゅうのスカウトは友だちです。" },
-                    { "v": "t6_b", "en": "You're welcome to my house.", "ja": "わが家へようこそ。" },
-                    { "v": "t6_c", "en": "Nice to meet me.", "ja": "私に会えてうれしいです。" }
-                  ] }
-            ],
-            "end": "電車を降りると、カブスカウトたちが見上げて言いました。",
-            "cubs": "副長、英語話せるん？すごーい"
-        }
+    {
+      "from": "でたーーー！箱ひげ図！",
+      "to": "箱ひげ図の部屋を作りました。第1四分位数、中央値、第3四分位数を英語で聞かれて、図から答えます。"
+    },
+    {
+      "from": "1になるんだあぁぁぁぁぁぁぁぁぁーーーー！",
+      "to": "コラッツの部屋では、偶数か奇数かを英語のボタンで選んで進みます。問題集の決まりと、本物の決まりの両方で遊べます。27も最後まで行けます。"
+    },
+    {
+      "from": "これ、数学なんですか？",
+      "to": "うそつきの部屋は3問だけです。話すのは、うさぎ、しか、くま、ふくろうです。"
+    },
+    {
+      "from": "会話できなかったのが悔しい。",
+      "to": "道案内の最後に、路面電車の中の場面を置きました。話しかけてくるのは、スカウトだった旅の人です。"
+    },
+    {
+      "from": "広島焼きは絶対許せない",
+      "to": "お好み焼きの店まで案内すると、最後に一言だけ言い返せます。"
+    },
+    {
+      "from": "音声を聞きたいな。",
+      "to": "英文には全部、声を付けました。押すと何度でも聞けます。"
     }
+  ],
+  "math": {
+    "units": {
+      "g": {
+        "en": "grams",
+        "sym": "g"
+      },
+      "ml": {
+        "en": "milliliters",
+        "sym": "mL"
+      },
+      "l": {
+        "en": "liters",
+        "sym": "L"
+      },
+      "cm": {
+        "en": "centimeters",
+        "sym": "cm"
+      },
+      "cm2": {
+        "en": "square centimeters",
+        "sym": "cm²"
+      },
+      "cm3": {
+        "en": "cubic centimeters",
+        "sym": "cm³"
+      },
+      "km": {
+        "en": "kilometers",
+        "sym": "km"
+      },
+      "h": {
+        "en": "hours",
+        "sym": "時間"
+      },
+      "kmh": {
+        "en": "kilometers per hour",
+        "sym": "km/h"
+      },
+      "yen": {
+        "en": "yen",
+        "sym": "円"
+      },
+      "pct": {
+        "en": "percent",
+        "sym": "%"
+      },
+      "people": {
+        "en": "people",
+        "sym": "人"
+      },
+      "cranes": {
+        "en": "cranes",
+        "sym": "つる"
+      },
+      "turtles": {
+        "en": "turtles",
+        "sym": "かめ"
+      },
+      "legs": {
+        "en": "legs",
+        "sym": "足"
+      },
+      "times": {
+        "en": "times",
+        "sym": "回"
+      },
+      "none": {
+        "en": "no unit",
+        "sym": "単位なし"
+      }
+    },
+    "word": [
+      {
+        "id": "w1",
+        "title": "ホットケーキ",
+        "en": "For 200 grams of pancake mix, we use 130 milliliters of milk. If we use 100 grams of mix, how much milk do we need?",
+        "gloss": [
+          [
+            "pancake mix",
+            "ホットケーキの粉"
+          ],
+          [
+            "milliliters",
+            "ミリリットル"
+          ],
+          [
+            "how much",
+            "どれだけ"
+          ]
+        ],
+        "answer": 65,
+        "units": [
+          "g",
+          "ml",
+          "l"
+        ],
+        "unit": "ml",
+        "say": "We need 65 milliliters of milk.",
+        "ja": "粉が半分なので、牛乳も半分です。130 ÷ 2 = 65"
+      },
+      {
+        "id": "w2",
+        "title": "箱の体積",
+        "en": "A box is 8 centimeters long, 5 centimeters wide, and 6 centimeters high. What is its volume?",
+        "gloss": [
+          [
+            "long",
+            "たての長さが"
+          ],
+          [
+            "wide",
+            "横の長さが"
+          ],
+          [
+            "high",
+            "高さが"
+          ],
+          [
+            "volume",
+            "体積"
+          ]
+        ],
+        "answer": 240,
+        "units": [
+          "cm",
+          "cm2",
+          "cm3"
+        ],
+        "unit": "cm3",
+        "say": "Its volume is 240 cubic centimeters.",
+        "ja": "8 × 5 × 6 = 240。長さを3回かけたので、単位は cm³(cubic centimeters)です。"
+      },
+      {
+        "id": "w3",
+        "title": "円の面積",
+        "en": "A circle has a radius of 5 centimeters. What is its area? Use 3.14 for pi.",
+        "gloss": [
+          [
+            "radius",
+            "半径"
+          ],
+          [
+            "area",
+            "面積"
+          ],
+          [
+            "pi",
+            "円周率"
+          ]
+        ],
+        "answer": 78.5,
+        "units": [
+          "cm",
+          "cm2",
+          "cm3"
+        ],
+        "unit": "cm2",
+        "say": "Its area is 78.5 square centimeters.",
+        "ja": "5 × 5 × 3.14 = 78.5。長さを2回かけたので、単位は cm²(square centimeters)です。"
+      },
+      {
+        "id": "w4",
+        "title": "夜のハイク",
+        "en": "We walked 27 kilometers in 9 hours. What was our average speed?",
+        "gloss": [
+          [
+            "average speed",
+            "平均の速さ"
+          ],
+          [
+            "in 9 hours",
+            "9時間で"
+          ]
+        ],
+        "answer": 3,
+        "units": [
+          "km",
+          "h",
+          "kmh"
+        ],
+        "unit": "kmh",
+        "say": "Our average speed was 3 kilometers per hour.",
+        "ja": "27 ÷ 9 = 3。1時間あたりの道のりなので、km/h(kilometers per hour)です。"
+      },
+      {
+        "id": "w5",
+        "title": "問題集の値段",
+        "en": "A workbook costs 1,500 yen. Today it is 20 percent off. How much is it now?",
+        "gloss": [
+          [
+            "workbook",
+            "問題集"
+          ],
+          [
+            "20 percent off",
+            "2割引き"
+          ],
+          [
+            "costs",
+            "値段は"
+          ]
+        ],
+        "answer": 1200,
+        "units": [
+          "yen",
+          "pct",
+          "none"
+        ],
+        "unit": "yen",
+        "say": "It is 1,200 yen now.",
+        "ja": "1500 × 0.8 = 1200。聞かれているのは値段なので、円です。"
+      },
+      {
+        "id": "w6",
+        "title": "つるかめ算",
+        "en": "There are some cranes and turtles. Together they have 10 heads and 28 legs. How many turtles are there?",
+        "gloss": [
+          [
+            "cranes",
+            "つる"
+          ],
+          [
+            "turtles",
+            "かめ"
+          ],
+          [
+            "heads",
+            "頭"
+          ],
+          [
+            "legs",
+            "足"
+          ]
+        ],
+        "answer": 4,
+        "units": [
+          "cranes",
+          "turtles",
+          "legs"
+        ],
+        "unit": "turtles",
+        "say": "There are 4 turtles.",
+        "ja": "全部つるなら足は20本。8本足りないので、かめは 8 ÷ 2 = 4。聞かれているのは、かめの数です。"
+      },
+      {
+        "id": "w7",
+        "title": "ある数",
+        "en": "I think of a number. I multiply it by 3 and add 1. The result is 82. What is my number?",
+        "gloss": [
+          [
+            "multiply it by 3",
+            "それに3をかける"
+          ],
+          [
+            "add 1",
+            "1をたす"
+          ],
+          [
+            "result",
+            "結果"
+          ]
+        ],
+        "answer": 27,
+        "units": [
+          "none",
+          "times",
+          "pct"
+        ],
+        "unit": "none",
+        "say": "Your number is 27.",
+        "ja": "82 − 1 = 81、81 ÷ 3 = 27。ただの数なので、単位は付きません。この27は、コラッツの部屋で最後まで追いかけられます。"
+      },
+      {
+        "id": "w8",
+        "title": "江波まで往復",
+        "en": "Three leaders take the streetcar to Eba and back. The fare is 240 yen each way for one person. How much do they pay in total?",
+        "gloss": [
+          [
+            "streetcar",
+            "路面電車"
+          ],
+          [
+            "and back",
+            "往復する"
+          ],
+          [
+            "fare",
+            "運賃"
+          ],
+          [
+            "each way",
+            "片道につき"
+          ],
+          [
+            "in total",
+            "合わせて"
+          ]
+        ],
+        "answer": 1440,
+        "units": [
+          "yen",
+          "people",
+          "none"
+        ],
+        "unit": "yen",
+        "say": "They pay 1,440 yen in total.",
+        "ja": "240 × 2 × 3 = 1440。each way は片道、and back で往復です。"
+      },
+      {
+        "id": "w9",
+        "title": "続いた3つの数",
+        "en": "The sum of three consecutive whole numbers is 72. What is the largest number?",
+        "gloss": [
+          [
+            "sum",
+            "和"
+          ],
+          [
+            "consecutive",
+            "連続する"
+          ],
+          [
+            "whole numbers",
+            "整数"
+          ],
+          [
+            "largest",
+            "いちばん大きい"
+          ]
+        ],
+        "answer": 25,
+        "units": [
+          "none",
+          "times",
+          "cm"
+        ],
+        "unit": "none",
+        "say": "The largest number is 25.",
+        "ja": "まん中の数は 72 ÷ 3 = 24。3つの数は 23、24、25 です。"
+      }
+    ],
+    "box": {
+      "intro": {
+        "v": "b0",
+        "en": "Eleven cubs tied knots for three minutes. This box plot shows how many knots each cub tied.",
+        "ja": "11人のカブスカウトが、3分でロープを結びました。箱ひげ図は、1人が結んだ数を表しています。"
+      },
+      "data": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14
+      ],
+      "terms": [
+        [
+          "box plot",
+          "箱ひげ図"
+        ],
+        [
+          "median",
+          "中央値(第2四分位数)"
+        ],
+        [
+          "first quartile",
+          "第1四分位数"
+        ],
+        [
+          "third quartile",
+          "第3四分位数"
+        ],
+        [
+          "interquartile range",
+          "四分位範囲"
+        ],
+        [
+          "range",
+          "範囲"
+        ]
+      ],
+      "qs": [
+        {
+          "id": "b1",
+          "en": "What is the median?",
+          "answer": 7,
+          "say": "The median is 7.",
+          "mark": "med",
+          "ja": "小さい順に並べた、まん中(6番め)の数です。"
+        },
+        {
+          "id": "b2",
+          "en": "What is the first quartile?",
+          "answer": 4,
+          "say": "The first quartile is 4.",
+          "mark": "q1",
+          "ja": "中央値より小さい5つの数(2, 3, 4, 5, 6)の、まん中です。箱の左端です。"
+        },
+        {
+          "id": "b3",
+          "en": "What is the third quartile?",
+          "answer": 10,
+          "say": "The third quartile is 10.",
+          "mark": "q3",
+          "ja": "中央値より大きい5つの数(8, 9, 10, 12, 14)の、まん中です。箱の右端です。"
+        },
+        {
+          "id": "b4",
+          "en": "What is the interquartile range?",
+          "answer": 6,
+          "say": "The interquartile range is 6.",
+          "mark": "iqr",
+          "ja": "第3四分位数 − 第1四分位数。10 − 4 = 6。箱の長さです。"
+        },
+        {
+          "id": "b5",
+          "en": "What is the range?",
+          "answer": 12,
+          "say": "The range is 12.",
+          "mark": "range",
+          "ja": "いちばん大きい数 − いちばん小さい数。14 − 2 = 12。ひげの端から端までの長さです。"
+        }
+      ]
+    },
+    "collatz": {
+      "lines": [
+        {
+          "v": "c_even",
+          "en": "It's even. Divide it by 2.",
+          "ja": "偶数です。2で割ります。"
+        },
+        {
+          "v": "c_odd3",
+          "en": "It's odd. Multiply it by 3 and add 1.",
+          "ja": "奇数です。3をかけて1をたします。"
+        },
+        {
+          "v": "c_odd1",
+          "en": "It's odd. Add 1.",
+          "ja": "奇数です。1をたします。"
+        },
+        {
+          "v": "c_done",
+          "en": "You reached 1.",
+          "ja": "1になりました。"
+        },
+        {
+          "v": "c_rule_book",
+          "en": "If the number is even, divide it by 2. If it is odd, add 1. Repeat until you reach 1.",
+          "ja": "偶数なら2で割る。奇数なら1をたす。1になるまで繰り返す。"
+        },
+        {
+          "v": "c_rule_real",
+          "en": "If the number is even, divide it by 2. If it is odd, multiply it by 3 and add 1. Repeat until you reach 1.",
+          "ja": "偶数なら2で割る。奇数なら3をかけて1をたす。1になるまで繰り返す。"
+        }
+      ]
+    },
+    "liar": [
+      {
+        "id": "l1",
+        "intro": {
+          "v": "l1_0",
+          "en": "Three cubs are talking. Exactly one of them is lying. Who is the liar?",
+          "ja": "3人が話しています。うそをついているのは1人だけ。だれでしょう。"
+        },
+        "says": [
+          {
+            "who": "rabbit",
+            "v": "l1_1",
+            "en": "Deer is lying.",
+            "ja": "しかは、うそをついている。"
+          },
+          {
+            "who": "deer",
+            "v": "l1_2",
+            "en": "Bear is telling the truth.",
+            "ja": "くまは、本当のことを言っている。"
+          },
+          {
+            "who": "bear",
+            "v": "l1_3",
+            "en": "Rabbit is lying.",
+            "ja": "うさぎは、うそをついている。"
+          }
+        ],
+        "choices": [
+          "rabbit",
+          "deer",
+          "bear"
+        ],
+        "answer": "rabbit",
+        "say": {
+          "v": "l1_a",
+          "en": "Rabbit is the liar."
+        },
+        "why": [
+          "うさぎがうそつきだと仮定します。",
+          "すると、しかは正直。しかの言うとおり、くまも正直。",
+          "くまの「うさぎはうそつき」も合っています。矛盾がありません。",
+          "しか、またはくまをうそつきにすると、うそつきが2人になってしまいます。"
+        ]
+      },
+      {
+        "id": "l2",
+        "intro": {
+          "v": "l2_0",
+          "en": "Someone ate the last pancake. Exactly one of the four is lying. Who ate it?",
+          "ja": "最後のホットケーキを、だれかが食べました。うそをついているのは4人のうち1人だけ。食べたのはだれでしょう。"
+        },
+        "says": [
+          {
+            "who": "rabbit",
+            "v": "l2_1",
+            "en": "I didn't eat it.",
+            "ja": "ぼくは食べていない。"
+          },
+          {
+            "who": "deer",
+            "v": "l2_2",
+            "en": "Bear ate it.",
+            "ja": "くまが食べた。"
+          },
+          {
+            "who": "bear",
+            "v": "l2_3",
+            "en": "Deer is lying.",
+            "ja": "しかは、うそをついている。"
+          },
+          {
+            "who": "owl",
+            "v": "l2_4",
+            "en": "I didn't eat it, and Bear didn't eat it, either.",
+            "ja": "わたしは食べていない。くまも食べていない。"
+          }
+        ],
+        "choices": [
+          "rabbit",
+          "deer",
+          "bear",
+          "owl"
+        ],
+        "answer": "deer",
+        "say": {
+          "v": "l2_a",
+          "en": "Deer ate the last pancake."
+        },
+        "why": [
+          "しかとくまは、言っていることが正反対です。うそつきは、このどちらかです。",
+          "だから、うさぎとふくろうは正直。うさぎも、ふくろうも、くまも食べていません。",
+          "くまが食べていないなら、「くまが食べた」と言ったしかが、うそつきです。",
+          "残っているのは、しかだけ。食べたのは、しかです。"
+        ]
+      },
+      {
+        "id": "l3",
+        "intro": {
+          "v": "l3_0",
+          "en": "Three of the four are honest. One is a liar. Who is the liar?",
+          "ja": "4人のうち3人は正直者で、1人だけがうそつきです。うそつきはだれでしょう。"
+        },
+        "says": [
+          {
+            "who": "rabbit",
+            "v": "l3_1",
+            "en": "Bear is honest.",
+            "ja": "くまは正直者です。"
+          },
+          {
+            "who": "deer",
+            "v": "l3_2",
+            "en": "Rabbit is a liar.",
+            "ja": "うさぎは、うそつきです。"
+          },
+          {
+            "who": "bear",
+            "v": "l3_3",
+            "en": "Owl is honest.",
+            "ja": "ふくろうは正直者です。"
+          },
+          {
+            "who": "owl",
+            "v": "l3_4",
+            "en": "Deer is a liar.",
+            "ja": "しかは、うそつきです。"
+          }
+        ],
+        "choices": [
+          "rabbit",
+          "deer",
+          "bear",
+          "owl"
+        ],
+        "answer": "deer",
+        "say": {
+          "v": "l3_a",
+          "en": "Deer is the liar."
+        },
+        "why": [
+          "まず、しかがうそつきだと仮定します。すると、うさぎは正直。",
+          "うさぎの言うとおり、くまも正直。くまの言うとおり、ふくろうも正直。",
+          "ふくろうの「しかはうそつき」も合っています。矛盾がありません。",
+          "ほかの人をうそつきにすると、その人が「正直」と言った相手までうそつきになって、うそつきが2人になります。"
+        ]
+      }
+    ]
+  },
+  "guide": {
+    "people": {
+      "p1": {
+        "name": "旅の青年",
+        "pos": 0
+      },
+      "p2": {
+        "name": "カメラの人",
+        "pos": 1
+      },
+      "p3": {
+        "name": "赤い帽子の人",
+        "pos": 2
+      },
+      "p4": {
+        "name": "地図の人",
+        "pos": 3
+      }
+    },
+    "nodes": {
+      "sta": [
+        640,
+        122
+      ],
+      "sta_e": [
+        708,
+        130
+      ],
+      "sta_w": [
+        572,
+        130
+      ],
+      "stadium": [
+        668,
+        152
+      ],
+      "inari": [
+        612,
+        306
+      ],
+      "bridge_r": [
+        548,
+        310
+      ],
+      "hatcho": [
+        505,
+        310
+      ],
+      "hatcho_w": [
+        440,
+        310
+      ],
+      "kamiya": [
+        365,
+        310
+      ],
+      "dome_s": [
+        228,
+        310
+      ],
+      "tokaichi": [
+        100,
+        312
+      ],
+      "west": [
+        10,
+        312
+      ],
+      "eba": [
+        10,
+        610
+      ],
+      "port": [
+        365,
+        676
+      ],
+      "hondori_s": [
+        365,
+        400
+      ],
+      "castle_s": [
+        365,
+        228
+      ],
+      "castle": [
+        365,
+        168
+      ],
+      "castle_x": [
+        468,
+        228
+      ],
+      "dome": [
+        206,
+        246
+      ],
+      "aioi": [
+        128,
+        172
+      ],
+      "mbridge_e": [
+        216,
+        318
+      ],
+      "mbridge_w": [
+        124,
+        318
+      ],
+      "flame": [
+        112,
+        402
+      ],
+      "museum": [
+        112,
+        516
+      ],
+      "pb_e": [
+        216,
+        580
+      ],
+      "hon_w": [
+        216,
+        400
+      ],
+      "hon_mid": [
+        285,
+        400
+      ],
+      "hon_e": [
+        496,
+        400
+      ],
+      "okonomi": [
+        526,
+        436
+      ]
+    },
+    "ranks": [
+      {
+        "id": "usagi",
+        "name": "うさぎ",
+        "note": "歩いてすぐの場所"
+      },
+      {
+        "id": "shika",
+        "name": "しか",
+        "note": "目印を使って、少し遠くまで"
+      },
+      {
+        "id": "kuma",
+        "name": "くま",
+        "note": "路面電車に乗ってもらう"
+      }
+    ],
+    "sorry": {
+      "v": "g_sorry",
+      "en": "Sorry, let me say that again.",
+      "ja": "すみません、言い直します。"
+    },
+    "missions": [
+      {
+        "id": "m1",
+        "rank": "usagi",
+        "who": "p2",
+        "title": "原爆ドームはどこ",
+        "start": "dome_s",
+        "goal": "dome",
+        "ask": {
+          "v": "m1_ask",
+          "en": "Excuse me. Where is the Atomic Bomb Dome?",
+          "ja": "すみません。原爆ドームはどこですか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m1_a1",
+                "en": "It's right over there. You can see it from here.",
+                "ja": "すぐそこです。ここから見えますよ。",
+                "path": [
+                  "dome"
+                ]
+              },
+              {
+                "v": "m1_a2",
+                "en": "Take this streetcar to the last stop.",
+                "ja": "この電車に乗って、終点まで行ってください。",
+                "path": [
+                  "tokaichi",
+                  "west",
+                  "eba"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m1_r2",
+                  "en": "This is the last stop, but I can't see the Dome.",
+                  "ja": "終点まで来ましたが、ドームが見えません。"
+                }
+              },
+              {
+                "v": "m1_a3",
+                "en": "Go straight for five blocks.",
+                "ja": "まっすぐ5ブロック進んでください。",
+                "path": [
+                  "kamiya",
+                  "hatcho"
+                ],
+                "react": {
+                  "v": "m1_r3",
+                  "en": "I walked five blocks. I think I went too far.",
+                  "ja": "5ブロック歩きました。行きすぎた気がします。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m1_th",
+          "en": "Oh, there it is! Thank you so much.",
+          "ja": "ああ、あれですね。ありがとうございます。"
+        }
+      },
+      {
+        "id": "m2",
+        "rank": "usagi",
+        "who": "p4",
+        "title": "平和記念公園へ",
+        "start": "dome",
+        "goal": "flame",
+        "ask": {
+          "v": "m2_ask",
+          "en": "How do I get to the Peace Memorial Park from here?",
+          "ja": "ここから平和記念公園へは、どう行けばいいですか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m2_a1",
+                "en": "Walk along the river, with the river on your right.",
+                "ja": "川を右に見ながら、川沿いを歩いてください。",
+                "path": [
+                  "mbridge_e"
+                ]
+              },
+              {
+                "v": "m2_a2",
+                "en": "Walk along the river, with the river on your left.",
+                "ja": "川を左に見ながら、川沿いを歩いてください。",
+                "path": [
+                  "aioi"
+                ],
+                "react": {
+                  "v": "m2_r2",
+                  "en": "I'm on a big bridge with streetcars. Is this right?",
+                  "ja": "路面電車が通る大きな橋に出ました。合っていますか。"
+                }
+              },
+              {
+                "v": "m2_a3",
+                "en": "Go back to the streetcar stop and turn right.",
+                "ja": "電停まで戻って、右に曲がってください。",
+                "path": [
+                  "dome_s",
+                  "kamiya"
+                ],
+                "react": {
+                  "v": "m2_r3",
+                  "en": "Hmm. This looks like a busy shopping area.",
+                  "ja": "うーん。にぎやかな買い物の街のようです。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m2_b1",
+                "en": "Cross the bridge on your right. The park is on the other side.",
+                "ja": "右手の橋を渡ってください。向こう側が公園です。",
+                "path": [
+                  "mbridge_w",
+                  "flame"
+                ]
+              },
+              {
+                "v": "m2_b2",
+                "en": "Turn left and go into the arcade.",
+                "ja": "左に曲がって、アーケードに入ってください。",
+                "path": [
+                  "hon_w",
+                  "hon_mid"
+                ],
+                "react": {
+                  "v": "m2_r5",
+                  "en": "So many shops! But where is the park?",
+                  "ja": "お店がたくさん。でも公園はどこでしょう。"
+                }
+              },
+              {
+                "v": "m2_b3",
+                "en": "Keep going straight for ten minutes.",
+                "ja": "そのまま10分、まっすぐ進んでください。",
+                "path": [
+                  "pb_e"
+                ],
+                "react": {
+                  "v": "m2_r6",
+                  "en": "I'm on a very wide street now.",
+                  "ja": "とても広い通りに出ました。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m2_th",
+          "en": "I can see the flame. Thank you for your help.",
+          "ja": "火が見えます。助かりました。"
+        }
+      },
+      {
+        "id": "m3",
+        "rank": "usagi",
+        "who": "p2",
+        "title": "資料館へ",
+        "start": "flame",
+        "goal": "museum",
+        "ask": {
+          "v": "m3_ask",
+          "en": "Could you tell me where the Peace Memorial Museum is?",
+          "ja": "平和記念資料館はどこか、教えていただけますか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m3_a1",
+                "en": "Go straight through the park. It's the long building at the end.",
+                "ja": "公園をまっすぐ抜けてください。突き当たりの長い建物です。",
+                "path": [
+                  "museum"
+                ]
+              },
+              {
+                "v": "m3_a2",
+                "en": "Cross the bridge and walk along the river.",
+                "ja": "橋を渡って、川沿いを歩いてください。",
+                "path": [
+                  "mbridge_w",
+                  "mbridge_e",
+                  "dome"
+                ],
+                "react": {
+                  "v": "m3_r2",
+                  "en": "I'm back at the Dome.",
+                  "ja": "ドームに戻ってきました。"
+                }
+              },
+              {
+                "v": "m3_a3",
+                "en": "It's across the river, in the arcade.",
+                "ja": "川の向こうの、アーケードの中です。",
+                "path": [
+                  "mbridge_w",
+                  "mbridge_e",
+                  "hon_w",
+                  "hon_mid"
+                ],
+                "react": {
+                  "v": "m3_r3",
+                  "en": "I found a bakery. No museum.",
+                  "ja": "パン屋さんはありました。資料館はありません。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m3_th",
+          "en": "The long building. I see it. Thank you.",
+          "ja": "長い建物ですね。見えました。ありがとう。"
+        }
+      },
+      {
+        "id": "m4",
+        "rank": "shika",
+        "who": "p4",
+        "title": "広島城まで",
+        "start": "kamiya",
+        "goal": "castle",
+        "ask": {
+          "v": "m4_ask",
+          "en": "I'd like to see Hiroshima Castle. Is it far from here?",
+          "ja": "広島城を見たいんです。ここから遠いですか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m4_a1",
+                "en": "No, it's about a ten-minute walk. Go north along this street.",
+                "ja": "いいえ、歩いて10分くらいです。この通りを北へ進んでください。",
+                "path": [
+                  "castle_s"
+                ]
+              },
+              {
+                "v": "m4_a2",
+                "en": "Go south along this street.",
+                "ja": "この通りを南へ進んでください。",
+                "path": [
+                  "hondori_s"
+                ],
+                "react": {
+                  "v": "m4_r2",
+                  "en": "I see a shopping arcade, but no castle.",
+                  "ja": "アーケードはありますが、お城はありません。"
+                }
+              },
+              {
+                "v": "m4_a3",
+                "en": "Yes, it's very far. You should take a taxi.",
+                "ja": "はい、とても遠いです。タクシーに乗ってください。",
+                "react": {
+                  "v": "m4_r3",
+                  "en": "The driver says it's only ten minutes on foot.",
+                  "ja": "運転手さんが、歩いて10分だと言っています。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m4_b1",
+                "en": "Keep going until you see the moat. The castle is behind it.",
+                "ja": "お堀が見えるまで進んでください。その奥がお城です。",
+                "path": [
+                  "castle"
+                ]
+              },
+              {
+                "v": "m4_b2",
+                "en": "Turn right at the next corner.",
+                "ja": "次の角を右に曲がってください。",
+                "path": [
+                  "castle_x"
+                ],
+                "react": {
+                  "v": "m4_r5",
+                  "en": "I can't see any castle from here.",
+                  "ja": "ここからは、お城が見えません。"
+                }
+              },
+              {
+                "v": "m4_b3",
+                "en": "Go back and take the streetcar.",
+                "ja": "戻って、路面電車に乗ってください。",
+                "path": [
+                  "kamiya"
+                ],
+                "react": {
+                  "v": "m4_r6",
+                  "en": "I'm back where I started.",
+                  "ja": "最初の場所に戻りました。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m4_th",
+          "en": "I see the moat! Thanks a lot.",
+          "ja": "お堀が見えました。どうもありがとう。"
+        }
+      },
+      {
+        "id": "m5",
+        "rank": "shika",
+        "who": "p2",
+        "title": "お好み焼きが食べたい",
+        "start": "mbridge_e",
+        "goal": "okonomi",
+        "ask": {
+          "v": "m5_ask",
+          "en": "I'm so hungry. Where can I eat okonomiyaki?",
+          "ja": "おなかがぺこぺこです。お好み焼きはどこで食べられますか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m5_a1",
+                "en": "Go into this shopping arcade. It's called Hondori.",
+                "ja": "このアーケードに入ってください。本通りといいます。",
+                "path": [
+                  "hon_w",
+                  "hon_mid"
+                ]
+              },
+              {
+                "v": "m5_a2",
+                "en": "Cross the bridge and go into the park.",
+                "ja": "橋を渡って、公園に入ってください。",
+                "path": [
+                  "mbridge_w",
+                  "flame"
+                ],
+                "react": {
+                  "v": "m5_r2",
+                  "en": "It's beautiful here, but there's nothing to eat.",
+                  "ja": "きれいな所ですが、食べ物がありません。"
+                }
+              },
+              {
+                "v": "m5_a3",
+                "en": "Walk along the river to the Dome.",
+                "ja": "川沿いを歩いて、ドームまで行ってください。",
+                "path": [
+                  "dome"
+                ],
+                "react": {
+                  "v": "m5_r3",
+                  "en": "The Dome again. I'm still hungry.",
+                  "ja": "またドームです。まだおなかがすいています。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m5_b1",
+                "en": "Walk all the way to the end of the arcade.",
+                "ja": "アーケードの終わりまで、ずっと歩いてください。",
+                "path": [
+                  "hondori_s",
+                  "hon_e"
+                ]
+              },
+              {
+                "v": "m5_b2",
+                "en": "Turn left at the streetcar street.",
+                "ja": "電車通りに出たら、左に曲がってください。",
+                "path": [
+                  "hondori_s",
+                  "kamiya"
+                ],
+                "react": {
+                  "v": "m5_r5",
+                  "en": "I see department stores, but I can't smell any sauce.",
+                  "ja": "デパートはありますが、ソースのにおいがしません。"
+                }
+              },
+              {
+                "v": "m5_b3",
+                "en": "Stop here. It's on your left.",
+                "ja": "ここで止まってください。左にあります。",
+                "react": {
+                  "v": "m5_r6",
+                  "en": "This is a shoe store.",
+                  "ja": "ここは靴屋さんです。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m5_c1",
+                "en": "Then turn right. You'll find a building full of okonomiyaki shops.",
+                "ja": "そこで右に曲がってください。お好み焼きの店がたくさん入った建物があります。",
+                "path": [
+                  "okonomi"
+                ]
+              },
+              {
+                "v": "m5_c2",
+                "en": "Then turn left.",
+                "ja": "そこで左に曲がってください。",
+                "path": [
+                  "hatcho"
+                ],
+                "react": {
+                  "v": "m5_r8",
+                  "en": "I'm at a big streetcar stop.",
+                  "ja": "大きな電停に出ました。"
+                }
+              },
+              {
+                "v": "m5_c3",
+                "en": "Then go back the way you came.",
+                "ja": "そこから、来た道を戻ってください。",
+                "path": [
+                  "hondori_s",
+                  "hon_mid"
+                ],
+                "react": {
+                  "v": "m5_r9",
+                  "en": "Back again? Are you sure?",
+                  "ja": "また戻るんですか。本当に？"
+                }
+              }
+            ]
+          },
+          {
+            "says": {
+              "v": "m5_hy",
+              "en": "Thank you! I can't wait to try Hiroshima-yaki.",
+              "ja": "ありがとう。広島焼き、楽しみです。"
+            },
+            "options": [
+              {
+                "ok": true,
+                "v": "m5_d1",
+                "en": "Here, we just call it okonomiyaki.",
+                "ja": "ここでは、ただ「お好み焼き」と呼ぶんですよ。"
+              },
+              {
+                "v": "m5_d2",
+                "en": "Yes. Hiroshima-yaki is the best.",
+                "ja": "はい。広島焼きは最高です。",
+                "react": {
+                  "v": "m5_r11",
+                  "en": "Everyone in the shop is looking at you.",
+                  "ja": "店じゅうの人が、こちらを見ています。"
+                }
+              },
+              {
+                "v": "m5_d3",
+                "en": "You're welcome. See you tomorrow.",
+                "ja": "どういたしまして。また明日。",
+                "react": {
+                  "v": "m5_r12",
+                  "en": "Tomorrow? Are we meeting again?",
+                  "ja": "明日？ また会うんですか。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m5_th",
+          "en": "Okonomiyaki. Got it. I'll remember that.",
+          "ja": "お好み焼き、ですね。覚えておきます。"
+        }
+      },
+      {
+        "id": "m6",
+        "rank": "shika",
+        "who": "p3",
+        "title": "球場はどっち",
+        "start": "sta",
+        "goal": "stadium",
+        "ask": {
+          "v": "m6_ask",
+          "en": "Excuse me! Which way is the baseball stadium? The game starts soon!",
+          "ja": "すみません。球場はどっちですか。もうすぐ試合が始まるんです。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m6_a1",
+                "en": "Go out the south exit and turn left.",
+                "ja": "南口を出て、左に曲がってください。",
+                "path": [
+                  "sta_e"
+                ]
+              },
+              {
+                "v": "m6_a2",
+                "en": "Go out the south exit and turn right.",
+                "ja": "南口を出て、右に曲がってください。",
+                "path": [
+                  "sta_w"
+                ],
+                "react": {
+                  "v": "m6_r2",
+                  "en": "Nobody here is wearing red.",
+                  "ja": "赤い服の人が、だれもいません。"
+                }
+              },
+              {
+                "v": "m6_a3",
+                "en": "Take the streetcar bound for Eba.",
+                "ja": "江波行きの電車に乗ってください。",
+                "path": [
+                  "inari",
+                  "hatcho"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m6_r3",
+                  "en": "Wait. The stadium is getting farther away!",
+                  "ja": "待って。球場が遠ざかっていきます。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m6_b1",
+                "en": "Walk along the railway tracks for about ten minutes. You can't miss it.",
+                "ja": "線路沿いを10分くらい歩いてください。すぐ分かりますよ。",
+                "path": [
+                  "stadium"
+                ]
+              },
+              {
+                "v": "m6_b2",
+                "en": "Cross the big bridge.",
+                "ja": "大きな橋を渡ってください。",
+                "path": [
+                  "sta",
+                  "inari",
+                  "bridge_r"
+                ],
+                "react": {
+                  "v": "m6_r5",
+                  "en": "I crossed the bridge. No stadium.",
+                  "ja": "橋を渡りました。球場はありません。"
+                }
+              },
+              {
+                "v": "m6_b3",
+                "en": "Wait here. It will come to you.",
+                "ja": "ここで待っていてください。向こうから来ます。",
+                "react": {
+                  "v": "m6_r6",
+                  "en": "The stadium will come to me?",
+                  "ja": "球場が、こっちに来るんですか。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m6_th",
+          "en": "I can hear the crowd! Thanks!",
+          "ja": "歓声が聞こえます。ありがとう。"
+        }
+      },
+      {
+        "id": "m7",
+        "rank": "kuma",
+        "who": "p4",
+        "title": "駅から原爆ドームへ",
+        "start": "sta",
+        "goal": "dome",
+        "ask": {
+          "v": "m7_ask",
+          "en": "Which streetcar goes to the Atomic Bomb Dome?",
+          "ja": "原爆ドームへ行くには、どの電車に乗ればいいですか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m7_a1",
+                "en": "Take number 2 or number 6.",
+                "ja": "2号線か6号線に乗ってください。",
+                "path": [
+                  "inari",
+                  "hatcho"
+                ],
+                "ride": true
+              },
+              {
+                "v": "m7_a2",
+                "en": "Take number 1, bound for Hiroshima Port.",
+                "ja": "広島港行きの1号線に乗ってください。",
+                "path": [
+                  "inari",
+                  "hatcho",
+                  "kamiya",
+                  "hondori_s",
+                  "port"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m7_r2",
+                  "en": "I can see the sea and some ferries. No Dome.",
+                  "ja": "海とフェリーが見えます。ドームはありません。"
+                }
+              },
+              {
+                "v": "m7_a3",
+                "en": "Any streetcar is fine.",
+                "ja": "どの電車でも大丈夫です。",
+                "path": [
+                  "inari",
+                  "hatcho",
+                  "kamiya",
+                  "hondori_s"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m7_r3",
+                  "en": "This one turned left. Now I'm lost.",
+                  "ja": "この電車、左に曲がりました。道を間違えたようです。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m7_b1",
+                "en": "Get off at Genbaku Dome-mae. The Dome is right in front of the stop.",
+                "ja": "原爆ドーム前で降りてください。ドームは電停の目の前です。",
+                "path": [
+                  "kamiya",
+                  "dome_s",
+                  "dome"
+                ],
+                "ride": true
+              },
+              {
+                "v": "m7_b2",
+                "en": "Get off at the last stop.",
+                "ja": "終点で降りてください。",
+                "path": [
+                  "kamiya",
+                  "dome_s",
+                  "tokaichi",
+                  "west"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m7_r5",
+                  "en": "I'm at a ferry pier. That was a long ride.",
+                  "ja": "フェリー乗り場に着きました。ずいぶん長く乗りました。"
+                }
+              },
+              {
+                "v": "m7_b3",
+                "en": "Get off at the next stop.",
+                "ja": "次の電停で降りてください。",
+                "path": [
+                  "hatcho_w"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m7_r6",
+                  "en": "I got off, but I can't see it.",
+                  "ja": "降りましたが、見えません。"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m7_th",
+          "en": "That was easy. Thank you!",
+          "ja": "かんたんに着きました。ありがとう。"
+        }
+      },
+      {
+        "id": "m8",
+        "rank": "kuma",
+        "who": "p2",
+        "title": "宮島へ行きたい",
+        "start": "dome_s",
+        "goal": "west",
+        "ask": {
+          "v": "m8_ask",
+          "en": "I want to go to Miyajima. Can I get there by streetcar?",
+          "ja": "宮島へ行きたいんです。路面電車で行けますか。"
+        },
+        "steps": [
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m8_a1",
+                "en": "Yes. Take number 2, bound for Miyajima-guchi.",
+                "ja": "はい。宮島口行きの2号線に乗ってください。",
+                "path": [
+                  "tokaichi"
+                ],
+                "ride": true
+              },
+              {
+                "v": "m8_a2",
+                "en": "Yes. Take number 6, bound for Eba.",
+                "ja": "はい。江波行きの6号線に乗ってください。",
+                "path": [
+                  "tokaichi",
+                  "west",
+                  "eba"
+                ],
+                "ride": true,
+                "react": {
+                  "v": "m8_r2",
+                  "en": "This is Eba. It's nice, but there are no deer.",
+                  "ja": "江波です。いい所ですが、鹿がいません。"
+                }
+              },
+              {
+                "v": "m8_a3",
+                "en": "No. You have to walk.",
+                "ja": "いいえ。歩くしかありません。",
+                "react": {
+                  "v": "m8_r3",
+                  "en": "Walk? It's about twenty kilometers!",
+                  "ja": "歩く？ 20キロくらいありますよ。"
+                }
+              }
+            ]
+          },
+          {
+            "options": [
+              {
+                "ok": true,
+                "v": "m8_b1",
+                "en": "Ride to the last stop. Then take the ferry. It takes about ten minutes.",
+                "ja": "終点まで乗ってください。そこからフェリーです。10分くらいで着きます。",
+                "path": [
+                  "west"
+                ],
+                "ride": true
+              },
+              {
+                "v": "m8_b2",
+                "en": "Get off at the next stop and walk.",
+                "ja": "次の電停で降りて、歩いてください。",
+                "react": {
+                  "v": "m8_r5",
+                  "en": "I still can't see the island.",
+                  "ja": "まだ島が見えません。"
+                }
+              },
+              {
+                "v": "m8_b3",
+                "en": "Ride to the last stop. Then swim.",
+                "ja": "終点まで乗ってください。そこからは泳ぎます。",
+                "react": {
+                  "v": "m8_r6",
+                  "en": "Swim? With my camera?",
+                  "ja": "泳ぐ？ カメラを持ったまま？"
+                }
+              }
+            ]
+          }
+        ],
+        "thanks": {
+          "v": "m8_th",
+          "en": "A streetcar and a ferry. How lovely. Thank you, dear.",
+          "ja": "電車とフェリーですね。すてき。ありがとう。"
+        }
+      }
+    ],
+    "tram": {
+      "id": "t1",
+      "title": "路面電車の中で",
+      "who": "p1",
+      "lead": "カブ隊を連れて、路面電車で移動しています。となりに立った旅の青年が、こちらを見て笑いました。",
+      "pardon": {
+        "v": "t_pardon",
+        "en": "Sorry? What was that?",
+        "ja": "え？ いま何て？"
+      },
+      "turns": [
+        {
+          "he": {
+            "v": "t1_h",
+            "en": "Hey! Are you guys Boy Scouts?",
+            "ja": "やあ。きみたち、ボーイスカウト？"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t1_a",
+              "en": "Yes, they're Cub Scouts. I'm one of their leaders.",
+              "ja": "はい、カブスカウトです。私は指導者の1人です。"
+            },
+            {
+              "v": "t1_b",
+              "en": "Yes, I am a boy.",
+              "ja": "はい、私は男の子です。"
+            },
+            {
+              "v": "t1_c",
+              "en": "No, thank you.",
+              "ja": "いいえ、けっこうです。"
+            }
+          ]
+        },
+        {
+          "he": {
+            "v": "t2_h",
+            "en": "I was a Scout too! I went to the World Scout Jamboree. Look, here are some photos.",
+            "ja": "ぼくもスカウトだったんだ。世界スカウトジャンボリーに行ったよ。ほら、写真。"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t2_a",
+              "en": "Wow, that's great! When and where was it held?",
+              "ja": "わあ、すごい。いつ、どこであったんですか。"
+            },
+            {
+              "v": "t2_b",
+              "en": "Wow, that's great! When is your birthday?",
+              "ja": "わあ、すごい。お誕生日はいつですか。"
+            },
+            {
+              "v": "t2_c",
+              "en": "I see. Goodbye.",
+              "ja": "そうですか。さようなら。"
+            }
+          ]
+        },
+        {
+          "he": {
+            "v": "t3_h",
+            "en": "In Korea, in 2023. There were Scouts from all over the world.",
+            "ja": "2023年、韓国で。世界じゅうのスカウトが来ていたよ。"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t3_a",
+              "en": "That must have been an amazing experience.",
+              "ja": "きっと、すばらしい体験だったでしょうね。"
+            },
+            {
+              "v": "t3_b",
+              "en": "That must be a mistake.",
+              "ja": "それは、きっと何かの間違いです。"
+            },
+            {
+              "v": "t3_c",
+              "en": "I must go to Korea now.",
+              "ja": "私は今から韓国へ行かなければなりません。"
+            }
+          ]
+        },
+        {
+          "he": {
+            "v": "t4_h",
+            "en": "It really was. So, where are you all going today?",
+            "ja": "本当にそうだった。それで、今日はみんなでどこへ？"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t4_a",
+              "en": "We're going to the science museum. We get off at the next stop.",
+              "ja": "科学館へ行くところです。次の電停で降ります。"
+            },
+            {
+              "v": "t4_b",
+              "en": "We went to the science museum tomorrow.",
+              "ja": "私たちは明日、科学館へ行きました。"
+            },
+            {
+              "v": "t4_c",
+              "en": "I'm fine, thank you. And you?",
+              "ja": "元気です、ありがとう。あなたは？"
+            }
+          ]
+        },
+        {
+          "he": {
+            "v": "t5_h",
+            "en": "Nice. By the way, I'm going to Miyajima. Do I stay on this streetcar?",
+            "ja": "いいね。ところで、ぼくは宮島へ行くんだ。この電車に乗ったままでいい？"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t5_a",
+              "en": "Yes. Stay on until the last stop. Then take the ferry.",
+              "ja": "はい。終点まで乗ったままで。そこからフェリーです。"
+            },
+            {
+              "v": "t5_b",
+              "en": "No. This streetcar goes to the castle.",
+              "ja": "いいえ。この電車はお城へ行きます。"
+            },
+            {
+              "v": "t5_c",
+              "en": "Yes. Get off here and swim.",
+              "ja": "はい。ここで降りて、泳いでください。"
+            }
+          ]
+        },
+        {
+          "he": {
+            "v": "t6_h",
+            "en": "Perfect. Thanks! Have a great day, Scouts!",
+            "ja": "ばっちり。ありがとう。いい一日を、スカウトのみんな。"
+          },
+          "options": [
+            {
+              "ok": true,
+              "v": "t6_a",
+              "en": "You too! Scouts around the world are friends.",
+              "ja": "あなたも。世界じゅうのスカウトは友だちです。"
+            },
+            {
+              "v": "t6_b",
+              "en": "You're welcome to my house.",
+              "ja": "わが家へようこそ。"
+            },
+            {
+              "v": "t6_c",
+              "en": "Nice to meet me.",
+              "ja": "私に会えてうれしいです。"
+            }
+          ]
+        }
+      ],
+      "end": "電車を降りると、カブスカウトたちが見上げて言いました。",
+      "cubs": "副長、英語話せるん？すごーい"
+    },
+    "labels": [
+      [
+        206,
+        164,
+        "原爆ドーム",
+        "p"
+      ],
+      [
+        112,
+        346,
+        "平和記念公園",
+        "p"
+      ],
+      [
+        112,
+        556,
+        "資料館",
+        "p"
+      ],
+      [
+        365,
+        40,
+        "広島城",
+        "p"
+      ],
+      [
+        650,
+        52,
+        "広島駅",
+        "p"
+      ],
+      [
+        706,
+        252,
+        "球場",
+        "p"
+      ],
+      [
+        285,
+        428,
+        "本通り",
+        "p"
+      ],
+      [
+        560,
+        372,
+        "お好み村",
+        "p"
+      ],
+      [
+        228,
+        290,
+        "原爆ドーム前",
+        "s"
+      ],
+      [
+        365,
+        290,
+        "紙屋町",
+        "s"
+      ],
+      [
+        505,
+        290,
+        "八丁堀",
+        "s"
+      ],
+      [
+        40,
+        290,
+        "宮島口へ",
+        "s"
+      ],
+      [
+        40,
+        640,
+        "江波",
+        "s"
+      ],
+      [
+        410,
+        700,
+        "広島港",
+        "s"
+      ]
+    ],
+    "stops": [
+      [
+        640,
+        128
+      ],
+      [
+        612,
+        306
+      ],
+      [
+        505,
+        310
+      ],
+      [
+        365,
+        310
+      ],
+      [
+        228,
+        310
+      ],
+      [
+        100,
+        312
+      ],
+      [
+        365,
+        400
+      ],
+      [
+        365,
+        676
+      ]
+    ]
+  }
 }

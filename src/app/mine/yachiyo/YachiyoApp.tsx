@@ -5,7 +5,7 @@
  *
  * note のメンバーシップの掲示板に書いてくれた2つの希望(数学の問題を英語で解く、英語の道案内をゲーム感覚で)から作った。
  * 中身は、本人が note に書いた145本の記事から決めている。src/data/english/mine/yachiyo.json の made に、どの言葉から何を作ったかがある。
- * 絵は public/mine/yachiyo/art、声は public/mine/yachiyo/voice(scripts/mine-voice-kokoro.py)。
+ * 絵は public/mine/yachiyo/art(地図は map.webp の絵、道の点は json の guide.nodes を 768 の升目で置く)、声は public/mine/yachiyo/voice(scripts/mine-voice-kokoro.py)。
  * 通信しない。記録は localStorage の mine:yachiyo:v1 にだけ残る。
  * 家族のこと、スカウトの子の名前、団の場所は入れない。
  */
@@ -33,6 +33,8 @@ export type YachiyoData = {
     guide: {
         people: Record<string, { name: string }>;
         nodes: Record<string, number[]>;
+        labels: [number, number, string, string][];
+        stops: number[][];
         ranks: { id: string; name: string; note: string }[];
         sorry: VL;
         missions: Mission[];
@@ -49,6 +51,7 @@ type Save = {
     guide: Record<string, number>;
     tram: boolean;
     ja: boolean;
+    ear: boolean;
 };
 type View = 'home' | 'math' | 'word' | 'box' | 'collatz' | 'liar' | 'guide' | 'mission' | 'tram';
 
@@ -61,7 +64,7 @@ const FONT = '"Hiragino Maru Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Meir
 const EN = 'Georgia, "Times New Roman", serif';
 const NOTE_URL = 'https://note.com/tonio_english/message';
 const ANIMAL: Record<string, { ja: string; en: string }> = { rabbit: { ja: 'うさぎ', en: 'Rabbit' }, deer: { ja: 'しか', en: 'Deer' }, bear: { ja: 'くま', en: 'Bear' }, owl: { ja: 'ふくろう', en: 'Owl' } };
-const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, ja: true };
+const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, ja: true, ear: false };
 
 const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -245,7 +248,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                     </div>
                 )}
 
-                {view === 'word' && <WordRoom data={data} save={save} update={update} say={say} back={() => go('math')} />}
+                {view === 'word' && <WordRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
                 {view === 'box' && <BoxRoom data={data} save={save} update={update} say={say} back={() => go('math')} />}
                 {view === 'collatz' && <CollatzRoom data={data} save={save} update={update} say={say} back={() => go('math')} />}
                 {view === 'liar' && <LiarRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
@@ -268,7 +271,11 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                                             <span style={{ display: 'block', fontSize: 16, fontWeight: 800 }}>{m.title}</span>
                                             <span style={{ display: 'block', marginTop: 2, fontFamily: EN, fontSize: 13.5, color: C.sub, lineHeight: 1.45 }}>{m.ask.en}</span>
                                         </span>
-                                        <Stars n={save.guide[m.id] ?? 0} />
+                                        <span style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={`${base}/art/at_${m.id}.webp`} alt="" width={54} height={54} style={{ width: 54, height: 54, borderRadius: 12, objectFit: 'cover', filter: save.guide[m.id] ? 'none' : 'grayscale(1) opacity(.45)' }} />
+                                            <Stars n={save.guide[m.id] ?? 0} />
+                                        </span>
                                     </button>
                                 ))}
                             </div>
@@ -324,7 +331,7 @@ function Gloss({ text, gloss, onPick }: { text: string; gloss: string[][]; onPic
     );
 }
 
-function WordRoom({ data, save, update, say, back }: RoomProps) {
+function WordRoom({ data, base, save, update, say, back }: RoomProps & { base: string }) {
     const qs = data.math.word;
     const [i, setI] = useState(0);
     const [num, setNum] = useState('');
@@ -351,7 +358,9 @@ function WordRoom({ data, save, update, say, back }: RoomProps) {
                 {qs.map((w, k) => { const h = half(save.word[w.id]); return <button key={w.id} onClick={() => move(k)} aria-label={`${k + 1}問め`} style={{ flex: 1, height: 9, borderRadius: 999, border: k === i ? `2px solid ${C.ink}` : 'none', padding: 0, cursor: 'pointer', background: h === 1 ? C.moss : h === 0.5 ? C.mustard : save.word[w.id] ? C.brick : C.line }} />; })}
             </div>
 
-            <div key={q.id} className="y-in" style={{ ...panel, marginTop: 14 }}>
+            <div key={q.id} className="y-in" style={{ ...panel, marginTop: 14, overflow: 'hidden' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${base}/art/${q.id}.webp`} alt="" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '-16px -16px 12px', aspectRatio: '16 / 8.4', objectFit: 'cover' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ fontSize: 13, fontWeight: 800, color: C.moss }}>{i + 1}. {q.title}</div>
                     <button onClick={() => say(q.id, q.en)} className="y-tap" aria-label="問題を聞く" style={plain}><Ear /></button>
@@ -647,60 +656,22 @@ function LiarRoom({ data, base, update, say, back }: RoomProps & { base: string 
     );
 }
 
-// ── 地図 ── かんたんにした広島の中心。北が上。
-function CityMap({ viewBox, children }: { viewBox: string; children?: React.ReactNode }) {
-    const t = (x: number, y: number, s: string, o: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean } = {}) => (
-        <text x={x} y={y} fontSize={o.size ?? 8.5} fill={o.fill ?? C.ink} textAnchor={o.anchor ?? 'middle'} fontWeight={o.bold === false ? 500 : 800} fontFamily={FONT} stroke={C.paper} strokeWidth={2.4} paintOrder="stroke">{s}</text>
-    );
-    const stopAt = (x: number, y: number) => <circle cx={x} cy={y} r={4.2} fill="#fff" stroke={C.moss} strokeWidth={2.2} />;
+// ── 地図 ── 絵の地図(768×768)。北が上。名前と電停は上から重ねる。k は拡大に合わせた字の大きさ。
+const MAP = 768;
+function CityMap({ src, viewBox, k, labels, stops, children }: { src: string; viewBox: string; k: number; labels: [number, number, string, string][]; stops: number[][]; children?: React.ReactNode }) {
     return (
         <svg viewBox={viewBox} style={{ width: '100%', height: '100%', display: 'block', background: '#EFE6CC' }} preserveAspectRatio="xMidYMid slice">
-            <rect x={-300} y={-300} width={1000} height={1100} fill="#EFE6CC" />
-            {/* 川 */}
-            <path d="M70 -40 L68 150 L60 300 L52 520" stroke={C.river} strokeWidth={18} fill="none" strokeLinecap="round" />
-            <path d="M70 150 L112 196 L116 300 L122 520" stroke={C.river} strokeWidth={14} fill="none" strokeLinecap="round" />
-            <path d="M310 -40 L310 520" stroke={C.river} strokeWidth={14} fill="none" />
-            <path d="M310 118 L460 142" stroke={C.river} strokeWidth={13} fill="none" />
-            <path d="M-80 470 L520 470 L520 560 L-80 560 Z" fill={C.river} />
-            {/* 公園とお堀 */}
-            <path d="M74 196 L104 204 L108 318 L66 318 Z" fill={C.park} />
-            <rect x={166} y={66} width={48} height={40} rx={6} fill={C.river} />
-            <rect x={174} y={73} width={32} height={26} rx={4} fill={C.park} />
-            {/* 道 */}
-            <path d="M-40 330 L460 330" fill="none" stroke={C.road} strokeWidth={11} />
-            <path d="M-40 180 L350 180" fill="none" stroke={C.road} strokeWidth={9} />
-            <path d="M190 106 L190 460" fill="none" stroke={C.road} strokeWidth={8} />
-            <path d="M350 62 L350 180" fill="none" stroke={C.road} strokeWidth={8} />
-            <path d="M30 180 L30 460" fill="none" stroke={C.road} strokeWidth={7} />
-            <path d="M250 128 L190 128" fill="none" stroke={C.road} strokeWidth={5} />
-            <path d="M132 180 L132 206 L126 232 L128 330" fill="none" stroke={C.road} strokeWidth={4} />
-            <path d="M88 240 L86 306" fill="none" stroke={C.road} strokeWidth={4} />
-            <path d="M262 180 L268 232 L278 258" fill="none" stroke={C.road} strokeWidth={4} />
-            <path d="M300 76 L420 92" fill="none" stroke="#B9B3A2" strokeWidth={5} strokeDasharray="2 4" />
-            {/* 本通りと橋 */}
-            <path d="M126 232 L268 232" stroke="#F3C98B" strokeWidth={9} strokeLinecap="round" />
-            <path d="M98 236 L126 232" stroke="#fff" strokeWidth={6} />
-            {/* 路面電車 */}
-            <path d="M350 62 L350 180 L-40 180 M190 180 L190 460 M30 180 L30 448" stroke={C.moss} strokeWidth={2.4} fill="none" strokeDasharray="7 4" />
-            {stopAt(350, 62)}{stopAt(350, 180)}{stopAt(262, 180)}{stopAt(190, 180)}{stopAt(132, 180)}{stopAt(30, 180)}{stopAt(190, 232)}{stopAt(30, 446)}
-            {/* 江波行きの電車 */}
-            <g transform="translate(30 372)"><rect x={-7} y={-13} width={14} height={26} rx={4} fill={C.moss} /><rect x={-5} y={-10} width={10} height={7} rx={1.5} fill="#F6EFDD" /><text x={0} y={8} fontSize={5.4} textAnchor="middle" fill="#fff" fontWeight={800} fontFamily={EN}>712</text></g>
-            {/* 建物 */}
-            <rect x={332} y={44} width={36} height={18} rx={3} fill={C.brick} />
-            <ellipse cx={392} cy={102} rx={17} ry={12} fill="#CBE2B5" stroke={C.brick} strokeWidth={3} />
-            <path d="M178 86 L190 72 L202 86 Z M182 92 L190 82 L198 92 Z" fill={C.ink} />
-            <path d="M124 210 a8 8 0 0 1 16 0 v6 h-16 z" fill="#8E9A92" stroke={C.ink} strokeWidth={1.2} />
-            <path d="M84 266 q4 -9 8 0 q-4 5 -8 0" fill={C.brick} />
-            <rect x={68} y={302} width={38} height={8} rx={2} fill={C.ink} />
-            <circle cx={280} cy={260} r={7} fill={C.mustard} stroke={C.ink} strokeWidth={1.2} />
-            {/* 名前 */}
-            {t(350, 38, '広島駅')}{t(394, 124, '球場')}{t(190, 62, '広島城')}{t(146, 216, '原爆ドーム', { anchor: 'start' })}
-            {t(70, 262, '平和記念公園', { anchor: 'end', size: 8 })}{t(62, 300, '資料館', { anchor: 'end', size: 8 })}
-            {t(210, 246, '本通り', { fill: '#9A6A1C' })}{t(292, 264, 'お好み村', { anchor: 'start', size: 8 })}
-            {t(132, 170, '原爆ドーム前', { size: 7.5, fill: C.moss })}{t(190, 170, '紙屋町', { size: 7.5, fill: C.moss })}{t(262, 170, '八丁堀', { size: 7.5, fill: C.moss })}{t(30, 170, '十日市町', { size: 7.5, fill: C.moss })}
-            {t(42, 450, '江波', { anchor: 'start', fill: C.moss })}{t(202, 450, '広島港へ', { anchor: 'start', size: 7.5, fill: C.moss })}{t(-2, 196, '宮島口へ', { anchor: 'start', size: 7.5, fill: C.moss })}
-            {t(240, 344, '平和大通り', { size: 7.5, fill: C.sub, bold: false })}
-            <g transform="translate(380 30)"><path d="M0 -12 L5 4 L0 0 L-5 4 Z" fill={C.ink} /><text x={0} y={14} fontSize={8} textAnchor="middle" fontWeight={800} fill={C.ink} fontFamily={EN}>N</text></g>
+            <image href={src} x={0} y={0} width={MAP} height={MAP} preserveAspectRatio="none" />
+            {stops.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={4.2 * k} fill="#fff" stroke={C.moss} strokeWidth={2.2 * k} />)}
+            {labels.map(([x, y, t, kind]) => {
+                const fs = (kind === 'p' ? 11.5 : 9.5) * k; const w = t.length * fs + 10 * k; const h = fs + 7 * k;
+                return (
+                    <g key={t}>
+                        <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={h / 2} fill={kind === 'p' ? 'rgba(255,253,246,.94)' : 'rgba(85,115,63,.92)'} stroke={kind === 'p' ? C.line : 'none'} strokeWidth={k} />
+                        <text x={x} y={y + fs * 0.36} fontSize={fs} textAnchor="middle" fontWeight={800} fontFamily={FONT} fill={kind === 'p' ? C.ink : '#fff'}>{t}</text>
+                    </g>
+                );
+            })}
             {children}
         </svg>
     );
@@ -724,16 +695,31 @@ function Talk({ b, face, showJa, onTap }: { b: Bubble; face: string; showJa: boo
 
 function JaSwitch({ save, update }: { save: Save; update: Update }) {
     return (
-        <button onClick={() => update(s => ({ ...s, ja: !s.ja }))} className="y-tap" style={{ border: `1px solid ${C.line}`, background: save.ja ? C.mustardSoft : C.card, borderRadius: 999, padding: '6px 12px', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: C.ink, cursor: 'pointer', whiteSpace: 'nowrap' }}>日本語 {save.ja ? 'あり' : 'なし'}</button>
+        <button onClick={() => update(s => (s.ear ? { ...s, ear: false, ja: true } : s.ja ? { ...s, ja: false } : { ...s, ear: true }))} className="y-tap" style={{ border: `1px solid ${save.ear ? C.teal : C.line}`, background: save.ear ? C.teal : save.ja ? C.mustardSoft : C.card, borderRadius: 999, padding: '6px 12px', fontFamily: FONT, fontSize: 12, fontWeight: 800, color: save.ear ? '#fff' : C.ink, cursor: 'pointer', whiteSpace: 'nowrap' }}>{save.ear ? '耳だけ' : save.ja ? '日本語 あり' : '英語だけ'}</button>
     );
 }
 
-function Choices({ title, options, tried, busy, showJa, onPick }: { title: string; options: Opt[]; tried: string[]; busy: boolean; showJa: boolean; onPick: (o: Opt) => void }) {
+function Choices({ title, options, tried, busy, showJa, ear, say, onPick }: { title: string; options: Opt[]; tried: string[]; busy: boolean; showJa: boolean; ear: boolean; say: Say; onPick: (o: Opt) => void }) {
+    const [sel, setSel] = useState('');
+    const [heard, setHeard] = useState<string[]>([]);
+    const key = options.map(o => o.v).join();
+    useEffect(() => { setSel(''); setHeard([]); }, [key]);
+    const chosen = options.find(o => o.v === sel);
     return (
         <div style={{ marginTop: 14, display: 'grid', gap: 9, opacity: busy ? 0.5 : 1, transition: 'opacity .2s' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: C.sub }}>{title}</div>
-            {options.map(o => {
+            <div style={{ fontSize: 12, fontWeight: 800, color: C.sub }}>{title}{ear ? '　押して聞いて、選びます' : ''}</div>
+            {options.map((o, k) => {
                 const off = tried.includes(o.v);
+                if (ear) {
+                    const on = sel === o.v;
+                    return (
+                        <button key={o.v} onClick={() => { setSel(o.v); setHeard(h => (h.includes(o.v) ? h : [...h, o.v])); say(o.v, o.en); }} disabled={busy || off} className="y-tap" style={{ ...panel, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: off ? 'default' : 'pointer', opacity: off ? 0.38 : 1, fontFamily: FONT, color: C.ink, borderColor: on ? C.teal : C.line, background: on ? '#E3F0EE' : C.card }}>
+                            <Ear color={on ? C.teal : C.faint} size={34} />
+                            <span style={{ fontFamily: EN, fontSize: 18, fontWeight: 700 }}>{'ABC'[k]}</span>
+                            <span style={{ fontSize: 12.5, color: C.sub }}>{off ? 'ちがいました' : heard.includes(o.v) ? 'もう一度聞く' : '聞く'}</span>
+                        </button>
+                    );
+                }
                 return (
                     <button key={o.v} onClick={() => onPick(o)} disabled={busy || off} className="y-tap" style={{ ...panel, padding: '12px 14px', textAlign: 'left', cursor: off ? 'default' : 'pointer', opacity: off ? 0.38 : 1, fontFamily: FONT, color: C.ink, textDecoration: off ? 'line-through' : 'none' }}>
                         <span style={{ display: 'block', fontFamily: EN, fontSize: 16.5, fontWeight: 700, lineHeight: 1.45 }}>{o.en}</span>
@@ -741,6 +727,7 @@ function Choices({ title, options, tried, busy, showJa, onPick }: { title: strin
                     </button>
                 );
             })}
+            {ear && <button onClick={() => { if (chosen) onPick(chosen); }} disabled={busy || !chosen || tried.includes(sel)} style={{ ...btn(chosen && !tried.includes(sel) ? C.teal : C.faint), marginTop: 4 }}>{chosen ? `${'ABC'[options.indexOf(chosen)]} で答える` : '聞いてから選びます'}</button>}
         </div>
     );
 }
@@ -760,15 +747,17 @@ function MissionPlay({ data, base, m, save, update, say, stop, back, next }: Pla
     const alive = useRef(true);
     const order = useMemo(() => m.steps.map(s => shuffle(s.options)), [m]);
 
-    const viewBox = useMemo(() => {
+    const view = useMemo(() => {
         const ids = [m.start, m.goal, ...m.steps.flatMap(s => s.options.flatMap(o => o.path ?? []))];
         const xs = ids.map(i => N[i][0]); const ys = ids.map(i => N[i][1]);
-        let x0 = Math.min(...xs) - 44, x1 = Math.max(...xs) + 44, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 36;
+        const ax = Math.min(...xs) - 70, x1 = Math.max(...xs) + 70, ay = Math.min(...ys) - 80, y1 = Math.max(...ys) + 60;
         const R = 4 / 3;
-        if ((x1 - x0) / (y1 - y0) < R) { const w = (y1 - y0) * R; const c = (x0 + x1) / 2; x0 = c - w / 2; x1 = c + w / 2; }
-        else { const h = (x1 - x0) / R; const c = (y0 + y1) / 2; y0 = c - h / 2; y1 = c + h / 2; }
-        return `${x0} ${y0} ${x1 - x0} ${y1 - y0}`;
+        let w = Math.max(x1 - ax, (y1 - ay) * R, 330); w = Math.min(w, MAP);
+        const h = w / R;
+        const x0 = Math.max(0, Math.min(MAP - w, (ax + x1) / 2 - w / 2)), y0 = Math.max(0, Math.min(MAP - h, (ay + y1) / 2 - h / 2));
+        return { box: `${x0} ${y0} ${w} ${h}`, k: w / 375 };
     }, [m, N]);
+    const k = view.k;
 
     useEffect(() => {
         alive.current = true;
@@ -780,7 +769,7 @@ function MissionPlay({ data, base, m, save, update, say, stop, back, next }: Pla
         const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
         const total = seg.reduce((a, b) => a + b, 0);
         if (total < 1) { resolve(); return; }
-        const dur = Math.max(500, (total / (fast ? 190 : 80)) * 1000);
+        const dur = Math.max(500, (total / (fast ? 300 : 120)) * 1000);
         const t0 = performance.now();
         const tick = (now: number) => {
             if (!alive.current) { resolve(); return; }
@@ -847,12 +836,19 @@ function MissionPlay({ data, base, m, save, update, say, stop, back, next }: Pla
         <div>
             <Head en={`${data.guide.ranks.find(r => r.id === m.rank)?.name ?? ''} / ${m.steps.length} STEPS`} title={m.title} back={() => { stop(); back(); }} right={<JaSwitch save={save} update={update} />} />
             <div style={{ margin: '12px -16px 0', borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}`, aspectRatio: '4 / 3', overflow: 'hidden' }}>
-                <CityMap viewBox={viewBox}>
-                    {!done && <circle cx={goal[0]} cy={goal[1]} r={13} fill="none" stroke={C.brick} strokeWidth={2.4} strokeDasharray="4 3"><animateTransform attributeName="transform" type="rotate" from={`0 ${goal[0]} ${goal[1]}`} to={`360 ${goal[0]} ${goal[1]}`} dur="9s" repeatCount="indefinite" /></circle>}
-                    <g transform={`translate(${pos[0]} ${pos[1]})`}>
-                        {ride && <rect x={-17} y={-4} width={34} height={17} rx={5} fill={C.moss} stroke="#fff" strokeWidth={1.5} />}
+                <CityMap src={`${base}/art/map.webp`} viewBox={view.box} k={k} labels={data.guide.labels} stops={data.guide.stops}>
+                    {!done && (
+                        <g>
+                            <circle cx={goal[0]} cy={goal[1]} r={15 * k} fill="rgba(255,253,246,.5)" stroke="#fff" strokeWidth={6 * k} />
+                            <circle cx={goal[0]} cy={goal[1]} r={15 * k} fill="none" stroke={C.brick} strokeWidth={3 * k} strokeDasharray={`${5 * k} ${4 * k}`}><animateTransform attributeName="transform" type="rotate" from={`0 ${goal[0]} ${goal[1]}`} to={`360 ${goal[0]} ${goal[1]}`} dur="9s" repeatCount="indefinite" /></circle>
+                        </g>
+                    )}
+                    <g transform={`translate(${pos[0]} ${pos[1]}) scale(${k * 1.25})`}>
+                        {ride && <rect x={-18} y={-3} width={36} height={18} rx={5} fill={C.moss} stroke="#fff" strokeWidth={1.8} />}
+                        {ride && <rect x={-14} y={8} width={28} height={3} rx={1.5} fill="#F6EFDD" />}
+                        <ellipse cx={0} cy={8} rx={8} ry={2.6} fill="rgba(43,42,37,.28)" />
                         <clipPath id={`clip-${m.id}`}><circle cx={0} cy={-6} r={10.5} /></clipPath>
-                        <circle cx={0} cy={-6} r={12} fill="#fff" stroke={C.brick} strokeWidth={2} />
+                        <circle cx={0} cy={-6} r={12.2} fill="#fff" stroke={C.brick} strokeWidth={2.2} />
                         <image href={face} x={-10.5} y={-16.5} width={21} height={21} clipPath={`url(#clip-${m.id})`} preserveAspectRatio="xMidYMid slice" />
                     </g>
                 </CityMap>
@@ -860,10 +856,12 @@ function MissionPlay({ data, base, m, save, update, say, stop, back, next }: Pla
 
             <div style={{ marginTop: 12 }}><Talk key={bubble.v} b={bubble} face={face} showJa={save.ja} onTap={() => { if (!busy) say(bubble.v, bubble.en); }} /></div>
 
-            {!done && <Choices title={`${m.steps[step].says ? 'どう返しますか' : step === 0 ? 'どう案内しますか' : '続きは？'}　${step + 1} / ${m.steps.length}`} options={order[step]} tried={tried} busy={busy} showJa={save.ja} onPick={choose} />}
+            {!done && <Choices title={`${m.steps[step].says ? 'どう返しますか' : step === 0 ? 'どう案内しますか' : '続きは？'}　${step + 1} / ${m.steps.length}`} options={order[step]} tried={tried} busy={busy} showJa={save.ja} ear={save.ear} say={say} onPick={choose} />}
 
             {done && (
                 <div className="y-in" style={{ ...panel, marginTop: 14, background: C.mossSoft, borderColor: C.moss }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`${base}/art/at_${m.id}.webp`} alt="" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '-16px -16px 14px', aspectRatio: '16 / 10', objectFit: 'cover', borderRadius: '17px 17px 0 0' }} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ fontSize: 16, fontWeight: 900, color: C.moss }}>案内できました</div>
                         <Stars n={stars} />
@@ -944,7 +942,7 @@ function TramTalk({ data, base, save, update, say, back }: PlayProps) {
                 {log.map((b, k) => <Talk key={`${b.v}-${k}`} b={b} face={face} showJa={save.ja} onTap={() => { if (!busy) say(b.v, b.en); }} />)}
                 {pardon && <Talk b={{ side: 'them', ...T.pardon }} face={face} showJa={save.ja} onTap={() => { if (!busy) say(T.pardon.v, T.pardon.en); }} />}
             </div>
-            {i >= 0 && !end && <Choices title={`どう返しますか　${i + 1} / ${T.turns.length}`} options={order[i]} tried={tried} busy={busy} showJa={save.ja} onPick={choose} />}
+            {i >= 0 && !end && <Choices title={`どう返しますか　${i + 1} / ${T.turns.length}`} options={order[i]} tried={tried} busy={busy} showJa={save.ja} ear={save.ear} say={say} onPick={choose} />}
             {end && (
                 <div className="y-in" style={{ ...panel, marginTop: 16, background: C.mustardSoft, borderColor: C.mustard, textAlign: 'center' }}>
                     <div style={{ fontSize: 13.5, lineHeight: 1.9, color: C.sub }}>{T.end}</div>
