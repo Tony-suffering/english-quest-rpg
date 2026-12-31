@@ -1,0 +1,416 @@
+{
+  "items": {
+    "w1": {
+      "math": "130 ÷ 2 = 65",
+      "v": "s_w1",
+      "en": "One hundred thirty divided by two equals sixty-five.",
+      "chunks": [
+        "One hundred thirty",
+        "divided by",
+        "two",
+        "equals",
+        "sixty-five."
+      ],
+      "decoys": [
+        "times",
+        "divided",
+        "equal"
+      ],
+      "note": "÷ は divided by と言います。by を忘れやすいので、2語でひとまとまりと覚えてください。"
+    },
+    "w2": {
+      "math": "8 × 5 × 6 = 240",
+      "v": "s_w2",
+      "en": "Eight times five times six equals two hundred forty.",
+      "chunks": [
+        "Eight",
+        "times",
+        "five",
+        "times",
+        "six",
+        "equals",
+        "two hundred forty."
+      ],
+      "decoys": [
+        "plus",
+        "time",
+        "equal"
+      ],
+      "note": "× は times と言います。s を付けたまま、何回かけても times をくり返します。"
+    },
+    "w3": {
+      "math": "5² × 3.14 = 78.5",
+      "v": "s_w3",
+      "en": "Five squared times three point one four equals seventy-eight point five.",
+      "chunks": [
+        "Five",
+        "squared",
+        "times",
+        "three point one four",
+        "equals",
+        "seventy-eight point five."
+      ],
+      "decoys": [
+        "cubed",
+        "square",
+        "three point fourteen"
+      ],
+      "note": "5² は five squared と言います。小数点は point で、そのあとの数字は one four と1つずつ読みます。"
+    },
+    "w4": {
+      "math": "27 ÷ 9 = 3",
+      "v": "s_w4",
+      "en": "Twenty-seven kilometers divided by nine hours equals three kilometers per hour.",
+      "chunks": [
+        "Twenty-seven kilometers",
+        "divided by",
+        "nine hours",
+        "equals",
+        "three kilometers",
+        "per hour."
+      ],
+      "decoys": [
+        "divided into",
+        "by hour.",
+        "times"
+      ],
+      "note": "km/h の「/」は per と言います。per hour で「1時間あたり」という意味です。"
+    },
+    "w5": {
+      "math": "1500 × 0.8 = 1200",
+      "v": "s_w5",
+      "en": "One thousand five hundred times zero point eight equals one thousand two hundred.",
+      "chunks": [
+        "One thousand five hundred",
+        "times",
+        "zero point eight",
+        "equals",
+        "one thousand two hundred."
+      ],
+      "decoys": [
+        "minus",
+        "zero comma eight",
+        "equal"
+      ],
+      "note": "0.8 は zero point eight と言います。20 percent off は、もとの値段に 0.8 をかけることです。"
+    },
+    "w6": {
+      "math": "28 − 20 = 8, 8 ÷ 2 = 4",
+      "v": "s_w6",
+      "en": "Twenty-eight minus twenty equals eight. Eight divided by two equals four.",
+      "chunks": [
+        "Twenty-eight",
+        "minus",
+        "twenty",
+        "equals",
+        "eight.",
+        "Eight",
+        "divided by",
+        "two",
+        "equals",
+        "four."
+      ],
+      "decoys": [
+        "plus",
+        "divided",
+        "times"
+      ],
+      "note": "− は minus と言います。足りない8本を minus で出してから、divided by two でかめの数にします。"
+    },
+    "w7": {
+      "math": "82 − 1 = 81, 81 ÷ 3 = 27",
+      "v": "s_w7",
+      "en": "Eighty-two minus one equals eighty-one. Eighty-one divided by three equals twenty-seven.",
+      "chunks": [
+        "Eighty-two",
+        "minus",
+        "one",
+        "equals",
+        "eighty-one.",
+        "Eighty-one",
+        "divided by",
+        "three",
+        "equals",
+        "twenty-seven."
+      ],
+      "decoys": [
+        "plus",
+        "times",
+        "equal"
+      ],
+      "note": "add 1 を戻すのが minus one、multiply by 3 を戻すのが divided by three です。逆の順番でたどります。"
+    },
+    "w8": {
+      "math": "240 × 2 × 3 = 1440",
+      "v": "s_w8",
+      "en": "Two hundred forty times two times three equals one thousand four hundred forty.",
+      "chunks": [
+        "Two hundred forty",
+        "times",
+        "two",
+        "times",
+        "three",
+        "equals",
+        "one thousand four hundred forty."
+      ],
+      "decoys": [
+        "plus",
+        "divided by",
+        "fourteen forty."
+      ],
+      "note": "1440 は one thousand four hundred forty と言います。アメリカの英語では hundred のあとに and を入れません。"
+    },
+    "w9": {
+      "math": "72 ÷ 3 = 24, 24 + 1 = 25",
+      "v": "s_w9",
+      "en": "Seventy-two divided by three equals twenty-four. Twenty-four plus one equals twenty-five.",
+      "chunks": [
+        "Seventy-two",
+        "divided by",
+        "three",
+        "equals",
+        "twenty-four.",
+        "Twenty-four",
+        "plus",
+        "one",
+        "equals",
+        "twenty-five."
+      ],
+      "decoys": [
+        "minus",
+        "times",
+        "divided"
+      ],
+      "note": "+ は plus と言います。まん中の数に plus one で、いちばん大きい数になります。"
+    },
+    "w10": {
+      "math": "70 × 1.4 = 98",
+      "v": "s_w10",
+      "en": "Seventy times one point four equals ninety-eight.",
+      "chunks": [
+        "Seventy",
+        "times",
+        "one point four",
+        "equals",
+        "ninety-eight."
+      ],
+      "decoys": [
+        "plus",
+        "one and four",
+        "equal"
+      ],
+      "note": "40%増えるときは、1.4をかけます。1.4 は one point four と読みます。"
+    },
+    "f1": {
+      "math": "この曲を聞くと、心拍数が上がる。",
+      "v": "s_f1",
+      "en": "This song gets my heart racing.",
+      "chunks": [
+        "This song",
+        "gets",
+        "my heart",
+        "racing."
+      ],
+      "decoys": [
+        "makes",
+        "race"
+      ],
+      "note": "get + 物 + 〜ing で「〜させる」。心臓がどきどきする、は my heart is racing と言います。"
+    },
+    "f2": {
+      "math": "好きすぎて、どうにかなりそう。",
+      "v": "s_f2",
+      "en": "I love it so much I can't take it.",
+      "chunks": [
+        "I love it",
+        "so much",
+        "I can't",
+        "take it."
+      ],
+      "decoys": [
+        "too many",
+        "hold it."
+      ],
+      "note": "can't take it は「もう耐えられない」。好きすぎるときにも使えます。"
+    },
+    "f3": {
+      "math": "何年たっても、色あせない。",
+      "v": "s_f3",
+      "en": "This song never gets old.",
+      "chunks": [
+        "This song",
+        "never",
+        "gets",
+        "old."
+      ],
+      "decoys": [
+        "doesn't",
+        "older."
+      ],
+      "note": "never gets old は「何度聞いても飽きない、古くならない」という決まった言い方です。"
+    },
+    "f4": {
+      "math": "頭から離れない。",
+      "v": "s_f4",
+      "en": "I can't get it out of my head.",
+      "chunks": [
+        "I can't",
+        "get it",
+        "out of",
+        "my head."
+      ],
+      "decoys": [
+        "from",
+        "my mind out."
+      ],
+      "note": "out of my head で「頭の外へ」。出ていってくれない、という言い方です。"
+    },
+    "f5": {
+      "math": "一緒に歌わずにはいられない。",
+      "v": "s_f5",
+      "en": "I can't help singing along.",
+      "chunks": [
+        "I can't help",
+        "singing",
+        "along."
+      ],
+      "decoys": [
+        "sing",
+        "together."
+      ],
+      "note": "can't help 〜ing は「つい〜してしまう」。sing along は「曲に合わせて歌う」です。"
+    },
+    "f6": {
+      "math": "12月なのに、夏が来た気がする。",
+      "v": "s_f6",
+      "en": "It feels like summer, even in December.",
+      "chunks": [
+        "It feels like",
+        "summer,",
+        "even in",
+        "December."
+      ],
+      "decoys": [
+        "feels",
+        "even"
+      ],
+      "note": "It feels like 〜 は「〜みたいな気がする」。even in 〜 は「〜なのに」です。"
+    },
+    "f7": {
+      "math": "紅白を見ながら、YouTubeも見ています。",
+      "v": "s_f7",
+      "en": "I'm watching the show and checking YouTube at the same time.",
+      "chunks": [
+        "I'm watching",
+        "the show",
+        "and checking",
+        "YouTube",
+        "at the same time."
+      ],
+      "decoys": [
+        "in the same time.",
+        "check"
+      ],
+      "note": "「同時に」は at the same time。in ではなく at を使います。"
+    },
+    "f8": {
+      "math": "もう1回、見よう。",
+      "v": "s_f8",
+      "en": "Let's watch it one more time.",
+      "chunks": [
+        "Let's watch it",
+        "one more",
+        "time."
+      ],
+      "decoys": [
+        "once more",
+        "times."
+      ],
+      "note": "「もう1回」は one more time。time に s は付きません。"
+    }
+  },
+  "ref": [
+    {
+      "sym": "+",
+      "v": "s_ref_plus",
+      "en": "plus",
+      "ja": "たす"
+    },
+    {
+      "sym": "−",
+      "v": "s_ref_minus",
+      "en": "minus",
+      "ja": "ひく"
+    },
+    {
+      "sym": "×",
+      "v": "s_ref_times",
+      "en": "times",
+      "ja": "かける"
+    },
+    {
+      "sym": "÷",
+      "v": "s_ref_div",
+      "en": "divided by",
+      "ja": "わる"
+    },
+    {
+      "sym": "=",
+      "v": "s_ref_eq",
+      "en": "equals",
+      "ja": "は(イコール)"
+    },
+    {
+      "sym": "x²",
+      "v": "s_ref_sq",
+      "en": "x squared",
+      "ja": "2乗"
+    },
+    {
+      "sym": "x³",
+      "v": "s_ref_cu",
+      "en": "x cubed",
+      "ja": "3乗"
+    },
+    {
+      "sym": "20%",
+      "v": "s_ref_pct",
+      "en": "twenty percent",
+      "ja": "パーセント"
+    },
+    {
+      "sym": "3.14",
+      "v": "s_ref_point",
+      "en": "three point one four",
+      "ja": "小数点は point"
+    },
+    {
+      "sym": "km/h",
+      "v": "s_ref_per",
+      "en": "kilometers per hour",
+      "ja": "1時間あたり"
+    },
+    {
+      "sym": "1/2",
+      "v": "s_ref_half",
+      "en": "one half",
+      "ja": "2分の1"
+    },
+    {
+      "sym": "1/4",
+      "v": "s_ref_quarter",
+      "en": "a quarter",
+      "ja": "4分の1"
+    }
+  ],
+  "fan": [
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8"
+  ]
+}

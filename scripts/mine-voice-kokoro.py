@@ -58,6 +58,17 @@ def jobs(data):
         add(tu['he']['v'], tu['he']['en'], t['who'])
         for o in tu['options']:
             add(o['v'], o['en'], 'guide')
+    sp = os.path.join(ROOT, f"src/data/english/mine/{data['slug']}-say.json")
+    if os.path.exists(sp):
+        sd = json.load(open(sp, encoding='utf-8'))
+        for key, it in sd['items'].items():
+            add(it['v'], it['en'], 'math' if key.startswith('w') else 'guide')
+        for r in sd.get('ref', []):
+            add(r['v'], r['en'], 'math')
+    dp = os.path.join(ROOT, f"src/data/english/mine/{data['slug']}-drive.json")
+    if os.path.exists(dp):
+        for l in json.load(open(dp, encoding='utf-8'))['lines']:
+            add(l['v'], l['en'], l['voice'])
     ids = [j[0] for j in out]
     dup = {i for i in ids if ids.count(i) > 1}
     if dup:

@@ -11,6 +11,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SayIt, { SayRef } from './SayIt';
+import Drive from './Drive';
+import DRIVE from '@/data/english/mine/yachiyo-drive.json';
+import SAY from '@/data/english/mine/yachiyo-say.json';
 
 type VL = { v: string; en: string; ja: string };
 type WordQ = { id: string; title: string; en: string; gloss: string[][]; answer: number; units: string[]; unit: string; say: string; ja: string };
@@ -18,7 +22,7 @@ type BoxQ = { id: string; en: string; answer: number; say: string; mark: string;
 type LiarP = { id: string; intro: VL; says: (VL & { who: string })[]; choices: string[]; answer: string; say: { v: string; en: string }; why: string[] };
 type Opt = VL & { ok?: boolean; path?: string[]; ride?: boolean; react?: VL };
 type Step = { says?: VL; options: Opt[] };
-type Mission = { id: string; rank: string; who: string; title: string; start: string; goal: string; ask: VL; steps: Step[]; thanks: VL };
+type Mission = { id: string; rank: string; who: string; title: string; pin: number[]; start: string; goal: string; ask: VL; steps: Step[]; thanks: VL };
 type Turn = { he: VL; options: Opt[] };
 export type YachiyoData = {
     slug: string; name: string;
@@ -38,7 +42,7 @@ export type YachiyoData = {
         ranks: { id: string; name: string; note: string }[];
         sorry: VL;
         missions: Mission[];
-        tram: { id: string; title: string; who: string; lead: string; pardon: VL; turns: Turn[]; end: string; cubs: string };
+        tram: { id: string; title: string; who: string; pin: number[]; lead: string; pardon: VL; turns: Turn[]; end: string; cubs: string };
     };
 };
 
@@ -50,10 +54,12 @@ type Save = {
     collatz: number[];
     guide: Record<string, number>;
     tram: boolean;
+    fan: Record<string, boolean>;
+    drive: Record<string, number>;
     ja: boolean;
     ear: boolean;
 };
-type View = 'home' | 'math' | 'word' | 'box' | 'collatz' | 'liar' | 'guide' | 'mission' | 'tram';
+type View = 'home' | 'fan' | 'math' | 'word' | 'box' | 'collatz' | 'liar' | 'guide' | 'mission' | 'tram' | 'drive';
 
 const C = {
     paper: '#F6EFDD', card: '#FFFDF6', ink: '#2B2A25', sub: '#6B6658', faint: '#A39C88', line: '#E2D6B8',
@@ -64,7 +70,9 @@ const FONT = '"Hiragino Maru Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Meir
 const EN = 'Georgia, "Times New Roman", serif';
 const NOTE_URL = 'https://note.com/tonio_english/message';
 const ANIMAL: Record<string, { ja: string; en: string }> = { rabbit: { ja: 'うさぎ', en: 'Rabbit' }, deer: { ja: 'しか', en: 'Deer' }, bear: { ja: 'くま', en: 'Bear' }, owl: { ja: 'ふくろう', en: 'Owl' } };
-const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, ja: true, ear: false };
+// キャンプの絵の上の、4つの部屋の場所(%)。
+const SPOT: Record<string, number[]> = { collatz: [70, 25], word: [27, 38], box: [66, 58], liar: [50, 93] };
+const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, fan: {}, drive: {}, ja: true, ear: false };
 
 const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -179,7 +187,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
 
     return (
         <div style={{ minHeight: '100vh', background: C.paper, color: C.ink, fontFamily: FONT, paddingBottom: 96 }}>
-            <style>{`@keyframes yshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}} @keyframes yin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}} .y-in{animation:yin .28s ease both} .y-tap{-webkit-tap-highlight-color:transparent}`}</style>
+            <style>{`@keyframes yshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}} @keyframes yin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}} .y-in{animation:yin .28s ease both} .y-tap{-webkit-tap-highlight-color:transparent} @keyframes ybob{0%,100%{margin-top:0}50%{margin-top:-5px}} .y-spot{animation:ybob 2.6s ease-in-out infinite} .y-spot:nth-of-type(2){animation-delay:.5s} .y-spot:nth-of-type(3){animation-delay:1s} .y-spot:nth-of-type(4){animation-delay:1.5s}`}</style>
             <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px' }}>
 
                 {view === 'home' && (
@@ -196,18 +204,21 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                         <p style={{ margin: '14px 2px 0', fontSize: 14, lineHeight: 1.9, color: C.sub }}>掲示板に書いてくれた2つのことから作りました。</p>
 
                         {[
-                            { v: 'math' as View, img: 'math', en: 'MATH IN ENGLISH', t: '数学を英語で解く', d: 'ホットケーキ、箱ひげ図、コラッツ、うそつき。', s: `${wordScore} / ${data.math.word.length} 点` },
-                            { v: 'guide' as View, img: 'tram', en: 'HIROSHIMA GUIDE', t: '英語で道案内', d: '選んだ英語のとおりに、旅の人が広島の街を歩きます。', s: `${cleared} / ${data.guide.missions.length} 人を案内` },
+                            { v: 'math' as View, img: 'camp', en: 'MATH IN ENGLISH', t: '数学を英語で解く', s: `${wordScore} / ${data.math.word.length} 点`, pos: '50% 58%' },
+                            { v: 'guide' as View, img: 'map', en: 'HIROSHIMA GUIDE', t: '英語で道案内', s: `${cleared} / ${data.guide.missions.length} 人を案内`, pos: '28% 42%' },
+                            { v: 'fan' as View, img: 'night', en: "NEW YEAR'S EVE", t: '好きを英語で言う', s: `${SAY.fan.filter(id => save.fan[id]).length} / ${SAY.fan.length} 文`, pos: '50% 40%' },
                         ].map(d => (
-                            <button key={d.v} className="y-tap" onClick={() => go(d.v)} style={{ ...panel, marginTop: 14, padding: 0, width: '100%', overflow: 'hidden', display: 'flex', alignItems: 'stretch', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink }}>
+                            <button key={d.v} className="y-tap" onClick={() => go(d.v)} style={{ position: 'relative', display: 'block', marginTop: 14, width: '100%', aspectRatio: '16 / 10.5', padding: 0, border: 'none', borderRadius: 22, overflow: 'hidden', cursor: 'pointer', fontFamily: FONT, boxShadow: '0 10px 24px rgba(43,42,37,.16)', background: C.mossSoft }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={`${base}/art/${d.img}.webp`} alt="" style={{ flex: '0 0 38%', width: '38%', aspectRatio: '1 / 1.12', objectFit: 'cover', objectPosition: d.img === 'math' ? '40% 62%' : '50% 40%' }} />
-                                <div style={{ flex: 1, padding: '14px 14px 12px', display: 'flex', flexDirection: 'column' }}>
-                                    <div style={label}>{d.en}</div>
-                                    <div style={{ marginTop: 4, fontSize: 19, fontWeight: 900 }}>{d.t}</div>
-                                    <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.7, color: C.sub }}>{d.d}</div>
-                                    <div style={{ marginTop: 'auto', paddingTop: 8, fontSize: 12.5, fontWeight: 800, color: C.brick }}>{d.s}</div>
-                                </div>
+                                <img src={`${base}/art/${d.img}.webp`} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover', objectPosition: d.pos }} />
+                                <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(43,42,37,0) 45%, rgba(43,42,37,.72) 100%)' }} />
+                                <span style={{ position: 'absolute', left: 16, right: 16, bottom: 14, textAlign: 'left', color: '#fff' }}>
+                                    <span style={{ ...label, display: 'block', color: '#F3E3B0' }}>{d.en}</span>
+                                    <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
+                                        <span style={{ fontSize: 23, fontWeight: 900 }}>{d.t}</span>
+                                        <span style={{ fontSize: 12.5, fontWeight: 800, background: 'rgba(255,253,246,.92)', color: C.brick, borderRadius: 999, padding: '4px 10px', whiteSpace: 'nowrap' }}>{d.s}</span>
+                                    </span>
+                                </span>
                             </button>
                         ))}
 
@@ -227,73 +238,35 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                 )}
 
                 {view === 'math' && (
-                    <div style={{ paddingTop: 22 }}>
-                        <div style={label}>MATH IN ENGLISH</div>
-                        <h2 style={{ margin: '4px 0 0', fontSize: 25, fontWeight: 900 }}>数学を英語で解く</h2>
-                        {[
-                            { v: 'word' as View, t: '単位まで言う', d: '文章題が9問。数字で0.5点、単位で0.5点です。', s: `${wordScore} / ${data.math.word.length} 点` },
-                            { v: 'box' as View, t: '箱ひげ図', d: '第1四分位数、中央値、第3四分位数を英語で聞かれます。', s: `${data.math.box.qs.filter(q => save.box[q.id]).length} / ${data.math.box.qs.length} 問` },
-                            { v: 'collatz' as View, t: 'コラッツ', d: '偶数か奇数かを英語で選んで、1になるまで進みます。', s: save.collatz.length ? `1まで行った数: ${save.collatz.join('、')}` : 'まだ' },
-                            { v: 'liar' as View, t: 'うそつきはだれだ', d: 'うさぎ、しか、くま、ふくろうの話を聞いて、うそつきを当てます。', s: `${data.math.liar.filter(p => save.liar[p.id]).length} / ${data.math.liar.length} 問` },
-                        ].map((r, i) => (
-                            <button key={r.v} className="y-tap" onClick={() => go(r.v)} style={{ ...panel, marginTop: 12, width: '100%', display: 'flex', gap: 14, alignItems: 'center', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink }}>
-                                <span style={{ flex: '0 0 auto', width: 42, height: 42, borderRadius: 12, background: [C.mustardSoft, C.mossSoft, C.brickSoft, C.mustardSoft][i], color: [C.mustard, C.moss, C.brick, C.mustard][i], fontFamily: EN, fontWeight: 700, fontSize: 21, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
-                                <span style={{ flex: 1 }}>
-                                    <span style={{ display: 'block', fontSize: 17, fontWeight: 900 }}>{r.t}</span>
-                                    <span style={{ display: 'block', marginTop: 3, fontSize: 13, lineHeight: 1.7, color: C.sub }}>{r.d}</span>
-                                    <span style={{ display: 'block', marginTop: 5, fontSize: 12.5, fontWeight: 800, color: C.brick }}>{r.s}</span>
-                                </span>
+                    <div style={{ position: 'relative', margin: '0 -16px' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`${base}/art/camp.webp`} alt="カブ隊のキャンプ場の絵" style={{ display: 'block', width: '100%', maxWidth: 'none' }} />
+                        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, padding: '18px 18px 40px', background: 'linear-gradient(180deg, rgba(246,239,221,.95) 0%, rgba(246,239,221,0) 100%)' }}>
+                            <div style={label}>MATH IN ENGLISH</div>
+                            <h2 style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 900 }}>数学を英語で解く</h2>
+                        </div>
+                        {([
+                            { v: 'collatz' as View, t: 'コラッツ', s: save.collatz.length ? `${save.collatz.length}つの数で1へ` : '1になるまで', x: SPOT.collatz[0], y: SPOT.collatz[1] },
+                            { v: 'word' as View, t: '単位まで言う', s: `${wordScore} / ${data.math.word.length} 点`, x: SPOT.word[0], y: SPOT.word[1] },
+                            { v: 'box' as View, t: '箱ひげ図', s: `${data.math.box.qs.filter(q => save.box[q.id]).length} / ${data.math.box.qs.length} 問`, x: SPOT.box[0], y: SPOT.box[1] },
+                            { v: 'liar' as View, t: 'うそつきはだれだ', s: `${data.math.liar.filter(p => save.liar[p.id]).length} / ${data.math.liar.length} 問`, x: SPOT.liar[0], y: SPOT.liar[1] },
+                        ]).map(r => (
+                            <button key={r.v} className="y-tap y-spot" onClick={() => go(r.v)} style={{ position: 'absolute', left: `${r.x}%`, top: `${r.y}%`, transform: 'translate(-50%, -50%)', border: `2px solid ${C.card}`, background: 'rgba(255,253,246,.96)', borderRadius: 18, padding: '9px 15px 8px', textAlign: 'center', cursor: 'pointer', fontFamily: FONT, color: C.ink, boxShadow: '0 6px 0 rgba(43,42,37,.22), 0 10px 22px rgba(43,42,37,.25)', whiteSpace: 'nowrap' }}>
+                                <span style={{ display: 'block', fontSize: 16, fontWeight: 900 }}>{r.t}</span>
+                                <span style={{ display: 'block', marginTop: 1, fontSize: 11.5, fontWeight: 800, color: C.brick }}>{r.s}</span>
                             </button>
                         ))}
                     </div>
                 )}
 
+                {view === 'fan' && <FanRoom base={base} save={save} update={update} say={say} back={() => go('home')} />}
                 {view === 'word' && <WordRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
-                {view === 'box' && <BoxRoom data={data} save={save} update={update} say={say} back={() => go('math')} />}
-                {view === 'collatz' && <CollatzRoom data={data} save={save} update={update} say={say} back={() => go('math')} />}
+                {view === 'box' && <BoxRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
+                {view === 'collatz' && <CollatzRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
                 {view === 'liar' && <LiarRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
 
-                {view === 'guide' && (
-                    <div style={{ paddingTop: 22 }}>
-                        <div style={label}>HIROSHIMA GUIDE</div>
-                        <h2 style={{ margin: '4px 0 0', fontSize: 25, fontWeight: 900 }}>英語で道案内</h2>
-                        <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.8, color: C.sub }}>旅の人が道を聞いてきます。英語を選ぶと、そのとおりに旅の人が地図の上を歩きます。</p>
-                        {data.guide.ranks.map(r => (
-                            <div key={r.id} style={{ marginTop: 20 }}>
-                                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                                    <div style={{ fontSize: 16, fontWeight: 900, color: C.moss }}>{r.name}</div>
-                                    <div style={{ fontSize: 12.5, color: C.sub }}>{r.note}</div>
-                                </div>
-                                {data.guide.missions.filter(m => m.rank === r.id).map(m => (
-                                    <button key={m.id} className="y-tap" onClick={() => { setMissionId(m.id); go('mission'); }} style={{ ...panel, marginTop: 10, padding: '12px 14px', width: '100%', display: 'flex', gap: 12, alignItems: 'center', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink }}>
-                                        <Face src={`${base}/art/${m.who}.webp`} size={48} />
-                                        <span style={{ flex: 1 }}>
-                                            <span style={{ display: 'block', fontSize: 16, fontWeight: 800 }}>{m.title}</span>
-                                            <span style={{ display: 'block', marginTop: 2, fontFamily: EN, fontSize: 13.5, color: C.sub, lineHeight: 1.45 }}>{m.ask.en}</span>
-                                        </span>
-                                        <span style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img src={`${base}/art/at_${m.id}.webp`} alt="" width={54} height={54} style={{ width: 54, height: 54, borderRadius: 12, objectFit: 'cover', filter: save.guide[m.id] ? 'none' : 'grayscale(1) opacity(.45)' }} />
-                                            <Stars n={save.guide[m.id] ?? 0} />
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        ))}
-                        <button className="y-tap" onClick={() => go('tram')} style={{ ...panel, marginTop: 24, padding: 0, width: '100%', overflow: 'hidden', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink, borderColor: C.mustard }}>
-                            <div style={{ position: 'relative', aspectRatio: '16 / 9', overflow: 'hidden' }}>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={`${base}/art/tram.webp`} alt="路面電車の中で、旅の青年がカブスカウトに写真を見せている絵" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 34%' }} />
-                            </div>
-                            <div style={{ padding: '12px 16px 14px' }}>
-                                <div style={{ ...label, color: C.mustard }}>ON THE STREETCAR</div>
-                                <div style={{ marginTop: 3, fontSize: 18, fontWeight: 900 }}>{data.guide.tram.title}</div>
-                                <div style={{ marginTop: 4, fontFamily: EN, fontSize: 14, color: C.sub }}>{data.guide.tram.turns[0].he.en}</div>
-                                {save.tram && <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 800, color: C.brick }}>最後まで話せました</div>}
-                            </div>
-                        </button>
-                    </div>
-                )}
+                {view === 'guide' && <GuideMap data={data} base={base} save={save} start={id => { setMissionId(id); go('mission'); }} tram={() => go('tram')} drive={() => go('drive')} />}
+                {view === 'drive' && <Drive base={base} say={say} cleared={save.drive} onClear={(id, n) => update(s => ({ ...s, drive: { ...s.drive, [id]: Math.max(s.drive[id] || 0, n) } }))} back={() => go('guide')} />}
 
                 {view === 'mission' && mission && (
                     <MissionPlay key={mission.id} data={data} base={base} m={mission} save={save} update={update} say={say} stop={stop}
@@ -400,17 +373,42 @@ function WordRoom({ data, base, save, update, say, back }: RoomProps & { base: s
                         <span style={{ fontFamily: EN, fontSize: 18, fontWeight: 700, color: C.ink, lineHeight: 1.45 }}>{q.say}</span>
                     </button>
                     <div style={{ marginTop: 10, fontSize: 13.5, lineHeight: 1.85 }}>{q.ja}</div>
+                    <div style={{ marginTop: 14 }}><SayIt id={q.id} say={say} /></div>
                     <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
                         {!(res.n && res.u) && <button onClick={() => { setNum(''); setUnit(''); setRes(null); }} style={{ ...btn(C.card, C.ink), flex: 1, border: `1px solid ${C.line}` }}>もう一度</button>}
                         <button onClick={() => move(i + 1)} style={{ ...btn(C.teal), flex: 1 }}>次の問題</button>
                     </div>
                 </div>
             )}
+            <div style={{ marginTop: 12 }}><SayRef say={say} /></div>
         </div>
     );
 }
 
-function BoxRoom({ data, save, update, say, back }: RoomProps) {
+// 大みそかの夜に足した部屋。好きな歌を聞いた時の気持ちを、英語の文に組み立てる。歌詞は入れない。
+function FanRoom({ base, save, update, say, back }: { base: string; save: Save; update: Update; say: Say; back: () => void }) {
+    const ids = SAY.fan;
+    const [i, setI] = useState(() => Math.max(0, ids.findIndex(id => !save.fan[id])));
+    const id = ids[i];
+    return (
+        <div>
+            <Head en="NEW YEAR'S EVE" title="好きを英語で言う" back={back} right={<div style={{ fontFamily: EN, fontSize: 20, fontWeight: 700, color: C.brick }}>{ids.filter(x => save.fan[x]).length}<span style={{ fontSize: 13, color: C.sub }}> / {ids.length}</span></div>} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${base}/art/night.webp`} alt="大みそかの夜、こたつでテレビの歌番組を見ている絵" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '12px -16px 0', aspectRatio: '16 / 9', objectFit: 'cover' }} />
+            <p style={{ margin: '12px 2px 0', fontSize: 13.5, lineHeight: 1.85, color: C.sub }}>好きな歌を聞いた時の気持ちを、英語の文に組み立てます。</p>
+            <div style={{ marginTop: 10, display: 'flex', gap: 6 }}>
+                {ids.map((x, k) => <button key={x} onClick={() => setI(k)} aria-label={`${k + 1}文め`} style={{ flex: 1, height: 9, borderRadius: 999, border: k === i ? `2px solid ${C.ink}` : 'none', padding: 0, cursor: 'pointer', background: save.fan[x] ? C.moss : C.line }} />)}
+            </div>
+            <div style={{ marginTop: 12 }}><SayIt id={id} say={say} head={['SAY IT IN ENGLISH', 'この気持ちを英語で']} onDone={() => update(s => ({ ...s, fan: { ...s.fan, [id]: true } }))} /></div>
+            <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
+                {i > 0 && <button onClick={() => setI(i - 1)} style={{ ...btn(C.card, C.ink), flex: 1, border: `1px solid ${C.line}` }}>前の文</button>}
+                {i + 1 < ids.length && <button onClick={() => setI(i + 1)} style={{ ...btn(C.teal), flex: 1 }}>次の文</button>}
+            </div>
+        </div>
+    );
+}
+
+function BoxRoom({ data, base, save, update, say, back }: RoomProps & { base: string }) {
     const b = data.math.box;
     const [i, setI] = useState(0);
     const [num, setNum] = useState('');
@@ -433,6 +431,8 @@ function BoxRoom({ data, save, update, say, back }: RoomProps) {
     return (
         <div>
             <Head en="BOX PLOT" title="箱ひげ図" back={back} right={<div style={{ fontFamily: EN, fontSize: 20, fontWeight: 700, color: C.brick }}>{b.qs.filter(x => save.box[x.id]).length}<span style={{ fontSize: 13, color: C.sub }}> / {b.qs.length}</span></div>} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${base}/art/r_box.webp`} alt="ロープを結ぶカブスカウトたちの絵" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '12px -16px 0', aspectRatio: '16 / 8', objectFit: 'cover' }} />
             <div style={{ ...panel, marginTop: 14 }}>
                 <button onClick={() => say(b.intro.v, b.intro.en)} className="y-tap" style={{ ...plain, width: '100%', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                     <Ear />
@@ -498,7 +498,7 @@ function BoxRoom({ data, save, update, say, back }: RoomProps) {
     );
 }
 
-function CollatzRoom({ data, update, say, back }: RoomProps) {
+function CollatzRoom({ data, base, update, say, back }: RoomProps & { base: string }) {
     const L = useMemo(() => Object.fromEntries(data.math.collatz.lines.map(l => [l.v, l])), [data]);
     const [real, setReal] = useState(false);
     const [start, setStart] = useState(7);
@@ -541,6 +541,8 @@ function CollatzRoom({ data, update, say, back }: RoomProps) {
     return (
         <div>
             <Head en="THE COLLATZ GAME" title="コラッツ" back={back} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${base}/art/r_collatz.webp`} alt="上がったり下がったりする階段の絵" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '12px -16px 0', aspectRatio: '16 / 8', objectFit: 'cover' }} />
             <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {([[false, '問題集の決まり', '奇数は1をたす'], [true, '本物の決まり', '奇数は3倍して1をたす']] as [boolean, string, string][]).map(([r, t, d]) => (
                     <button key={t} onClick={() => reset(start, r)} className="y-tap" style={{ border: `2px solid ${real === r ? C.teal : C.line}`, background: real === r ? '#E3F0EE' : C.card, borderRadius: 14, padding: '9px 8px', fontFamily: FONT, cursor: 'pointer', color: C.ink }}>
@@ -613,6 +615,8 @@ function LiarRoom({ data, base, update, say, back }: RoomProps & { base: string 
     return (
         <div>
             <Head en="WHO IS LYING?" title="うそつきはだれだ" back={back} right={<div style={{ display: 'flex', gap: 6 }}>{ps.map((x, k) => <button key={x.id} onClick={() => move(k)} style={{ width: 30, height: 30, borderRadius: '50%', border: `2px solid ${k === i ? C.ink : C.line}`, background: C.card, fontFamily: EN, fontWeight: 700, cursor: 'pointer', color: C.ink }}>{k + 1}</button>)}</div>} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`${base}/art/r_liar.webp`} alt="たき火を囲む4人の絵" style={{ display: 'block', width: 'calc(100% + 32px)', maxWidth: 'none', margin: '12px -16px 0', aspectRatio: '16 / 8', objectFit: 'cover' }} />
             <button key={p.id} onClick={() => say(p.intro.v, p.intro.en)} className="y-tap y-in" style={{ ...panel, marginTop: 14, width: '100%', display: 'flex', gap: 10, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer', fontFamily: FONT }}>
                 <Ear />
                 <span>
@@ -674,6 +678,92 @@ function CityMap({ src, viewBox, k, labels, stops, children }: { src: string; vi
             })}
             {children}
         </svg>
+    );
+}
+
+// 道案内の入口。地図に旅の人が立っていて、押すとその人の頼みが出る。
+function GuideMap({ data, base, save, start, tram, drive }: { data: YachiyoData; base: string; save: Save; start: (id: string) => void; tram: () => void; drive: () => void }) {
+    const G = data.guide;
+    const [sel, setSel] = useState('');
+    const k = MAP / 375;
+    const spots = useMemo(() => {
+        return G.missions.map(m => ({ m, x: m.pin[0], y: m.pin[1] }));
+    }, [G]);
+    const m = G.missions.find(x => x.id === sel);
+    const T = G.tram;
+    const tp = T.pin;
+    const cleared = G.missions.filter(x => save.guide[x.id]).length;
+    return (
+        <div>
+            <div style={{ paddingTop: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                <div>
+                    <div style={label}>HIROSHIMA GUIDE</div>
+                    <h2 style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 900 }}>英語で道案内</h2>
+                </div>
+                <div style={{ fontFamily: EN, fontSize: 20, fontWeight: 700, color: C.brick }}>{cleared}<span style={{ fontSize: 13, color: C.sub }}> / {G.missions.length}</span></div>
+            </div>
+            <div style={{ margin: '12px -16px 0', aspectRatio: '1 / 1', borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
+                <CityMap src={`${base}/art/map.webp`} viewBox={`0 0 ${MAP} ${MAP}`} k={k} labels={G.labels.filter(l => l[3] === 'p')} stops={[]}>
+                    <g onClick={() => setSel('tram')} style={{ cursor: 'pointer' }} transform={`translate(${tp[0]} ${tp[1]}) scale(${k})`}>
+                        <rect x={-25} y={-13} width={50} height={26} rx={9} fill={C.mustard} stroke="#fff" strokeWidth={sel === 'tram' ? 4 : 2.5} />
+                        <rect x={-19} y={-8} width={9} height={8} rx={2} fill="#fff" /><rect x={-5} y={-8} width={9} height={8} rx={2} fill="#fff" /><rect x={9} y={-8} width={9} height={8} rx={2} fill="#fff" />
+                        {save.tram && <circle cx={22} cy={-12} r={6} fill={C.moss} stroke="#fff" strokeWidth={1.5} />}
+                    </g>
+                    {spots.map(({ m: x, x: px, y: py }) => {
+                        const got = save.guide[x.id] ?? 0; const on = sel === x.id;
+                        return (
+                            <g key={x.id} onClick={() => setSel(x.id)} style={{ cursor: 'pointer' }} transform={`translate(${px} ${py}) scale(${k * (on ? 1.18 : 1)})`}>
+                                {!got && <circle cx={0} cy={-8} r={18} fill="none" stroke={C.brick} strokeWidth={2} opacity={0.7}><animate attributeName="r" values="16;25;16" dur="2.2s" repeatCount="indefinite" /><animate attributeName="opacity" values=".8;0;.8" dur="2.2s" repeatCount="indefinite" /></circle>}
+                                <ellipse cx={0} cy={11} rx={10} ry={3} fill="rgba(43,42,37,.3)" />
+                                <clipPath id={`gm-${x.id}`}><circle cx={0} cy={-8} r={14.5} /></clipPath>
+                                <circle cx={0} cy={-8} r={16.5} fill="#fff" stroke={got ? C.moss : C.brick} strokeWidth={on ? 4 : 2.6} />
+                                <image href={`${base}/art/${x.who}.webp`} x={-14.5} y={-22.5} width={29} height={29} clipPath={`url(#gm-${x.id})`} preserveAspectRatio="xMidYMid slice" />
+                                {got > 0 && <g transform="translate(13 -21)"><circle r={7.5} fill={C.mustard} stroke="#fff" strokeWidth={1.5} /><text y={3.4} fontSize={9.5} textAnchor="middle" fontWeight={800} fill="#fff" fontFamily={EN}>{got}</text></g>}
+                            </g>
+                        );
+                    })}
+                </CityMap>
+            </div>
+
+            {!m && sel !== 'tram' && <div style={{ marginTop: 14, textAlign: 'center', fontSize: 13.5, fontWeight: 800, color: C.sub }}>地図の人を押すと、頼みごとが聞けます。</div>}
+            {m && (
+                <div key={m.id} className="y-in" style={{ ...panel, marginTop: 14, display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <Face src={`${base}/art/${m.who}.webp`} size={56} />
+                    <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <div style={{ fontSize: 16.5, fontWeight: 900 }}>{m.title}</div>
+                            <Stars n={save.guide[m.id] ?? 0} />
+                        </div>
+                        <div style={{ marginTop: 3, fontFamily: EN, fontSize: 15, lineHeight: 1.45, color: C.ink }}>{m.ask.en}</div>
+                        <button onClick={() => start(m.id)} style={{ ...btn(C.brick), marginTop: 10, padding: '10px 20px', fontSize: 14.5 }}>案内する</button>
+                    </div>
+                </div>
+            )}
+            {sel === 'tram' && (
+                <div className="y-in" style={{ ...panel, marginTop: 14, borderColor: C.mustard }}>
+                    <div style={{ ...label, color: C.mustard }}>ON THE STREETCAR</div>
+                    <div style={{ marginTop: 2, fontSize: 16.5, fontWeight: 900 }}>{T.title}</div>
+                    <div style={{ marginTop: 3, fontFamily: EN, fontSize: 15, lineHeight: 1.45 }}>{T.turns[0].he.en}</div>
+                    <button onClick={tram} style={{ ...btn(C.mustard), marginTop: 10, padding: '10px 20px', fontSize: 14.5 }}>電車に乗る</button>
+                </div>
+            )}
+
+            <button className="y-tap" onClick={drive} style={{ marginTop: 16, width: '100%', display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', padding: '14px 16px', borderRadius: 18, border: `1px solid ${C.line}`, background: C.card, boxShadow: `0 4px 0 ${C.line}`, cursor: 'pointer', fontFamily: 'inherit', color: C.ink }}>
+                <div style={{ flex: 1 }}>
+                    <div style={{ fontFamily: EN, fontSize: 11, letterSpacing: '0.16em', color: C.moss, fontWeight: 700 }}>ENGLISH IS THE CONTROLLER</div>
+                    <div style={{ marginTop: 3, fontSize: 17, fontWeight: 800 }}>英語で歩かせる</div>
+                    <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.7, color: C.sub }}>Turn left. と言うと、旅人が本当に左へ曲がります。</div>
+                </div>
+                <div style={{ fontFamily: EN, fontSize: 18, fontWeight: 700, color: C.brick }}>{DRIVE.routes.filter(r => save.drive[r.id]).length}<span style={{ fontSize: 12, color: C.sub }}> / {DRIVE.routes.length}</span></div>
+            </button>
+            <div style={{ marginTop: 20, fontSize: 12.5, fontWeight: 800, color: C.sub }}>案内した場所</div>
+            <div style={{ marginTop: 8, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                {G.missions.map(x => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={x.id} src={`${base}/art/at_${x.id}.webp`} alt="" onClick={() => setSel(x.id)} style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 12, cursor: 'pointer', filter: save.guide[x.id] ? 'none' : 'grayscale(1) opacity(.35)', border: `2px solid ${sel === x.id ? C.brick : C.card}` }} />
+                ))}
+            </div>
+        </div>
     );
 }
 
@@ -900,7 +990,7 @@ function TramTalk({ data, base, save, update, say, back }: PlayProps) {
     const bottom = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-    useEffect(() => { if (i >= 0) bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [i, log.length, pardon]);
+    useEffect(() => { if (end) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [end]);
 
     const hear = async (k: number) => {
         const he = T.turns[k].he;
@@ -925,12 +1015,18 @@ function TramTalk({ data, base, save, update, say, back }: PlayProps) {
         if (alive.current) setBusy(false);
     };
 
+    const pic = end ? 'ending' : i === 1 || i === 2 ? 'jam' : 'tram';
+    const last = [...log].reverse().find(b => b.side === 'them');
+    const mine = log.length && log[log.length - 1].side === 'me' ? log[log.length - 1] : null;
     return (
         <div>
             <Head en="ON THE STREETCAR" title={T.title} back={back} right={<JaSwitch save={save} update={update} />} />
-            <div style={{ position: 'relative', margin: '12px -16px 0', aspectRatio: '16 / 10', overflow: 'hidden' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${base}/art/tram.webp`} alt="路面電車の中で、旅の青年がカブスカウトに写真を見せている絵" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 32%' }} />
+            <div style={{ position: 'relative', margin: '12px -16px 0', aspectRatio: '3 / 2', overflow: 'hidden', background: C.ink }}>
+                {['tram', 'jam', 'ending'].map(p => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={p} src={`${base}/art/${p}.webp`} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover', objectPosition: p === 'tram' ? '50% 30%' : '50% 50%', opacity: pic === p ? 1 : 0, transition: 'opacity .7s ease' }} />
+                ))}
+                {i >= 0 && !end && <div style={{ position: 'absolute', left: 12, top: 10, background: 'rgba(43,42,37,.6)', color: '#fff', borderRadius: 999, padding: '3px 10px', fontFamily: EN, fontSize: 12.5, fontWeight: 700 }}>{Math.min(i + 1, T.turns.length)} / {T.turns.length}</div>}
             </div>
             {i < 0 && (
                 <div style={{ ...panel, marginTop: 14 }}>
@@ -938,16 +1034,25 @@ function TramTalk({ data, base, save, update, say, back }: PlayProps) {
                     <button onClick={begin} style={{ ...btn(C.brick), marginTop: 14, width: '100%' }}>はじめる</button>
                 </div>
             )}
-            <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-                {log.map((b, k) => <Talk key={`${b.v}-${k}`} b={b} face={face} showJa={save.ja} onTap={() => { if (!busy) say(b.v, b.en); }} />)}
-                {pardon && <Talk b={{ side: 'them', ...T.pardon }} face={face} showJa={save.ja} onTap={() => { if (!busy) say(T.pardon.v, T.pardon.en); }} />}
-            </div>
+            {i >= 0 && !end && (
+                <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
+                    {mine && busy && <Talk key={`me-${mine.v}`} b={mine} face={face} showJa={save.ja} onTap={() => undefined} />}
+                    {last && !pardon && <Talk key={last.v} b={last} face={face} showJa={save.ja} onTap={() => { if (!busy) say(last.v, last.en); }} />}
+                    {pardon && <Talk b={{ side: 'them', ...T.pardon }} face={face} showJa={save.ja} onTap={() => { if (!busy) say(T.pardon.v, T.pardon.en); }} />}
+                </div>
+            )}
             {i >= 0 && !end && <Choices title={`どう返しますか　${i + 1} / ${T.turns.length}`} options={order[i]} tried={tried} busy={busy} showJa={save.ja} ear={save.ear} say={say} onPick={choose} />}
             {end && (
-                <div className="y-in" style={{ ...panel, marginTop: 16, background: C.mustardSoft, borderColor: C.mustard, textAlign: 'center' }}>
-                    <div style={{ fontSize: 13.5, lineHeight: 1.9, color: C.sub }}>{T.end}</div>
-                    <div style={{ marginTop: 8, fontSize: 22, fontWeight: 900, lineHeight: 1.5 }}>「{T.cubs}」</div>
-                    <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
+                <div className="y-in">
+                    <div style={{ ...panel, marginTop: 16, background: C.mustardSoft, borderColor: C.mustard, textAlign: 'center' }}>
+                        <div style={{ fontSize: 13.5, lineHeight: 1.9, color: C.sub }}>{T.end}</div>
+                        <div style={{ marginTop: 8, fontSize: 23, fontWeight: 900, lineHeight: 1.5 }}>「{T.cubs}」</div>
+                    </div>
+                    <div style={{ marginTop: 18, fontSize: 12.5, fontWeight: 800, color: C.sub }}>いま話した英語(押すと聞けます)</div>
+                    <div style={{ marginTop: 8, display: 'grid', gap: 10 }}>
+                        {log.map((b, n) => <Talk key={`${b.v}-${n}`} b={b} face={face} showJa={save.ja} onTap={() => { if (!busy) say(b.v, b.en); }} />)}
+                    </div>
+                    <div style={{ marginTop: 16, display: 'flex', gap: 10 }}>
                         <button onClick={begin} style={{ ...btn(C.card, C.ink), flex: 1, border: `1px solid ${C.line}` }}>もう一度話す</button>
                         <button onClick={back} style={{ ...btn(C.teal), flex: 1 }}>地図にもどる</button>
                     </div>

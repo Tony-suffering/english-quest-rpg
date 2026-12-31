@@ -45,6 +45,10 @@
     {
       "from": "音声を聞きたいな。",
       "to": "英文には全部、声を付けました。押すと何度でも聞けます。"
+    },
+    {
+      "from": "紅白歌合戦見ながら、YouTubeもチェック",
+      "to": "大みそかの夜の問題を1問足しました。好きな歌手が出てきた時の心拍数を、英語で計算します。"
     }
   ],
   "math": {
@@ -116,6 +120,18 @@
       "none": {
         "en": "no unit",
         "sym": "単位なし"
+      },
+      "bpm": {
+        "en": "beats per minute",
+        "sym": "回/分"
+      },
+      "percent": {
+        "en": "percent",
+        "sym": "%"
+      },
+      "beats": {
+        "en": "beats",
+        "sym": "回"
       }
     },
     "word": [
@@ -386,6 +402,38 @@
         "unit": "none",
         "say": "The largest number is 25.",
         "ja": "まん中の数は 72 ÷ 3 = 24。3つの数は 23、24、25 です。"
+      },
+      {
+        "id": "w10",
+        "title": "大みそかの心拍数",
+        "en": "Your heart beats 70 times per minute. When your favorite singer comes on stage, it goes up by 40 percent. How fast is your heart beating now?",
+        "gloss": [
+          [
+            "per minute",
+            "1分あたり"
+          ],
+          [
+            "comes on stage",
+            "舞台に出てくる"
+          ],
+          [
+            "goes up by",
+            "〜だけ上がる"
+          ],
+          [
+            "How fast",
+            "どのくらい速く"
+          ]
+        ],
+        "answer": 98,
+        "units": [
+          "beats",
+          "bpm",
+          "percent"
+        ],
+        "unit": "bpm",
+        "say": "It is beating 98 times per minute.",
+        "ja": "40%増えるので、70 × 1.4 = 98。1分あたりの回数なので、単位は beats per minute です。"
       }
     ],
     "box": {
@@ -680,120 +728,132 @@
     },
     "nodes": {
       "sta": [
-        640,
-        122
+        672,
+        106
       ],
       "sta_e": [
-        708,
-        130
+        738,
+        118
       ],
       "sta_w": [
-        572,
-        130
+        600,
+        112
       ],
       "stadium": [
-        668,
+        738,
         152
       ],
+      "sta_c": [
+        590,
+        212
+      ],
       "inari": [
-        612,
-        306
+        528,
+        268
       ],
       "bridge_r": [
-        548,
-        310
+        562,
+        270
       ],
       "hatcho": [
-        505,
-        310
+        470,
+        270
       ],
       "hatcho_w": [
-        440,
-        310
+        410,
+        270
       ],
       "kamiya": [
-        365,
-        310
+        348,
+        270
       ],
       "dome_s": [
-        228,
-        310
-      ],
-      "tokaichi": [
-        100,
-        312
-      ],
-      "west": [
-        10,
-        312
-      ],
-      "eba": [
-        10,
-        610
-      ],
-      "port": [
-        365,
-        676
-      ],
-      "hondori_s": [
-        365,
-        400
-      ],
-      "castle_s": [
-        365,
-        228
-      ],
-      "castle": [
-        365,
-        168
-      ],
-      "castle_x": [
-        468,
-        228
-      ],
-      "dome": [
-        206,
-        246
+        262,
+        270
       ],
       "aioi": [
-        128,
+        140,
+        284
+      ],
+      "tokaichi": [
+        50,
+        270
+      ],
+      "west": [
+        8,
+        270
+      ],
+      "eba": [
+        50,
+        690
+      ],
+      "port": [
+        350,
+        690
+      ],
+      "hondori_s": [
+        348,
+        362
+      ],
+      "castle_s": [
+        345,
+        222
+      ],
+      "castle": [
+        345,
         172
       ],
+      "castle_x": [
+        440,
+        222
+      ],
+      "dome": [
+        244,
+        298
+      ],
+      "bank1": [
+        220,
+        336
+      ],
       "mbridge_e": [
-        216,
-        318
+        252,
+        420
       ],
       "mbridge_w": [
-        124,
-        318
+        210,
+        420
       ],
       "flame": [
-        112,
-        402
+        156,
+        412
       ],
       "museum": [
-        112,
-        516
+        165,
+        468
       ],
       "pb_e": [
-        216,
-        580
+        262,
+        540
       ],
       "hon_w": [
-        216,
-        400
+        318,
+        362
       ],
       "hon_mid": [
-        285,
-        400
+        420,
+        362
       ],
       "hon_e": [
-        496,
-        400
+        676,
+        362
+      ],
+      "hon_n": [
+        676,
+        272
       ],
       "okonomi": [
-        526,
-        436
+        716,
+        396
       ]
     },
     "ranks": [
@@ -848,8 +908,8 @@
                 "en": "Take this streetcar to the last stop.",
                 "ja": "この電車に乗って、終点まで行ってください。",
                 "path": [
+                  "aioi",
                   "tokaichi",
-                  "west",
                   "eba"
                 ],
                 "ride": true,
@@ -880,7 +940,11 @@
           "v": "m1_th",
           "en": "Oh, there it is! Thank you so much.",
           "ja": "ああ、あれですね。ありがとうございます。"
-        }
+        },
+        "pin": [
+          296,
+          250
+        ]
       },
       {
         "id": "m2",
@@ -903,6 +967,7 @@
                 "en": "Walk along the river, with the river on your right.",
                 "ja": "川を右に見ながら、川沿いを歩いてください。",
                 "path": [
+                  "bank1",
                   "mbridge_e"
                 ]
               },
@@ -981,7 +1046,11 @@
           "v": "m2_th",
           "en": "I can see the flame. Thank you for your help.",
           "ja": "火が見えます。助かりました。"
-        }
+        },
+        "pin": [
+          236,
+          340
+        ]
       },
       {
         "id": "m3",
@@ -1014,6 +1083,7 @@
                 "path": [
                   "mbridge_w",
                   "mbridge_e",
+                  "bank1",
                   "dome"
                 ],
                 "react": {
@@ -1045,7 +1115,11 @@
           "v": "m3_th",
           "en": "The long building. I see it. Thank you.",
           "ja": "長い建物ですね。見えました。ありがとう。"
-        }
+        },
+        "pin": [
+          156,
+          428
+        ]
       },
       {
         "id": "m4",
@@ -1140,7 +1214,11 @@
           "v": "m4_th",
           "en": "I see the moat! Thanks a lot.",
           "ja": "お堀が見えました。どうもありがとう。"
-        }
+        },
+        "pin": [
+          348,
+          300
+        ]
       },
       {
         "id": "m5",
@@ -1163,8 +1241,7 @@
                 "en": "Go into this shopping arcade. It's called Hondori.",
                 "ja": "このアーケードに入ってください。本通りといいます。",
                 "path": [
-                  "hon_w",
-                  "hon_mid"
+                  "hon_w"
                 ]
               },
               {
@@ -1186,6 +1263,7 @@
                 "en": "Walk along the river to the Dome.",
                 "ja": "川沿いを歩いて、ドームまで行ってください。",
                 "path": [
+                  "bank1",
                   "dome"
                 ],
                 "react": {
@@ -1204,7 +1282,6 @@
                 "en": "Walk all the way to the end of the arcade.",
                 "ja": "アーケードの終わりまで、ずっと歩いてください。",
                 "path": [
-                  "hondori_s",
                   "hon_e"
                 ]
               },
@@ -1250,7 +1327,7 @@
                 "en": "Then turn left.",
                 "ja": "そこで左に曲がってください。",
                 "path": [
-                  "hatcho"
+                  "hon_n"
                 ],
                 "react": {
                   "v": "m5_r8",
@@ -1263,8 +1340,7 @@
                 "en": "Then go back the way you came.",
                 "ja": "そこから、来た道を戻ってください。",
                 "path": [
-                  "hondori_s",
-                  "hon_mid"
+                  "hon_w"
                 ],
                 "react": {
                   "v": "m5_r9",
@@ -1314,7 +1390,11 @@
           "v": "m5_th",
           "en": "Okonomiyaki. Got it. I'll remember that.",
           "ja": "お好み焼き、ですね。覚えておきます。"
-        }
+        },
+        "pin": [
+          262,
+          448
+        ]
       },
       {
         "id": "m6",
@@ -1358,6 +1438,7 @@
                 "en": "Take the streetcar bound for Eba.",
                 "ja": "江波行きの電車に乗ってください。",
                 "path": [
+                  "sta_c",
                   "inari",
                   "hatcho"
                 ],
@@ -1387,8 +1468,7 @@
                 "ja": "大きな橋を渡ってください。",
                 "path": [
                   "sta",
-                  "inari",
-                  "bridge_r"
+                  "sta_c"
                 ],
                 "react": {
                   "v": "m6_r5",
@@ -1413,7 +1493,11 @@
           "v": "m6_th",
           "en": "I can hear the crowd! Thanks!",
           "ja": "歓声が聞こえます。ありがとう。"
-        }
+        },
+        "pin": [
+          712,
+          112
+        ]
       },
       {
         "id": "m7",
@@ -1436,6 +1520,7 @@
                 "en": "Take number 2 or number 6.",
                 "ja": "2号線か6号線に乗ってください。",
                 "path": [
+                  "sta_c",
                   "inari",
                   "hatcho"
                 ],
@@ -1446,6 +1531,7 @@
                 "en": "Take number 1, bound for Hiroshima Port.",
                 "ja": "広島港行きの1号線に乗ってください。",
                 "path": [
+                  "sta_c",
                   "inari",
                   "hatcho",
                   "kamiya",
@@ -1464,6 +1550,7 @@
                 "en": "Any streetcar is fine.",
                 "ja": "どの電車でも大丈夫です。",
                 "path": [
+                  "sta_c",
                   "inari",
                   "hatcho",
                   "kamiya",
@@ -1499,6 +1586,7 @@
                 "path": [
                   "kamiya",
                   "dome_s",
+                  "aioi",
                   "tokaichi",
                   "west"
                 ],
@@ -1530,7 +1618,11 @@
           "v": "m7_th",
           "en": "That was easy. Thank you!",
           "ja": "かんたんに着きました。ありがとう。"
-        }
+        },
+        "pin": [
+          640,
+          128
+        ]
       },
       {
         "id": "m8",
@@ -1553,6 +1645,7 @@
                 "en": "Yes. Take number 2, bound for Miyajima-guchi.",
                 "ja": "はい。宮島口行きの2号線に乗ってください。",
                 "path": [
+                  "aioi",
                   "tokaichi"
                 ],
                 "ride": true
@@ -1562,8 +1655,8 @@
                 "en": "Yes. Take number 6, bound for Eba.",
                 "ja": "はい。江波行きの6号線に乗ってください。",
                 "path": [
+                  "aioi",
                   "tokaichi",
-                  "west",
                   "eba"
                 ],
                 "ride": true,
@@ -1624,7 +1717,11 @@
           "v": "m8_th",
           "en": "A streetcar and a ferry. How lovely. Thank you, dear.",
           "ja": "電車とフェリーですね。すてき。ありがとう。"
-        }
+        },
+        "pin": [
+          200,
+          250
+        ]
       }
     ],
     "tram": {
@@ -1790,126 +1887,140 @@
         }
       ],
       "end": "電車を降りると、カブスカウトたちが見上げて言いました。",
-      "cubs": "副長、英語話せるん？すごーい"
+      "cubs": "副長、英語話せるん？すごーい",
+      "pin": [
+        440,
+        270
+      ]
     },
     "labels": [
       [
-        206,
-        164,
+        322,
+        326,
         "原爆ドーム",
         "p"
       ],
       [
-        112,
-        346,
+        128,
+        356,
         "平和記念公園",
         "p"
       ],
       [
-        112,
-        556,
+        165,
+        512,
         "資料館",
         "p"
       ],
       [
-        365,
-        40,
+        345,
+        22,
         "広島城",
         "p"
       ],
       [
-        650,
-        52,
+        672,
+        22,
         "広島駅",
         "p"
       ],
       [
-        706,
-        252,
+        700,
+        240,
         "球場",
         "p"
       ],
       [
-        285,
-        428,
+        520,
+        392,
         "本通り",
         "p"
       ],
       [
-        560,
-        372,
+        706,
+        428,
         "お好み村",
         "p"
       ],
       [
-        228,
-        290,
+        244,
+        248,
         "原爆ドーム前",
         "s"
       ],
       [
-        365,
-        290,
+        352,
+        248,
         "紙屋町",
         "s"
       ],
       [
-        505,
-        290,
+        470,
+        248,
         "八丁堀",
         "s"
       ],
       [
+        62,
+        248,
+        "十日市町",
+        "s"
+      ],
+      [
         40,
-        290,
+        306,
         "宮島口へ",
         "s"
       ],
       [
-        40,
-        640,
+        50,
+        716,
         "江波",
         "s"
       ],
       [
-        410,
-        700,
+        420,
+        716,
         "広島港",
         "s"
       ]
     ],
     "stops": [
       [
-        640,
-        128
+        672,
+        112
       ],
       [
-        612,
-        306
+        528,
+        268
       ],
       [
-        505,
-        310
+        470,
+        270
       ],
       [
-        365,
-        310
+        348,
+        270
       ],
       [
-        228,
-        310
+        262,
+        270
       ],
       [
-        100,
-        312
+        50,
+        270
       ],
       [
-        365,
-        400
+        348,
+        362
       ],
       [
-        365,
-        676
+        350,
+        690
+      ],
+      [
+        50,
+        690
       ]
     ]
   }
