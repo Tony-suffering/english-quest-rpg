@@ -1,0 +1,30 @@
+.mk-home { margin-top: auto; padding-top: 30vh; display: flex; flex-direction: column; gap: 10px; animation: mz-up .5s both }
+.mk.at-home .mz-art::after { background: linear-gradient(transparent 18%, rgba(23, 16, 15, .86) 40%, #17100f 50%) }
+.mk h1 { font-size: 34px }
+.mk-ring { animation: mk-ring 2.4s ease-out both; transform-origin: 50% -40px }
+.mk-count { text-align: center; margin: -4px 0 -6px; font-family: var(--min) }
+.mk-count b { font-size: 64px; line-height: 1; font-weight: 700 }
+.mk-count span { font-size: 16px; opacity: .8 }
+.mk-all { font: 700 40px/1.2 var(--min); text-align: center; color: #ff6b6b; margin: 0; animation: mz-stamp .45s .2s both cubic-bezier(.2, 1.4, .4, 1) }
+.mk-wall { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(18, 1fr); gap: 3px }
+.mk-wall li { aspect-ratio: 1 }
+.mk-wall button { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(250, 246, 236, .3); transition: background .6s, transform .2s }
+.mk-wall button.on { background: var(--paper); border-color: var(--paper); cursor: pointer }
+.mk-wall button.me { background: #ff6b6b; border-color: #ff6b6b }
+.mk-wall button.pk { transform: scale(1.5) }
+.mk-peek { min-height: 76px; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(250, 246, 236, .1); text-align: left; display: flex; flex-direction: column; justify-content: center; width: 100% }
+.mk-peek small { font-size: 11px; opacity: .75 }
+.mk-peek span { font: 400 14px/1.5 var(--min) }
+.mk-peek b { font: 700 17px/1.4 Georgia, "Times New Roman", serif }
+.mk-hint { font-size: 12px; opacity: .85; text-align: center }
+.mk-err { color: #ff9c9c; text-align: center }
+.mk.at-say .mz-in { padding-top: 16vh }
+.mk-say .mz-btn:disabled { opacity: .6 }
+.mk-rung .mz-stamp { font-size: 54px }
+@keyframes mk-ring { 0% { transform: rotate(0) } 12% { transform: rotate(-4deg) } 30% { transform: rotate(3deg) } 50% { transform: rotate(-2deg) } 72% { transform: rotate(1deg) } 100% { transform: rotate(0) } }
+.mk-wall button.on { transform: scale(var(--s, 1)) }
+.mk-wall button.mute { background: transparent }
+.mk-wall button.pk { transform: scale(1.6) }
+.mk-mic { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; text-align: left }
+.mk-mic i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #ff6b6b; transition: transform .08s }
+.mk-say .mz-link { align-self: center }

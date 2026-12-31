@@ -103,6 +103,7 @@ export default function Muzai() {
                     {due.length > 0 && <button className="mz-btn mz-red" onClick={() => begin({ v: '', title: '', who: '', say: '約束どおり、来ましたね。', own: false, again: true, ex: due.slice(0, 5) })}>執行猶予中の{Math.min(5, due.length)}件を裁く</button>}
                     <button className={`mz-btn ${due.length ? 'mz-sub' : 'mz-red'}`} onClick={() => setScene('confess')}>見た動画を自白する</button>
                     <button className="mz-btn mz-sub" onClick={() => setScene('shelf')}>よその裁判を見る</button>
+                    <a className="mz-btn mz-sub" href="/muzai/kane?from=muzai">除夜の鐘を、英語で撞く</a>
                     <p className="mz-tiny">{book.total > 0 ? `これまでに、${book.total}個が英語になりました。` : '1分で終わります。登録なし、無料。'}</p>
                 </section>}
 
