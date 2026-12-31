@@ -190,11 +190,11 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                                 <h1 style={{ margin: '2px 0 0', fontSize: 'clamp(24px, 7.4vw, 32px)', fontWeight: 900, letterSpacing: '0.03em' }}>Yachiyoさんの英語</h1>
                             </div>
                         </div>
-                        <p style={{ margin: '14px 2px 0', fontSize: 14, lineHeight: 1.9, color: C.sub }}>掲示板に書いてくれた2つから作りました。</p>
+                        <p style={{ margin: '14px 2px 0', fontSize: 14, lineHeight: 1.9, color: C.sub }}>掲示板に書いてくれた2つのことから作りました。</p>
 
                         {[
                             { v: 'math' as View, img: 'math', en: 'MATH IN ENGLISH', t: '数学を英語で解く', d: 'ホットケーキ、箱ひげ図、コラッツ、うそつき。', s: `${wordScore} / ${data.math.word.length} 点` },
-                            { v: 'guide' as View, img: 'tram', en: 'HIROSHIMA GUIDE', t: '英語で道案内', d: '言ったとおりに、旅の人が広島の街を歩きます。', s: `${cleared} / ${data.guide.missions.length} 人を案内` },
+                            { v: 'guide' as View, img: 'tram', en: 'HIROSHIMA GUIDE', t: '英語で道案内', d: '選んだ英語のとおりに、旅の人が広島の街を歩きます。', s: `${cleared} / ${data.guide.missions.length} 人を案内` },
                         ].map(d => (
                             <button key={d.v} className="y-tap" onClick={() => go(d.v)} style={{ ...panel, marginTop: 14, padding: 0, width: '100%', overflow: 'hidden', display: 'flex', alignItems: 'stretch', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -217,7 +217,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                                     <div style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.85 }}>{m.to}</div>
                                 </div>
                             ))}
-                            <p style={{ margin: '16px 0 0', fontSize: 13.5, lineHeight: 1.9, color: C.sub }}>直したい所や足したい物は、noteのメッセージで教えてください。記録はこの端末の中にだけ残ります。</p>
+                            <p style={{ margin: '16px 0 0', fontSize: 13.5, lineHeight: 1.9, color: C.sub }}>直したい所や足したい物があれば、noteのメッセージで教えてください。記録はこの端末の中にだけ残ります。</p>
                             <a href={NOTE_URL} target="_blank" rel="noreferrer" style={{ ...btn(C.moss), display: 'inline-block', marginTop: 10, textDecoration: 'none', fontSize: 14 }}>noteでメッセージを送る</a>
                         </details>
                     </div>
@@ -230,8 +230,8 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                         {[
                             { v: 'word' as View, t: '単位まで言う', d: '文章題が9問。数字で0.5点、単位で0.5点です。', s: `${wordScore} / ${data.math.word.length} 点` },
                             { v: 'box' as View, t: '箱ひげ図', d: '第1四分位数、中央値、第3四分位数を英語で聞かれます。', s: `${data.math.box.qs.filter(q => save.box[q.id]).length} / ${data.math.box.qs.length} 問` },
-                            { v: 'collatz' as View, t: 'コラッツ', d: '偶数か奇数かを英語で押して、1になるまで進みます。', s: save.collatz.length ? `1まで行った数: ${save.collatz.join('、')}` : 'まだ' },
-                            { v: 'liar' as View, t: 'うそつきはだれだ', d: 'うさぎ、しか、くま、ふくろうの話を聞いて当てます。', s: `${data.math.liar.filter(p => save.liar[p.id]).length} / ${data.math.liar.length} 問` },
+                            { v: 'collatz' as View, t: 'コラッツ', d: '偶数か奇数かを英語で選んで、1になるまで進みます。', s: save.collatz.length ? `1まで行った数: ${save.collatz.join('、')}` : 'まだ' },
+                            { v: 'liar' as View, t: 'うそつきはだれだ', d: 'うさぎ、しか、くま、ふくろうの話を聞いて、うそつきを当てます。', s: `${data.math.liar.filter(p => save.liar[p.id]).length} / ${data.math.liar.length} 問` },
                         ].map((r, i) => (
                             <button key={r.v} className="y-tap" onClick={() => go(r.v)} style={{ ...panel, marginTop: 12, width: '100%', display: 'flex', gap: 14, alignItems: 'center', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, color: C.ink }}>
                                 <span style={{ flex: '0 0 auto', width: 42, height: 42, borderRadius: 12, background: [C.mustardSoft, C.mossSoft, C.brickSoft, C.mustardSoft][i], color: [C.mustard, C.moss, C.brick, C.mustard][i], fontFamily: EN, fontWeight: 700, fontSize: 21, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
@@ -254,7 +254,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                     <div style={{ paddingTop: 22 }}>
                         <div style={label}>HIROSHIMA GUIDE</div>
                         <h2 style={{ margin: '4px 0 0', fontSize: 25, fontWeight: 900 }}>英語で道案内</h2>
-                        <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.8, color: C.sub }}>旅の人が道を聞いてきます。選んだ英語のとおりに、その人が地図の上を歩きます。</p>
+                        <p style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: 1.8, color: C.sub }}>旅の人が道を聞いてきます。英語を選ぶと、そのとおりに旅の人が地図の上を歩きます。</p>
                         {data.guide.ranks.map(r => (
                             <div key={r.id} style={{ marginTop: 20 }}>
                                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -633,7 +633,7 @@ function LiarRoom({ data, base, update, say, back }: RoomProps & { base: string 
                     );
                 })}
             </div>
-            {!solved && wrong.length > 0 && <div style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: C.brick }}>その人だと、話が合わなくなります。</div>}
+            {!solved && wrong.length > 0 && <div style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: C.brick }}>その人がうそつきだとすると、話が合わなくなります。</div>}
             {solved && (
                 <div className="y-in" style={{ ...panel, marginTop: 14, background: C.mossSoft, borderColor: C.moss }}>
                     <button onClick={() => say(p.say.v, p.say.en)} className="y-tap" style={{ ...plain, display: 'flex', gap: 10, alignItems: 'center' }}>

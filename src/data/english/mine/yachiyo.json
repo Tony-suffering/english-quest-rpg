@@ -17,7 +17,7 @@
         { "from": "0.5点、足りませんでした", "to": "数学の文章題は、数字と単位を別々に答えます。1問1点で、数字が0.5点、単位が0.5点です。" },
         { "from": "粉が200gで牛乳を130ml使うんよ。", "to": "1問めは、このホットケーキの問題をそのまま英語にしました。" },
         { "from": "でたーーー！箱ひげ図！", "to": "箱ひげ図の部屋を作りました。第1四分位数、中央値、第3四分位数を英語で聞かれて、図から答えます。" },
-        { "from": "1になるんだあぁぁぁぁぁぁぁぁぁーーーー！", "to": "コラッツの部屋では、偶数か奇数かを英語のボタンで押して進みます。問題集の決まりと、本物の決まりの両方で遊べます。27も最後まで行けます。" },
+        { "from": "1になるんだあぁぁぁぁぁぁぁぁぁーーーー！", "to": "コラッツの部屋では、偶数か奇数かを英語のボタンで選んで進みます。問題集の決まりと、本物の決まりの両方で遊べます。27も最後まで行けます。" },
         { "from": "これ、数学なんですか？", "to": "うそつきの部屋は3問だけです。話すのは、うさぎ、しか、くま、ふくろうです。" },
         { "from": "会話できなかったのが悔しい。", "to": "道案内の最後に、路面電車の中の場面を置きました。話しかけてくるのは、スカウトだった旅の人です。" },
         { "from": "広島焼きは絶対許せない", "to": "お好み焼きの店まで案内すると、最後に一言だけ言い返せます。" },
@@ -123,10 +123,10 @@
             "terms": [["box plot", "箱ひげ図"], ["median", "中央値(第2四分位数)"], ["first quartile", "第1四分位数"], ["third quartile", "第3四分位数"], ["interquartile range", "四分位範囲"], ["range", "範囲"]],
             "qs": [
                 { "id": "b1", "en": "What is the median?", "answer": 7, "say": "The median is 7.", "mark": "med", "ja": "小さい順に並べた、まん中(6番め)の数です。" },
-                { "id": "b2", "en": "What is the first quartile?", "answer": 4, "say": "The first quartile is 4.", "mark": "q1", "ja": "中央値より下の5つ(2, 3, 4, 5, 6)の、まん中です。箱の左のはしです。" },
-                { "id": "b3", "en": "What is the third quartile?", "answer": 10, "say": "The third quartile is 10.", "mark": "q3", "ja": "中央値より上の5つ(8, 9, 10, 12, 14)の、まん中です。箱の右のはしです。" },
+                { "id": "b2", "en": "What is the first quartile?", "answer": 4, "say": "The first quartile is 4.", "mark": "q1", "ja": "中央値より小さい5つの数(2, 3, 4, 5, 6)の、まん中です。箱の左端です。" },
+                { "id": "b3", "en": "What is the third quartile?", "answer": 10, "say": "The third quartile is 10.", "mark": "q3", "ja": "中央値より大きい5つの数(8, 9, 10, 12, 14)の、まん中です。箱の右端です。" },
                 { "id": "b4", "en": "What is the interquartile range?", "answer": 6, "say": "The interquartile range is 6.", "mark": "iqr", "ja": "第3四分位数 − 第1四分位数。10 − 4 = 6。箱の長さです。" },
-                { "id": "b5", "en": "What is the range?", "answer": 12, "say": "The range is 12.", "mark": "range", "ja": "いちばん大きい数 − いちばん小さい数。14 − 2 = 12。ひげの先から先までです。" }
+                { "id": "b5", "en": "What is the range?", "answer": 12, "say": "The range is 12.", "mark": "range", "ja": "いちばん大きい数 − いちばん小さい数。14 − 2 = 12。ひげの端から端までの長さです。" }
             ]
         },
         "collatz": {
@@ -150,7 +150,7 @@
                 ],
                 "choices": ["rabbit", "deer", "bear"], "answer": "rabbit",
                 "say": { "v": "l1_a", "en": "Rabbit is the liar." },
-                "why": ["うさぎがうそつきだと仮定します。", "すると、しかは正直。しかの言うとおり、くまも正直。", "くまの「うさぎはうそつき」も合っています。矛盾がありません。", "しかやくまをうそつきにすると、うそつきが2人になってしまいます。"]
+                "why": ["うさぎがうそつきだと仮定します。", "すると、しかは正直。しかの言うとおり、くまも正直。", "くまの「うさぎはうそつき」も合っています。矛盾がありません。", "しか、またはくまをうそつきにすると、うそつきが2人になってしまいます。"]
             },
             {
                 "id": "l2",
@@ -176,7 +176,7 @@
                 ],
                 "choices": ["rabbit", "deer", "bear", "owl"], "answer": "deer",
                 "say": { "v": "l3_a", "en": "Deer is the liar." },
-                "why": ["まず仮定します。しかがうそつきだとすると、うさぎは正直。", "うさぎの言うとおり、くまも正直。くまの言うとおり、ふくろうも正直。", "ふくろうの「しかはうそつき」も合っています。矛盾がありません。", "ほかの人をうそつきにすると、その人が「正直」と言った相手までうそつきになって、2人になります。"]
+                "why": ["まず、しかがうそつきだと仮定します。すると、うさぎは正直。", "うさぎの言うとおり、くまも正直。くまの言うとおり、ふくろうも正直。", "ふくろうの「しかはうそつき」も合っています。矛盾がありません。", "ほかの人をうそつきにすると、その人が「正直」と言った相手までうそつきになって、うそつきが2人になります。"]
             }
         ]
     },
@@ -200,7 +200,7 @@
         "ranks": [
             { "id": "usagi", "name": "うさぎ", "note": "歩いてすぐの場所" },
             { "id": "shika", "name": "しか", "note": "目印を使って、少し遠くまで" },
-            { "id": "kuma", "name": "くま", "note": "路面電車に乗せる" }
+            { "id": "kuma", "name": "くま", "note": "路面電車に乗ってもらう" }
         ],
         "sorry": { "v": "g_sorry", "en": "Sorry, let me say that again.", "ja": "すみません、言い直します。" },
         "missions": [
@@ -210,7 +210,7 @@
                 "steps": [
                     { "options": [
                         { "ok": true, "v": "m1_a1", "en": "It's right over there. You can see it from here.", "ja": "すぐそこです。ここから見えますよ。", "path": ["dome"] },
-                        { "v": "m1_a2", "en": "Take this streetcar to the last stop.", "ja": "この電車で終点まで行ってください。", "path": ["tokaichi", "eba"], "ride": true, "react": { "v": "m1_r2", "en": "This is the last stop, but I can't see the Dome.", "ja": "終点ですが、ドームが見えません。" } },
+                        { "v": "m1_a2", "en": "Take this streetcar to the last stop.", "ja": "この電車に乗って、終点まで行ってください。", "path": ["tokaichi", "eba"], "ride": true, "react": { "v": "m1_r2", "en": "This is the last stop, but I can't see the Dome.", "ja": "終点まで来ましたが、ドームが見えません。" } },
                         { "v": "m1_a3", "en": "Go straight for five blocks.", "ja": "まっすぐ5ブロック進んでください。", "path": ["kamiya", "hatcho"], "react": { "v": "m1_r3", "en": "I walked five blocks. I think I went too far.", "ja": "5ブロック歩きました。行きすぎた気がします。" } }
                     ] }
                 ],
@@ -222,7 +222,7 @@
                 "steps": [
                     { "options": [
                         { "ok": true, "v": "m2_a1", "en": "Walk along the river, with the river on your right.", "ja": "川を右に見ながら、川沿いを歩いてください。", "path": ["mbridge_e"] },
-                        { "v": "m2_a2", "en": "Walk along the river, with the river on your left.", "ja": "川を左に見ながら、川沿いを歩いてください。", "path": ["dome_s", "aioi"], "react": { "v": "m2_r2", "en": "I'm on a big bridge with streetcars. Is this right?", "ja": "電車の通る大きな橋に出ました。合っていますか。" } },
+                        { "v": "m2_a2", "en": "Walk along the river, with the river on your left.", "ja": "川を左に見ながら、川沿いを歩いてください。", "path": ["dome_s", "aioi"], "react": { "v": "m2_r2", "en": "I'm on a big bridge with streetcars. Is this right?", "ja": "路面電車が通る大きな橋に出ました。合っていますか。" } },
                         { "v": "m2_a3", "en": "Go back to the streetcar stop and turn right.", "ja": "電停まで戻って、右に曲がってください。", "path": ["dome_s", "kamiya"], "react": { "v": "m2_r3", "en": "Hmm. This looks like a busy shopping area.", "ja": "うーん。にぎやかな買い物の街のようです。" } }
                     ] },
                     { "options": [
@@ -268,12 +268,12 @@
                 "steps": [
                     { "options": [
                         { "ok": true, "v": "m5_a1", "en": "Go into this shopping arcade. It's called Hondori.", "ja": "このアーケードに入ってください。本通りといいます。", "path": ["hon_mid"] },
-                        { "v": "m5_a2", "en": "Cross the bridge and go into the park.", "ja": "橋を渡って、公園に入ってください。", "path": ["mbridge_w", "flame"], "react": { "v": "m5_r2", "en": "It's beautiful here, but there's nothing to eat.", "ja": "きれいな所ですが、食べる物がありません。" } },
+                        { "v": "m5_a2", "en": "Cross the bridge and go into the park.", "ja": "橋を渡って、公園に入ってください。", "path": ["mbridge_w", "flame"], "react": { "v": "m5_r2", "en": "It's beautiful here, but there's nothing to eat.", "ja": "きれいな所ですが、食べ物がありません。" } },
                         { "v": "m5_a3", "en": "Walk along the river to the Dome.", "ja": "川沿いを歩いて、ドームまで行ってください。", "path": ["dome"], "react": { "v": "m5_r3", "en": "The Dome again. I'm still hungry.", "ja": "またドームです。まだおなかがすいています。" } }
                     ] },
                     { "options": [
                         { "ok": true, "v": "m5_b1", "en": "Walk all the way to the end of the arcade.", "ja": "アーケードの終わりまで、ずっと歩いてください。", "path": ["hon_e"] },
-                        { "v": "m5_b2", "en": "Turn left at the streetcar street.", "ja": "電車通りで左に曲がってください。", "path": ["hondori_s", "kamiya"], "react": { "v": "m5_r5", "en": "I see department stores, but I can't smell any sauce.", "ja": "デパートはありますが、ソースのにおいがしません。" } },
+                        { "v": "m5_b2", "en": "Turn left at the streetcar street.", "ja": "電車通りに出たら、左に曲がってください。", "path": ["hondori_s", "kamiya"], "react": { "v": "m5_r5", "en": "I see department stores, but I can't smell any sauce.", "ja": "デパートはありますが、ソースのにおいがしません。" } },
                         { "v": "m5_b3", "en": "Stop here. It's on your left.", "ja": "ここで止まってください。左にあります。", "path": [], "react": { "v": "m5_r6", "en": "This is a shoe store.", "ja": "ここは靴屋さんです。" } }
                     ] },
                     { "options": [
@@ -309,12 +309,12 @@
             },
             {
                 "id": "m7", "rank": "kuma", "who": "p4", "title": "駅から原爆ドームへ", "start": "sta", "goal": "dome",
-                "ask": { "v": "m7_ask", "en": "Which streetcar goes to the Atomic Bomb Dome?", "ja": "原爆ドームへ行くのは、どの電車ですか。" },
+                "ask": { "v": "m7_ask", "en": "Which streetcar goes to the Atomic Bomb Dome?", "ja": "原爆ドームへ行くには、どの電車に乗ればいいですか。" },
                 "steps": [
                     { "options": [
                         { "ok": true, "v": "m7_a1", "en": "Take number 2 or number 6.", "ja": "2号線か6号線に乗ってください。", "path": ["inari", "hatcho"], "ride": true },
                         { "v": "m7_a2", "en": "Take number 1, bound for Hiroshima Port.", "ja": "広島港行きの1号線に乗ってください。", "path": ["inari", "hatcho", "kamiya", "hondori_s", "port"], "ride": true, "react": { "v": "m7_r2", "en": "I can see the sea and some ferries. No Dome.", "ja": "海とフェリーが見えます。ドームはありません。" } },
-                        { "v": "m7_a3", "en": "Any streetcar is fine.", "ja": "どの電車でも大丈夫です。", "path": ["inari", "hatcho", "kamiya", "hondori_s"], "ride": true, "react": { "v": "m7_r3", "en": "This one turned left. Now I'm lost.", "ja": "この電車、左に曲がりました。迷いました。" } }
+                        { "v": "m7_a3", "en": "Any streetcar is fine.", "ja": "どの電車でも大丈夫です。", "path": ["inari", "hatcho", "kamiya", "hondori_s"], "ride": true, "react": { "v": "m7_r3", "en": "This one turned left. Now I'm lost.", "ja": "この電車、左に曲がりました。道を間違えたようです。" } }
                     ] },
                     { "options": [
                         { "ok": true, "v": "m7_b1", "en": "Get off at Genbaku Dome-mae. The Dome is right in front of the stop.", "ja": "原爆ドーム前で降りてください。ドームは電停の目の前です。", "path": ["kamiya", "dome_s", "dome"], "ride": true },
