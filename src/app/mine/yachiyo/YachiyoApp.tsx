@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SayIt, { SayRef } from './SayIt';
 import Drive from './Drive';
+import Story, { StoryCovers, STORY_COUNT } from './Story';
 import DRIVE from '@/data/english/mine/yachiyo-drive.json';
 import SAY from '@/data/english/mine/yachiyo-say.json';
 
@@ -56,10 +57,11 @@ type Save = {
     tram: boolean;
     fan: Record<string, boolean>;
     drive: Record<string, number>;
+    story: Record<string, boolean>;
     ja: boolean;
     ear: boolean;
 };
-type View = 'home' | 'fan' | 'math' | 'word' | 'box' | 'collatz' | 'liar' | 'guide' | 'mission' | 'tram' | 'drive';
+type View = 'home' | 'fan' | 'math' | 'word' | 'box' | 'collatz' | 'liar' | 'guide' | 'mission' | 'tram' | 'drive' | 'story';
 
 const C = {
     paper: '#F6EFDD', card: '#FFFDF6', ink: '#2B2A25', sub: '#6B6658', faint: '#A39C88', line: '#E2D6B8',
@@ -72,7 +74,7 @@ const NOTE_URL = 'https://note.com/tonio_english/message';
 const ANIMAL: Record<string, { ja: string; en: string }> = { rabbit: { ja: 'うさぎ', en: 'Rabbit' }, deer: { ja: 'しか', en: 'Deer' }, bear: { ja: 'くま', en: 'Bear' }, owl: { ja: 'ふくろう', en: 'Owl' } };
 // キャンプの絵の上の、4つの部屋の場所(%)。
 const SPOT: Record<string, number[]> = { collatz: [70, 25], word: [27, 38], box: [66, 58], liar: [50, 93] };
-const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, fan: {}, drive: {}, ja: true, ear: false };
+const EMPTY: Save = { word: {}, box: {}, liar: {}, collatz: [], guide: {}, tram: false, fan: {}, drive: {}, story: {}, ja: true, ear: false };
 
 const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -148,6 +150,8 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
     const key = `mine:${data.slug}:v1`;
     const [view, setView] = useState<View>('home');
     const [missionId, setMissionId] = useState('');
+    const [storyId, setStoryId] = useState('c1');
+    const [tramFrom, setTramFrom] = useState<View>('guide');
     const [save, setSave] = useState<Save>(EMPTY);
     const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -156,6 +160,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
         setSave(s => { const n = fn(s); try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* 残せなくても遊べる */ } return n; });
     }, [key]);
 
+    const storyDone = useCallback((id: string) => update(s => (s.story[id] ? s : { ...s, story: { ...s.story, [id]: true } })), [update]);
     const stop = useCallback(() => {
         if (audioRef.current) { audioRef.current.onended = null; audioRef.current.onerror = null; audioRef.current.pause(); audioRef.current = null; }
         try { window.speechSynthesis?.cancel(); } catch { /* noop */ }
@@ -182,17 +187,17 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
     const go = (v: View) => { stop(); setView(v); window.scrollTo(0, 0); };
     const wordScore = data.math.word.reduce((t, w) => t + half(save.word[w.id]), 0);
     const cleared = data.guide.missions.filter(m => save.guide[m.id]).length;
-    const tab = view === 'home' ? 'home' : ['math', 'word', 'box', 'collatz', 'liar'].includes(view) ? 'math' : 'guide';
+    const tab = view === 'home' || view === 'story' ? 'home' : ['math', 'word', 'box', 'collatz', 'liar'].includes(view) ? 'math' : 'guide';
     const mission = data.guide.missions.find(m => m.id === missionId);
 
     return (
         <div style={{ minHeight: '100vh', background: C.paper, color: C.ink, fontFamily: FONT, paddingBottom: 96 }}>
-            <style>{`@keyframes yshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}} @keyframes yin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}} .y-in{animation:yin .28s ease both} .y-tap{-webkit-tap-highlight-color:transparent} @keyframes ybob{0%,100%{margin-top:0}50%{margin-top:-5px}} .y-spot{animation:ybob 2.6s ease-in-out infinite} .y-spot:nth-of-type(2){animation-delay:.5s} .y-spot:nth-of-type(3){animation-delay:1s} .y-spot:nth-of-type(4){animation-delay:1.5s}`}</style>
-            <div style={{ maxWidth: 560, margin: '0 auto', padding: '0 16px' }}>
+            <style>{`@keyframes yshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}} @keyframes yin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}} .y-in{animation:yin .28s ease both} .y-tap{-webkit-tap-highlight-color:transparent} .y-wrap{max-width:560px} @media(min-width:900px){.y-wrap.y-wide{max-width:940px} .y-hero{aspect-ratio:16/6.4!important} .y-covers{grid-template-columns:repeat(4,1fr)!important;gap:14px!important} .y-covers>.y-big{grid-column:span 2!important;grid-row:span 2;aspect-ratio:auto!important} .y-covers>.y-last{aspect-ratio:16/4.6!important} .y-doors{grid-template-columns:repeat(3,1fr)} .y-doors>button{aspect-ratio:4/3.4!important} .y-story{max-width:760px;margin:0 auto}} @keyframes ybob{0%,100%{margin-top:0}50%{margin-top:-5px}} .y-spot{animation:ybob 2.6s ease-in-out infinite} .y-spot:nth-of-type(2){animation-delay:.5s} .y-spot:nth-of-type(3){animation-delay:1s} .y-spot:nth-of-type(4){animation-delay:1.5s}`}</style>
+            <div className={view === 'home' || view === 'story' ? 'y-wrap y-wide' : 'y-wrap'} style={{ margin: '0 auto', padding: '0 16px' }}>
 
                 {view === 'home' && (
                     <div>
-                        <div style={{ position: 'relative', margin: '0 -16px', aspectRatio: '4 / 3.6', overflow: 'hidden', borderRadius: '0 0 28px 28px' }}>
+                        <div className="y-hero" style={{ position: 'relative', margin: '0 -16px', aspectRatio: '4 / 3.6', overflow: 'hidden', borderRadius: '0 0 28px 28px' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={`${base}/art/hero.webp`} alt="川にかかる橋を渡る路面電車を、カブスカウトたちと見ている絵" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 62%' }} />
                             <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(246,239,221,0) 62%, rgba(246,239,221,.96) 100%)' }} />
@@ -201,14 +206,20 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                                 <h1 style={{ margin: '2px 0 0', fontSize: 'clamp(24px, 7.4vw, 32px)', fontWeight: 900, letterSpacing: '0.03em' }}>Yachiyoさんの英語</h1>
                             </div>
                         </div>
-                        <p style={{ margin: '14px 2px 0', fontSize: 14, lineHeight: 1.9, color: C.sub }}>掲示板に書いてくれた2つのことから作りました。</p>
+                        <p style={{ margin: '14px 2px 0', fontSize: 14, lineHeight: 1.9, color: C.sub }}>noteを最初の記事から全部読んで、Yachiyoさんの歩みを{STORY_COUNT}話の漫画にしました。コマの語りと台詞は、Yachiyoさんがnoteに書いた文そのままです。各話の最後に、英語か数学を1つ解きます。</p>
+                        <div style={{ marginTop: 16 }}>
+                            <StoryCovers base={base} done={save.story} open={id => { setStoryId(id); go('story'); }} />
+                        </div>
+                        <div style={{ ...label, marginTop: 30 }}>PLAYGROUND</div>
+                        <div style={{ fontSize: 19, fontWeight: 900, marginTop: 2 }}>掲示板に書いてくれた2つと、大みそかの1つ</div>
 
+                        <div className="y-doors" style={{ display: 'grid', gap: 14, marginTop: 14 }}>
                         {[
                             { v: 'math' as View, img: 'camp', en: 'MATH IN ENGLISH', t: '数学を英語で解く', s: `${wordScore} / ${data.math.word.length} 点`, pos: '50% 58%' },
                             { v: 'guide' as View, img: 'map', en: 'HIROSHIMA GUIDE', t: '英語で道案内', s: `${cleared} / ${data.guide.missions.length} 人を案内`, pos: '28% 42%' },
                             { v: 'fan' as View, img: 'night', en: "NEW YEAR'S EVE", t: '好きを英語で言う', s: `${SAY.fan.filter(id => save.fan[id]).length} / ${SAY.fan.length} 文`, pos: '50% 40%' },
                         ].map(d => (
-                            <button key={d.v} className="y-tap" onClick={() => go(d.v)} style={{ position: 'relative', display: 'block', marginTop: 14, width: '100%', aspectRatio: '16 / 10.5', padding: 0, border: 'none', borderRadius: 22, overflow: 'hidden', cursor: 'pointer', fontFamily: FONT, boxShadow: '0 10px 24px rgba(43,42,37,.16)', background: C.mossSoft }}>
+                            <button key={d.v} className="y-tap" onClick={() => go(d.v)} style={{ position: 'relative', display: 'block', width: '100%', aspectRatio: '16 / 7.5', padding: 0, border: 'none', borderRadius: 22, overflow: 'hidden', cursor: 'pointer', fontFamily: FONT, boxShadow: '0 10px 24px rgba(43,42,37,.16)', background: C.mossSoft }}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={`${base}/art/${d.img}.webp`} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', maxWidth: 'none', objectFit: 'cover', objectPosition: d.pos }} />
                                 <span style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(43,42,37,0) 45%, rgba(43,42,37,.72) 100%)' }} />
@@ -221,6 +232,7 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                                 </span>
                             </button>
                         ))}
+                        </div>
 
                         <details style={{ ...panel, marginTop: 22 }}>
                             <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 14.5 }}>こう作りました</summary>
@@ -265,15 +277,16 @@ export default function YachiyoApp({ data }: { data: YachiyoData }) {
                 {view === 'collatz' && <CollatzRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
                 {view === 'liar' && <LiarRoom data={data} base={base} save={save} update={update} say={say} back={() => go('math')} />}
 
-                {view === 'guide' && <GuideMap data={data} base={base} save={save} start={id => { setMissionId(id); go('mission'); }} tram={() => go('tram')} drive={() => go('drive')} />}
+                {view === 'guide' && <GuideMap data={data} base={base} save={save} start={id => { setMissionId(id); go('mission'); }} tram={() => { setTramFrom('guide'); go('tram'); }} drive={() => go('drive')} />}
+                {view === 'story' && <Story id={storyId} base={base} say={say} done={save.story} onDone={storyDone} back={() => go('home')} go={id => { stop(); setStoryId(id); }} tram={() => { setTramFrom('story'); go('tram'); }} />}
                 {view === 'drive' && <Drive base={base} say={say} cleared={save.drive} onClear={(id, n) => update(s => ({ ...s, drive: { ...s.drive, [id]: Math.max(s.drive[id] || 0, n) } }))} back={() => go('guide')} />}
 
                 {view === 'mission' && mission && (
                     <MissionPlay key={mission.id} data={data} base={base} m={mission} save={save} update={update} say={say} stop={stop}
                         back={() => go('guide')}
-                        next={() => { const i = data.guide.missions.findIndex(x => x.id === mission.id); const n = data.guide.missions[i + 1]; if (n) { stop(); setMissionId(n.id); window.scrollTo(0, 0); } else go('tram'); }} />
+                        next={() => { const i = data.guide.missions.findIndex(x => x.id === mission.id); const n = data.guide.missions[i + 1]; if (n) { stop(); setMissionId(n.id); window.scrollTo(0, 0); } else { setTramFrom('guide'); go('tram'); } }} />
                 )}
-                {view === 'tram' && <TramTalk data={data} base={base} save={save} update={update} say={say} back={() => go('guide')} />}
+                {view === 'tram' && <TramTalk data={data} base={base} save={save} update={update} say={say} back={() => go(tramFrom)} />}
             </div>
 
             <nav style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: 'rgba(255,253,246,.96)', borderTop: `1px solid ${C.line}`, backdropFilter: 'blur(8px)' }}>

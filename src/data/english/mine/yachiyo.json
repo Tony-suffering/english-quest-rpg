@@ -49,6 +49,18 @@
     {
       "from": "紅白歌合戦見ながら、YouTubeもチェック",
       "to": "大みそかの夜の問題を1問足しました。好きな歌手が出てきた時の心拍数を、英語で計算します。"
+    },
+    {
+      "from": "In other words。いい言葉だ～。",
+      "to": "第8話の終わりに、出来事を In other words で言いかえる遊びを入れました。"
+    },
+    {
+      "from": "M!LKに沼落ち",
+      "to": "沼落ちは英語で I got hooked。最終話と「好きを英語で言う」に入れました。"
+    },
+    {
+      "from": "そうか、スカウト活動を英語日記にすればいいじゃん！",
+      "to": "漫画の語りは、Yachiyoさんの日記の言葉をそのまま使っています。"
     }
   ],
   "math": {
@@ -226,26 +238,26 @@
       {
         "id": "w4",
         "title": "夜のハイク",
-        "en": "We walked 27 kilometers in 9 hours. What was our average speed?",
+        "en": "The overnight hike is about 27 kilometers long. If we walk 3 kilometers every hour, how many hours do we walk?",
         "gloss": [
           [
-            "average speed",
-            "平均の速さ"
+            "every hour",
+            "1時間ごとに"
           ],
           [
-            "in 9 hours",
-            "9時間で"
+            "how many hours",
+            "何時間"
           ]
         ],
-        "answer": 3,
+        "answer": 9,
         "units": [
           "km",
           "h",
           "kmh"
         ],
-        "unit": "kmh",
-        "say": "Our average speed was 3 kilometers per hour.",
-        "ja": "27 ÷ 9 = 3。1時間あたりの道のりなので、km/h(kilometers per hour)です。"
+        "unit": "h",
+        "say": "We walk for 9 hours.",
+        "ja": "27 ÷ 3 = 9。聞かれているのは時間なので、単位は hours です。休憩を入れると、もっと長い夜になります。"
       },
       {
         "id": "w5",

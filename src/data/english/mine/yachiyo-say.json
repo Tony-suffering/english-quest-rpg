@@ -58,20 +58,20 @@
       "note": "5² は five squared と言います。小数点は point で、そのあとの数字は one four と1つずつ読みます。"
     },
     "w4": {
-      "math": "27 ÷ 9 = 3",
+      "math": "27 ÷ 3 = 9",
       "v": "s_w4",
-      "en": "Twenty-seven kilometers divided by nine hours equals three kilometers per hour.",
+      "en": "Twenty-seven kilometers divided by three kilometers per hour equals nine hours.",
       "chunks": [
         "Twenty-seven kilometers",
         "divided by",
-        "nine hours",
-        "equals",
         "three kilometers",
-        "per hour."
+        "per hour",
+        "equals",
+        "nine hours."
       ],
       "decoys": [
         "divided into",
-        "by hour.",
+        "by hour",
         "times"
       ],
       "note": "km/h の「/」は per と言います。per hour で「1時間あたり」という意味です。"
@@ -327,6 +327,149 @@
         "times."
       ],
       "note": "「もう1回」は one more time。time に s は付きません。"
+    },
+    "k3": {
+      "math": "一歩ずつ、学び続けたい。",
+      "v": "s_k3",
+      "en": "I want to keep learning, one step at a time.",
+      "chunks": [
+        "I want to",
+        "keep learning,",
+        "one step",
+        "at a time."
+      ],
+      "decoys": [
+        "keep to learn,",
+        "one steps"
+      ],
+      "note": "keep のあとは 〜ing が続きます。one step at a time は「一歩ずつ」です。"
+    },
+    "k4": {
+      "math": "すごいですね。いつどこで行われたのですか？",
+      "v": "s_k4",
+      "en": "Wow, that's great! When and where was it held?",
+      "chunks": [
+        "Wow, that's great!",
+        "When and where",
+        "was it",
+        "held?"
+      ],
+      "decoys": [
+        "did it",
+        "hold?"
+      ],
+      "note": "held は hold の過去分詞です。was held は「行われた」という意味です。どんな行事にも使えます。"
+    },
+    "k6": {
+      "math": "27 × 3 + 1 = 82",
+      "v": "s_k6",
+      "en": "Twenty-seven times three plus one equals eighty-two.",
+      "chunks": [
+        "Twenty-seven",
+        "times",
+        "three",
+        "plus",
+        "one",
+        "equals",
+        "eighty-two."
+      ],
+      "decoys": [
+        "time",
+        "add"
+      ],
+      "note": "× は times、+ は plus と読みます。式は左から順にそのまま読みます。"
+    },
+    "k7": {
+      "math": "歩いて、1時間くらいかかりました。",
+      "v": "s_k7",
+      "en": "It took us about an hour to walk there.",
+      "chunks": [
+        "It took us",
+        "about an hour",
+        "to walk",
+        "there."
+      ],
+      "decoys": [
+        "We took",
+        "walking"
+      ],
+      "note": "かかった時間は It took で始めます。us を入れると「私たちには」という意味になります。"
+    },
+    "o1": {
+      "math": "We ran away, chased, and caught each other.",
+      "v": "s_o1",
+      "en": "In other words, we played tag.",
+      "chunks": [
+        "In other words,",
+        "we played",
+        "tag."
+      ],
+      "decoys": [
+        "In other word,",
+        "hide-and-seek."
+      ],
+      "note": "鬼ごっこは tag です。words の s を忘れやすいので気をつけましょう。"
+    },
+    "o2": {
+      "math": "We collected branches, big ones and small ones, and put them together.",
+      "v": "s_o2",
+      "en": "In other words, we built a secret base.",
+      "chunks": [
+        "In other words,",
+        "we built",
+        "a secret base."
+      ],
+      "decoys": [
+        "we build",
+        "a secret basement."
+      ],
+      "note": "build の過去形は built です。basement は「地下室」なので、ここでは使いません。"
+    },
+    "o3": {
+      "math": "We mixed the batter, watched the bubbles, and flipped the pancakes.",
+      "v": "s_o3",
+      "en": "In other words, we did a science experiment.",
+      "chunks": [
+        "In other words,",
+        "we did",
+        "a science experiment."
+      ],
+      "decoys": [
+        "we made",
+        "a science experience."
+      ],
+      "note": "実験は experiment です。experience は「経験」という意味です。「実験をする」には do を使います。"
+    },
+    "f9": {
+      "math": "いつのまにか、沼に落ちていました。",
+      "v": "s_f9",
+      "en": "I got hooked before I knew it.",
+      "chunks": [
+        "I got",
+        "hooked",
+        "before",
+        "I knew it."
+      ],
+      "decoys": [
+        "hook",
+        "I know it."
+      ],
+      "note": "get hooked は「はまる」、before I knew it は「気づいたら」「いつのまにか」という意味です。"
+    },
+    "f10": {
+      "math": "来年のコンサートが待ちきれません。",
+      "v": "s_f10",
+      "en": "I can't wait for the concert next year.",
+      "chunks": [
+        "I can't wait",
+        "for the concert",
+        "next year."
+      ],
+      "decoys": [
+        "to the concert",
+        "in next year."
+      ],
+      "note": "can't wait for は「〜が待ちきれない」という意味です。next year の前に in は付けません。"
     }
   },
   "ref": [
@@ -404,13 +547,15 @@
     }
   ],
   "fan": [
+    "f9",
     "f1",
     "f2",
-    "f3",
     "f4",
     "f5",
+    "f3",
     "f6",
     "f7",
-    "f8"
+    "f8",
+    "f10"
   ]
 }
